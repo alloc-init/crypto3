@@ -24,24 +24,29 @@
 // SOFTWARE.
 //---------------------------------------------------------------------------//
 
-#ifndef CRYPTO3_SCOPED_PROFILER_HPP
-#define CRYPTO3_SCOPED_PROFILER_HPP
+#ifndef CRYPTO3_MATH_DETAIL_SCOPED_PROFILER_HPP
+#define CRYPTO3_MATH_DETAIL_SCOPED_PROFILER_HPP
 
+#include <array>
 #include <atomic>
 #include <chrono>
+#include <concepts>
+#include <cstddef>
 #include <format>
 #include <iomanip>
 #include <iostream>
 #include <map>
 #include <mutex>
+#include <optional>
+#include <sstream>
 #include <stack>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
-#include <concepts>
 
-namespace nil::crypto3::bench::detail {
+namespace nil::crypto3::math::detail {
     template<std::integral T>
     inline std::string delimitate_number(T number) {
         std::string str = std::to_string(number);
@@ -367,13 +372,11 @@ namespace nil::crypto3::bench::detail {
             std::cout << std::endl;
         }
     };
-}    // namespace nil::crypto3::bench::detail
 
-namespace nil::crypto3::bench {
     inline constexpr void register_mul() {
 #ifdef NIL_CO3_MP_ENABLE_ARITHMETIC_COUNTERS
         if (!std::is_constant_evaluated()) {
-            detail::arithmetic_counters::register_counter<detail::arithmetic_counters::MUL>();
+            arithmetic_counters::register_counter<arithmetic_counters::MUL>();
         }
 #endif
     }
@@ -381,7 +384,7 @@ namespace nil::crypto3::bench {
     inline constexpr void register_add() {
 #ifdef NIL_CO3_MP_ENABLE_ARITHMETIC_COUNTERS
         if (!std::is_constant_evaluated()) {
-            detail::arithmetic_counters::register_counter<detail::arithmetic_counters::ADD>();
+            arithmetic_counters::register_counter<arithmetic_counters::ADD>();
         }
 #endif
     }
@@ -389,39 +392,39 @@ namespace nil::crypto3::bench {
     inline constexpr void register_sub() {
 #ifdef NIL_CO3_MP_ENABLE_ARITHMETIC_COUNTERS
         if (!std::is_constant_evaluated()) {
-            detail::arithmetic_counters::register_counter<detail::arithmetic_counters::SUB>();
+            arithmetic_counters::register_counter<arithmetic_counters::SUB>();
         }
 #endif
     }
 
     template<typename FieldType>
     void register_fft(std::size_t log_size) {
-        detail::fft_counters::register_fft<FieldType>(log_size);
+        fft_counters::register_fft<FieldType>(log_size);
     }
-}    // namespace nil::crypto3::bench
+}    // namespace nil::crypto3::math::detail
 
 #ifdef PROFILING_ENABLED
 #define NIL_CO3_CONCAT_(x, y) x##y
 #define NIL_CO3_CONCAT(x, y) NIL_CO3_CONCAT_(x, y)
-#define PROFILE_SCOPE(...)                                                                               \
-    nil::crypto3::bench::detail::scoped_profiler NIL_CO3_CONCAT(scoped_profiler_random_name_49a3420b68_, \
-                                                                __COUNTER__) {                           \
-        std::format(__VA_ARGS__)                                                                         \
-    }
-#define TAGGED_PROFILE_SCOPE(TAG, ...)                                                                   \
-    nil::crypto3::bench::detail::scoped_profiler NIL_CO3_CONCAT(scoped_profiler_random_name_49a3420b68_, \
-                                                                __COUNTER__) {                           \
-        std::format(__VA_ARGS__), TAG                                                                    \
-    }
-#define PROFILE_SCOPE_END() nil::crypto3::bench::detail::scoped_profiler::close_last()
-#define PARALLEL_PROFILE_SCOPE(...)                                                                               \
-    nil::crypto3::bench::detail::parallel_scoped_profiler NIL_CO3_CONCAT(scoped_profiler_random_name_49a3420b68_, \
-                                                                         __COUNTER__) {                           \
-        std::format(__VA_ARGS__)                                                                                  \
-    }
-#define SCOPED_LOG(...)                                                                          \
-    do {                                                                                         \
-        nil::crypto3::bench::detail::base_scoped_profiler::scoped_log(std::format(__VA_ARGS__)); \
+#define PROFILE_SCOPE(...)                                                                          \
+    ::nil::crypto3::math::detail::scoped_profiler                                                   \
+        NIL_CO3_CONCAT(scoped_profiler_random_name_49a3420b68_, __COUNTER__) {                      \
+            std::format(__VA_ARGS__)                                                                \
+        }
+#define TAGGED_PROFILE_SCOPE(TAG, ...)                                                              \
+    ::nil::crypto3::math::detail::scoped_profiler                                                   \
+        NIL_CO3_CONCAT(scoped_profiler_random_name_49a3420b68_, __COUNTER__) {                      \
+            std::format(__VA_ARGS__), TAG                                                           \
+        }
+#define PROFILE_SCOPE_END() ::nil::crypto3::math::detail::scoped_profiler::close_last()
+#define PARALLEL_PROFILE_SCOPE(...)                                                                 \
+    ::nil::crypto3::math::detail::parallel_scoped_profiler                                          \
+        NIL_CO3_CONCAT(scoped_profiler_random_name_49a3420b68_, __COUNTER__) {                      \
+            std::format(__VA_ARGS__)                                                                \
+        }
+#define SCOPED_LOG(...)                                                                             \
+    do {                                                                                            \
+        ::nil::crypto3::math::detail::base_scoped_profiler::scoped_log(std::format(__VA_ARGS__));   \
     } while (false)
 #else
 #include <boost/log/trivial.hpp>
@@ -435,4 +438,4 @@ namespace nil::crypto3::bench {
     } while (false)
 #endif
 
-#endif    // CRYPTO3_SCOPED_PROFILER_HPP
+#endif    // CRYPTO3_MATH_DETAIL_SCOPED_PROFILER_HPP

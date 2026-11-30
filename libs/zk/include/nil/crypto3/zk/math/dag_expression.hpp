@@ -35,7 +35,7 @@
 #include <nil/crypto3/zk/math/expression.hpp>
 #include <nil/crypto3/math/polynomial/polynomial_dfs.hpp>
 
-#include <nil/crypto3/bench/scoped_profiler.hpp>
+#include <nil/crypto3/math/detail/scoped_profiler.hpp>
 
 namespace nil::crypto3::zk::snark {
     using dag_operands_vector_type = std::vector<size_t>;

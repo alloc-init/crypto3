@@ -26,7 +26,6 @@ root
 |-- docs                     Doxygen configuration and guides
 `-- libs
     |-- algebra              Finite fields, curves, and pairings
-    |-- benchmark_tools      Shared benchmark utilities
     |-- block                Block ciphers
     |-- codec                Encoding and decoding algorithms
     |-- containers           Merkle trees and related containers

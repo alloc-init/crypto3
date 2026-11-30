@@ -33,7 +33,7 @@
 #include <boost/container/static_vector.hpp>
 #include <boost/functional/hash.hpp>
 
-#include <nil/crypto3/bench/scoped_profiler.hpp>
+#include <nil/crypto3/math/detail/scoped_profiler.hpp>
 
 #include <nil/crypto3/math/polynomial/polynomial_dfs.hpp>
 

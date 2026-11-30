@@ -38,7 +38,7 @@
 #include <nil/crypto3/math/polynomial/types/polymorphic_polynomial.hpp>
 
 #include <nil/crypto3/algebra/type_traits.hpp>
-#include <nil/crypto3/bench/scoped_profiler.hpp>
+#include <nil/crypto3/math/detail/scoped_profiler.hpp>
 
 namespace nil::crypto3::math {
     template<typename FieldType>
