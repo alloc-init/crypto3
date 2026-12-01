@@ -96,6 +96,7 @@ set(TESTS_NAMES
         "systems/plonk/placeholder/placeholder_curves"
         "systems/plonk/placeholder/placeholder_quotient_polynomial_chunks"
 
+        "systems/ppzksnark/r1cs_gg_ppzksnark/groth16_bqs_statement"
         "systems/ppzksnark/r1cs_gg_ppzksnark/r1cs_gg_ppzksnark"
         "systems/ppzksnark/r1cs_ppzksnark/r1cs_ppzksnark"
         "systems/ppzksnark/r1cs_gg_ppzksnark/r1cs_gg_ppzksnark_aggregation_conformity"
