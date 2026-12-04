@@ -70,6 +70,7 @@ set(TESTS_NAMES
         "relations/numeric/bit_comparison"
         "relations/numeric/bqs"
         "relations/numeric/bqs_fp"
+        "relations/numeric/bqs_fp2"
         "relations/numeric/r1cs"
         "relations/numeric/r1cs_to_modified_sap"
         "relations/numeric/qap"

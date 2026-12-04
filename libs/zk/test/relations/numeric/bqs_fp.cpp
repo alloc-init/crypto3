@@ -180,6 +180,23 @@ BOOST_AUTO_TEST_CASE(exhaustive_small_modular_operations) {
                             [](unsigned x, unsigned) { return (5 - x) % 5; }, 1);
 }
 
+BOOST_AUTO_TEST_CASE(public_word_accepts_exactly_one_bit_pattern) {
+    for (unsigned fixed = 0; fixed < 5; ++fixed) {
+        fp::system_type system;
+        const auto word = small_fp::constant(system, fixed);
+        auto w = small_fp::make_witness(system);
+        // Write the raw three bits so the rows also see noncanonical candidates 5, 6, and 7.
+        for (unsigned candidate = 0; candidate < 8; ++candidate) {
+            word.bits.write(w, candidate);
+            BOOST_CHECK_EQUAL(system.is_satisfied(w), candidate == fixed);
+        }
+    }
+    fp::system_type system;
+    BOOST_CHECK_THROW(small_fp::constant(system, -1), std::invalid_argument);
+    BOOST_CHECK_THROW(small_fp::constant(system, 5), std::invalid_argument);
+    BOOST_CHECK(system == fp::system_type {});
+}
+
 BOOST_AUTO_TEST_CASE(canonical_base_integers_and_scalar_aliases) {
     const integer p = algebra::fields::field_characteristic<base_field>();
     const integer r = algebra::fields::field_characteristic<fp::scalar_field_type>();
@@ -249,17 +266,17 @@ BOOST_AUTO_TEST_CASE(product_columns_fit_the_scalar_field_for_every_encoded_carr
     const auto initial_rows = system.num_constraints();
     const auto initial_bits = system.unknowns;
     const auto square = fp::multiply(system, a, a);
-    const std::array<unsigned, 8> products_per_column {1, 2, 3, 4, 3, 2, 1, 1};
+    const std::array<unsigned, 7> products_per_column {1, 2, 3, 4, 3, 2, 1};
     BOOST_REQUIRE_EQUAL(system.num_constraints(), initial_rows + 4 + products_per_column.size());
     for (std::size_t j = 0; j < products_per_column.size(); ++j) {
         BOOST_CHECK_EQUAL(system.constraints[initial_rows + 4 + j].products.size(), products_per_column[j]);
     }
     BOOST_CHECK_EQUAL(square.quotient.size, 254U);
-    BOOST_REQUIRE_EQUAL(square.carries.size(), 7U);
+    BOOST_REQUIRE_EQUAL(square.carries.size(), 6U);
     for (const auto &carry : square.carries) {
         BOOST_CHECK_EQUAL(carry.size, 68U);
     }
-    BOOST_CHECK_EQUAL(system.unknowns - initial_bits, 511U + 254U + 7U * 68U);
+    BOOST_CHECK_EQUAL(system.unknowns - initial_bits, 511U + 254U + 6U * 68U);
 
     const integer radix = integer(1) << 64;
     const integer bias = integer(1) << (fp::product_carry_bits - 1);
@@ -283,7 +300,6 @@ BOOST_AUTO_TEST_CASE(product_rows_bind_the_quotient_signed_carries_and_remainder
     const integer bias = integer(1) << (fp::product_carry_bits - 1);
     BOOST_CHECK(op.carries[0].read(w) > bias);
     BOOST_CHECK(op.carries[1].read(w) < bias);
-    BOOST_CHECK(op.carries.back().read(w) == bias);    // The terminal row requires a signed zero.
     for (std::size_t offset : {0, 64, 128, 192, 253}) {
         check_flipped_bit(circuit.system, w, op.quotient.first + offset);
     }
@@ -296,6 +312,17 @@ BOOST_AUTO_TEST_CASE(product_rows_bind_the_quotient_signed_carries_and_remainder
     w = circuit.witness(r, 1);
     BOOST_REQUIRE(circuit.system.is_satisfied(w));
     fp::assign(w, op.result, 0);
+    BOOST_CHECK(!circuit.system.is_satisfied(w));
+
+    // Only the highest product column distinguishes L^3 * L^3 from a zero quotient and remainder.
+    const integer high_limb = integer(1) << 192;
+    w = circuit.witness(high_limb, high_limb);
+    BOOST_REQUIRE(circuit.system.is_satisfied(w));
+    fp::assign(w, op.result, 0);
+    op.quotient.write(w, 0);
+    for (const auto &carry : op.carries) {
+        carry.write(w, bias);
+    }
     BOOST_CHECK(!circuit.system.is_satisfied(w));
 }
 
@@ -329,20 +356,22 @@ BOOST_AUTO_TEST_CASE(exhaustive_small_required_inverse_assignments) {
     fp::system_type system;
     const auto a = single_limb_fp::constrain(system, single_limb_fp::reserve_word(system));
     const auto inverse = single_limb_fp::inverse(system, a);
+    BOOST_REQUIRE(inverse.carries.empty());
     auto w = single_limb_fp::make_witness(system);
     for (unsigned x = 0; x < 5; ++x) {
         single_limb_fp::assign(w, a, x);
+        if (x != 0) {
+            single_limb_fp::assign(w, inverse);
+            BOOST_REQUIRE(system.is_satisfied(w));
+        }
         unsigned solutions = 0;
         for (unsigned candidate = 0; candidate < 5; ++candidate) {
             single_limb_fp::assign(w, inverse.result, candidate);
             for (unsigned q = 0; q < (1U << inverse.quotient.size); ++q) {
                 inverse.quotient.write(w, q);
-                for (unsigned encoded = 0; encoded < (1U << inverse.carries.front().size); ++encoded) {
-                    inverse.carries.front().write(w, encoded);
-                    if (system.is_satisfied(w)) {
-                        ++solutions;
-                        BOOST_CHECK_EQUAL(x * candidate, 1U + 5U * q);
-                    }
+                if (system.is_satisfied(w)) {
+                    ++solutions;
+                    BOOST_CHECK_EQUAL(x * candidate, 1U + 5U * q);
                 }
             }
         }
@@ -393,7 +422,7 @@ BOOST_AUTO_TEST_CASE(invalid_ranges_fail_before_accessing_the_witness) {
     BOOST_CHECK(almost_full == before);
 
     // Run out of slots in the last product carry, after the quotient and canonical output already fit.
-    fp::system_type almost_full_product {std::numeric_limits<std::size_t>::max() - 1241, system.constraints};
+    fp::system_type almost_full_product {std::numeric_limits<std::size_t>::max() - 1173, system.constraints};
     const auto before_product = almost_full_product;
     BOOST_CHECK_THROW(fp::multiply(almost_full_product, word, word), std::length_error);
     BOOST_CHECK(almost_full_product == before_product);
