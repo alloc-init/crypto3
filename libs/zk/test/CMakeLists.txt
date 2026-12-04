@@ -68,6 +68,8 @@ set(TESTS_NAMES
         "routing_algorithms/test_routing_algorithms"
 
         "relations/numeric/bit_comparison"
+        "relations/numeric/bqs"
+        "relations/numeric/bqs_fp"
         "relations/numeric/r1cs"
         "relations/numeric/r1cs_to_modified_sap"
         "relations/numeric/qap"
@@ -95,6 +97,7 @@ set(TESTS_NAMES
         "systems/plonk/placeholder/placeholder_curves"
         "systems/plonk/placeholder/placeholder_quotient_polynomial_chunks"
 
+        "systems/ppzksnark/r1cs_gg_ppzksnark/groth16_bqs_statement"
         "systems/ppzksnark/r1cs_gg_ppzksnark/r1cs_gg_ppzksnark"
         "systems/ppzksnark/r1cs_ppzksnark/r1cs_ppzksnark"
         "systems/ppzksnark/r1cs_gg_ppzksnark/r1cs_gg_ppzksnark_aggregation_conformity"
