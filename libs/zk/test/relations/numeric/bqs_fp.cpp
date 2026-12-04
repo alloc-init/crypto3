@@ -61,14 +61,14 @@ namespace {
     }
 
     template<typename Emit, typename Expected>
-    void exhaust_small_operation(Emit emit, Expected expected) {
+    void exhaust_small_operation(Emit emit, Expected expected, unsigned right_input_count = 5) {
         fp::system_type system;
         const auto a = small_fp::constrain(system, small_fp::reserve_word(system));
         const auto b = small_fp::constrain(system, small_fp::reserve_word(system));
         const auto op = emit(system, a, b);
         auto w = small_fp::make_witness(system);
         for (unsigned x = 0; x < 5; ++x) {
-            for (unsigned y = 0; y < 5; ++y) {
+            for (unsigned y = 0; y < right_input_count; ++y) {
                 small_fp::assign(w, a, x);
                 small_fp::assign(w, b, y);
                 small_fp::assign(w, op);
@@ -106,6 +106,7 @@ namespace {
         const fp::linear_operation difference = fp::subtract(system, a, b);
         const fp::linear_operation negative = fp::negate(system, a);
         const fp::linear_operation recovered = fp::subtract(system, sum.result, b);
+        const fp::product_operation product = fp::multiply(system, a, b);
 
         fp::witness_type witness(const integer &x, const integer &y) const {
             auto w = fp::make_witness(system);
@@ -115,6 +116,7 @@ namespace {
             fp::assign(w, difference);
             fp::assign(w, negative);
             fp::assign(w, recovered);
+            fp::assign(w, product);
             return w;
         }
     };
@@ -129,6 +131,16 @@ namespace {
 
     integer native_integer(const base_field::value_type &value) {
         return integer(value.to_integral().backend().to_cpp_int());
+    }
+
+    // Change one witness bit, evaluate the rows directly, then restore the original assignment.
+    void check_flipped_bit(const fp::system_type &system, fp::witness_type &witness, std::size_t slot) {
+        const auto original = witness[slot];
+        witness[slot] = fp::scalar_type::one() - original;
+        BOOST_TEST_CONTEXT("flipped witness slot " << slot) {
+            BOOST_CHECK(!system.is_satisfied(witness));
+        }
+        witness[slot] = original;
     }
 }    // namespace
 
@@ -163,8 +175,9 @@ BOOST_AUTO_TEST_CASE(exhaustive_small_range_witnesses) {
 BOOST_AUTO_TEST_CASE(exhaustive_small_modular_operations) {
     exhaust_small_operation(small_fp::add, [](unsigned x, unsigned y) { return (x + y) % 5; });
     exhaust_small_operation(small_fp::subtract, [](unsigned x, unsigned y) { return (x + 5 - y) % 5; });
+    // Negation depends only on x, so one value for the unused input suffices.
     exhaust_small_operation([](auto &s, const auto &a, const auto &) { return small_fp::negate(s, a); },
-                            [](unsigned x, unsigned) { return (5 - x) % 5; });
+                            [](unsigned x, unsigned) { return (5 - x) % 5; }, 1);
 }
 
 BOOST_AUTO_TEST_CASE(canonical_base_integers_and_scalar_aliases) {
@@ -206,11 +219,12 @@ BOOST_AUTO_TEST_CASE(native_operations_cross_each_limb_boundary) {
     const integer p = algebra::fields::field_characteristic<base_field>();
     const integer r = algebra::fields::field_characteristic<fp::scalar_field_type>();
     std::vector<std::pair<integer, integer>> pairs {{0, 0},     {0, 1}, {1, 0}, {p - 1, 1}, {p - 1, p - 1},
-                                                    {r - 1, 1}, {r, 0}, {0, r}, {r, p - 1}};
+                                                    {r - 1, 1}, {r, 0}, {0, r}, {r, p - 1}, {r, r}};
     for (unsigned bit : {64, 128, 192}) {
         const integer boundary = integer(1) << bit;
         pairs.emplace_back(boundary - 1, 1);
         pairs.emplace_back(boundary, 1);
+        pairs.emplace_back(boundary - 1, boundary + 1);
     }
     for (const auto &[x, y] : pairs) {
         BOOST_TEST_CONTEXT("x=" << x << ", y=" << y) {
@@ -221,9 +235,118 @@ BOOST_AUTO_TEST_CASE(native_operations_cross_each_limb_boundary) {
             BOOST_CHECK(circuit.difference.result.bits.read(w) == native_integer(a - b));
             BOOST_CHECK(circuit.negative.result.bits.read(w) == native_integer(-a));
             BOOST_CHECK(circuit.recovered.result.bits.read(w) == x);
+            BOOST_CHECK(circuit.product.result.bits.read(w) == native_integer(a * b));
+            BOOST_CHECK(circuit.product.quotient.read(w) == (x * y) / p);
             BOOST_CHECK(circuit.sum.carries.quotient.read(w) == (x + y >= p));
             BOOST_CHECK(circuit.difference.carries.quotient.read(w) == (x < y));
         }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(product_columns_fit_the_scalar_field_for_every_encoded_carry) {
+    fp::system_type system;
+    const auto a = fp::constrain(system, fp::reserve_word(system));
+    const auto initial_rows = system.num_constraints();
+    const auto initial_bits = system.unknowns;
+    const auto square = fp::multiply(system, a, a);
+    const std::array<unsigned, 8> products_per_column {1, 2, 3, 4, 3, 2, 1, 1};
+    BOOST_REQUIRE_EQUAL(system.num_constraints(), initial_rows + 4 + products_per_column.size());
+    for (std::size_t j = 0; j < products_per_column.size(); ++j) {
+        BOOST_CHECK_EQUAL(system.constraints[initial_rows + 4 + j].products.size(), products_per_column[j]);
+    }
+    BOOST_CHECK_EQUAL(square.quotient.size, 254U);
+    BOOST_REQUIRE_EQUAL(square.carries.size(), 7U);
+    for (const auto &carry : square.carries) {
+        BOOST_CHECK_EQUAL(carry.size, 68U);
+    }
+    BOOST_CHECK_EQUAL(system.unknowns - initial_bits, 511U + 254U + 7U * 68U);
+
+    const integer radix = integer(1) << 64;
+    const integer bias = integer(1) << (fp::product_carry_bits - 1);
+    const integer max_digit = radix - 1;
+    // The difference of two nonnegative convolution columns has magnitude at most four full limb products.
+    const integer max_difference = 4 * max_digit * max_digit + max_digit;
+    const integer honest_carry_bound = 4 * max_digit + 1;
+    BOOST_CHECK(max_difference + honest_carry_bound <= radix * honest_carry_bound);
+    BOOST_CHECK(honest_carry_bound < bias);
+    const integer residual_bound = integer(1) << 133;
+    BOOST_CHECK(max_difference + (radix + 1) * bias < residual_bound);
+    BOOST_CHECK(residual_bound < algebra::fields::field_characteristic<fp::scalar_field_type>());
+}
+
+BOOST_AUTO_TEST_CASE(product_rows_bind_the_quotient_signed_carries_and_remainder) {
+    const native_circuit circuit;
+    const integer r = algebra::fields::field_characteristic<fp::scalar_field_type>();
+    const auto &op = circuit.product;
+    auto w = circuit.witness(r, r);
+    BOOST_REQUIRE(circuit.system.is_satisfied(w));
+    const integer bias = integer(1) << (fp::product_carry_bits - 1);
+    BOOST_CHECK(op.carries[0].read(w) > bias);
+    BOOST_CHECK(op.carries[1].read(w) < bias);
+    BOOST_CHECK(op.carries.back().read(w) == bias);    // The terminal row requires a signed zero.
+    for (std::size_t offset : {0, 64, 128, 192, 253}) {
+        check_flipped_bit(circuit.system, w, op.quotient.first + offset);
+    }
+    for (const auto &carry : op.carries) {
+        check_flipped_bit(circuit.system, w, carry.first);
+        check_flipped_bit(circuit.system, w, carry.first + carry.size - 1);
+    }
+
+    // r*1 has remainder r in Fp. Supply zero with its own valid range witness to try the Fr alias.
+    w = circuit.witness(r, 1);
+    BOOST_REQUIRE(circuit.system.is_satisfied(w));
+    fp::assign(w, op.result, 0);
+    BOOST_CHECK(!circuit.system.is_satisfied(w));
+}
+
+BOOST_AUTO_TEST_CASE(required_inverse_matches_native_fp_and_binds_the_result) {
+    fp::system_type system;
+    const auto a = fp::constrain(system, fp::reserve_word(system));
+    const auto inverse = fp::inverse(system, a);
+    auto w = fp::make_witness(system);
+    const integer p = algebra::fields::field_characteristic<base_field>();
+    const integer r = algebra::fields::field_characteristic<fp::scalar_field_type>();
+    const std::vector<integer> inputs {1, 2, integer(1) << 64, (integer(1) << 192) - 1, r, p - 1};
+    for (const auto &x : inputs) {
+        fp::assign(w, a, x);
+        fp::assign(w, inverse);
+        BOOST_REQUIRE(system.is_satisfied(w));
+        const integer result = inverse.result.bits.read(w);
+        BOOST_CHECK(result == native_integer(native_element(x).inversed()));
+        BOOST_CHECK(x * result == 1 + p * inverse.quotient.read(w));
+    }
+    fp::assign(w, inverse.result, 0);
+    BOOST_CHECK(!system.is_satisfied(w));
+
+    fp::assign(w, a, 0);
+    const auto before = w;
+    BOOST_CHECK_THROW(fp::assign(w, inverse), std::invalid_argument);
+    BOOST_CHECK(w == before);
+}
+
+BOOST_AUTO_TEST_CASE(exhaustive_small_required_inverse_assignments) {
+    using single_limb_fp = zk::snark::reductions::groth16_bqs_fp<field_of_five, 3>;
+    fp::system_type system;
+    const auto a = single_limb_fp::constrain(system, single_limb_fp::reserve_word(system));
+    const auto inverse = single_limb_fp::inverse(system, a);
+    auto w = single_limb_fp::make_witness(system);
+    for (unsigned x = 0; x < 5; ++x) {
+        single_limb_fp::assign(w, a, x);
+        unsigned solutions = 0;
+        for (unsigned candidate = 0; candidate < 5; ++candidate) {
+            single_limb_fp::assign(w, inverse.result, candidate);
+            for (unsigned q = 0; q < (1U << inverse.quotient.size); ++q) {
+                inverse.quotient.write(w, q);
+                for (unsigned encoded = 0; encoded < (1U << inverse.carries.front().size); ++encoded) {
+                    inverse.carries.front().write(w, encoded);
+                    if (system.is_satisfied(w)) {
+                        ++solutions;
+                        BOOST_CHECK_EQUAL(x * candidate, 1U + 5U * q);
+                    }
+                }
+            }
+        }
+        BOOST_CHECK_EQUAL(solutions, unsigned(x != 0));
     }
 }
 
@@ -241,11 +364,7 @@ BOOST_AUTO_TEST_CASE(layout_is_deterministic_and_corrupt_auxiliaries_fail) {
                              circuit.sum.carries.quotient, circuit.difference.carries.quotient,
                              circuit.difference.carries.interior, circuit.negative.carries.interior}) {
         for (std::size_t i = 0; i < range.size; ++i) {
-            auto &bit = w[range.first + i];
-            const auto original = bit;
-            bit = fp::scalar_type::one() - bit;
-            BOOST_CHECK(!circuit.system.is_satisfied(w));
-            bit = original;
+            check_flipped_bit(circuit.system, w, range.first + i);
         }
     }
 }
@@ -272,4 +391,18 @@ BOOST_AUTO_TEST_CASE(invalid_ranges_fail_before_accessing_the_witness) {
     const auto before = almost_full;
     BOOST_CHECK_THROW(fp::add(almost_full, word, word), std::length_error);
     BOOST_CHECK(almost_full == before);
+
+    // Run out of slots in the last product carry, after the quotient and canonical output already fit.
+    fp::system_type almost_full_product {std::numeric_limits<std::size_t>::max() - 1241, system.constraints};
+    const auto before_product = almost_full_product;
+    BOOST_CHECK_THROW(fp::multiply(almost_full_product, word, word), std::length_error);
+    BOOST_CHECK(almost_full_product == before_product);
+
+    const auto square = fp::multiply(system, word, word);
+    auto truncated = fp::make_witness(system);
+    fp::assign(truncated, word, 2);
+    truncated.pop_back();
+    const auto before_assign = truncated;
+    BOOST_CHECK_THROW(fp::assign(truncated, square), std::out_of_range);
+    BOOST_CHECK(truncated == before_assign);
 }
