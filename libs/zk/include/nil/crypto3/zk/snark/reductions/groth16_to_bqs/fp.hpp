@@ -25,19 +25,25 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
 #include <boost/multiprecision/cpp_int.hpp>
+#include <boost/multiprecision/integer.hpp>
 
 #include <nil/crypto3/algebra/fields/alt_bn128/base_field.hpp>
 #include <nil/crypto3/algebra/fields/alt_bn128/scalar_field.hpp>
 #include <nil/crypto3/algebra/fields/field_order.hpp>
+#include <nil/crypto3/math/linear_combination.hpp>
+#include <nil/crypto3/multiprecision/inverse.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/constraint_satisfaction_problems/bqs.hpp>
 
 namespace nil::crypto3::zk::snark::reductions {
@@ -55,6 +61,7 @@ namespace nil::crypto3::zk::snark::reductions {
         static_assert(LimbBits > 0 && LimbBits <= 64);
         static_assert(LimbBits + 2 < scalar_field_type::modulus_bits);
         static constexpr std::size_t limb_count = (word_bits + LimbBits - 1) / LimbBits;
+        static constexpr std::size_t product_carry_bits = LimbBits + std::bit_width(limb_count) + 1;
 
         // Slots are contiguous and least-significant bit first. An empty range represents zero.
         struct bit_range {
@@ -114,10 +121,16 @@ namespace nil::crypto3::zk::snark::reductions {
         };
 
         struct canonical_word {
-            // bits <- x
-            // slack <- (p-1) - x
+            // Ordinary words carry slack = (p-1) - x. A word pinned to public bits needs no range witness.
             bit_range bits, slack;
             carry_chain carries;
+
+            // Require every allocated part of the word to fit in the witness.
+            void check_extent(const witness_type &witness) const {
+                bits.check_extent(witness);
+                slack.check_extent(witness);
+                carries.interior.check_extent(witness);
+            }
         };
 
         enum class operation { addition, subtraction };
@@ -126,6 +139,17 @@ namespace nil::crypto3::zk::snark::reductions {
             bit_range left, right;
             canonical_word result;
             carry_chain carries;
+        };
+
+        struct product_operation {
+            bit_range left;
+            // With a second input, result is the remainder. For an inverse, result is the second factor.
+            std::optional<bit_range> right;
+            canonical_word result;
+            bit_range quotient;
+            // Only interior signed carries are stored, biased by 2^(product_carry_bits-1).
+            // The first incoming carry and the last outgoing carry are both the public zero.
+            std::array<bit_range, 2 * (limb_count - 1)> carries;
         };
 
         // Reserve input words first when their coordinates must form a contiguous witness prefix.
@@ -155,6 +179,31 @@ namespace nil::crypto3::zk::snark::reductions {
             return word;
         }
 
+        // Pin a word to a canonical public integer. On Boolean inputs, ones minus the signed sum counts
+        // mismatches. It is at most word_bits (254 on BN254), so zero in Fr implies every bit matches.
+        static canonical_word constant(system_type &system, const integer_type &value) {
+            if (value < 0 || value >= modulus()) {
+                throw std::invalid_argument("noncanonical base-field constant");
+            }
+            system_type rows {system.unknowns, {}};
+            const auto bits = reserve_word(rows);
+            form_type signed_sum;
+            signed_sum.terms.reserve(bits.size);
+            const auto one = scalar_type::one();
+            const auto minus_one = -one;
+            std::size_t ones = 0;
+            for (std::size_t j = 0; j < bits.size; ++j) {
+                const bool set = boost::multiprecision::bit_test(value, j);
+                signed_sum.add_term(variable_type(bits.first + j), set ? one : minus_one);
+                ones += set;
+            }
+            auto &row = rows.constraints.emplace_back();
+            row.products.emplace_back(std::move(signed_sum), variable_type(0));
+            row.c = form_type(scalar_type(ones));
+            append(system, rows);
+            return {bits, {}, {}};
+        }
+
         // Constrain the canonical sum modulo p. Both operands must already be constrained in this system.
         static linear_operation add(system_type &system, const canonical_word &a, const canonical_word &b) {
             return constrain_operation(system, operation::addition, a.bits, b.bits);
@@ -170,25 +219,43 @@ namespace nil::crypto3::zk::snark::reductions {
             return constrain_operation(system, operation::subtraction, {}, a.bits);
         }
 
-        // Fill the value bits, the slack p - 1 - value, and the range-check carries.
+        // Constrain a*b = result + p*quotient for two previously constrained canonical words.
+        static product_operation multiply(system_type &system, const canonical_word &a, const canonical_word &b) {
+            return constrain_product(system, a.bits, b.bits);
+        }
+
+        // A required inverse has a canonical result and satisfies a*result = 1 + p*quotient.
+        static product_operation inverse(system_type &system, const canonical_word &a) {
+            return constrain_product(system, a.bits, std::nullopt);
+        }
+
+        // Read and validate a canonical operand before writing dependent witness slots.
+        static integer_type read_operand(const witness_type &witness, bit_range bits) {
+            auto value = bits.read(witness);
+            if (value >= modulus()) {
+                throw std::invalid_argument("noncanonical base-field operand");
+            }
+            return value;
+        }
+
+        // Fill the value bits and, for a range-checked word, its slack and carries.
         static void assign(witness_type &witness, const canonical_word &word, const integer_type &value) {
             if (value < 0 || value >= modulus()) {
                 throw std::invalid_argument("noncanonical base-field integer");
             }
-            word.carries.interior.check_extent(witness);
-            const integer_type slack = range_bound() - value;
+            word.check_extent(witness);
             word.bits.write(witness, value);
-            word.slack.write(witness, slack);
-            assign_carries(witness, word.carries, value, slack, false);
+            if (word.slack.size != 0) {
+                const integer_type slack = range_bound() - value;
+                word.slack.write(witness, slack);
+                assign_carries(witness, word.carries, value, slack, false);
+            }
         }
 
         // Read the operands and fill the canonical result, reduction bit, and carries.
         static void assign(witness_type &witness, const linear_operation &op) {
-            const integer_type left = op.left.read(witness);
-            const integer_type right = op.right.read(witness);
-            if (left >= modulus() || right >= modulus()) {
-                throw std::invalid_argument("noncanonical base-field operand");
-            }
+            const integer_type left = read_operand(witness, op.left);
+            const integer_type right = read_operand(witness, op.right);
             op.carries.interior.check_extent(witness);
             const bool subtracting = op.kind == operation::subtraction;
             integer_type result = left;
@@ -203,6 +270,36 @@ namespace nil::crypto3::zk::snark::reductions {
             }
             assign(witness, op.result, result);
             assign_carries(witness, op.carries, subtracting ? result : left, right, reduce);
+        }
+
+        // Divide the exact product by p and fill the signed carries from the least-significant column up.
+        static void assign(witness_type &witness, const product_operation &op) {
+            const integer_type left = read_operand(witness, op.left);
+            if (!op.right && left == 0) {
+                throw std::invalid_argument("base-field inverse of zero");
+            }
+            const integer_type right =
+                op.right ? read_operand(witness, *op.right) : boost::multiprecision::inverse_mod(left, modulus());
+            // For a single limb the quotient is the last allocated range.
+            const auto &last_range = op.carries.empty() ? op.quotient : op.carries.back();
+            last_range.check_extent(witness);
+            integer_type quotient, remainder;
+            boost::multiprecision::divide_qr(left * right, modulus(), quotient, remainder);
+            assign(witness, op.result, op.right ? remainder : right);
+            op.quotient.write(witness, quotient);
+
+            const integer_type radix = integer_type(1) << LimbBits;
+            const integer_type bias = integer_type(1) << (product_carry_bits - 1);
+            integer_type carry = 0;
+            for (std::size_t column = 0; column < op.carries.size(); ++column) {
+                carry -= digit(remainder, column);
+                for_each_limb_product(column, [&](std::size_t i, std::size_t k) {
+                    carry += integer_type(digit(left, i)) * digit(right, k);
+                    carry -= integer_type(digit(modulus(), i)) * digit(quotient, k);
+                });
+                carry /= radix;    // Exact even for negative columns, since left*right = remainder + p*quotient.
+                op.carries[column].write(witness, bias + carry);
+            }
         }
 
     private:
@@ -244,10 +341,10 @@ namespace nil::crypto3::zk::snark::reductions {
             return std::min(LimbBits, word_bits - column * LimbBits);
         }
 
-        // Extract the integer limb at this column, counting from the least-significant limb.
+        // Extract a radix-2^LimbBits digit. Columns above a nonnegative integer are zero.
         static std::uint64_t digit(const integer_type &value, std::size_t column) {
-            const auto width = limb_width(column);
-            return static_cast<std::uint64_t>((value >> (column * LimbBits)) & ((integer_type(1) << width) - 1));
+            static const integer_type mask = (integer_type(1) << LimbBits) - 1;
+            return static_cast<std::uint64_t>((value >> (column * LimbBits)) & mask);
         }
 
         // Build the linear form with coefficient 2^i on witness slot first + i.
@@ -262,9 +359,22 @@ namespace nil::crypto3::zk::snark::reductions {
             return form;
         }
 
-        // Build the linear form for one limb. An empty word supplies the constant zero.
+        // Pack the available bits in one limb. Missing high limbs contribute zero.
         static form_type limb(bit_range word, std::size_t column) {
-            return word.size == 0 ? form_type() : packed({word.first + column * LimbBits, limb_width(column)});
+            const auto offset = column * LimbBits;
+            if (offset >= word.size) {
+                return {};
+            }
+            return packed({word.first + offset, std::min(LimbBits, word.size - offset)});
+        }
+
+        // Visit each pair of limb indices i+k = column in increasing order of i.
+        template<typename Visit>
+        static void for_each_limb_product(std::size_t column, Visit visit) {
+            const auto last = std::min(column, limb_count - 1);
+            for (std::size_t i = column - last; i <= last; ++i) {
+                visit(i, column - i);
+            }
         }
 
         // With K = 2^word_bits - p, emit a + b + q*K = total + q*2^word_bits.
@@ -325,6 +435,43 @@ namespace nil::crypto3::zk::snark::reductions {
             emit_sum(rows, subtracting ? result.bits : left, right, subtracting ? left : result.bits, chain);
             append(system, rows);
             return {kind, left, right, result, chain};
+        }
+
+        // Each column enforces sum(a_i*b_k) = z_j + sum(p_i*u_k) + L*h[j+1] - h[j], with L=2^LimbBits.
+        static product_operation constrain_product(system_type &system, bit_range left,
+                                                   std::optional<bit_range> right) {
+            // For n limbs, |h| <= n*(L-1)+1 by induction, since each convolution is <= n*(L-1)^2.
+            // Let B = 2^(product_carry_bits-1). Even for arbitrary encoded carries in [-B,B-1], the absolute
+            // column residual is <= n*(L-1)^2 + (L-1) + (L+1)*B < 4*L*B (2^133 on BN254).
+            static_assert(LimbBits + product_carry_bits + 1 < scalar_field_type::modulus_bits);
+            system_type rows {system.unknowns, {}};
+            // Once z is canonical, exact integer equality fixes u=floor(a*b/p), which fits a single word.
+            product_operation op {left, right, constrain_word(rows, reserve_word(rows)), reserve_word(rows), {}};
+            for (auto &carry : op.carries) {
+                carry = reserve_bits(rows, product_carry_bits);
+            }
+            const auto factor = right.value_or(op.result.bits);
+            const auto remainder = right ? op.result.bits : bit_range {0, 1};    // w[0] supplies the public one.
+            const scalar_type radix(scalar_field_type::integral_type(1) << LimbBits);
+            const scalar_type bias(scalar_field_type::integral_type(1) << (product_carry_bits - 1));
+            form_type incoming;    // h[0] = 0.
+            for (std::size_t column = 0; column <= op.carries.size(); ++column) {
+                auto &row = rows.constraints.emplace_back();
+                form_type outgoing;    // The highest product column has zero outgoing carry.
+                if (column < op.carries.size()) {
+                    outgoing = packed(op.carries[column]) - form_type(bias);
+                }
+                row.c = limb(remainder, column) + outgoing * radix - incoming;
+                for_each_limb_product(column, [&](std::size_t i, std::size_t k) {
+                    row.products.emplace_back(limb(left, i), limb(factor, k));
+                    if (const auto coefficient = digit(modulus(), i); coefficient != 0) {
+                        math::add_scaled(row.c, scalar_type(coefficient), limb(op.quotient, k));
+                    }
+                });
+                incoming = std::move(outgoing);
+            }
+            append(system, rows);
+            return op;
         }
 
         // Write each carry from a + b, including the modulus complement when reduction is needed.
