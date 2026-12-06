@@ -83,35 +83,28 @@ void run_perf_test(std::string const& field_name) {
 
     run_fold_benchmark<Field>(bench_name("mul_lat"), [](V& a, V const& b) { a *= b; });
 
-    run_independent_folds_benchmark<INDEPENDENT_FOLDS, Field>(bench_name("mul_thr"),
-                                                            [](V& a, V const& b) { a *= b; });
+    run_independent_folds_benchmark<INDEPENDENT_FOLDS, Field>(bench_name("mul_thr"), [](V& a, V const& b) { a *= b; });
 
     run_fold_benchmark<Field>(bench_name("add_lat"), [](V& a, V const& b) { a += b; });
 
-    run_independent_folds_benchmark<INDEPENDENT_FOLDS, Field>(bench_name("add_thr"),
-                                                            [](V& a, V const& b) { a += b; });
+    run_independent_folds_benchmark<INDEPENDENT_FOLDS, Field>(bench_name("add_thr"), [](V& a, V const& b) { a += b; });
 
     run_fold_benchmark<Field>(bench_name("sub_lat"), [](V& a, V const& b) { a -= b; });
 
-    run_independent_folds_benchmark<INDEPENDENT_FOLDS, Field>(bench_name("sub_thr"),
-                                                            [](V& a, V const& b) { a -= b; });
+    run_independent_folds_benchmark<INDEPENDENT_FOLDS, Field>(bench_name("sub_thr"), [](V& a, V const& b) { a -= b; });
 
     run_benchmark<Field>(bench_name("sqr"), [](V& a) { a.square_inplace(); });
 
     run_benchmark<Field>(bench_name("inv"), [](V& a) { a = a.inversed(); });
 }
 
-using field_types = std::tuple<nil::crypto3::algebra::fields::alt_bn128_scalar_field<254u>,
-                               nil::crypto3::algebra::fields::goldilocks,
-                               nil::crypto3::algebra::fields::goldilocks_fp2,
-                               nil::crypto3::algebra::fields::mersenne31,
-                               nil::crypto3::algebra::fields::koalabear,
-                               nil::crypto3::algebra::fields::pallas_base_field,
-                               nil::crypto3::algebra::fields::mnt4_base_field<298>,
-                               nil::crypto3::algebra::fields::mnt6_base_field<298>,
-                               nil::crypto3::algebra::fields::ed25519,
-                               nil::crypto3::algebra::fields::bls12_base_field<381u>,
-                               nil::crypto3::algebra::fields::bls12_scalar_field<381u>>;
+using field_types =
+    std::tuple<nil::crypto3::algebra::fields::alt_bn128_scalar_field<254u>, nil::crypto3::algebra::fields::goldilocks,
+               nil::crypto3::algebra::fields::goldilocks_fp2, nil::crypto3::algebra::fields::mersenne31,
+               nil::crypto3::algebra::fields::koalabear, nil::crypto3::algebra::fields::pallas_base_field,
+               nil::crypto3::algebra::fields::mnt4_base_field<298>, nil::crypto3::algebra::fields::mnt6_base_field<298>,
+               nil::crypto3::algebra::fields::ed25519, nil::crypto3::algebra::fields::bls12_base_field<381u>,
+               nil::crypto3::algebra::fields::bls12_scalar_field<381u>>;
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(field_operation_perf_test, Field, field_types) {
     run_perf_test<Field>(field_name<Field>());
