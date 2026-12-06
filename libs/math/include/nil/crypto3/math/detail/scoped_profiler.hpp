@@ -112,14 +112,14 @@ namespace nil::crypto3::math::detail {
         }
 
     private:
-        std::array<std::size_t, COUNT> counters;
+        std::array<std::size_t, COUNT> counters = {};
     };
 
     class fft_counters {
         static constexpr std::size_t FFT_MAX_1 = 30;
         static constexpr std::size_t FFT_TYPE_MAX_1 = 2;
 
-        static inline std::array<std::array<std::atomic_size_t, FFT_MAX_1>, FFT_TYPE_MAX_1> global_ffts;
+        static inline std::array<std::array<std::atomic_size_t, FFT_MAX_1>, FFT_TYPE_MAX_1> global_ffts = {};
 
         template<typename FieldType>
         static constexpr std::size_t get_field_type() {
@@ -243,10 +243,10 @@ namespace nil::crypto3::math::detail {
 
         static void print_tag_statistics(std::chrono::milliseconds elapsed) {
             std::cout << "Tag statistics:" << std::endl;
-            for (const auto &[key, value] : global_tag_statistics) {
+            for (const auto &[key, value]: global_tag_statistics) {
                 auto percent = elapsed.count() == 0 ? 0 : 100 * (value.count() * 1.0 / elapsed.count());
                 std::cout << std::format("{}: {} ms, {:.2f}%", key, delimitate_number(value.count()), percent)
-                          << std::endl;
+                        << std::endl;
             }
             global_tag_statistics.clear();
         }
@@ -281,8 +281,10 @@ namespace nil::crypto3::math::detail {
             return elapsed;
         }
 
-        base_scoped_profiler(std::string name, std::optional<std::string> tag = std::nullopt) :
-            start(std::chrono::high_resolution_clock::now()), name(name), tag(tag) {
+        base_scoped_profiler(std::string name,
+                             std::optional<std::string> tag = std::nullopt) : start(
+                                                                                  std::chrono::high_resolution_clock::now()),
+                                                                              name(name), tag(tag) {
         }
 
     public:
@@ -304,8 +306,8 @@ namespace nil::crypto3::math::detail {
 
     class scoped_profiler : public base_scoped_profiler {
     public:
-        scoped_profiler(std::string name, std::optional<std::string> tag = std::nullopt) :
-            base_scoped_profiler(name, tag) {
+        scoped_profiler(std::string name, std::optional<std::string> tag = std::nullopt) : base_scoped_profiler(
+            name, tag) {
             print_start();
 #ifdef NIL_CO3_PROFILE_COUNT_ARITHMETIC_OPS
             arithmetic_counters_ = arithmetic_counters::get_snapshot();
@@ -401,7 +403,7 @@ namespace nil::crypto3::math::detail {
     void register_fft(std::size_t log_size) {
         fft_counters::register_fft<FieldType>(log_size);
     }
-}    // namespace nil::crypto3::math::detail
+} // namespace nil::crypto3::math::detail
 
 #ifdef PROFILING_ENABLED
 #define NIL_CO3_CONCAT_(x, y) x##y
@@ -438,4 +440,4 @@ namespace nil::crypto3::math::detail {
     } while (false)
 #endif
 
-#endif    // CRYPTO3_MATH_DETAIL_SCOPED_PROFILER_HPP
+#endif // CRYPTO3_MATH_DETAIL_SCOPED_PROFILER_HPP
