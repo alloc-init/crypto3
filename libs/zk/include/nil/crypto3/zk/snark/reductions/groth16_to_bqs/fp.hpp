@@ -152,6 +152,16 @@ namespace nil::crypto3::zk::snark::reductions {
             std::array<bit_range, 2 * (limb_count - 1)> carries;
         };
 
+        // Allocate consecutive unknown slots while keeping room for w[0] in the witness length.
+        static bit_range reserve_bits(system_type &system, std::size_t count) {
+            if (system.unknowns >= std::numeric_limits<std::size_t>::max() - count) {
+                throw std::length_error("BQS witness dimension overflow");
+            }
+            const bit_range range {system.unknowns + 1, count};
+            system.unknowns += count;
+            return range;
+        }
+
         // Reserve input words first when their coordinates must form a contiguous witness prefix.
         static bit_range reserve_word(system_type &system) {
             return reserve_bits(system, word_bits);
@@ -179,14 +189,16 @@ namespace nil::crypto3::zk::snark::reductions {
             return word;
         }
 
-        // Pin a word to a canonical public integer. On Boolean inputs, ones minus the signed sum counts
-        // mismatches. It is at most word_bits (254 on BN254), so zero in Fr implies every bit matches.
-        static canonical_word constant(system_type &system, const integer_type &value) {
-            if (value < 0 || value >= modulus()) {
-                throw std::invalid_argument("noncanonical base-field constant");
+        // When enabled is one, require the witness bits to encode value, least-significant bit first.
+        // When enabled is zero, any bit pattern satisfies this row.
+        // The row enforces enabled * (ones - signed_sum) = 0. The difference counts mismatched bits
+        // and is at most bits.size, below the BN254 scalar modulus.
+        static void constrain_bits_if(system_type &system, bit_range bits, const integer_type &value,
+                                      const typename system_type::linear_combination_type &enabled) {
+            if (bits.first == 0 || bits.first > system.unknowns || bits.size == 0 ||
+                bits.size - 1 > system.unknowns - bits.first || value < 0 || (value >> bits.size) != 0) {
+                throw std::invalid_argument("expected reserved BQS bits and a fitting public integer");
             }
-            system_type rows {system.unknowns, {}};
-            const auto bits = reserve_word(rows);
             form_type signed_sum;
             signed_sum.terms.reserve(bits.size);
             const auto one = scalar_type::one();
@@ -197,9 +209,20 @@ namespace nil::crypto3::zk::snark::reductions {
                 signed_sum.add_term(variable_type(bits.first + j), set ? one : minus_one);
                 ones += set;
             }
-            auto &row = rows.constraints.emplace_back();
-            row.products.emplace_back(std::move(signed_sum), variable_type(0));
-            row.c = form_type(scalar_type(ones));
+            typename system_type::constraint_type row;
+            row.products.emplace_back(std::move(signed_sum), enabled);
+            row.c = enabled * scalar_type(ones);
+            system.constraints.emplace_back(std::move(row));
+        }
+
+        // Pin a word to a canonical public integer.
+        static canonical_word constant(system_type &system, const integer_type &value) {
+            if (value < 0 || value >= modulus()) {
+                throw std::invalid_argument("noncanonical base-field constant");
+            }
+            system_type rows {system.unknowns, {}};
+            const auto bits = reserve_word(rows);
+            constrain_bits_if(rows, bits, value, variable_type(0));
             append(system, rows);
             return {bits, {}, {}};
         }
@@ -302,6 +325,13 @@ namespace nil::crypto3::zk::snark::reductions {
             }
         }
 
+        // Append a completed batch built starting at system.unknowns and adopt its final witness dimension.
+        static void append(system_type &system, system_type &rows) {
+            system.constraints.insert(system.constraints.end(), std::make_move_iterator(rows.constraints.begin()),
+                                      std::make_move_iterator(rows.constraints.end()));
+            system.unknowns = rows.unknowns;
+        }
+
     private:
         using form_type = typename system_type::linear_combination_type;
         using variable_type = typename form_type::variable_type;
@@ -316,16 +346,6 @@ namespace nil::crypto3::zk::snark::reductions {
         static const integer_type &complement() {
             static const integer_type value = (integer_type(1) << word_bits) - modulus();
             return value;
-        }
-
-        // Allocate consecutive unknown slots while keeping room for w[0] in the witness length.
-        static bit_range reserve_bits(system_type &system, std::size_t count) {
-            if (system.unknowns >= std::numeric_limits<std::size_t>::max() - count) {
-                throw std::length_error("BQS witness dimension overflow");
-            }
-            const bit_range range {system.unknowns + 1, count};
-            system.unknowns += count;
-            return range;
         }
 
         // Each interior carry uses one bit for an exact sum or two for a modular sum with a quotient bit.
@@ -415,13 +435,6 @@ namespace nil::crypto3::zk::snark::reductions {
             const canonical_word word {bits, reserve_word(rows), reserve_carries(rows, false)};
             emit_sum(rows, bits, word.slack, {}, word.carries);
             return word;
-        }
-
-        // Move the completed rows into the system and adopt their final count of witness bits.
-        static void append(system_type &system, system_type &rows) {
-            system.constraints.insert(system.constraints.end(), std::make_move_iterator(rows.constraints.begin()),
-                                      std::make_move_iterator(rows.constraints.end()));
-            system.unknowns = rows.unknowns;
         }
 
         // Allocate a canonical result and express the requested operation as a modular sum.
