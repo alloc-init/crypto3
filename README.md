@@ -1,14 +1,13 @@
 # [[alloc] init] C++ Cryptography Suite
 
-[![Twitter](https://img.shields.io/twitter/follow/alloc_init_)](https://twitter.com/alloc_init_)
-[![Telegram](https://img.shields.io/badge/Telegram-2CA5E0?style=flat-square&logo=telegram&logoColor=dark)](https://t.me/alloc_init)
+[![Twitter](https://img.shields.io/twitter/follow/allocinitxyz)](https://twitter.com/allocinitxyz)
 
 Crypto3 is a modular, header-only C++ cryptography suite. It provides generic,
 STL-style interfaces for cryptographic primitives and the algebraic and
 mathematical structures used to build them.
 
 Initially developed by [=nil; Crypto3](https://crypto3.nil.foundation), the
-project is now maintained by [[[alloc] init]](https://allocin.it). Guides are
+project is now maintained by [[[alloc] init]](https://allocinit.xyz). Guides are
 available under [`docs/manual`](docs/manual/).
 
 Continuous integration currently covers Ubuntu x86-64 and macOS. Other
@@ -26,7 +25,6 @@ root
 |-- docs                     Doxygen configuration and guides
 `-- libs
     |-- algebra              Finite fields, curves, and pairings
-    |-- benchmark_tools      Shared benchmark utilities
     |-- block                Block ciphers
     |-- codec                Encoding and decoding algorithms
     |-- containers           Merkle trees and related containers

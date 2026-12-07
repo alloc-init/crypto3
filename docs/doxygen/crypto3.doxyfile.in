@@ -801,7 +801,6 @@ WARN_AS_ERROR          = NO
 
 INPUT                  = @PROJECT_SOURCE_DIR@/libs/algebra/include \
                          @PROJECT_SOURCE_DIR@/libs/algebra/docs \
-                         @PROJECT_SOURCE_DIR@/libs/benchmark_tools/include \
                          @PROJECT_SOURCE_DIR@/libs/block/include \
                          @PROJECT_SOURCE_DIR@/libs/block/docs \
                          @PROJECT_SOURCE_DIR@/libs/codec/include \

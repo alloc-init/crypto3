@@ -50,7 +50,7 @@
 #include <nil/crypto3/zk/commitments/polynomial/fri.hpp>
 #include <nil/crypto3/zk/snark/systems/plonk/placeholder/params.hpp>
 
-#include <nil/crypto3/bench/scoped_profiler.hpp>
+#include <nil/crypto3/math/detail/scoped_profiler.hpp>
 
 using namespace nil::crypto3;
 using namespace nil::crypto3::zk::snark;

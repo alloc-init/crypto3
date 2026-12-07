@@ -37,7 +37,7 @@
 #include <nil/crypto3/zk/snark/systems/plonk/placeholder/verifier.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/plonk/table_description.hpp>
 
-#include <nil/crypto3/bench/scoped_profiler.hpp>
+#include <nil/crypto3/math/detail/scoped_profiler.hpp>
 
 namespace nil {
     namespace crypto3 {

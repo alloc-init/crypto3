@@ -57,7 +57,7 @@
 #include <nil/crypto3/zk/commitments/detail/polynomial/proof_of_work.hpp>
 #include <nil/crypto3/zk/detail/field_element_consumer.hpp>
 
-#include <nil/crypto3/bench/scoped_profiler.hpp>
+#include <nil/crypto3/math/detail/scoped_profiler.hpp>
 
 namespace nil {
     namespace crypto3 {

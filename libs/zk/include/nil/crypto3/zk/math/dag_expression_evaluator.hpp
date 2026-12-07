@@ -40,7 +40,7 @@
 #include <nil/crypto3/zk/math/expression.hpp>
 #include <nil/crypto3/zk/math/dag_expression.hpp>
 
-#include <nil/crypto3/bench/scoped_profiler.hpp>
+#include <nil/crypto3/math/detail/scoped_profiler.hpp>
 
 namespace nil::crypto3::zk::snark {
 

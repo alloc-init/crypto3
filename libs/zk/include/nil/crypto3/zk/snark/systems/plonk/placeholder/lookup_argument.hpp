@@ -56,7 +56,7 @@
 #include <nil/crypto3/zk/snark/systems/plonk/placeholder/detail/placeholder_policy.hpp>
 #include <nil/crypto3/zk/snark/systems/plonk/placeholder/preprocessor.hpp>
 
-#include <nil/crypto3/bench/scoped_profiler.hpp>
+#include <nil/crypto3/math/detail/scoped_profiler.hpp>
 
 #include <nil/crypto3/zk/math/dag_expression.hpp>
 

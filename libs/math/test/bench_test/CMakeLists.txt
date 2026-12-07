@@ -23,7 +23,6 @@ foreach(TEST_NAME ${TESTS_NAMES})
         ${CMAKE_WORKSPACE_NAME}::math
         ${CMAKE_WORKSPACE_NAME}::algebra
         ${CMAKE_WORKSPACE_NAME}::multiprecision
-        ${CMAKE_WORKSPACE_NAME}::benchmark_tools
         Boost::unit_test_framework
         Boost::timer
         Boost::random)

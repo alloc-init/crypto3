@@ -23,8 +23,8 @@
 // SOFTWARE.
 //---------------------------------------------------------------------------//
 
-#ifndef CRYPTO3_BENCHMARK_HPP
-#define CRYPTO3_BENCHMARK_HPP
+#ifndef CRYPTO3_ALGEBRA_DETAIL_BENCHMARK_HPP
+#define CRYPTO3_ALGEBRA_DETAIL_BENCHMARK_HPP
 
 #include <algorithm>
 #include <array>
@@ -52,8 +52,8 @@
         (expr);                                                          \
     }
 
-namespace nil::crypto3::bench {
-    namespace detail {
+namespace nil::crypto3::algebra::detail {
+    namespace benchmark_detail {
         template<std::size_t ABSTRACT_ITERATIONS = 1, std::invocable<std::size_t> P, typename F>
         void run_benchmark_impl(std::string const& name, const P& prepare, const F& func) {
             using duration = std::chrono::duration<double, std::nano>;
@@ -166,12 +166,12 @@ namespace nil::crypto3::bench {
             }
             return data;
         }
-    }    // namespace detail
+    }    // namespace benchmark_detail
 
     template<typename T, typename F>
     void run_fold_benchmark(std::string const& name, const F& func) {
         using V = typename T::value_type;
-        detail::run_benchmark_impl(
+        benchmark_detail::run_benchmark_impl(
             name,
             [](std::size_t batch_size) {
                 std::vector<V> vals;
@@ -191,7 +191,7 @@ namespace nil::crypto3::bench {
     template<std::size_t folds_count, typename T, typename F>
     void run_independent_folds_benchmark(std::string const& name, const F& func) {
         using V = T::value_type;
-        detail::run_benchmark_impl<folds_count>(
+        benchmark_detail::run_benchmark_impl<folds_count>(
             name,
             [](std::size_t batch_size) {
                 std::array<V, folds_count> accums;
@@ -216,17 +216,19 @@ namespace nil::crypto3::bench {
 
     template<typename... Args, typename F>
     void run_benchmark(std::string const& name, const F& func) {
-        detail::run_benchmark_impl(
+        benchmark_detail::run_benchmark_impl(
             name,
-            [](std::size_t batch_size) { return std::make_tuple(detail::generate_random_data<Args>(batch_size)...); },
+            [](std::size_t batch_size) {
+                return std::make_tuple(benchmark_detail::generate_random_data<Args>(batch_size)...);
+            },
             [&func](std::size_t batch_size, auto&... vals) {
                 for (std::size_t b = 0; b < batch_size; ++b) {
                     NIL_CO3_USE_IF_NOT_VOID(std::invoke(func, (vals[b])...));
                 }
             });
     }
-}    // namespace nil::crypto3::bench
+}    // namespace nil::crypto3::algebra::detail
 
 #undef NIL_CO3_USE_IF_NOT_VOID
 
-#endif /* CRYPTO3_BENCHMARK_HPP */
+#endif /* CRYPTO3_ALGEBRA_DETAIL_BENCHMARK_HPP */

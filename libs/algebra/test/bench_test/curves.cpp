@@ -50,7 +50,7 @@
 #include <nil/crypto3/algebra/curves/secp_r1.hpp>
 #include <nil/crypto3/algebra/curves/vesta.hpp>
 #include <nil/crypto3/algebra/type_traits.hpp>
-#include <nil/crypto3/bench/benchmark.hpp>
+#include <nil/crypto3/algebra/detail/benchmark.hpp>
 
 #include <nil/crypto3/algebra/algorithms/pair.hpp>
 #include <nil/crypto3/algebra/pairing/alt_bn128.hpp>
@@ -59,7 +59,7 @@
 #include <nil/crypto3/algebra/pairing/mnt6.hpp>
 
 using namespace nil::crypto3::algebra;
-using namespace nil::crypto3::bench;
+using nil::crypto3::algebra::detail::run_benchmark;
 
 template<typename curve_type>
 void benchmark_curve_operations(std::string const& curve_name) {
