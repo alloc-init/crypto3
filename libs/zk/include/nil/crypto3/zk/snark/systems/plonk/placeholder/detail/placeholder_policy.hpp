@@ -63,12 +63,12 @@ namespace nil {
                         typedef plonk_assignment_table<SmallFieldType> variable_assignment_type;
 
                         typedef detail::plonk_evaluation_map<plonk_variable<typename FieldType::value_type>>
-                            evaluation_map;
+                        evaluation_map;
                     };
-                }    // namespace detail
-            }    // namespace snark
-        }    // namespace zk
-    }    // namespace crypto3
-}    // namespace nil
+                } // namespace detail
+            } // namespace snark
+        } // namespace zk
+    } // namespace crypto3
+} // namespace nil
 
-#endif    // CRYPTO3_PLONK_PLACEHOLDER_TYPES_POLICY_HPP
+#endif // CRYPTO3_PLONK_PLACEHOLDER_TYPES_POLICY_HPP

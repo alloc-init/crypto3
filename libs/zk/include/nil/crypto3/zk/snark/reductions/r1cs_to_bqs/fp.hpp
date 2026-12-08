@@ -1,5 +1,5 @@
 //---------------------------------------------------------------------------//
-// Copyright (c) 2026 Alloc Init
+// Copyright (c) 2026 Alloc Init Labs Inc.
 //
 // MIT License
 //
@@ -50,10 +50,9 @@
 #include <nil/crypto3/zk/snark/arithmetization/constraint_satisfaction_problems/bqs.hpp>
 
 namespace nil::crypto3::zk::snark::reductions {
-
     /** Bounded base-field arithmetic in Boolean rows over the BN254 scalar field. */
     template<typename BaseField = algebra::fields::alt_bn128_base_field<254>, std::size_t LimbBits = 64>
-    struct groth16_bqs_fp {
+    struct r1cs_gg_ppzksnark_bqs_fp {
         using scalar_field_type = algebra::fields::alt_bn128_scalar_field<254>;
         using system_type = bqs_constraint_system<scalar_field_type>;
         using scalar_type = typename system_type::field_value_type;
@@ -94,7 +93,7 @@ namespace nil::crypto3::zk::snark::reductions {
                 }
                 for (std::size_t i = 0; i < size; ++i) {
                     witness[first + i] =
-                        boost::multiprecision::bit_test(value, i) ? scalar_type::one() : scalar_type::zero();
+                            boost::multiprecision::bit_test(value, i) ? scalar_type::one() : scalar_type::zero();
                 }
             }
 
@@ -137,6 +136,7 @@ namespace nil::crypto3::zk::snark::reductions {
         };
 
         enum class operation { addition, subtraction };
+
         struct linear_operation {
             operation kind;
             bit_range left, right;
@@ -159,19 +159,22 @@ namespace nil::crypto3::zk::snark::reductions {
         // Put a common factor on the left to share its limbs across products and equations.
         struct modular_term {
             integer_type coefficient;
-            bit_range left {0, 1}, right {0, 1};
+            bit_range left{0, 1}, right{0, 1};
         };
+
         using modular_equation = std::vector<modular_term>;
 
         struct modular_operation {
             struct reduction {
                 bit_range quotient;
-                std::size_t shift;    // Offset of this equation's signed residual in the group.
+                std::size_t shift; // Offset of this equation's signed residual in the group.
             };
+
             struct group {
-                std::size_t begin, end, modulus_bits;    // Consecutive equations, modulus 2^modulus_bits.
+                std::size_t begin, end, modulus_bits; // Consecutive equations, modulus 2^modulus_bits.
                 bit_range carry;
             };
+
             unsigned limb_bits;
             std::vector<modular_equation> equations;
             std::vector<reduction> reductions;
@@ -183,7 +186,7 @@ namespace nil::crypto3::zk::snark::reductions {
             if (system.unknowns >= std::numeric_limits<std::size_t>::max() - count) {
                 throw std::length_error("BQS witness dimension overflow");
             }
-            const bit_range range {system.unknowns + 1, count};
+            const bit_range range{system.unknowns + 1, count};
             system.unknowns += count;
             return range;
         }
@@ -209,7 +212,7 @@ namespace nil::crypto3::zk::snark::reductions {
                 bits.size - 1 > system.unknowns - bits.first) {
                 throw std::invalid_argument("expected a reserved base-field word");
             }
-            system_type rows {system.unknowns, {}};
+            system_type rows{system.unknowns, {}};
             const auto word = constrain_word(rows, bits);
             append(system, rows);
             return word;
@@ -246,7 +249,7 @@ namespace nil::crypto3::zk::snark::reductions {
             if (value < 0 || value >= modulus()) {
                 throw std::invalid_argument("noncanonical base-field constant");
             }
-            system_type rows {system.unknowns, {}};
+            system_type rows{system.unknowns, {}};
             const auto bits = reserve_word(rows);
             constrain_bits_if(rows, bits, value, variable_type(0));
             append(system, rows);
@@ -282,17 +285,17 @@ namespace nil::crypto3::zk::snark::reductions {
         // between one and two bits using the auxiliary-bit and row cost for the complete operation.
         static modular_operation constrain_modular(system_type &system, std::vector<modular_equation> equations,
                                                    unsigned limb_bits = 0) {
-            for (auto &equation : equations) {
-                for (auto &term : equation) {
-                    for (auto word : {term.left, term.right}) {
-                        if (word.size && word != bit_range {0, 1} &&
+            for (auto &equation: equations) {
+                for (auto &term: equation) {
+                    for (auto word: {term.left, term.right}) {
+                        if (word.size && word != bit_range{0, 1} &&
                             (word.first == 0 || word.first > system.unknowns || word.size > word_bits ||
                              word.size - 1 > system.unknowns - word.first)) {
                             throw std::invalid_argument("expected reserved modular operand bits");
                         }
                     }
-                    if (term.right == bit_range {0, 1}) {
-                        std::swap(term.left, term.right);    // Keep linear terms out of the product list.
+                    if (term.right == bit_range{0, 1}) {
+                        std::swap(term.left, term.right); // Keep linear terms out of the product list.
                     }
                     term.coefficient %= modulus();
                     if (term.coefficient < 0) {
@@ -304,7 +307,7 @@ namespace nil::crypto3::zk::snark::reductions {
                 });
             }
             std::optional<modular_operation> best;
-            for (unsigned width : {1U, 2U}) {
+            for (unsigned width: {1U, 2U}) {
                 if (!limb_bits || limb_bits == width) {
                     auto candidate = plan_modular(equations, width);
                     if (candidate && (!best || modular_cost(*candidate) < modular_cost(*best))) {
@@ -316,7 +319,7 @@ namespace nil::crypto3::zk::snark::reductions {
                 throw std::invalid_argument("no admissible one- or two-bit layout for modular equations");
             }
             best->equations = std::move(equations);
-            system_type rows {system.unknowns, {}};
+            system_type rows{system.unknowns, {}};
             emit_modular(rows, *best);
             append(system, rows);
             return std::move(*best);
@@ -372,7 +375,7 @@ namespace nil::crypto3::zk::snark::reductions {
                 throw std::invalid_argument("base-field inverse of zero");
             }
             const integer_type right =
-                op.right ? read_operand(witness, *op.right) : boost::multiprecision::inverse_mod(left, modulus());
+                    op.right ? read_operand(witness, *op.right) : boost::multiprecision::inverse_mod(left, modulus());
             // For a single limb the quotient is the last allocated range.
             const auto &last_range = op.carries.empty() ? op.quotient : op.carries.back();
             last_range.check_extent(witness);
@@ -390,7 +393,7 @@ namespace nil::crypto3::zk::snark::reductions {
                     carry += integer_type(digit(left, i)) * digit(right, k);
                     carry -= integer_type(digit(modulus(), i)) * digit(quotient, k);
                 });
-                carry /= radix;    // Exact even for negative columns, since left*right = remainder + p*quotient.
+                carry /= radix; // Exact even for negative columns, since left*right = remainder + p*quotient.
                 op.carries[column].write(witness, bias + carry);
             }
         }
@@ -411,7 +414,7 @@ namespace nil::crypto3::zk::snark::reductions {
                 }
                 quotients.push_back(std::move(quotient));
             }
-            for (const auto &group : op.groups) {
+            for (const auto &group: op.groups) {
                 group.carry.check_extent(witness);
                 const integer_type mask = (integer_type(1) << group.modulus_bits) - 1;
                 integer_type sum = 0;
@@ -469,7 +472,7 @@ namespace nil::crypto3::zk::snark::reductions {
         template<typename Visit>
         static void for_each_modular_limb(bit_range word, unsigned width, Visit visit) {
             for (std::size_t i = 0; i < word.size; i += width) {
-                visit(bit_range {word.first + i, std::min<std::size_t>(width, word.size - i)}, i);
+                visit(bit_range{word.first + i, std::min<std::size_t>(width, word.size - i)}, i);
             }
         }
 
@@ -511,7 +514,7 @@ namespace nil::crypto3::zk::snark::reductions {
         // Size the rows from public bit ranges before allocating auxiliaries or expanding coefficients.
         static std::optional<modular_operation> plan_modular(const std::vector<modular_equation> &equations,
                                                              unsigned width) {
-            modular_operation plan {width, {}, {}, {}};
+            modular_operation plan{width, {}, {}, {}};
             modular_group_bounds group;
             std::size_t begin = 0;
             const auto finish = [&](std::size_t end) {
@@ -525,7 +528,7 @@ namespace nil::crypto3::zk::snark::reductions {
             for (std::size_t i = 0; i < equations.size(); ++i) {
                 integer_type mass = 0;
                 std::set<bit_range> left_limbs;
-                for (const auto &term : equations[i]) {
+                for (const auto &term: equations[i]) {
                     for_each_modular_limb(term.left, width, [&](auto limb, auto) {
                         // Each right bit can contribute its coefficient up to the maximum left digit times.
                         mass += ((1U << limb.size) - 1) * term.right.size;
@@ -557,10 +560,10 @@ namespace nil::crypto3::zk::snark::reductions {
         // Inputs are common to both candidates. Final row padding is applied once to the complete system.
         static integer_type modular_cost(const modular_operation &op) {
             integer_type bits = 0;
-            for (const auto &r : op.reductions) {
+            for (const auto &r: op.reductions) {
                 bits += r.quotient.size;
             }
-            for (const auto &g : op.groups) {
+            for (const auto &g: op.groups) {
                 bits += g.carry.size;
             }
             return bits * (11 * (224 * 766 + 255) + 255) +
@@ -605,7 +608,7 @@ namespace nil::crypto3::zk::snark::reductions {
 
             // Collect all terms sharing a left limb. Move affine terms to the right with the opposite sign.
             void add(const modular_equation &equation, unsigned width, std::size_t shift, const integer_type &mask) {
-                for (const auto &term : equation) {
+                for (const auto &term: equation) {
                     const bool linear = term.left.first == 0;
                     const auto weights = modular_weights<scalar_type>(term, [&](const auto &c) {
                         const auto value = as_scalar((c << shift) & mask);
@@ -627,7 +630,7 @@ namespace nil::crypto3::zk::snark::reductions {
                 auto &row = rows.constraints.emplace_back();
                 row.c = std::move(rhs);
                 row.products.reserve(right_factors.size());
-                for (auto &[limb, right] : right_factors) {
+                for (auto &[limb, right]: right_factors) {
                     row.products.emplace_back(packed(limb), std::move(right));
                 }
                 if (row.products.empty()) {
@@ -646,7 +649,7 @@ namespace nil::crypto3::zk::snark::reductions {
                 math::add_scaled(row.rhs, as_scalar(modulus()), packed(q));
                 row.append_to(rows);
             }
-            for (auto &group : op.groups) {
+            for (auto &group: op.groups) {
                 group.carry = reserve_bits(rows, group.carry.size);
                 const integer_type radix = integer_type(1) << group.modulus_bits;
                 const integer_type mask = radix - 1;
@@ -669,7 +672,7 @@ namespace nil::crypto3::zk::snark::reductions {
                                         std::size_t shift, const integer_type &mask) {
             const auto read = [&](bit_range range) -> integer_type { return range.first ? range.read(w) : 1; };
             integer_type sum = 0;
-            for (const auto &term : equation) {
+            for (const auto &term: equation) {
                 const auto left = read(term.left), right = read(term.right);
                 const auto weights = modular_weights<integer_type>(
                     term, [&](const auto &c) -> integer_type { return (c << shift) & mask; });
@@ -777,7 +780,7 @@ namespace nil::crypto3::zk::snark::reductions {
 
         // Allocate the slack and carries, then emit one range-check row per limb.
         static canonical_word constrain_word(system_type &rows, bit_range bits) {
-            const canonical_word word {bits, reserve_word(rows), reserve_carries(rows, false)};
+            const canonical_word word{bits, reserve_word(rows), reserve_carries(rows, false)};
             emit_sum(rows, bits, word.slack, {}, word.carries);
             return word;
         }
@@ -785,7 +788,7 @@ namespace nil::crypto3::zk::snark::reductions {
         // Allocate a canonical result and express the requested operation as a modular sum.
         static linear_operation constrain_operation(system_type &system, operation kind, bit_range left,
                                                     bit_range right) {
-            system_type rows {system.unknowns, {}};
+            system_type rows{system.unknowns, {}};
             const auto result = constrain_word(rows, reserve_word(rows));
             const auto chain = reserve_carries(rows, true);
             const bool subtracting = kind == operation::subtraction;
@@ -802,20 +805,20 @@ namespace nil::crypto3::zk::snark::reductions {
             // Let B = 2^(product_carry_bits-1). Even for arbitrary encoded carries in [-B,B-1], the absolute
             // column residual is <= n*(L-1)^2 + (L-1) + (L+1)*B < 4*L*B (2^133 on BN254).
             static_assert(LimbBits + product_carry_bits + 1 < scalar_field_type::modulus_bits);
-            system_type rows {system.unknowns, {}};
+            system_type rows{system.unknowns, {}};
             // Once z is canonical, exact integer equality fixes u=floor(a*b/p), which fits a single word.
-            product_operation op {left, right, constrain_word(rows, reserve_word(rows)), reserve_word(rows), {}};
-            for (auto &carry : op.carries) {
+            product_operation op{left, right, constrain_word(rows, reserve_word(rows)), reserve_word(rows), {}};
+            for (auto &carry: op.carries) {
                 carry = reserve_bits(rows, product_carry_bits);
             }
             const auto factor = right.value_or(op.result.bits);
-            const auto remainder = right ? op.result.bits : bit_range {0, 1};    // w[0] supplies the public one.
+            const auto remainder = right ? op.result.bits : bit_range{0, 1}; // w[0] supplies the public one.
             const scalar_type radix(scalar_field_type::integral_type(1) << LimbBits);
             const scalar_type bias(scalar_field_type::integral_type(1) << (product_carry_bits - 1));
-            form_type incoming;    // h[0] = 0.
+            form_type incoming; // h[0] = 0.
             for (std::size_t column = 0; column <= op.carries.size(); ++column) {
                 auto &row = rows.constraints.emplace_back();
-                form_type outgoing;    // The highest product column has zero outgoing carry.
+                form_type outgoing; // The highest product column has zero outgoing carry.
                 if (column < op.carries.size()) {
                     outgoing = packed(op.carries[column]) - form_type(bias);
                 }
@@ -848,5 +851,4 @@ namespace nil::crypto3::zk::snark::reductions {
             }
         }
     };
-
-}    // namespace nil::crypto3::zk::snark::reductions
+} // namespace nil::crypto3::zk::snark::reductions

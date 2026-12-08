@@ -1,5 +1,5 @@
 //---------------------------------------------------------------------------//
-// Copyright (c) 2026 Alloc Init
+// Copyright (c) 2026 Alloc Init Labs Inc.
 //
 // MIT License
 //
@@ -35,7 +35,7 @@
 
 namespace {
     using namespace nil::crypto3;
-    using points = zk::snark::reductions::groth16_bqs_points;
+    using points = zk::snark::reductions::r1cs_gg_ppzksnark_bqs_points;
     using fp = points::fp;
     using fp2 = points::fp2;
     using policy = points::policy_type;

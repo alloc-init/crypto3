@@ -1,5 +1,5 @@
 //---------------------------------------------------------------------------//
-// Copyright (c) 2026 Alloc Init
+// Copyright (c) 2026 Alloc Init Labs Inc.
 //
 // MIT License
 //
@@ -39,7 +39,7 @@ namespace nil::crypto3::zk::snark::reductions {
      * V = IC[0] + sum_i inputs[i] * IC[i+1], T = e(alpha,beta) * e(V,gamma).
      * The proof-dependent equation is e(A,B) * e(-C,delta) = T.
      */
-    struct groth16_bqs_statement {
+    struct r1cs_gg_ppzksnark_bqs_statement {
         using curve_type = algebra::curves::alt_bn128_254;
         using verification_key_type = r1cs_gg_ppzksnark_verification_key<curve_type>;
         using primary_input_type = r1cs_primary_input<curve_type::scalar_field_type>;
@@ -56,7 +56,7 @@ namespace nil::crypto3::zk::snark::reductions {
         proof_point_policy proof_points;
 
         /** Fold the public inputs and validate the native key before preparing any Miller lines. */
-        static std::optional<groth16_bqs_statement>
+        static std::optional<r1cs_gg_ppzksnark_bqs_statement>
             prepare(const verification_key_type &key, const primary_input_type &inputs,
                     proof_point_policy proof_points = proof_point_policy::allow_identity) {
             const auto &ic = key.gamma_ABC_g1;
@@ -94,7 +94,7 @@ namespace nil::crypto3::zk::snark::reductions {
                 }
                 target *= *pairing;
             }
-            return groth16_bqs_statement {accumulated, target, algebra::precompute_g2<curve_type>(key.delta_g2),
+            return r1cs_gg_ppzksnark_bqs_statement {accumulated, target, algebra::precompute_g2<curve_type>(key.delta_g2),
                                           proof_points};
         }
     };

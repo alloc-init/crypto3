@@ -91,7 +91,7 @@ namespace nil {
                         } else {
                             nil::marshalling::status_type status;
                             typename hash_type::construction::type::block_type byte_data =
-                                nil::marshalling::pack(data, status);
+                                    nil::marshalling::pack(data, status);
                             THROW_IF_ERROR_STATUS(status, "fiat_shamir_heuristic_accumulative::operator()");
                             acc(byte_data);
                         }
@@ -134,7 +134,7 @@ namespace nil {
                     typedef HashType hash_type;
 
                     typedef typename boost::multiprecision::cpp_int_modular_backend<hash_type::digest_bits>
-                        modular_backend_of_hash_size;
+                    modular_backend_of_hash_size;
 
                     fiat_shamir_heuristic_sequential() : state(hash<hash_type>({0})) {
                     }
@@ -144,8 +144,8 @@ namespace nil {
                     }
 
                     template<typename InputIterator>
-                    fiat_shamir_heuristic_sequential(InputIterator first, InputIterator last) :
-                        state(hash<hash_type>(first, last)) {
+                    fiat_shamir_heuristic_sequential(InputIterator first, InputIterator last) : state(
+                        hash<hash_type>(first, last)) {
                     }
 
                     template<typename InputRange>
@@ -168,7 +168,7 @@ namespace nil {
                     void operator()(element const &data) {
                         nil::marshalling::status_type status;
                         std::vector<std::uint8_t> byte_data =
-                            nil::marshalling::pack<nil::marshalling::option::big_endian>(data, status);
+                                nil::marshalling::pack<nil::marshalling::option::big_endian>(data, status);
                         THROW_IF_ERROR_STATUS(status, "fiat_shamir_heuristic_sequential::operator()");
                         auto acc_convertible = hash<hash_type>(state);
                         state = accumulators::extract::hash<hash_type>(
@@ -177,34 +177,34 @@ namespace nil {
 
                     template<typename FieldType>
                     typename std::enable_if<(HashType::digest_bits >= FieldType::modulus_bits),
-                                            typename FieldType::value_type>::type
-                        challenge() {
+                        typename FieldType::value_type>::type
+                    challenge() {
                         state = hash<hash_type>(state);
                         nil::marshalling::status_type status;
                         boost::multiprecision::number<modular_backend_of_hash_size> raw_result =
-                            nil::marshalling::pack(state, status);
+                                nil::marshalling::pack(state, status);
                         BOOST_ASSERT(status == nil::marshalling::status_type::success);
                         return typename FieldType::value_type(raw_result);
                     }
 
                     template<typename FieldType>
                     typename std::enable_if<(HashType::digest_bits < FieldType::modulus_bits),
-                                            typename FieldType::value_type>::type
-                        challenge() {
+                        typename FieldType::value_type>::type
+                    challenge() {
                         // TODO: check hash is not h2f type
                         using h2f_type =
-                            hashes::h2f<FieldType,
+                                hashes::h2f<FieldType,
+                                    hash_type,
+                                    hashes::h2f_default_params<FieldType,
                                         hash_type,
-                                        hashes::h2f_default_params<FieldType,
-                                                                   hash_type,
-                                                                   128,
-                                                                   hashes::uniformity_count_t::nonuniform_count,
-                                                                   hashes::expand_msg_variant_t::rfc_xmd>>;
+                                        128,
+                                        hashes::uniformity_count_t::nonuniform_count,
+                                        hashes::expand_msg_variant_t::rfc_xmd>>;
 
                         typename h2f_type::digest_type result = hash<h2f_type>(state);
                         nil::marshalling::status_type status;
                         std::vector<std::uint8_t> byte_data =
-                            nil::marshalling::pack<nil::marshalling::option::big_endian>(result[0], status);
+                                nil::marshalling::pack<nil::marshalling::option::big_endian>(result[0], status);
                         BOOST_ASSERT(status == nil::marshalling::status_type::success);
 
                         std::size_t count = std::min(byte_data.size(), state.size());
@@ -217,7 +217,7 @@ namespace nil {
                         state = hash<hash_type>(state);
                         nil::marshalling::status_type status;
                         boost::multiprecision::number<modular_backend_of_hash_size> raw_result =
-                            nil::marshalling::pack(state, status);
+                                nil::marshalling::pack(state, status);
                         // If we remove the next line, raw_result is a much larger number, conversion to 'Integral' will
                         // overflow and in debug mode an assert will fire. In release mode nothing will change.
                         raw_result &= ~Integral(0);
@@ -229,7 +229,7 @@ namespace nil {
                     //                         std::array<typename Field::value_type, N>>::type
                     std::array<typename FieldType::value_type, N> challenges() {
                         std::array<typename FieldType::value_type, N> result;
-                        for (auto &ch : result) {
+                        for (auto &ch: result) {
                             ch = challenge<FieldType>();
                         }
 
@@ -238,7 +238,6 @@ namespace nil {
 
                     template<typename FieldType>
                     std::vector<typename FieldType::value_type> challenges(std::size_t N) {
-
                         std::vector<typename FieldType::value_type> result;
                         for (std::size_t i = 0; i < N; ++i) {
                             result.push_back(challenge<FieldType>());
@@ -254,8 +253,8 @@ namespace nil {
                 // Specialize for Nil Poseidon.
                 template<typename HashType>
                 struct fiat_shamir_heuristic_sequential<
-                    HashType,
-                    typename std::enable_if<nil::crypto3::hashes::is_poseidon<HashType>::value>::type> {
+                            HashType,
+                            typename std::enable_if<nil::crypto3::hashes::is_poseidon<HashType>::value>::type> {
                     typedef HashType hash_type;
                     using field_type = typename HashType::policy_type::field_type;
                     using sponge_type = typename HashType::construction::type;
@@ -315,7 +314,7 @@ namespace nil {
                         auto c = challenge<field_type>();
 
                         typename field_type::integral_type intermediate_result =
-                            static_cast<typename field_type::integral_type>(c.to_integral());
+                                static_cast<typename field_type::integral_type>(c.to_integral());
                         Integral result = 0u;
                         Integral factor = 1u;
                         size_t bytes_to_fill = sizeof(Integral);
@@ -334,7 +333,7 @@ namespace nil {
                     template<typename FieldType, std::size_t N>
                     std::array<typename FieldType::value_type, N> challenges() {
                         std::array<typename FieldType::value_type, N> result;
-                        for (auto &ch : result) {
+                        for (auto &ch: result) {
                             ch = challenge<FieldType>();
                         }
 
@@ -343,7 +342,6 @@ namespace nil {
 
                     template<typename FieldType>
                     std::vector<typename FieldType::value_type> challenges(std::size_t N) {
-
                         std::vector<typename FieldType::value_type> result;
                         for (std::size_t i = 0; i < N; ++i) {
                             result.push_back(challenge<FieldType>());
@@ -361,9 +359,9 @@ namespace nil {
                             has_squeezed = false;
                         }
 
-                        block_type block {};
+                        block_type block{};
                         if constexpr (std::is_same<typename std::decay<InputType>::type,
-                                                   typename hash_type::word_type>::value) {
+                            typename hash_type::word_type>::value) {
                             block[0] = input;
                         } else {
                             std::copy(input.begin(), input.end(), block.begin());
@@ -375,12 +373,12 @@ namespace nil {
                     sponge_type sponge;
 
                 private:
-                    block_type last_squeezed_block {};
+                    block_type last_squeezed_block{};
                     bool has_squeezed = false;
                 };
-            }    // namespace transcript
-        }    // namespace zk
-    }    // namespace crypto3
-}    // namespace nil
+            } // namespace transcript
+        } // namespace zk
+    } // namespace crypto3
+} // namespace nil
 
-#endif    // CRYPTO3_ZK_TRANSCRIPT_FIAT_SHAMIR_HEURISTIC_HPP
+#endif // CRYPTO3_ZK_TRANSCRIPT_FIAT_SHAMIR_HEURISTIC_HPP

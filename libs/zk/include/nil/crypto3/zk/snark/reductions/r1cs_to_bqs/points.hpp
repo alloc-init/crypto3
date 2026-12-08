@@ -1,5 +1,5 @@
 //---------------------------------------------------------------------------//
-// Copyright (c) 2026 Alloc Init
+// Copyright (c) 2026 Alloc Init Labs Inc.
 //
 // MIT License
 //
@@ -35,12 +35,11 @@
 #include <nil/crypto3/zk/snark/systems/ppzksnark/r1cs_gg_ppzksnark/proof.hpp>
 
 namespace nil::crypto3::zk::snark::reductions {
-
     /** Affine proof coordinates and curve equations over BN254 Fp and Fp2. */
-    struct groth16_bqs_points {
-        using fp2 = groth16_bqs_fp2;
+    struct r1cs_gg_ppzksnark_bqs_points {
+        using fp2 = r1cs_gg_ppzksnark_bqs_fp2;
         using fp = fp2::fp;
-        using statement = groth16_bqs_statement;
+        using statement = r1cs_gg_ppzksnark_bqs_statement;
         using proof_type = r1cs_gg_ppzksnark_proof<statement::curve_type>;
         using policy_type = statement::proof_point_policy;
 
@@ -48,8 +47,8 @@ namespace nil::crypto3::zk::snark::reductions {
         struct point {
             Coordinate x, y;
             std::size_t identity;
-            std::array<Product, 3> powers;                                 // x^2, x^3, y^2 in dependency order.
-            std::array<fp::linear_operation, Coefficients> differences;    // Coefficients of y^2 - x^3.
+            std::array<Product, 3> powers; // x^2, x^3, y^2 in dependency order.
+            std::array<fp::linear_operation, Coefficients> differences; // Coefficients of y^2 - x^3.
         };
 
         using g1_point = point<fp::canonical_word, fp::product_operation, 1>;
@@ -62,16 +61,16 @@ namespace nil::crypto3::zk::snark::reductions {
         std::size_t required_witness_size;
 
         // Reserve slots 1..2032 first, then emit all range, curve and identity checks from the public policy.
-        static groth16_bqs_points constrain(fp::system_type &system, policy_type policy) {
+        static r1cs_gg_ppzksnark_bqs_points constrain(fp::system_type &system, policy_type policy) {
             if (system.unknowns != 0) {
                 throw std::invalid_argument("Groth16 proof coordinates must start at witness slot one");
             }
             fp::system_type rows;
             std::array<fp::canonical_word, 8> words;
-            for (auto &word : words) {
+            for (auto &word: words) {
                 word.bits = fp::reserve_word(rows);
             }
-            for (auto &word : words) {
+            for (auto &word: words) {
                 word = fp::constrain(rows, word.bits);
             }
             const auto selectors = fp::reserve_bits(rows, 3);
@@ -97,7 +96,7 @@ namespace nil::crypto3::zk::snark::reductions {
                 throw std::invalid_argument("invalid Groth16 proof point");
             }
             assign_point<fp>(w, a, proof.g_A, fp2::as_integer);
-            assign_point<fp2>(w, b, proof.g_B, std::identity {});
+            assign_point<fp2>(w, b, proof.g_B, std::identity{});
             assign_point<fp>(w, c, proof.g_C, fp2::as_integer);
         }
 
@@ -107,7 +106,7 @@ namespace nil::crypto3::zk::snark::reductions {
 
         // An identity has all-zero coordinates. Since b is nonzero, those coordinates also force identity.
         static form_type constrain_identity(fp::system_type &rows, std::size_t identity, fp::bit_range coordinates) {
-            const form_type selector {variable_type(identity)};
+            const form_type selector{variable_type(identity)};
             fp::constrain_bits_if(rows, coordinates, 0, selector);
             return form_type(variable_type(0)) - selector;
         }
@@ -115,7 +114,7 @@ namespace nil::crypto3::zk::snark::reductions {
         // On finite G1 points, the canonical difference y² - x³ must equal the native curve coefficient.
         static g1_point constrain_g1(fp::system_type &rows, fp::canonical_word x, fp::canonical_word y,
                                      std::size_t identity) {
-            g1_point p {x, y, identity, {}, {}};
+            g1_point p{x, y, identity, {}, {}};
             const auto finite = constrain_identity(rows, identity, {x.bits.first, 2 * fp::word_bits});
             auto &[xx, xxx, yy] = p.powers;
             xx = fp::multiply(rows, x, x);
@@ -130,7 +129,7 @@ namespace nil::crypto3::zk::snark::reductions {
 
         // On the finite twist, both canonical coefficients of y² - x³ must equal the native twist coefficient.
         static g2_point constrain_g2(fp::system_type &rows, fp2::element x, fp2::element y, std::size_t identity) {
-            g2_point p {x, y, identity, {}, {}};
+            g2_point p{x, y, identity, {}, {}};
             const auto finite = constrain_identity(rows, identity, {x.imag.bits.first, 4 * fp::word_bits});
             auto &[xx, xxx, yy] = p.powers;
             xx = fp2::square(rows, x);
@@ -154,13 +153,12 @@ namespace nil::crypto3::zk::snark::reductions {
             Arithmetic::assign(w, p.x, convert(identity ? field_value::zero() : affine.X));
             Arithmetic::assign(w, p.y, convert(identity ? field_value::zero() : affine.Y));
             w[p.identity] = fp::scalar_type(identity ? 1 : 0);
-            for (const auto &power : p.powers) {
+            for (const auto &power: p.powers) {
                 Arithmetic::assign(w, power);
             }
-            for (const auto &difference : p.differences) {
+            for (const auto &difference: p.differences) {
                 fp::assign(w, difference);
             }
         }
     };
-
-}    // namespace nil::crypto3::zk::snark::reductions
+} // namespace nil::crypto3::zk::snark::reductions
