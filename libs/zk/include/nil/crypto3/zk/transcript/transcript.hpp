@@ -91,7 +91,7 @@ namespace nil {
                 template<typename TManifest::challenges_ids ChallengeId, std::size_t Index>
                 bool set_challenge(
                     std::tuple_element<Index, std::tuple_element<ChallengeId, typename TManifest::challenges>>
-                    value) {
+                        value) {
                     std::get<Index>(std::get<ChallengeId>(challenges)) = value;
 
                     return (ChallengeId + Index == next_challenge_id++);
@@ -115,7 +115,7 @@ namespace nil {
                  */
                 template<typename TManifest::challenges_ids ChallengeId, std::size_t Index>
                 std::tuple_element<Index, std::tuple_element<ChallengeId, typename TManifest::challenges>>
-                get_challenge() const {
+                    get_challenge() const {
                     return std::get<Index>(std::get<ChallengeId>(challenges));
                 }
 
@@ -138,13 +138,13 @@ namespace nil {
                  */
                 template<typename TManifest::challenges_ids ChallengeId, std::size_t Index>
                 std::tuple_element<Index, std::tuple_element<ChallengeId, typename TManifest::processors>>::result_type
-                get_challenge_result() {
+                    get_challenge_result() {
                     return std::tuple_element<Index, std::tuple_element<ChallengeId, typename TManifest::processors>>(
                         get_challenge<ChallengeId, Index>());
                 }
             };
-        } // namespace zk
-    } // namespace crypto3
-} // namespace nil
+        }    // namespace zk
+    }    // namespace crypto3
+}    // namespace nil
 
-#endif // CRYPTO3_ZK_TRANSCRIPT_HPP
+#endif    // CRYPTO3_ZK_TRANSCRIPT_HPP

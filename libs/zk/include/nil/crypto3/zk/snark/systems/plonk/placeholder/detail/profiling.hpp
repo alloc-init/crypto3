@@ -86,7 +86,7 @@ namespace nil {
                 // TODO remove permutation size
                 template<typename PlaceholderParams,
                          std::enable_if_t<nil::crypto3::zk::is_lpc<typename PlaceholderParams::commitment_scheme_type>,
-                             bool> = true>
+                                          bool> = true>
                 placeholder_info<PlaceholderParams> prepare_placeholder_info(
                     const typename PlaceholderParams::constraint_system_type &constraint_system,
                     const typename nil::crypto3::zk::snark::placeholder_public_preprocessor<
@@ -114,16 +114,16 @@ namespace nil {
                     std::size_t cur = 0;
                     res.batches_sizes.resize(res.batches_num);
                     res.batches_sizes[cur++] =
-                            res.permutation_size * 2 + 2 + desc.constant_columns + desc.selector_columns;
+                        res.permutation_size * 2 + 2 + desc.constant_columns + desc.selector_columns;
                     res.batches_sizes[cur++] = desc.witness_columns + desc.public_input_columns;
 
                     std::size_t full_permutation_polynomial_size =
-                            res.use_permutations ? (res.permutation_size + 2) : 0;
+                        res.use_permutations ? (res.permutation_size + 2) : 0;
                     std::size_t full_lookup_polynomial_size =
-                            res.use_lookups ? (constraint_system.lookup_poly_degree_bound() + 1) : 0;
+                        res.use_lookups ? (constraint_system.lookup_poly_degree_bound() + 1) : 0;
                     std::size_t full_gate_polynomial_size = (common_data.max_gates_degree + 1);
                     std::size_t max_quotient_size =
-                            std::max(full_permutation_polynomial_size, full_lookup_polynomial_size);
+                        std::max(full_permutation_polynomial_size, full_lookup_polynomial_size);
                     max_quotient_size = std::max(max_quotient_size, full_gate_polynomial_size);
 
                     res.permutation_batch_size = 0;
@@ -138,10 +138,10 @@ namespace nil {
 
                         if (common_data.max_quotient_chunks > 0) {
                             res.permutation_batch_size +=
-                                    full_permutation_polynomial_size / common_data.max_quotient_chunks;
+                                full_permutation_polynomial_size / common_data.max_quotient_chunks;
                             res.permutation_batch_size += full_lookup_polynomial_size / common_data.max_quotient_chunks;
                             res.permutation_poly_amount +=
-                                    full_permutation_polynomial_size / common_data.max_quotient_chunks;
+                                full_permutation_polynomial_size / common_data.max_quotient_chunks;
                             res.lookup_poly_amount += full_lookup_polynomial_size / common_data.max_quotient_chunks;
                         }
                         res.batches_sizes[cur++] = res.permutation_batch_size;
@@ -155,9 +155,8 @@ namespace nil {
                         res.quotient_size = res.batches_sizes[cur++] = max_quotient_size;
                     } else {
                         res.quotient_size = res.batches_sizes[cur++] =
-                                            max_quotient_size < common_data.max_quotient_chunks ?
-                                                max_quotient_size :
-                                                common_data.max_quotient_chunks;
+                            max_quotient_size < common_data.max_quotient_chunks ? max_quotient_size :
+                                                                                  common_data.max_quotient_chunks;
                     }
 
                     if (res.use_lookups)
@@ -170,7 +169,7 @@ namespace nil {
 
                     // variable indices
                     using variable_type =
-                            nil::crypto3::zk::snark::plonk_variable<typename PlaceholderParams::field_type::value_type>;
+                        nil::crypto3::zk::snark::plonk_variable<typename PlaceholderParams::field_type::value_type>;
                     auto &col_rotations = common_data.columns_rotations;
                     std::size_t j = 0;
 
@@ -179,8 +178,8 @@ namespace nil {
                     res.points_num = 2 * res.permutation_size + 4;
                     res.table_values_num = 0;
                     for (std::size_t i = 0; i < common_data.desc.constant_columns; i++) {
-                        for (auto &rot: col_rotations[i + common_data.desc.witness_columns +
-                                                      common_data.desc.public_input_columns]) {
+                        for (auto &rot : col_rotations[i + common_data.desc.witness_columns +
+                                                       common_data.desc.public_input_columns]) {
                             variable_type v(i, rot, true, variable_type::column_type::constant);
                             res.var_indices[v] = j;
                             if (rot == 0)
@@ -191,7 +190,7 @@ namespace nil {
                         }
                     }
                     for (std::size_t i = 0; i < common_data.desc.selector_columns; i++) {
-                        for (auto &rot:
+                        for (auto &rot :
                              col_rotations[i + common_data.desc.witness_columns +
                                            common_data.desc.public_input_columns + common_data.desc.constant_columns]) {
                             variable_type v(i, rot, true, variable_type::column_type::selector);
@@ -205,7 +204,7 @@ namespace nil {
                         }
                     }
                     for (std::size_t i = 0; i < common_data.desc.witness_columns; i++) {
-                        for (auto &rot: col_rotations[i]) {
+                        for (auto &rot : col_rotations[i]) {
                             variable_type v(i, rot, true, variable_type::column_type::witness);
                             res.var_indices[v] = j;
                             if (rot == 0)
@@ -215,7 +214,7 @@ namespace nil {
                         }
                     }
                     for (std::size_t i = 0; i < common_data.desc.public_input_columns; i++) {
-                        for (auto &rot: col_rotations[i + common_data.desc.witness_columns]) {
+                        for (auto &rot : col_rotations[i + common_data.desc.witness_columns]) {
                             variable_type v(i, rot, true, variable_type::column_type::public_input);
                             res.var_indices[v] = j;
                             if (rot == 0)
@@ -254,8 +253,8 @@ namespace nil {
                 template<typename PlaceholderParams>
                 void print_placeholder_params(
                     const typename placeholder_public_preprocessor<typename PlaceholderParams::field_type,
-                        PlaceholderParams>::preprocessed_data_type
-                    &preprocessed_data,
+                                                                   PlaceholderParams>::preprocessed_data_type
+                        &preprocessed_data,
                     const typename PlaceholderParams::commitment_scheme_type &commitment_scheme,
                     const plonk_table_description<typename PlaceholderParams::field_type> &table_description,
                     std::string filename,
@@ -286,7 +285,7 @@ namespace nil {
                     boost::property_tree::ptree c_rotations_node;
                     for (std::size_t i = 0; i < preprocessed_data.common_data->columns_rotations.size(); i++) {
                         boost::property_tree::ptree column_node;
-                        for (int r: preprocessed_data.common_data->columns_rotations[i]) {
+                        for (int r : preprocessed_data.common_data->columns_rotations[i]) {
                             boost::property_tree::ptree rotation_node;
                             rotation_node.put("", r);
                             column_node.push_back(std::make_pair("", rotation_node));
@@ -303,9 +302,9 @@ namespace nil {
                     boost::property_tree::write_json(out, root);
                     out.close();
                 }
-            } // namespace snark
-        } // namespace zk
-    } // namespace crypto3
-} // namespace nil
+            }    // namespace snark
+        }    // namespace zk
+    }    // namespace crypto3
+}    // namespace nil
 
-#endif // CRYPTO3_ZK_PLONK_PLACEHOLDER_PROFILING_HPP
+#endif    // CRYPTO3_ZK_PLONK_PLACEHOLDER_PROFILING_HPP

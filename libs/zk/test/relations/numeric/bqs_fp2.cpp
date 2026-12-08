@@ -31,7 +31,7 @@
 #include <utility>
 #include <variant>
 
-#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/fp2.hpp>
+#include <nil/crypto3/zk/snark/reductions/r1cs_to_bqs/fp2.hpp>
 #include <nil/crypto3/algebra/curves/alt_bn128.hpp>
 #include <nil/crypto3/algebra/fields/field_order.hpp>
 

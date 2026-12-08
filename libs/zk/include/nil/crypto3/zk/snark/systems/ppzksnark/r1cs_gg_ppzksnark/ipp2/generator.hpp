@@ -51,23 +51,23 @@ namespace nil {
                     typedef typename policy_type::srs_pair_type srs_pair_type;
 
                     template<typename DistributionType =
-                             boost::random::uniform_int_distribution<typename scalar_field_type::integral_type>,
+                                 boost::random::uniform_int_distribution<typename scalar_field_type::integral_type>,
                              typename GeneratorType = boost::random::mt19937>
                     static inline keypair_type process(const constraint_system_type &constraint_system) {
                         auto [alpha_g1,
-                            beta_g1,
-                            beta_g2,
-                            delta_g1,
-                            delta_g2,
-                            gamma_g2,
-                            A_query,
-                            B_query,
-                            H_query,
-                            L_query,
-                            r1cs_copy,
-                            alpha_g1_beta_g2,
-                            gamma_ABC_g1,
-                            gamma_g1] = std::move(basic_generator::basic_process(constraint_system));
+                              beta_g1,
+                              beta_g2,
+                              delta_g1,
+                              delta_g2,
+                              gamma_g2,
+                              A_query,
+                              B_query,
+                              H_query,
+                              L_query,
+                              r1cs_copy,
+                              alpha_g1_beta_g2,
+                              gamma_ABC_g1,
+                              gamma_g1] = std::move(basic_generator::basic_process(constraint_system));
 
                         verification_key_type vk(alpha_g1, beta_g2, gamma_g2, delta_g2, gamma_ABC_g1);
 
@@ -86,7 +86,7 @@ namespace nil {
                     }
 
                     template<typename DistributionType =
-                             boost::random::uniform_int_distribution<typename scalar_field_type::integral_type>,
+                                 boost::random::uniform_int_distribution<typename scalar_field_type::integral_type>,
                              typename GeneratorType = boost::random::mt19937>
                     static inline srs_pair_type process(std::size_t num_proofs) {
                         srs_type srs(num_proofs,
@@ -95,9 +95,9 @@ namespace nil {
                         return srs.specialize(num_proofs);
                     }
                 };
-            } // namespace snark
-        } // namespace zk
-    } // namespace crypto3
-} // namespace nil
+            }    // namespace snark
+        }    // namespace zk
+    }    // namespace crypto3
+}    // namespace nil
 
-#endif // CRYPTO3_ZK_R1CS_GG_PPZKSNARK_IPP2_GENERATOR_HPP
+#endif    // CRYPTO3_ZK_R1CS_GG_PPZKSNARK_IPP2_GENERATOR_HPP

@@ -74,11 +74,11 @@ namespace nil {
                             domain.inverse_fft(a);
                             math::multiply_by_coset(a, coset.inversed());
                         }
-                    } // namespace detail
-                } // namespace reductions
-            } // namespace snark
-        } // namespace zk
-    } // namespace crypto3
-} // namespace nil
+                    }    // namespace detail
+                }    // namespace reductions
+            }    // namespace snark
+        }    // namespace zk
+    }    // namespace crypto3
+}    // namespace nil
 
-#endif // CRYPTO3_ZK_SAP_QUOTIENT_HPP
+#endif    // CRYPTO3_ZK_SAP_QUOTIENT_HPP

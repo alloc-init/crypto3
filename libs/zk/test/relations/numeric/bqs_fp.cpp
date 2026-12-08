@@ -33,7 +33,7 @@
 
 #include <nil/crypto3/algebra/fields/field_order.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/bit_comparison.hpp>
-#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/fp.hpp>
+#include <nil/crypto3/zk/snark/reductions/r1cs_to_bqs/fp.hpp>
 
 namespace {
     using namespace nil::crypto3;

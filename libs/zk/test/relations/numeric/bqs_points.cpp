@@ -31,7 +31,7 @@
 #include <utility>
 
 #include <nil/crypto3/algebra/fields/field_order.hpp>
-#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/points.hpp>
+#include <nil/crypto3/zk/snark/reductions/r1cs_to_bqs/points.hpp>
 
 namespace {
     using namespace nil::crypto3;

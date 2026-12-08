@@ -34,7 +34,7 @@
 
 #include <nil/crypto3/algebra/fields/alt_bn128/base_field.hpp>
 #include <nil/crypto3/algebra/fields/fp2.hpp>
-#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/fp.hpp>
+#include <nil/crypto3/zk/snark/reductions/r1cs_to_bqs/fp.hpp>
 
 namespace nil::crypto3::zk::snark::reductions {
 

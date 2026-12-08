@@ -94,8 +94,8 @@ namespace nil::crypto3::zk::snark::reductions {
                 }
                 target *= *pairing;
             }
-            return r1cs_gg_ppzksnark_bqs_statement {accumulated, target, algebra::precompute_g2<curve_type>(key.delta_g2),
-                                          proof_points};
+            return r1cs_gg_ppzksnark_bqs_statement {accumulated, target,
+                                                    algebra::precompute_g2<curve_type>(key.delta_g2), proof_points};
         }
     };
 

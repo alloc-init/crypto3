@@ -33,7 +33,7 @@
 #include <nil/crypto3/algebra/curves/params/multiexp/alt_bn128.hpp>
 #include <nil/crypto3/algebra/curves/params/wnaf/alt_bn128.hpp>
 #include <nil/crypto3/algebra/fields/arithmetic_params/alt_bn128.hpp>
-#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/statement.hpp>
+#include <nil/crypto3/zk/snark/reductions/r1cs_to_bqs/statement.hpp>
 #include <nil/crypto3/zk/snark/systems/ppzksnark/r1cs_gg_ppzksnark.hpp>
 
 #include "groth16_square_fixture.hpp"

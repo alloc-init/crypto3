@@ -62,19 +62,13 @@ namespace nil {
                             const typename commitment_scheme_type::params_type &commitment_params,
                             const plonk_table_description<field_type> &table_description,
                             const std::string &application_id,
-                            const typename field_type::value_type &delta) : witness_columns(
-                                                                                table_description.witness_columns),
-                                                                            public_input_columns(
-                                                                                table_description.public_input_columns),
-                                                                            constant_columns(
-                                                                                table_description.constant_columns),
-                                                                            selector_columns(
-                                                                                table_description.selector_columns),
-                                                                            rows_amount(rows_amount),
-                                                                            usable_rows_amount(usable_rows_amount),
-                                                                            delta(delta),
-                                                                            commitment_params(commitment_params),
-                                                                            application_id(application_id) {
+                            const typename field_type::value_type &delta) :
+                            witness_columns(table_description.witness_columns),
+                            public_input_columns(table_description.public_input_columns),
+                            constant_columns(table_description.constant_columns),
+                            selector_columns(table_description.selector_columns), rows_amount(rows_amount),
+                            usable_rows_amount(usable_rows_amount), delta(delta), commitment_params(commitment_params),
+                            application_id(application_id) {
                         }
 
                         // All fields below this line must be included in the transcript initilization, including
@@ -109,12 +103,12 @@ namespace nil {
                         const std::string &application_id,
                         const typename PlaceholderParamsType::field_type::value_type &delta) {
                         nil::crypto3::zk::snark::detail::transcript_initialization_context<PlaceholderParamsType>
-                                context(rows_amount,
-                                        usable_rows_amount,
-                                        commitment_params,
-                                        table_description,
-                                        application_id,
-                                        delta);
+                            context(rows_amount,
+                                    usable_rows_amount,
+                                    commitment_params,
+                                    table_description,
+                                    application_id,
+                                    delta);
 
                         // Marshall the initialization context and push it to the transcript.
                         using Endianness = nil::marshalling::option::big_endian;
@@ -134,9 +128,9 @@ namespace nil {
                         using ConstraintSystem = plonk_constraint_system<FieldType>;
 
                         auto filled_constraint_system =
-                                nil::crypto3::marshalling::types::fill_plonk_constraint_system<Endianness,
-                                    ConstraintSystem>(
-                                    constraint_system);
+                            nil::crypto3::marshalling::types::fill_plonk_constraint_system<Endianness,
+                                                                                           ConstraintSystem>(
+                                constraint_system);
                         cv.resize(filled_context.length() + filled_constraint_system.length(), 0x00);
 
                         // Function write wants an lvalue as 1st parameter.
@@ -146,13 +140,13 @@ namespace nil {
                         // Return hash of "cv", which contains concatenated constraint system and other initialization
                         // parameters.
                         return hash<transcript_hash_type>(hashes::conditional_block_to_field_elements_wrapper<
-                            typename transcript_hash_type::word_type,
-                            decltype(cv)>(cv));
+                                                          typename transcript_hash_type::word_type,
+                                                          decltype(cv)>(cv));
                     }
-                } // namespace detail
-            } // namespace snark
-        } // namespace zk
-    } // namespace crypto3
-} // namespace nil
+                }    // namespace detail
+            }    // namespace snark
+        }    // namespace zk
+    }    // namespace crypto3
+}    // namespace nil
 
-#endif // CRYPTO3_PLONK_PLACEHOLDER_TRANSCRIPT_INITIALIZATION_CONTEXT_HPP
+#endif    // CRYPTO3_PLONK_PLACEHOLDER_TRANSCRIPT_INITIALIZATION_CONTEXT_HPP

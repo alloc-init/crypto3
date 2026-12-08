@@ -33,7 +33,7 @@
 #include <boost/algorithm/hex.hpp>
 
 #include <nil/crypto3/marshalling/algebra/types/curve_element.hpp>
-#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/statement.hpp>
+#include <nil/crypto3/zk/snark/reductions/r1cs_to_bqs/statement.hpp>
 #include <nil/crypto3/zk/snark/systems/ppzksnark/r1cs_gg_ppzksnark/proof.hpp>
 
 // Local Crypto3 BN254 Groth16 setup at b26518d485e957d00b23e28eb7bbd9efe2b21da0.

@@ -37,16 +37,15 @@ namespace nil {
                     // the time when leaving the function in which this class was created.
                     class placeholder_scoped_profiler {
                     public:
-                        inline placeholder_scoped_profiler(std::string name) : start(
-                                                                                   std::chrono::high_resolution_clock::now()),
-                                                                               name(name) {
+                        inline placeholder_scoped_profiler(std::string name) :
+                            start(std::chrono::high_resolution_clock::now()), name(name) {
                         }
 
                         inline ~placeholder_scoped_profiler() {
                             auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
                                 std::chrono::high_resolution_clock::now() - start);
                             std::cout << name << ": " << std::fixed << std::setprecision(3) << elapsed.count() << " ms"
-                                    << std::endl;
+                                      << std::endl;
                         }
 
                     private:
@@ -72,10 +71,10 @@ namespace nil {
                         }
 
                         ~call_stats() {
-                            for (const auto &[name, count]: call_counts) {
+                            for (const auto &[name, count] : call_counts) {
                                 uint64_t miliseconds = call_miliseconds[name] / 1000000;
                                 std::cout << name << ": " << count << " calls " << miliseconds / 1000 << " sec "
-                                        << miliseconds % 1000 << " ms" << std::endl;
+                                          << miliseconds % 1000 << " ms" << std::endl;
                             }
                         }
 
@@ -87,8 +86,8 @@ namespace nil {
                     // Prints the time and number of calls on program exit.
                     class placeholder_scoped_aggregate_profiler {
                     public:
-                        inline placeholder_scoped_aggregate_profiler(std::string name) : start(
-                            std::chrono::high_resolution_clock::now()), name(name) {
+                        inline placeholder_scoped_aggregate_profiler(std::string name) :
+                            start(std::chrono::high_resolution_clock::now()), name(name) {
                         }
 
                         inline ~placeholder_scoped_aggregate_profiler() {
@@ -101,11 +100,11 @@ namespace nil {
                         std::chrono::time_point<std::chrono::high_resolution_clock> start;
                         std::string name;
                     };
-                } // namespace detail
-            } // namespace snark
-        } // namespace zk
-    } // namespace crypto3
-} // namespace nil
+                }    // namespace detail
+            }    // namespace snark
+        }    // namespace zk
+    }    // namespace crypto3
+}    // namespace nil
 
 #ifdef ZK_PLACEHOLDER_PROFILING_ENABLED
 #define PROFILE_PLACEHOLDER_SCOPE(name) nil::crypto3::zk::snark::detail::placeholder_scoped_profiler profiler(name);
@@ -120,4 +119,4 @@ namespace nil {
 #define PROFILE_PLACEHOLDER_FUNCTION_CALLS()
 #endif
 
-#endif // CRYPTO3_PLACEHOLDER_SCOPED_PROFILER_HPP
+#endif    // CRYPTO3_PLACEHOLDER_SCOPED_PROFILER_HPP
