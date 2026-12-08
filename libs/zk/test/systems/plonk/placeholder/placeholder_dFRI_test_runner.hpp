@@ -29,7 +29,7 @@
 
 #include <nil/crypto3/zk/snark/systems/plonk/placeholder/prover.hpp>
 #include <nil/crypto3/zk/snark/systems/plonk/placeholder/verifier.hpp>
-#include <nil/crypto3/zk/snark/systems/plonk/placeholder/dFRI_verifier.hpp>
+#include <nil/crypto3/zk/snark/systems/plonk/placeholder/dfri_verifier.hpp>
 
 #include <nil/crypto3/zk/transcript/fiat_shamir.hpp>
 
@@ -207,7 +207,7 @@ struct placeholder_dFRI_test_runner {
             std::make_shared<public_input_type>(assignments1.public_inputs()),
             std::make_shared<public_input_type>(assignments2.public_inputs())};
 
-        bool verifier_res = placeholder_DFRI_verifier<field_type, lpc_placeholder_params_type>::process(
+        bool verifier_res = placeholder_dfri_verifier<field_type, lpc_placeholder_params_type>::process(
             common_datas, agg_proof, table_descriptions, constraint_systems, commitment_schemes, public_inputs);
         return verifier_res;
     }

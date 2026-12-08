@@ -1,7 +1,7 @@
 //---------------------------------------------------------------------------//
 // Copyright (c) 2018-2021 Mikhail Komarov <nemo@nil.foundation>
 // Copyright (c) 2020-2021 Nikita Kaskov <nbering@nil.foundation>
-// Copyright (c) 2026 Alloc Init
+// Copyright (c) 2026 Alloc Init Labs Inc.
 //
 // MIT License
 //
@@ -37,7 +37,6 @@ namespace nil {
             namespace snark {
                 namespace reductions {
                     namespace detail {
-
                         template<typename FieldType>
                         typename FieldType::value_type times_four(typename FieldType::value_type x) {
                             const typename FieldType::value_type times_two = x + x;
@@ -65,15 +64,15 @@ namespace nil {
                             using field_type = typename VariableType::field_type;
                             using value_type = typename field_type::value_type;
 
-                            for (const auto &term : left) {
+                            for (const auto &term: left) {
                                 add_a(0, term.index, term.coeff);
                                 add_a(1, term.index, term.coeff);
                             }
-                            for (const auto &term : right) {
+                            for (const auto &term: right) {
                                 add_a(0, term.index, term.coeff);
                                 add_a(1, term.index, -term.coeff);
                             }
-                            for (const auto &term : output) {
+                            for (const auto &term: output) {
                                 add_c(0, term.index, times_four<field_type>(term.coeff));
                             }
                             add_c(0, auxiliary_index, value_type::one());
@@ -87,18 +86,17 @@ namespace nil {
                         template<typename VariableType, math::assignment_layout AssignmentLayout,
                                  typename AssignmentType>
                         typename AssignmentType::value_type
-                            r1cs_to_sap_auxiliary(const math::linear_combination<VariableType, AssignmentLayout> &left,
-                                                  const math::linear_combination<VariableType, AssignmentLayout> &right,
-                                                  const AssignmentType &assignment) {
+                        r1cs_to_sap_auxiliary(const math::linear_combination<VariableType, AssignmentLayout> &left,
+                                              const math::linear_combination<VariableType, AssignmentLayout> &right,
+                                              const AssignmentType &assignment) {
                             const auto difference = left.evaluate(assignment) - right.evaluate(assignment);
                             return difference * difference;
                         }
+                    } // namespace detail
+                } // namespace reductions
+            } // namespace snark
+        } // namespace zk
+    } // namespace crypto3
+} // namespace nil
 
-                    }    // namespace detail
-                }    // namespace reductions
-            }    // namespace snark
-        }    // namespace zk
-    }    // namespace crypto3
-}    // namespace nil
-
-#endif    // CRYPTO3_ZK_DETAIL_R1CS_TO_SAP_HPP
+#endif // CRYPTO3_ZK_DETAIL_R1CS_TO_SAP_HPP

@@ -1,7 +1,7 @@
 //---------------------------------------------------------------------------//
 // Copyright (c) 2018-2021 Mikhail Komarov <nemo@nil.foundation>
 // Copyright (c) 2020-2021 Nikita Kaskov <nbering@nil.foundation>
-// Copyright (c) 2026 Alloc Init
+// Copyright (c) 2026 Alloc Init Labs Inc.
 //
 // MIT License
 //
@@ -41,7 +41,6 @@ namespace nil {
             namespace snark {
                 namespace reductions {
                     namespace detail {
-
                         /**
                          * Compute H = (A^2 - C) / Z using the domain's coset operations.
                          * The distinct buffers a and c contain domain.size() coefficients in ascending powers.
@@ -75,12 +74,11 @@ namespace nil {
                             domain.inverse_fft(a);
                             math::multiply_by_coset(a, coset.inversed());
                         }
+                    } // namespace detail
+                } // namespace reductions
+            } // namespace snark
+        } // namespace zk
+    } // namespace crypto3
+} // namespace nil
 
-                    }    // namespace detail
-                }    // namespace reductions
-            }    // namespace snark
-        }    // namespace zk
-    }    // namespace crypto3
-}    // namespace nil
-
-#endif    // CRYPTO3_ZK_SAP_QUOTIENT_HPP
+#endif // CRYPTO3_ZK_SAP_QUOTIENT_HPP
