@@ -72,6 +72,7 @@ set(TESTS_NAMES
         "relations/numeric/bqs_fp"
         "relations/numeric/bqs_fp2"
         "relations/numeric/bqs_points"
+        "relations/numeric/bqs_extension_field"
         "relations/numeric/r1cs"
         "relations/numeric/r1cs_to_modified_sap"
         "relations/numeric/qap"
