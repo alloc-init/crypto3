@@ -26,7 +26,6 @@
 
 #include <array>
 #include <cstddef>
-#include <iterator>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -160,20 +159,18 @@ namespace nil::crypto3::zk::snark::reductions {
             }
         }
 
-    private:
         // Take the canonical integer representative of a native base-field coefficient.
         static fp::integer_type as_integer(const native_type::underlying_type &coefficient) {
             return fp::integer_type(coefficient.to_integral().backend().to_cpp_int());
         }
 
+    private:
         // Append a complete extension operation only after all its base-field rows have been built.
         template<typename Emit>
         static std::invoke_result_t<Emit, system_type &> emit(system_type &system, Emit build) {
             system_type rows {system.unknowns, {}};
             auto result = build(rows);
-            system.constraints.insert(system.constraints.end(), std::make_move_iterator(rows.constraints.begin()),
-                                      std::make_move_iterator(rows.constraints.end()));
-            system.unknowns = rows.unknowns;
+            fp::append(system, rows);
             return result;
         }
 
