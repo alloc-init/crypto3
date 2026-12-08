@@ -435,3 +435,144 @@ BOOST_AUTO_TEST_CASE(invalid_ranges_fail_before_accessing_the_witness) {
     BOOST_CHECK_THROW(fp::assign(truncated, square), std::out_of_range);
     BOOST_CHECK(truncated == before_assign);
 }
+
+BOOST_AUTO_TEST_CASE(exhaustive_modular_checks_on_small_words) {
+    for (unsigned width : {1U, 2U}) {
+        fp::system_type system;
+        const auto x = small_fp::reserve_word(system), y = small_fp::reserve_word(system);
+        const auto op = small_fp::constrain_modular(system, {{{1, x, x}, {-1, y}, {1}}}, width);
+        // The whole integer residual fits in Fr, so the quotient row is sufficient on this field.
+        BOOST_REQUIRE(op.groups.empty());
+        auto w = small_fp::make_witness(system);
+        const auto q = op.reductions.front().quotient;
+        for (unsigned a = 0; a < 8; ++a) {
+            for (unsigned b = 0; b < 8; ++b) {
+                x.write(w, a);
+                y.write(w, b);
+                const bool valid = (a * a + 1) % 5 == b % 5;
+                unsigned solutions = 0;
+                for (unsigned k = 0; k < (1U << q.size); ++k) {
+                    q.write(w, k);
+                    solutions += system.is_satisfied(w);
+                }
+                BOOST_CHECK_EQUAL(solutions, unsigned(valid));
+                if (valid) {
+                    small_fp::assign(w, op);
+                    BOOST_CHECK(system.is_satisfied(w));
+                }
+            }
+        }
+    }
+
+    // Two one-bit BN254 operands keep *all* quotient and shared carry assignments exhaustible.
+    // The equations are r*(a-b) = 0 and r*(b-a) = 0 modulo p, with solutions exactly a=b.
+    fp::system_type system;
+    const auto a = fp::reserve_bits(system, 1), b = fp::reserve_bits(system, 1);
+    const integer r = algebra::fields::field_characteristic<fp::scalar_field_type>();
+    const auto op = fp::constrain_modular(system, {{{r, a}, {-r, b}}, {{r, b}, {-r, a}}});
+    BOOST_REQUIRE_EQUAL(op.groups.size(), 1U);
+    BOOST_REQUIRE_LT(system.unknowns, 16U);
+    auto w = fp::make_witness(system);
+    std::array<unsigned, 4> solutions {};
+    for (unsigned mask = 0; mask < (1U << system.unknowns); ++mask) {
+        fp::bit_range {1, system.unknowns}.write(w, mask);
+        solutions[mask & 3U] += system.is_satisfied(w);
+    }
+    BOOST_CHECK((solutions == std::array<unsigned, 4> {1, 0, 0, 1}));
+}
+
+BOOST_AUTO_TEST_CASE(grouped_bn254_congruences_share_left_limbs_and_reject_scalar_alias) {
+    const integer p = algebra::fields::field_characteristic<base_field>();
+    const integer r = algebra::fields::field_characteristic<fp::scalar_field_type>();
+    fp::system_type inputs;
+    const auto x = fp::reserve_word(inputs), y = fp::reserve_word(inputs), v = fp::reserve_word(inputs);
+    const auto z = fp::reserve_word(inputs), t = fp::reserve_word(inputs);
+    const std::vector<fp::modular_equation> eqs {{{p + 1, x, y}, {2, x, v}, {-1, z}}, {{1, x, v}, {p - r, y}, {-1, t}}};
+    fp::system_type automatic = inputs;
+    const auto chosen = fp::constrain_modular(automatic, eqs);
+    for (unsigned width : {1U, 2U}) {
+        auto system = inputs;
+        const auto op = fp::constrain_modular(system, eqs, width);
+        BOOST_REQUIRE_EQUAL(op.groups.size(), 1U);
+        BOOST_REQUIRE_EQUAL(system.num_constraints(), 3U);
+        BOOST_REQUIRE_EQUAL(system.max_products_per_constraint(), fp::word_bits / width);
+        BOOST_TEST_MESSAGE("Grouped BN254, " << width << "-bit limbs: " << system.unknowns - inputs.unknowns
+                                             << " auxiliary bits, " << system.num_constraints() << " rows, widest "
+                                             << system.max_products_per_constraint() << " products");
+        if (width == chosen.limb_bits) {
+            BOOST_CHECK(automatic == system);
+        } else {
+            BOOST_CHECK_LE(automatic.unknowns, system.unknowns);    // Both layouts have three rows here.
+        }
+        auto w = fp::make_witness(system);
+        // x represents 3 modulo p. Exercise the high bits of both operands and both output equations.
+        x.write(w, p + 3);
+        y.write(w, p - 2);
+        v.write(w, r);
+        z.write(w, native_integer(native_element(3) * (native_element(p - 2) + native_element(r).doubled())));
+        t.write(w,
+                native_integer(native_element(3) * native_element(r) + native_element(p - r) * native_element(p - 2)));
+        fp::assign(w, op);
+        BOOST_REQUIRE(system.is_satisfied(w));
+        for (const auto &reduction : op.reductions) {
+            check_flipped_bit(system, w, reduction.quotient.first);
+        }
+        check_flipped_bit(system, w, op.groups.front().carry.first);
+
+        // With x=r, y=1 and quotients (0,1), the residuals are (r,-r). Their unshifted sum is zero.
+        w = fp::make_witness(system);
+        x.write(w, r);
+        y.write(w, 1);
+        op.reductions[1].quotient.write(w, 1);
+        // The group numerator fits in Fr. Even the carry giving the smallest nonnegative remainder fails.
+        const auto &group = op.groups.front();
+        const auto &row = system.constraints.back();
+        auto numerator = -row.c.evaluate(w);
+        for (const auto &[a, b] : row.products) {
+            numerator += a.evaluate(w) * b.evaluate(w);
+        }
+        const integer g(numerator.to_integral().backend().to_cpp_int());
+        const integer radix = integer(1) << group.modulus_bits;
+        BOOST_REQUIRE(g % radix != 0);
+        group.carry.write(w, g / radix);
+        const auto forged = w;
+        BOOST_CHECK_THROW(fp::assign(w, op), std::invalid_argument);
+        BOOST_CHECK(w == forged);
+        BOOST_CHECK(!system.is_satisfied(w));
+        system.constraints.pop_back();    // Both individual quotient rows accept the very same witness.
+        BOOST_CHECK(system.is_satisfied(w));
+    }
+}
+
+BOOST_AUTO_TEST_CASE(modular_groups_split_on_integer_bounds_and_product_capacity) {
+    fp::system_type system;
+    const auto x = fp::reserve_word(system);
+    // Repeated equations have the same support, but each residual gets its own binary offset.
+    const std::vector<fp::modular_equation> linear(40, {{1, x}});
+    const auto packed = fp::constrain_modular(system, linear);
+    BOOST_REQUIRE_GT(packed.groups.size(), 1U);
+    auto w = fp::make_witness(system);
+    fp::assign(w, packed);
+    BOOST_CHECK(system.is_satisfied(w));
+    check_flipped_bit(system, w, packed.groups.back().carry.first);
+
+    fp::system_type inputs;
+    const auto selector = fp::reserve_bits(inputs, 1);
+    std::vector<fp::modular_equation> eqs(2);
+    for (unsigned i = 0; i < 9; ++i) {
+        eqs[i / 5].push_back({1, fp::reserve_word(inputs), selector});
+    }
+    auto separate = inputs;
+    const auto narrow = fp::constrain_modular(separate, eqs, 1);
+    BOOST_REQUIRE_EQUAL(narrow.groups.size(), 2U);    // The two groups together would require 9*254 products.
+    BOOST_CHECK_EQUAL(separate.max_products_per_constraint(), 5U * fp::word_bits);
+    eqs[0].insert(eqs[0].end(), eqs[1].begin(), eqs[1].end());
+    eqs.resize(1);
+    auto automatic = inputs;
+    const auto wider = fp::constrain_modular(automatic, eqs);
+    BOOST_REQUIRE_EQUAL(wider.limb_bits, 2U);
+    BOOST_CHECK_EQUAL(automatic.max_products_per_constraint(), 9U * fp::word_bits / 2);
+    BOOST_CHECK_THROW(fp::constrain_modular(inputs, eqs, 1), std::invalid_argument);
+    BOOST_CHECK(inputs.constraints.empty());
+    BOOST_CHECK_EQUAL(inputs.unknowns, 9U * fp::word_bits + 1);
+}

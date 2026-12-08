@@ -27,11 +27,14 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -96,7 +99,7 @@ namespace nil::crypto3::zk::snark::reductions {
             }
 
             // Compare layout positions by their starting slot and width.
-            bool operator==(const bit_range &) const = default;
+            auto operator<=>(const bit_range &) const = default;
 
             // Require the range to fit inside the witness and reserve slot zero for the constant one.
             void check_extent(const witness_type &witness) const {
@@ -150,6 +153,29 @@ namespace nil::crypto3::zk::snark::reductions {
             // Only interior signed carries are stored, biased by 2^(product_carry_bits-1).
             // The first incoming carry and the last outgoing carry are both the public zero.
             std::array<bit_range, 2 * (limb_count - 1)> carries;
+        };
+
+        // coefficient * left * right. Here {0,1} is the constant-one slot, so {c,x} is c*x and {c} is c.
+        // Put a common factor on the left to share its limbs across products and equations.
+        struct modular_term {
+            integer_type coefficient;
+            bit_range left {0, 1}, right {0, 1};
+        };
+        using modular_equation = std::vector<modular_term>;
+
+        struct modular_operation {
+            struct reduction {
+                bit_range quotient;
+                std::size_t shift;    // Offset of this equation's signed residual in the group.
+            };
+            struct group {
+                std::size_t begin, end, modulus_bits;    // Consecutive equations, modulus 2^modulus_bits.
+                bit_range carry;
+            };
+            unsigned limb_bits;
+            std::vector<modular_equation> equations;
+            std::vector<reduction> reductions;
+            std::vector<group> groups;
         };
 
         // Allocate consecutive unknown slots while keeping room for w[0] in the witness length.
@@ -252,6 +278,50 @@ namespace nil::crypto3::zk::snark::reductions {
             return constrain_product(system, a.bits, std::nullopt);
         }
 
+        // Require every equation to vanish modulo p on the supplied words. A width of zero chooses
+        // between one and two bits using the auxiliary-bit and row cost for the complete operation.
+        static modular_operation constrain_modular(system_type &system, std::vector<modular_equation> equations,
+                                                   unsigned limb_bits = 0) {
+            for (auto &equation : equations) {
+                for (auto &term : equation) {
+                    for (auto word : {term.left, term.right}) {
+                        if (word.size && word != bit_range {0, 1} &&
+                            (word.first == 0 || word.first > system.unknowns || word.size > word_bits ||
+                             word.size - 1 > system.unknowns - word.first)) {
+                            throw std::invalid_argument("expected reserved modular operand bits");
+                        }
+                    }
+                    if (term.right == bit_range {0, 1}) {
+                        std::swap(term.left, term.right);    // Keep linear terms out of the product list.
+                    }
+                    term.coefficient %= modulus();
+                    if (term.coefficient < 0) {
+                        term.coefficient += modulus();
+                    }
+                }
+                std::erase_if(equation, [](const auto &term) {
+                    return term.coefficient == 0 || !term.left.size || !term.right.size;
+                });
+            }
+            std::optional<modular_operation> best;
+            for (unsigned width : {1U, 2U}) {
+                if (!limb_bits || limb_bits == width) {
+                    auto candidate = plan_modular(equations, width);
+                    if (candidate && (!best || modular_cost(*candidate) < modular_cost(*best))) {
+                        best = std::move(candidate);
+                    }
+                }
+            }
+            if (!best) {
+                throw std::invalid_argument("no admissible one- or two-bit layout for modular equations");
+            }
+            best->equations = std::move(equations);
+            system_type rows {system.unknowns, {}};
+            emit_modular(rows, *best);
+            append(system, rows);
+            return std::move(*best);
+        }
+
         // Read and validate a canonical operand before writing dependent witness slots.
         static integer_type read_operand(const witness_type &witness, bit_range bits) {
             auto value = bits.read(witness);
@@ -325,6 +395,45 @@ namespace nil::crypto3::zk::snark::reductions {
             }
         }
 
+        // Compute the exact integer quotients and shared carries before writing any witness slot.
+        static void assign(witness_type &witness, const modular_operation &op) {
+            if (witness.empty() || !witness[0].is_one()) {
+                throw std::invalid_argument("expected constant one in BQS witness");
+            }
+            std::vector<integer_type> quotients, carries;
+            for (std::size_t i = 0; i < op.equations.size(); ++i) {
+                op.reductions[i].quotient.check_extent(witness);
+                const auto sum = modular_sum(witness, op.equations[i], op.limb_bits, 0, word_mask());
+                integer_type quotient, remainder;
+                boost::multiprecision::divide_qr(sum, modulus(), quotient, remainder);
+                if (remainder != 0) {
+                    throw std::invalid_argument("unsatisfied base-field congruence");
+                }
+                quotients.push_back(std::move(quotient));
+            }
+            for (const auto &group : op.groups) {
+                group.carry.check_extent(witness);
+                const integer_type mask = (integer_type(1) << group.modulus_bits) - 1;
+                integer_type sum = 0;
+                for (auto i = group.begin; i < group.end; ++i) {
+                    const auto &reduction = op.reductions[i];
+                    sum += modular_sum(witness, op.equations[i], op.limb_bits, reduction.shift, mask);
+                    for (std::size_t j = 0; j < reduction.quotient.size; ++j) {
+                        if (boost::multiprecision::bit_test(quotients[i], j)) {
+                            sum += quotient_residue(reduction.shift + j, mask);
+                        }
+                    }
+                }
+                carries.emplace_back(sum >> group.modulus_bits);
+            }
+            for (std::size_t i = 0; i < quotients.size(); ++i) {
+                op.reductions[i].quotient.write(witness, quotients[i]);
+            }
+            for (std::size_t i = 0; i < carries.size(); ++i) {
+                op.groups[i].carry.write(witness, carries[i]);
+            }
+        }
+
         // Append a completed batch built starting at system.unknowns and adopt its final witness dimension.
         static void append(system_type &system, system_type &rows) {
             system.constraints.insert(system.constraints.end(), std::make_move_iterator(rows.constraints.begin()),
@@ -340,6 +449,242 @@ namespace nil::crypto3::zk::snark::reductions {
         static const integer_type &modulus() {
             static const integer_type value = algebra::fields::field_characteristic<BaseField>();
             return value;
+        }
+
+        static const integer_type &scalar_modulus() {
+            static const integer_type value = algebra::fields::field_characteristic<scalar_field_type>();
+            return value;
+        }
+
+        static const integer_type &word_mask() {
+            static const integer_type mask = (integer_type(1) << word_bits) - 1;
+            return mask;
+        }
+
+        static std::size_t bits_needed(const integer_type &value) {
+            return value == 0 ? 0 : boost::multiprecision::msb(value) + 1;
+        }
+
+        // Enumerate the split factor's limbs, including a possibly shorter top limb.
+        template<typename Visit>
+        static void for_each_modular_limb(bit_range word, unsigned width, Visit visit) {
+            for (std::size_t i = 0; i < word.size; i += width) {
+                visit(bit_range {word.first + i, std::min<std::size_t>(width, word.size - i)}, i);
+            }
+        }
+
+        // The first row gives E_i = t_i*r, with |t_i| <= bound_i. Choose disjoint binary offsets
+        // for the t_i. The group row checks their shifted sum modulo a power of two greater than
+        // twice its absolute bound. Since r is odd, this forces every t_i to be zero.
+        struct modular_group_bounds {
+            std::set<bit_range> limbs;
+            integer_type residual_bound = 0, mass = 0;
+            std::size_t next_shift = 0, modulus_bits = 0, carry_bits = 0;
+
+            // Extend the group only if the product count and both integer bounds still fit.
+            bool include(const std::set<bit_range> &left_limbs, const integer_type &term_mass,
+                         const integer_type &bound) {
+                const auto extra = std::count_if(left_limbs.begin(), left_limbs.end(),
+                                                 [&](auto limb) { return !limbs.contains(limb); });
+                if (limbs.size() + extra > 2047) {
+                    return false;
+                }
+                const integer_type total_bound = residual_bound + (bound << next_shift);
+                const auto mu = bits_needed(2 * total_bound);
+                const integer_type total_mass = mass + term_mass;
+                const integer_type max_sum = total_mass * ((integer_type(1) << mu) - 1);
+                const auto bits = bits_needed(max_sum >> mu);
+                // Both nonnegative sides of G = carry * 2^mu must fit in Fr for *all* carry bits.
+                if (max_sum >= scalar_modulus() || (((integer_type(1) << bits) - 1) << mu) >= scalar_modulus()) {
+                    return false;
+                }
+                limbs.insert(left_limbs.begin(), left_limbs.end());
+                mass = total_mass;
+                residual_bound = total_bound;
+                next_shift += bits_needed(bound);
+                modulus_bits = mu;
+                carry_bits = bits;
+                return true;
+            }
+        };
+
+        // Size the rows from public bit ranges before allocating auxiliaries or expanding coefficients.
+        static std::optional<modular_operation> plan_modular(const std::vector<modular_equation> &equations,
+                                                             unsigned width) {
+            modular_operation plan {width, {}, {}, {}};
+            modular_group_bounds group;
+            std::size_t begin = 0;
+            const auto finish = [&](std::size_t end) {
+                // If every |E_i| < r, the individual rows already establish integer equality.
+                if (group.modulus_bits) {
+                    plan.groups.push_back({begin, end, group.modulus_bits, {0, group.carry_bits}});
+                }
+                group = {};
+                begin = end;
+            };
+            for (std::size_t i = 0; i < equations.size(); ++i) {
+                integer_type mass = 0;
+                std::set<bit_range> left_limbs;
+                for (const auto &term : equations[i]) {
+                    for_each_modular_limb(term.left, width, [&](auto limb, auto) {
+                        // Each right bit can contribute its coefficient up to the maximum left digit times.
+                        mass += ((1U << limb.size) - 1) * term.right.size;
+                        if (limb.first != 0) {
+                            left_limbs.insert(limb);
+                        }
+                    });
+                }
+                // Each of the mass units weighs at most p-1, so an honest S/p is strictly below mass.
+                const auto qbits = mass == 0 ? 0 : bits_needed(mass - 1);
+                const integer_type max_sum = mass * (modulus() - 1);
+                const integer_type max_qp = ((integer_type(1) << qbits) - 1) * modulus();
+                const integer_type bound = std::max(max_sum, max_qp) / scalar_modulus();
+                auto shift = group.next_shift;
+                if (!group.include(left_limbs, mass + qbits, bound)) {
+                    finish(i);
+                    shift = 0;
+                    if (!group.include(left_limbs, mass + qbits, bound)) {
+                        return std::nullopt;
+                    }
+                }
+                plan.reductions.push_back({{0, qbits}, shift});
+            }
+            finish(equations.size());
+            return plan;
+        }
+
+        // Marginal ciphertext bits scaled by 11, for 2,048-element cosets and packing in groups of 11.
+        // Inputs are common to both candidates. Final row padding is applied once to the complete system.
+        static integer_type modular_cost(const modular_operation &op) {
+            integer_type bits = 0;
+            for (const auto &r : op.reductions) {
+                bits += r.quotient.size;
+            }
+            for (const auto &g : op.groups) {
+                bits += g.carry.size;
+            }
+            return bits * (11 * (224 * 766 + 255) + 255) +
+                   integer_type(op.reductions.size() + op.groups.size()) * 255 * (2048 + 2047);
+        }
+
+        // Compute c*2^j mod p once per exponent. A limb at offset i uses weights i through i+right.size-1.
+        template<typename Value, typename Convert>
+        static std::vector<Value> modular_weights(const modular_term &term, Convert convert) {
+            const auto count = term.left.size + term.right.size - 1;
+            std::vector<Value> weights;
+            weights.reserve(count);
+            integer_type c = term.coefficient;
+            for (std::size_t j = 0; j < count; ++j) {
+                weights.push_back(convert(c));
+                c <<= 1;
+                if (c >= modulus()) {
+                    c -= modulus();
+                }
+            }
+            return weights;
+        }
+
+        // Convert a nonnegative integer coefficient through the native BN254 scalar backend.
+        static scalar_type as_scalar(const integer_type &coefficient) {
+            using integral = scalar_field_type::integral_type;
+            using backend = integral::backend_type::cpp_int_type;
+            const integer_type value = coefficient < scalar_modulus() ? coefficient : coefficient % scalar_modulus();
+            integral result;
+            result.backend().from_cpp_int(backend(value.backend()));
+            return scalar_type(result);
+        }
+
+        // Nonnegative residue of a negative quotient-bit coefficient for the shared carry equation.
+        static integer_type quotient_residue(std::size_t exponent, const integer_type &mask) {
+            return (-(modulus() << exponent)) & mask;
+        }
+
+        struct modular_row {
+            std::map<bit_range, form_type> right_factors;
+            form_type rhs;
+
+            // Collect all terms sharing a left limb. Move affine terms to the right with the opposite sign.
+            void add(const modular_equation &equation, unsigned width, std::size_t shift, const integer_type &mask) {
+                for (const auto &term : equation) {
+                    const bool linear = term.left.first == 0;
+                    const auto weights = modular_weights<scalar_type>(term, [&](const auto &c) {
+                        const auto value = as_scalar((c << shift) & mask);
+                        return linear ? -value : value;
+                    });
+                    for_each_modular_limb(term.left, width, [&](auto limb, auto offset) {
+                        auto &form = linear ? rhs : right_factors[limb];
+                        for (std::size_t j = 0; j < term.right.size; ++j) {
+                            if (!weights[offset + j].is_zero()) {
+                                form.add_term(variable_type(term.right.first + j), weights[offset + j]);
+                            }
+                        }
+                    });
+                }
+            }
+
+            // Emit in limb order. A purely affine BQS row still needs one zero product.
+            void append_to(system_type &rows) {
+                auto &row = rows.constraints.emplace_back();
+                row.c = std::move(rhs);
+                row.products.reserve(right_factors.size());
+                for (auto &[limb, right] : right_factors) {
+                    row.products.emplace_back(packed(limb), std::move(right));
+                }
+                if (row.products.empty()) {
+                    row.products.emplace_back();
+                }
+            }
+        };
+
+        // Emit S_i = k_i*p in Fr first, then one bounded low-residue equation per group.
+        static void emit_modular(system_type &rows, modular_operation &op) {
+            for (std::size_t i = 0; i < op.equations.size(); ++i) {
+                auto &q = op.reductions[i].quotient;
+                q = reserve_bits(rows, q.size);
+                modular_row row;
+                row.add(op.equations[i], op.limb_bits, 0, word_mask());
+                math::add_scaled(row.rhs, as_scalar(modulus()), packed(q));
+                row.append_to(rows);
+            }
+            for (auto &group : op.groups) {
+                group.carry = reserve_bits(rows, group.carry.size);
+                const integer_type radix = integer_type(1) << group.modulus_bits;
+                const integer_type mask = radix - 1;
+                modular_row row;
+                for (auto i = group.begin; i < group.end; ++i) {
+                    const auto &r = op.reductions[i];
+                    row.add(op.equations[i], op.limb_bits, r.shift, mask);
+                    for (std::size_t j = 0; j < r.quotient.size; ++j) {
+                        row.rhs.add_term(variable_type(r.quotient.first + j),
+                                         -as_scalar(quotient_residue(r.shift + j, mask)));
+                    }
+                }
+                math::add_scaled(row.rhs, as_scalar(radix), packed(group.carry));
+                row.append_to(rows);
+            }
+        }
+
+        // Evaluate the same weighted limbs as integers; internal words may be any encoded representative.
+        static integer_type modular_sum(const witness_type &w, const modular_equation &equation, unsigned width,
+                                        std::size_t shift, const integer_type &mask) {
+            const auto read = [&](bit_range range) -> integer_type { return range.first ? range.read(w) : 1; };
+            integer_type sum = 0;
+            for (const auto &term : equation) {
+                const auto left = read(term.left), right = read(term.right);
+                const auto weights = modular_weights<integer_type>(
+                    term, [&](const auto &c) -> integer_type { return (c << shift) & mask; });
+                for_each_modular_limb(term.left, width, [&](auto limb, auto offset) {
+                    const unsigned digit = static_cast<unsigned>((left >> offset) & ((1U << limb.size) - 1));
+                    if (digit) {
+                        for (std::size_t j = 0; j < term.right.size; ++j) {
+                            if (boost::multiprecision::bit_test(right, j)) {
+                                sum += digit * weights[offset + j];
+                            }
+                        }
+                    }
+                });
+            }
+            return sum;
         }
 
         // When a sum needs reduction, adding 2^word_bits - p subtracts p from its low word.
