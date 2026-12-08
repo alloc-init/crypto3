@@ -37,7 +37,7 @@
 
 namespace {
     using namespace nil::crypto3;
-    using fp2 = zk::snark::reductions::r1cs_gg_ppzksnark_bqs_fp2;
+    using fp2 = zk::snark::reductions::groth16_bqs_fp2;
     using fp = fp2::fp;
     using native = fp2::native_type;
     using base = native::underlying_type;

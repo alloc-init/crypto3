@@ -53,7 +53,7 @@ namespace nil {
                     using policy_type = detail::placeholder_policy<FieldType, ParamsType>;
                     using public_preprocessor_type = placeholder_public_preprocessor<FieldType, ParamsType>;
                     using common_data_type =
-                    typename public_preprocessor_type::preprocessed_data_type::common_data_type;
+                        typename public_preprocessor_type::preprocessed_data_type::common_data_type;
                     using commitment_scheme_type = typename ParamsType::commitment_scheme_type;
                     using commitment_type = typename commitment_scheme_type::commitment_type;
                     using transcript_type = typename commitment_scheme_type::transcript_type;
@@ -99,7 +99,7 @@ namespace nil {
                             eval_proof.eval_proof.z = agg_proof.aggregated_proof.initial_proofs_per_prover[i].z;
 
                             const auto &initial_fri_proofs = agg_proof.aggregated_proof.initial_proofs_per_prover[i]
-                                                             .initial_fri_proofs.initial_proofs;
+                                                                 .initial_fri_proofs.initial_proofs;
                             eval_proof.eval_proof.fri_proof.query_proofs.resize(initial_fri_proofs.size());
                             for (size_t j = 0; j < initial_fri_proofs.size(); ++j) {
                                 eval_proof.eval_proof.fri_proof.query_proofs[j].initial_proof = initial_fri_proofs[j];
@@ -124,9 +124,9 @@ namespace nil {
                             // them, if not, we will not.
                             if (public_inputs.size() != 0) {
                                 if (!verifier_type::verify_partial_proof(
-                                    *common_datas[i], proofs[i], *table_descriptions[i], *constraint_systems[i],
-                                    *commitment_schemes[i], *public_inputs[i], transcripts[i], F_consolidated[i],
-                                    evaluation_challenge)) {
+                                        *common_datas[i], proofs[i], *table_descriptions[i], *constraint_systems[i],
+                                        *commitment_schemes[i], *public_inputs[i], transcripts[i], F_consolidated[i],
+                                        evaluation_challenge)) {
                                     BOOST_LOG_TRIVIAL(info)
                                         << "dFRI Verification failed: partial proof #" << i << " failed.";
                                     return false;
@@ -145,7 +145,7 @@ namespace nil {
 
                         // Create the commitments for each prover.
                         std::vector<std::map<std::size_t, typename commitment_scheme_type::commitment_type>>
-                                commitments(N);
+                            commitments(N);
                         for (size_t i = 0; i < N; i++) {
                             commitments[i] = agg_proof.partial_proofs[i].commitments;
                             commitments[i][FIXED_VALUES_BATCH] = common_datas[i]->commitments.fixed_values;
@@ -155,7 +155,7 @@ namespace nil {
                             commitment_schemes[i]->_z = proofs[i].eval_proof.eval_proof.z;
                             // This is similar to 'eval_polys_and_add_roots_to_transcipt' call in partial proof from
                             // prover.
-                            for (auto const &it: commitments[i]) {
+                            for (auto const &it : commitments[i]) {
                                 transcripts[i](commitments[i].at(it.first));
                             }
                         }
@@ -185,7 +185,7 @@ namespace nil {
                         value_type theta = aggregated_transcript.template challenge<FieldType>();
 
                         const auto &fri_roots =
-                                agg_proof.aggregated_proof.fri_proof.fri_commitments_proof_part.fri_roots;
+                            agg_proof.aggregated_proof.fri_proof.fri_commitments_proof_part.fri_roots;
                         std::vector<value_type> alphas = nil::crypto3::zk::algorithms::generate_alphas<fri_type>(
                             fri_roots, fri_params, aggregated_transcript);
 
@@ -234,11 +234,11 @@ namespace nil {
                                 typename fri_type::polynomial_values_type y;
 
                                 if (!nil::crypto3::zk::algorithms::verify_initial_proof_and_return_combined_Q_values<
-                                    fri_type>(agg_proof.aggregated_proof.initial_proofs_per_prover[i]
-                                              .initial_fri_proofs.initial_proofs[query_id],
-                                              Us[i], poly_maps[i], Vs[i], fri_params, commitments[i], theta,
-                                              coset_size, domain_size, starting_indexes[i],
-                                              aggregated_transcripts[i], y, x, x_index)) {
+                                        fri_type>(agg_proof.aggregated_proof.initial_proofs_per_prover[i]
+                                                      .initial_fri_proofs.initial_proofs[query_id],
+                                                  Us[i], poly_maps[i], Vs[i], fri_params, commitments[i], theta,
+                                                  coset_size, domain_size, starting_indexes[i],
+                                                  aggregated_transcripts[i], y, x, x_index)) {
                                     BOOST_LOG_TRIVIAL(info)
                                         << "dFRI Verification failed: initial FRI proof/consistency check verification "
                                            "failed for prover #"
@@ -293,9 +293,9 @@ namespace nil {
                             size_t domain_size_for_rounds = domain_size;
                             for (size_t i = 0; i < fri_params.step_list.size(); i++) {
                                 if (!nil::crypto3::zk::algorithms::verify_round_proof<fri_type>(
-                                    agg_proof.aggregated_proof.fri_proof.fri_round_proof.round_proofs[query_id][i],
-                                    ys[query_id], fri_params, alphas, fri_roots[i], i, x_indexs[query_id],
-                                    domain_size_for_rounds, t)) {
+                                        agg_proof.aggregated_proof.fri_proof.fri_round_proof.round_proofs[query_id][i],
+                                        ys[query_id], fri_params, alphas, fri_roots[i], i, x_indexs[query_id],
+                                        domain_size_for_rounds, t)) {
                                     BOOST_LOG_TRIVIAL(info)
                                         << "dFRI Verification failed: final FRI proof round proof failed for query "
                                         << query_id << " and step " << i << ".";
@@ -304,8 +304,8 @@ namespace nil {
                             }
 
                             if (!nil::crypto3::zk::algorithms::check_final_polynomial<fri_type>(
-                                agg_proof.aggregated_proof.fri_proof.fri_commitments_proof_part.final_polynomial,
-                                ys[query_id], fri_params, x_indexs[query_id], t)) {
+                                    agg_proof.aggregated_proof.fri_proof.fri_commitments_proof_part.final_polynomial,
+                                    ys[query_id], fri_params, x_indexs[query_id], t)) {
                                 BOOST_LOG_TRIVIAL(info) << "dFRI Verification failed: final polynomial check failed.";
                                 return false;
                             }
@@ -314,9 +314,9 @@ namespace nil {
                         return true;
                     }
                 };
-            } // namespace snark
-        } // namespace zk
-    } // namespace crypto3
-} // namespace nil
+            }    // namespace snark
+        }    // namespace zk
+    }    // namespace crypto3
+}    // namespace nil
 
-#endif // CRYPTO3_ZK_PLONK_PLACEHOLDER_DFRI_VERIFIER_HPP
+#endif    // CRYPTO3_ZK_PLONK_PLACEHOLDER_DFRI_VERIFIER_HPP

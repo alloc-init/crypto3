@@ -40,7 +40,7 @@
 // Two independent native prover calls used the same key for s*s = y, with y = 9 and s = 3. The public
 // points below use Crypto3 big-endian compression. Both proofs passed strong verification.
 namespace groth16_square_fixture {
-    using statement = nil::crypto3::zk::snark::reductions::r1cs_gg_ppzksnark_bqs_statement;
+    using statement = nil::crypto3::zk::snark::reductions::groth16_bqs_statement;
     using g1 = statement::g1_type;
     using g2 = statement::g2_type;
     using proof_type = nil::crypto3::zk::snark::r1cs_gg_ppzksnark_proof<statement::curve_type>;

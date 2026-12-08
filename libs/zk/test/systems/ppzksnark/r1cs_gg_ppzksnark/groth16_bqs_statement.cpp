@@ -40,7 +40,7 @@
 
 namespace {
     using namespace nil::crypto3;
-    using statement = zk::snark::reductions::r1cs_gg_ppzksnark_bqs_statement;
+    using statement = zk::snark::reductions::groth16_bqs_statement;
     using curve = statement::curve_type;
     using g1 = statement::g1_type::value_type;
     using g2 = statement::g2_type::value_type;
