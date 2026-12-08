@@ -31,13 +31,13 @@
 #include <utility>
 #include <variant>
 
-#include <nil/crypto3/zk/snark/reductions/r1cs_to_bqs/fp2.hpp>
+#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/fp2.hpp>
 #include <nil/crypto3/algebra/curves/alt_bn128.hpp>
 #include <nil/crypto3/algebra/fields/field_order.hpp>
 
 namespace {
     using namespace nil::crypto3;
-    using fp2 = zk::snark::reductions::r1cs_gg_ppzksnark_bqs_fp2;
+    using fp2 = zk::snark::reductions::groth16_bqs_fp2;
     using fp = fp2::fp;
     using native = fp2::native_type;
     using base = native::underlying_type;

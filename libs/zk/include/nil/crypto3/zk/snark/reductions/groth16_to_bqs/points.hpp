@@ -30,16 +30,16 @@
 #include <stdexcept>
 #include <utility>
 
-#include <nil/crypto3/zk/snark/reductions/r1cs_to_bqs/fp2.hpp>
-#include <nil/crypto3/zk/snark/reductions/r1cs_to_bqs/statement.hpp>
+#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/fp2.hpp>
+#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/statement.hpp>
 #include <nil/crypto3/zk/snark/systems/ppzksnark/r1cs_gg_ppzksnark/proof.hpp>
 
 namespace nil::crypto3::zk::snark::reductions {
     /** Affine proof coordinates and curve equations over BN254 Fp and Fp2. */
-    struct r1cs_gg_ppzksnark_bqs_points {
-        using fp2 = r1cs_gg_ppzksnark_bqs_fp2;
+    struct groth16_bqs_points {
+        using fp2 = groth16_bqs_fp2;
         using fp = fp2::fp;
-        using statement = r1cs_gg_ppzksnark_bqs_statement;
+        using statement = groth16_bqs_statement;
         using proof_type = r1cs_gg_ppzksnark_proof<statement::curve_type>;
         using policy_type = statement::proof_point_policy;
 
@@ -61,7 +61,7 @@ namespace nil::crypto3::zk::snark::reductions {
         std::size_t required_witness_size;
 
         // Reserve slots 1..2032 first, then emit all range, curve and identity checks from the public policy.
-        static r1cs_gg_ppzksnark_bqs_points constrain(fp::system_type &system, policy_type policy) {
+        static groth16_bqs_points constrain(fp::system_type &system, policy_type policy) {
             if (system.unknowns != 0) {
                 throw std::invalid_argument("Groth16 proof coordinates must start at witness slot one");
             }

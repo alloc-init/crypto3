@@ -33,14 +33,14 @@
 #include <nil/crypto3/algebra/curves/params/multiexp/alt_bn128.hpp>
 #include <nil/crypto3/algebra/curves/params/wnaf/alt_bn128.hpp>
 #include <nil/crypto3/algebra/fields/arithmetic_params/alt_bn128.hpp>
-#include <nil/crypto3/zk/snark/reductions/r1cs_to_bqs/statement.hpp>
+#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/statement.hpp>
 #include <nil/crypto3/zk/snark/systems/ppzksnark/r1cs_gg_ppzksnark.hpp>
 
 #include "groth16_square_fixture.hpp"
 
 namespace {
     using namespace nil::crypto3;
-    using statement = zk::snark::reductions::r1cs_gg_ppzksnark_bqs_statement;
+    using statement = zk::snark::reductions::groth16_bqs_statement;
     using curve = statement::curve_type;
     using g1 = statement::g1_type::value_type;
     using g2 = statement::g2_type::value_type;

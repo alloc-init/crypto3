@@ -52,7 +52,7 @@
 namespace nil::crypto3::zk::snark::reductions {
     /** Bounded base-field arithmetic in Boolean rows over the BN254 scalar field. */
     template<typename BaseField = algebra::fields::alt_bn128_base_field<254>, std::size_t LimbBits = 64>
-    struct r1cs_gg_ppzksnark_bqs_fp {
+    struct groth16_bqs_fp {
         using scalar_field_type = algebra::fields::alt_bn128_scalar_field<254>;
         using system_type = bqs_constraint_system<scalar_field_type>;
         using scalar_type = typename system_type::field_value_type;

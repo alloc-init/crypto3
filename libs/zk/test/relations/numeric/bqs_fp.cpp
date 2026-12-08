@@ -33,18 +33,18 @@
 
 #include <nil/crypto3/algebra/fields/field_order.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/bit_comparison.hpp>
-#include <nil/crypto3/zk/snark/reductions/r1cs_to_bqs/fp.hpp>
+#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/fp.hpp>
 
 namespace {
     using namespace nil::crypto3;
-    using fp = zk::snark::reductions::r1cs_gg_ppzksnark_bqs_fp<>;
+    using fp = zk::snark::reductions::groth16_bqs_fp<>;
     using base_field = algebra::fields::alt_bn128_base_field<254>;
     using integer = fp::integer_type;
 
     struct field_of_five : algebra::fields::field<3> {
         static constexpr integral_type modulus = 5;
     };
-    using small_fp = zk::snark::reductions::r1cs_gg_ppzksnark_bqs_fp<field_of_five, 2>;
+    using small_fp = zk::snark::reductions::groth16_bqs_fp<field_of_five, 2>;
 
     bool below_base_modulus(const integer &value) {
         bool equal_prefix = true, accepted = true;
@@ -352,7 +352,7 @@ BOOST_AUTO_TEST_CASE(required_inverse_matches_native_fp_and_binds_the_result) {
 }
 
 BOOST_AUTO_TEST_CASE(exhaustive_small_required_inverse_assignments) {
-    using single_limb_fp = zk::snark::reductions::r1cs_gg_ppzksnark_bqs_fp<field_of_five, 3>;
+    using single_limb_fp = zk::snark::reductions::groth16_bqs_fp<field_of_five, 3>;
     fp::system_type system;
     const auto a = single_limb_fp::constrain(system, single_limb_fp::reserve_word(system));
     const auto inverse = single_limb_fp::inverse(system, a);

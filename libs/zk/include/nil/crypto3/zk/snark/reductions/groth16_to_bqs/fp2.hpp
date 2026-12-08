@@ -34,13 +34,13 @@
 
 #include <nil/crypto3/algebra/fields/alt_bn128/base_field.hpp>
 #include <nil/crypto3/algebra/fields/fp2.hpp>
-#include <nil/crypto3/zk/snark/reductions/r1cs_to_bqs/fp.hpp>
+#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/fp.hpp>
 
 namespace nil::crypto3::zk::snark::reductions {
 
     /** BN254 quadratic extension arithmetic in the native basis (1, i), with i*i = -1. */
-    struct r1cs_gg_ppzksnark_bqs_fp2 {
-        using fp = r1cs_gg_ppzksnark_bqs_fp<>;
+    struct groth16_bqs_fp2 {
+        using fp = groth16_bqs_fp<>;
         using system_type = fp::system_type;
         using witness_type = fp::witness_type;
         using native_type = algebra::fields::fp2<algebra::fields::alt_bn128_base_field<254>>::value_type;

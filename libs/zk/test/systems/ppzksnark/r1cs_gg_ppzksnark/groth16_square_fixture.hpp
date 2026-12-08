@@ -33,14 +33,14 @@
 #include <boost/algorithm/hex.hpp>
 
 #include <nil/crypto3/marshalling/algebra/types/curve_element.hpp>
-#include <nil/crypto3/zk/snark/reductions/r1cs_to_bqs/statement.hpp>
+#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/statement.hpp>
 #include <nil/crypto3/zk/snark/systems/ppzksnark/r1cs_gg_ppzksnark/proof.hpp>
 
 // Local Crypto3 BN254 Groth16 setup at b26518d485e957d00b23e28eb7bbd9efe2b21da0.
 // Two independent native prover calls used the same key for s*s = y, with y = 9 and s = 3. The public
 // points below use Crypto3 big-endian compression. Both proofs passed strong verification.
 namespace groth16_square_fixture {
-    using statement = nil::crypto3::zk::snark::reductions::r1cs_gg_ppzksnark_bqs_statement;
+    using statement = nil::crypto3::zk::snark::reductions::groth16_bqs_statement;
     using g1 = statement::g1_type;
     using g2 = statement::g2_type;
     using proof_type = nil::crypto3::zk::snark::r1cs_gg_ppzksnark_proof<statement::curve_type>;
