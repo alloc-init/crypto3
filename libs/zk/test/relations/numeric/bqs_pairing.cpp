@@ -112,18 +112,6 @@ namespace {
         w[slot] = saved;
     }
 
-    // Each term in a normalized form is one nonzero coefficient of the public BQS.
-    std::size_t coefficient_count(const fp::system_type &normalized) {
-        std::size_t count = 0;
-        for (const auto &row : normalized.constraints) {
-            count += row.c.terms.size();
-            for (const auto &[left, right] : row.products) {
-                count += left.terms.size() + right.terms.size();
-            }
-        }
-        return count;
-    }
-
     // Derive normalized line coefficients from the two native points and their projective sum.
     std::vector<lines::line<fq2>> native_lines(const g1 &p, const g2 &q) {
         auto nodes = native_nodes(q);
@@ -174,10 +162,11 @@ BOOST_AUTO_TEST_CASE(window_table_lines_and_frobenius_tails_match_native_group_a
     BOOST_CHECK_THROW(lines::constrain(empty, p, *st), std::invalid_argument);
     BOOST_CHECK(empty.constraints.empty() && empty.unknowns == 0);
     std::size_t rows = 0, width = 0, nonzero = 0;
-    const auto layout = lines::constrain_batches(prefix.unknowns, p, *st, [&](const auto &batch) {
+    const auto layout = lines::constrain_batches(prefix.unknowns, p, *st, [&](auto &batch) {
+        batch.normalize();
         rows += batch.num_constraints();
         width = std::max(width, batch.max_products_per_constraint());
-        nonzero += coefficient_count(batch.normalized());
+        nonzero += batch.num_stored_coefficients();
     });
     BOOST_REQUIRE_LE(width, 2047U);
     BOOST_TEST_MESSAGE("Finite Miller-line trace: " << layout.required_witness_size - prefix.unknowns - 1
@@ -449,8 +438,8 @@ BOOST_AUTO_TEST_CASE(folded_witness_binds_table_factors_lines_and_accumulators) 
     fp::system_type terminal {layout.required_witness_size - 1, {}};
     std::size_t terminal_nonzero = 0;
     const auto check = pairing_check::constrain_batches(terminal.unknowns, *st, layout, [&](auto &batch, const auto &) {
-        batch = batch.normalized();
-        terminal_nonzero += coefficient_count(batch);
+        batch.normalize();
+        terminal_nonzero += batch.num_stored_coefficients();
         fp::append(terminal, batch);
     });
     lifted.resize(check.required_witness_size, fp::scalar_type::zero());

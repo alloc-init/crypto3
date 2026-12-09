@@ -136,7 +136,8 @@ namespace nil::crypto3::zk::snark::reductions {
         // Consumers can process the dense rows one batch at a time while retaining the compact witness layout.
         template<typename Consume>
         static groth16_bqs_miller_lines constrain_batches(std::size_t unknowns, const points &input,
-                                                          const statement &st, Consume consume) {
+                                                          const statement &st, Consume consume,
+                                                          fp::modular_output output = fp::modular_output::expanded) {
             if (input.policy != st.proof_points || unknowns < input.required_witness_size - 1) {
                 throw std::invalid_argument("incompatible proof-point layout for Miller lines");
             }
@@ -157,7 +158,7 @@ namespace nil::crypto3::zk::snark::reductions {
                            flag(input.a.identity),
                            flag(input.b.identity),
                            flag(input.c.identity)};
-            trace.constrain_setup(rows, st.delta_precomp.is_zero);
+            trace.constrain_setup(rows, st.delta_precomp.is_zero, output);
             flush();
 
             const auto &chain = schedule();
@@ -189,7 +190,7 @@ namespace nil::crypto3::zk::snark::reductions {
                         s.result.y = reserve(rows);
                     }
                 }
-                trace.constrain_step(rows, s, chain[i], last);
+                trace.constrain_step(rows, s, chain[i], last, output);
                 flush();
             }
             trace.required_witness_size = rows.unknowns + 1;
@@ -379,7 +380,7 @@ namespace nil::crypto3::zk::snark::reductions {
 
         // tau=(Ax/Ay), D=tau²*Ax=tau³*Ay. A finite G1 point with x=0 would have order three,
         // and one with y=0 order two. G1 has prime order r>3, so both divisors are nonzero.
-        void constrain_setup(fp::system_type &rows, bool delta_zero) {
+        void constrain_setup(fp::system_type &rows, bool delta_zero, fp::modular_output output) {
             tau = fp::reserve_word(rows);
             tau2 = fp::reserve_word(rows);
             tau3 = fp::reserve_word(rows);
@@ -413,7 +414,7 @@ namespace nil::crypto3::zk::snark::reductions {
                 return out;
             };
             scaled_b = {scale(tau2, proof.b.x, gen.X), scale(tau3, proof.b.y, gen.Y)};
-            setup = fp::constrain_modular(rows, std::move(eq));
+            setup = fp::constrain_modular(rows, std::move(eq), 0, output);
         }
 
         struct point_expression {
@@ -444,7 +445,7 @@ namespace nil::crypto3::zk::snark::reductions {
 
         // In scaled coordinates the line is Y=s*X-D*k. Bind its incidence and tangent or chord slope,
         // then reflect the third intersection to obtain the next point.
-        void constrain_step(fp::system_type &rows, step &s, addition op, bool last) const {
+        void constrain_step(fp::system_type &rows, step &s, addition op, bool last, fp::modular_output output) const {
             const auto p = node(op.left), q = node(op.right);
             const auto next = last ? node(3) : point_expression {s.result.x, s.result.y};
             const auto &l = s.through;
@@ -495,7 +496,7 @@ namespace nil::crypto3::zk::snark::reductions {
                 gate(s.evaluated.slope, l.slope);
                 gate(s.evaluated.intercept, l.intercept);
             }
-            s.checks = fp::constrain_modular(rows, std::move(checks));
+            s.checks = fp::constrain_modular(rows, std::move(checks), 0, output);
         }
     };
 }    // namespace nil::crypto3::zk::snark::reductions

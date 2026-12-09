@@ -100,6 +100,36 @@ namespace nil::crypto3::zk::snark::reductions {
             assign_point<fp>(w, c, proof.g_C, fp2::as_integer);
         }
 
+        // Decode the eight canonical proof words in affine order. The all-zero coordinate
+        // encoding and its identity bit must agree, including on the finite-only path.
+        proof_type decode(const fp::witness_type &w) const {
+            using fq = fp2::native_type::underlying_type;
+            const auto read = [&](const fp::canonical_word &word) {
+                const auto n = fp::read_operand(w, word.bits);
+                fq::integral_type value;
+                value.backend().from_cpp_int(fq::integral_type::backend_type::cpp_int_type(n.backend()));
+                return fq(value);
+            };
+            const auto read2 = [&](const fp2::element &word) {
+                return fp2::native_type(read(word.real), read(word.imag));
+            };
+            const auto point = [&]<typename Group>(const Group &zero, const auto &p, const auto &coordinate) {
+                const auto x = coordinate(p.x), y = coordinate(p.y);
+                const auto identity = fp::bit_range {p.identity, 1}.read(w) != 0;
+                if (identity != (x.is_zero() && y.is_zero()) || (identity && policy == policy_type::finite_only)) {
+                    throw std::invalid_argument("invalid Groth16 proof identity encoding");
+                }
+                return identity ? zero : Group(x, y);
+            };
+            using g1 = statement::g1_type::value_type;
+            using g2 = statement::g2_type::value_type;
+            proof_type proof {point(g1::zero(), a, read), point(g2::zero(), b, read2), point(g1::zero(), c, read)};
+            if (!proof.is_well_formed() || !algebra::curves::detail::subgroup_check(proof.g_B)) {
+                throw std::invalid_argument("invalid Groth16 proof coordinates");
+            }
+            return proof;
+        }
+
     private:
         using form_type = fp::system_type::linear_combination_type;
         using variable_type = form_type::variable_type;

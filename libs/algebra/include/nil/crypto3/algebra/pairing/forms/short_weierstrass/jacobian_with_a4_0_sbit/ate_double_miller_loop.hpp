@@ -31,6 +31,7 @@
 #include <nil/crypto3/algebra/pairing/pairing_policy.hpp>
 
 #include <nil/crypto3/algebra/pairing/detail/forms/short_weierstrass/jacobian_with_a4_0/types.hpp>
+#include <nil/crypto3/algebra/pairing/forms/short_weierstrass/jacobian_with_a4_0_sbit/ate_miller_loop.hpp>
 
 namespace nil {
     namespace crypto3 {
@@ -53,6 +54,14 @@ namespace nil {
                                 const typename policy_type::ate_g1_precomputed_type &prec_P2,
                                 const typename policy_type::ate_g2_precomputed_type &prec_Q2) {
 
+                        // A neutral term has no lines. Evaluate the other term, including when both are neutral.
+                        using single_loop = short_weierstrass_jacobian_with_a4_0_sbit_ate_miller_loop<curve_type>;
+                        if (prec_Q1.is_zero) {
+                            return single_loop::process(prec_P2, prec_Q2);
+                        }
+                        if (prec_Q2.is_zero) {
+                            return single_loop::process(prec_P1, prec_Q1);
+                        }
                         typename gt_type::value_type f = gt_type::value_type::one();
 
                         std::size_t idx = 0;
