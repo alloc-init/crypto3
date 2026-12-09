@@ -141,7 +141,7 @@ namespace nil::crypto3::zk::snark::reductions {
 
     private:
         template<typename LinesAt, typename Visit>
-        static std::vector<native> evaluate_native(const native &seed, LinesAt lines_at, Visit visit) {
+        static std::vector<native> evaluate_native(const native &seed, LinesAt &&lines_at, Visit &&visit) {
             const auto multiply = [&](const native &x, const native &y, bool inverse_x, bool inverse_y) {
                 const auto a = inverse_x ? x.unitary_inversed() : x;
                 const auto z =
