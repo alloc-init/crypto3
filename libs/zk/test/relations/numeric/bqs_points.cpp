@@ -29,9 +29,10 @@
 #include <cstddef>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include <nil/crypto3/algebra/fields/field_order.hpp>
-#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/points.hpp>
+#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/miller_lines.hpp>
 
 namespace {
     using namespace nil::crypto3;
@@ -208,4 +209,55 @@ BOOST_AUTO_TEST_CASE(invalid_inputs_and_misplaced_prefix_fail_before_writing) {
     const auto original = occupied;
     BOOST_CHECK_THROW(points::constrain(occupied, policy::allow_identity), std::invalid_argument);
     BOOST_CHECK(occupied == original);
+}
+
+BOOST_AUTO_TEST_CASE(window_chords_and_subgroup_endpoint_on_the_full_twist) {
+    using trace = zk::snark::reductions::groth16_bqs_miller_lines;
+    using integer = fp::integer_type;
+    const integer p = algebra::fields::field_characteristic<base::field_type>();
+    const integer r = algebra::fields::field_characteristic<fp::scalar_field_type>();
+    const integer t = p + 1 - r, order = r * (2 * p - r);    // BN254 sextic twist cofactor h = 2p - r.
+    BOOST_REQUIRE(boost::multiprecision::gcd(r, 2 * p - r) == 1);
+    using endomorphism = std::array<integer, 2>;    // a + b*psi, with psi² = t*psi - p.
+    const auto norm = [&](const endomorphism &e) -> integer {
+        const auto &[a, b] = e;
+        return a * a + t * a * b + p * b * b;
+    };
+    std::vector<endomorphism> nodes {{1, 0}, {0, 1}, {-p, t}, {-p * t, t * t - p}};
+    const auto &schedule = trace::schedule();
+    BOOST_REQUIRE_EQUAL(schedule.size(), 81U);
+    std::size_t doublings = 0, additions = 0;
+    for (std::size_t i = 0; i < schedule.size(); ++i) {
+        const auto op = schedule[i];
+        const auto lhs = nodes.at(op.left), rhs = nodes.at(op.right);
+        const endomorphism sum {lhs[0] + op.sign * rhs[0], lhs[1] + op.sign * rhs[1]};
+        // A common kernel point would have order dividing both the endomorphism norm and the full
+        // twist order. Checking both signs excludes equal x, including inverse points, on every chord.
+        BOOST_REQUIRE(boost::multiprecision::gcd(norm(sum), order) == 1);
+        if (!op.tangent()) {
+            const endomorphism diff {lhs[0] - op.sign * rhs[0], lhs[1] - op.sign * rhs[1]};
+            BOOST_REQUIRE(boost::multiprecision::gcd(norm(diff), order) == 1);
+        }
+        nodes.push_back(sum);
+        if (i == 0 || (i >= 4 && i + 2 < schedule.size())) {
+            doublings += op.tangent();
+            additions += !op.tangent();
+        }
+    }
+    const std::array<integer, 4> table {2, 3, 5, 7};
+    for (std::size_t i = 0; i < table.size(); ++i) {
+        const endomorphism expected {table[i], 0};
+        BOOST_CHECK(nodes[trace::first_result + i] == expected);
+    }
+    BOOST_CHECK_EQUAL(doublings, 65U);
+    BOOST_CHECK_EQUAL(additions, 11U);
+    const integer m(trace::params::ate_loop_count.backend().to_cpp_int());
+    const endomorphism before_tails {m, 0};
+    BOOST_CHECK(nodes[nodes.size() - 3] == before_tails);
+    const auto &end = nodes.back();
+    const endomorphism residual {end[0] + nodes[3][0], end[1] + nodes[3][1]};
+    // On G2, psi acts as [p]. Conversely, F=m+psi-psi²+psi³ kills only r-torsion since its
+    // norm kills its kernel and gcd(norm(F), r*h)=r. Together these prove the endpoint criterion.
+    BOOST_CHECK((residual[0] + residual[1] * p) % r == 0);
+    BOOST_CHECK(boost::multiprecision::gcd(norm(residual), order) == r);
 }
