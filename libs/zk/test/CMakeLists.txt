@@ -114,6 +114,9 @@ foreach(TEST_NAME ${TESTS_NAMES})
     define_zk_test(${TEST_NAME})
 endforeach()
 
+target_compile_definitions(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME}_relations_numeric_bqs_pairing_test
+    PRIVATE BN254_PAIRING_TEST_VECTORS="${CMAKE_CURRENT_SOURCE_DIR}/../../algebra/test/data/pairing.json")
+
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     set(LOW_OPTIMIZATION_TESTS
         "commitment/lpc"

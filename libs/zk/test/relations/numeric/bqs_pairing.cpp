@@ -24,21 +24,27 @@
 
 #define BOOST_TEST_MODULE bqs_pairing_test
 #include <boost/test/unit_test.hpp>
+#include <boost/property_tree/json_parser.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
 #include <nil/crypto3/algebra/fields/field_order.hpp>
-#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/miller_lines.hpp>
+#include <nil/crypto3/zk/snark/reductions/groth16_to_bqs/miller_loop.hpp>
 
 #include "../../systems/ppzksnark/r1cs_gg_ppzksnark/groth16_square_fixture.hpp"
 
 namespace {
     using namespace nil::crypto3;
     using lines = zk::snark::reductions::groth16_bqs_miller_lines;
+    using loop = zk::snark::reductions::groth16_bqs_miller_loop;
+    using extension = loop::extension;
+    using native = loop::native;
+    using sextic = loop::sextic;
     using points = lines::points;
     using fp = lines::fp;
     using fq = lines::fq;
@@ -93,6 +99,42 @@ namespace {
         BOOST_CHECK(!rows.is_satisfied(w));
         w[slot] = saved;
     }
+
+    // Each term in a normalized form is one nonzero coefficient of the public BQS.
+    std::size_t coefficient_count(const fp::system_type &normalized) {
+        std::size_t count = 0;
+        for (const auto &row : normalized.constraints) {
+            count += row.c.terms.size();
+            for (const auto &[left, right] : row.products) {
+                count += left.terms.size() + right.terms.size();
+            }
+        }
+        return count;
+    }
+
+    // Derive normalized line coefficients from the two native points and their projective sum.
+    std::vector<lines::line<fq2>> native_lines(const g1 &p, const g2 &q) {
+        auto nodes = native_nodes(q);
+        const auto a = p.to_affine();
+        const auto iy = a.Y.inversed();
+        std::vector<lines::line<fq2>> result;
+        for (const auto op : lines::schedule()) {
+            const auto t = nodes.at(op.left), u = op.sign > 0 ? nodes.at(op.right) : -nodes.at(op.right);
+            const auto left = t.to_affine(), right = u.to_affine();
+            const auto slope = op.tangent() ? fq(3) * left.X.squared() * left.Y.doubled().inversed() :
+                                              (right.Y - left.Y) * (right.X - left.X).inversed();
+            result.push_back({(a.X * iy) * slope, iy * (slope * left.X - left.Y)});
+            nodes.push_back(t + u);
+        }
+        return result;
+    }
+
+    // Use the sparse Fp12 value of the line itself for the independent, unfolded Miller product.
+    native line_value(const lines::line<fq2> &line) {
+        return {sextic::one(), sextic(-line.slope, line.intercept, fq2::zero())};
+    }
+
+    const native root_value(sextic({2, 3}, {5, 7}, {11, 13}), sextic::one());
 }    // namespace
 
 BOOST_AUTO_TEST_CASE(window_table_lines_and_frobenius_tails_match_native_group_arithmetic) {
@@ -108,12 +150,7 @@ BOOST_AUTO_TEST_CASE(window_table_lines_and_frobenius_tails_match_native_group_a
     const auto layout = lines::constrain_batches(prefix.unknowns, p, *st, [&](const auto &batch) {
         rows += batch.num_constraints();
         width = std::max(width, batch.max_products_per_constraint());
-        for (const auto &row : batch.normalized().constraints) {
-            nonzero += row.c.terms.size();
-            for (const auto &[left, right] : row.products) {
-                nonzero += left.terms.size() + right.terms.size();
-            }
-        }
+        nonzero += coefficient_count(batch.normalized());
     });
     BOOST_REQUIRE_LE(width, 2047U);
     BOOST_TEST_MESSAGE("Finite Miller-line trace: " << layout.required_witness_size - prefix.unknowns - 1
@@ -224,4 +261,121 @@ BOOST_AUTO_TEST_CASE(neutral_terms_still_require_membership_and_bind_the_evaluat
     for (const auto &s : neutral.steps) {
         BOOST_CHECK(s.fixed.slope.is_zero() && s.fixed.intercept.is_zero());
     }
+}
+
+BOOST_AUTO_TEST_CASE(folded_prefixes_and_reduced_double_pairing_on_the_five_bn254_vectors) {
+    using curve = lines::statement::curve_type;
+    using scalar = curve::scalar_field_type::value_type;
+    boost::property_tree::ptree data;
+    boost::property_tree::read_json(BN254_PAIRING_TEST_VECTORS, data);
+    const auto &vectors = data.get_child("pairing_operation_test_alt_bn128_254");
+    BOOST_REQUIRE_EQUAL(vectors.size(), 5U);
+    for (const auto &entry : vectors) {
+        // The algebra pairing fixture stores A1,B1 and A2,B2 as generator multiples in Fr[3,4,6,7].
+        std::vector<scalar> scalars;
+        for (const auto &f : entry.second.get_child("Fr")) {
+            scalars.emplace_back(scalar::integral_type(f.second.data()));
+        }
+        const auto a = scalars.at(3) * g1::one(), minus_c = scalars.at(6) * g1::one();
+        const auto b = scalars.at(4) * g2::one(), delta = scalars.at(7) * g2::one();
+        const auto variable = native_lines(a, b), fixed = native_lines(minus_c, delta);
+        const auto prefixes = loop::evaluate(
+            root_value, [&](std::size_t i) { return std::array {variable[i], fixed[i]}; }, [](const native &) { });
+
+        // Track the integer k and the unshifted Miller function M_k separately. For a negative
+        // digit use an actual field inverse. Compare M_k with the folded prefix multiplied by Z^k.
+        std::vector<fp::integer_type> k {1, 0, 0, 0};
+        std::vector<native> miller(lines::first_result, native::one());
+        for (std::size_t i = 0; i < prefixes.size(); ++i) {
+            const auto op = lines::schedule()[i];
+            k.emplace_back(k[op.left] + op.sign * k[op.right]);
+            const auto right = op.sign > 0 ? miller[op.right] : miller[op.right].inversed();
+            miller.push_back(miller[op.left] * right * line_value(variable[i]) * line_value(fixed[i]));
+            const auto unfolded = prefixes[i] * root_value.pow(k.back());
+            BOOST_CHECK(unfolded.data[0] * miller.back().data[1] == unfolded.data[1] * miller.back().data[0]);
+        }
+        const fp::integer_type m(lines::params::ate_loop_count.backend().to_cpp_int());
+        BOOST_REQUIRE_EQUAL(k.back(), m);
+        const auto reference = algebra::double_miller_loop<curve>(
+            algebra::precompute_g1<curve>(a), algebra::precompute_g2<curve>(b), algebra::precompute_g1<curve>(minus_c),
+            algebra::precompute_g2<curve>(delta));
+        const auto reduced = algebra::final_exponentiation<curve>(prefixes.back() * root_value.pow(m));
+        BOOST_REQUIRE(reduced);
+        BOOST_CHECK(reduced == algebra::final_exponentiation<curve>(reference));
+    }
+}
+
+BOOST_AUTO_TEST_CASE(folded_witness_binds_table_factors_lines_and_accumulators) {
+    using curve = lines::statement::curve_type;
+    const auto key = groth16_square_fixture::verification_key();
+    const auto st = lines::statement::prepare(key, {9}, policy::allow_identity);
+    BOOST_REQUIRE(st);
+    fp::system_type prefix;
+    const auto p = points::constrain(prefix, st->proof_points);
+    const auto trace = lines::constrain_batches(prefix.unknowns, p, *st, [](const auto &) { });
+    fp::system_type inputs {trace.required_witness_size - 1, {}};
+    const auto root = extension::reserve(inputs);
+    const auto proof = groth16_square_fixture::proofs().front();
+    auto finite = proof_witness(prefix, p, proof, inputs.unknowns + 1);
+    auto neutral = proof_witness(prefix, p, {g1::zero(), proof.g_B, proof.g_C}, inputs.unknowns + 1);
+    for (auto *w : {&finite, &neutral}) {
+        trace.assign(*w);
+        extension::assign(*w, root, root_value);
+    }
+    // Derive the values before emitting any rows so both assignments can be checked in one streaming pass.
+    const auto variable = native_lines(proof.g_A, proof.g_B), fixed = native_lines(-proof.g_C, key.delta_g2);
+    const auto values = [&](bool a_is_zero) {
+        const lines::line<fq2> zero {fq2::zero(), fq2::zero()};
+        std::vector<native> out;
+        loop::evaluate(
+            root_value, [&](std::size_t i) { return std::array {a_is_zero ? zero : variable[i], fixed[i]}; },
+            [&](const native &v) { out.push_back(v); });
+        return out;
+    };
+    const auto finite_values = values(false), neutral_values = values(true);
+    auto lifted = finite;
+    std::size_t count = 0, rows = 0, width = 0, nonzero = 0, odd_factor = 0;
+    const auto layout = loop::constrain_batches(inputs.unknowns, trace, root, [&](auto &batch, const auto &op) {
+        rows += batch.num_constraints();
+        width = std::max(width, batch.max_products_per_constraint());
+        batch = batch.normalized();
+        nonzero += coefficient_count(batch);
+        const auto check = [&](auto &w, const native &value) {
+            w.resize(batch.unknowns + 1, fp::scalar_type::zero());
+            extension::assign(w, op.result, value);
+            fp::assign(w, op.checks);
+            BOOST_REQUIRE(batch.is_satisfied(w));
+        };
+        check(finite, finite_values.at(count));
+        check(neutral, neutral_values.at(count));
+        if (count == 2) {    // The first fixed line uses the common -C evaluation multiplier.
+            reject_flip(batch, finite, trace.neg_c_x_over_y.first);
+        } else if (count == 5) {    // The completed 3B factor is an input to the next table addition.
+            odd_factor = op.result[0].first;
+        } else if (count == 6) {
+            reject_flip(batch, finite, odd_factor);
+            reject_flip(batch, finite, op.result[5].first);
+        }
+        ++count;
+    });
+    BOOST_REQUIRE_EQUAL(count, finite_values.size());
+    BOOST_CHECK_EQUAL(layout.prefixes.size(), lines::schedule().size());
+    BOOST_CHECK_EQUAL(count, 65U + 11U + 3U + 2U * 81U);
+    BOOST_CHECK_LE(width, 2047U);
+    BOOST_TEST_MESSAGE("Folded Miller loop: " << layout.required_witness_size - inputs.unknowns - 1
+                                              << " new bits excluding the shared root, " << rows << " rows, widest "
+                                              << width << " products, " << nonzero << " nonzero coefficients");
+    lifted.resize(layout.required_witness_size, fp::scalar_type::zero());
+    layout.assign(lifted, trace);
+    BOOST_CHECK(lifted == finite);
+    const fp::integer_type m(lines::params::ate_loop_count.backend().to_cpp_int());
+    const auto single = algebra::pair_reduced<curve>(-proof.g_C, key.delta_g2);
+    BOOST_REQUIRE(single);
+    BOOST_CHECK(algebra::final_exponentiation<curve>(extension::representative(neutral, layout.prefixes.back()) *
+                                                     root_value.pow(m)) == single);
+    // Z = [omega] squares to the identity on the first step, outside the chosen finite output chart.
+    extension::assign(lifted, root, native(sextic::zero(), sextic::one()));
+    const auto before = lifted;
+    BOOST_CHECK_THROW(layout.assign(lifted, trace), std::invalid_argument);
+    BOOST_CHECK(lifted == before);
 }
