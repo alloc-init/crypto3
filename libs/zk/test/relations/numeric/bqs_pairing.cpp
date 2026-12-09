@@ -279,8 +279,8 @@ BOOST_AUTO_TEST_CASE(folded_prefixes_and_reduced_double_pairing_on_the_five_bn25
         const auto a = scalars.at(3) * g1::one(), minus_c = scalars.at(6) * g1::one();
         const auto b = scalars.at(4) * g2::one(), delta = scalars.at(7) * g2::one();
         const auto variable = native_lines(a, b), fixed = native_lines(minus_c, delta);
-        const auto prefixes = loop::evaluate(
-            root_value, [&](std::size_t i) { return std::array {variable[i], fixed[i]}; }, [](const native &) { });
+        const auto lines_at = [&](std::size_t i) { return std::array {variable[i], fixed[i]}; };
+        const auto prefixes = loop::evaluate(root_value, lines_at, [](const native &) { });
 
         // Track the integer k and the unshifted Miller function M_k separately. For a negative
         // digit use an actual field inverse. Compare M_k with the folded prefix multiplied by Z^k.
