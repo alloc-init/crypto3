@@ -55,6 +55,7 @@ endmacro()
 
 set(TESTS_NAMES
         "r1cs"
+        "sp1_v6_1_0"
         "modified_sap_proof"
         "modified_sap_verification_key"
         "modified_sap_constraint_system"
@@ -100,3 +101,5 @@ endif()
 
 target_compile_definitions(marshalling_zk_merkle_proof_test PRIVATE
     CRYPTO3_TEST_OUTPUT_DIR="${CMAKE_CURRENT_BINARY_DIR}")
+target_compile_definitions(marshalling_zk_sp1_v6_1_0_test PRIVATE
+    SP1_V6_1_0_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/data/sp1_v6_1_0")
