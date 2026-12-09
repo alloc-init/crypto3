@@ -26,8 +26,10 @@
 
 #include <algorithm>
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -48,6 +50,7 @@ namespace nil::crypto3::zk::snark::reductions {
         using coordinate = extension::coordinate;
         using native = extension::native_type;
         using sextic = extension::sextic_type;
+        using line_pair = std::array<lines::line<lines::fq2>, 2>;    // Variable line, then fixed line.
 
         struct operation {
             coordinate result;
@@ -98,18 +101,10 @@ namespace nil::crypto3::zk::snark::reductions {
             return loop;
         }
 
-        // Append the whole folded loop after its inputs. A failed compilation leaves the destination intact.
-        static groth16_bqs_miller_loop constrain(fp::system_type &system, const lines &trace, coordinate root) {
-            fp::system_type rows {system.unknowns, {}};
-            auto loop = constrain_batches(system.unknowns, trace, root,
-                                          [&](auto &batch, const operation &) { fp::append(rows, batch); });
-            fp::append(system, rows);
-            return loop;
-        }
-
-        // Replay the lift in native Fp12. Visit each product in witness order, including the intermediate
-        // between the two lines. Conjugation implements inversion up to a nonzero factor in Fp6.
+        // Replay each product in witness order. A neutral pairing supplies zero slope and intercept in its slot.
+        // Conjugation implements inversion up to a nonzero factor in Fp6.
         template<typename LinesAt, typename Visit>
+            requires std::same_as<std::remove_cvref_t<std::invoke_result_t<LinesAt &, std::size_t &>>, line_pair>
         static std::vector<native> evaluate(const native &root, LinesAt lines_at, Visit visit) {
             if (root.data[1].is_zero()) {
                 throw std::invalid_argument("expected a finite Miller root coordinate");

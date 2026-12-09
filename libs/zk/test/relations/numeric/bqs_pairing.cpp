@@ -53,6 +53,12 @@ namespace {
     using g2 = lines::statement::g2_type::value_type;
     using policy = points::policy_type;
 
+    template<std::size_t N>
+    concept can_replay_lines = requires(const native &root, std::array<lines::line<fq2>, N> (*lines_at)(std::size_t)) {
+        loop::evaluate(root, lines_at, [](const native &) { });
+    };
+    static_assert(can_replay_lines<2> && !can_replay_lines<1> && !can_replay_lines<3>);
+
     // The proof-point layout supplies the words and checks the integer range of each coordinate.
     fp::witness_type proof_witness(const fp::system_type &prefix, const points &p, const points::proof_type &proof,
                                    std::size_t size) {
@@ -100,18 +106,6 @@ namespace {
         w[slot] = saved;
     }
 
-    // Each term in a normalized form is one nonzero coefficient of the public BQS.
-    std::size_t coefficient_count(const fp::system_type &normalized) {
-        std::size_t count = 0;
-        for (const auto &row : normalized.constraints) {
-            count += row.c.terms.size();
-            for (const auto &[left, right] : row.products) {
-                count += left.terms.size() + right.terms.size();
-            }
-        }
-        return count;
-    }
-
     // Derive normalized line coefficients from the two native points and their projective sum.
     std::vector<lines::line<fq2>> native_lines(const g1 &p, const g2 &q) {
         auto nodes = native_nodes(q);
@@ -135,6 +129,8 @@ namespace {
     }
 
     const native root_value(sextic({2, 3}, {5, 7}, {11, 13}), sextic::one());
+    // 65 doublings, 11 signed additions, 3 extra table products and 2 lines for each G2 step.
+    constexpr std::size_t folded_products = 65 + 11 + 3 + 2 * 81;
 }    // namespace
 
 BOOST_AUTO_TEST_CASE(window_table_lines_and_frobenius_tails_match_native_group_arithmetic) {
@@ -150,7 +146,12 @@ BOOST_AUTO_TEST_CASE(window_table_lines_and_frobenius_tails_match_native_group_a
     const auto layout = lines::constrain_batches(prefix.unknowns, p, *st, [&](const auto &batch) {
         rows += batch.num_constraints();
         width = std::max(width, batch.max_products_per_constraint());
-        nonzero += coefficient_count(batch.normalized());
+        for (const auto &row : batch.normalized().constraints) {
+            nonzero += row.c.terms.size();
+            for (const auto &[left, right] : row.products) {
+                nonzero += left.terms.size() + right.terms.size();
+            }
+        }
     });
     BOOST_REQUIRE_LE(width, 2047U);
     BOOST_TEST_MESSAGE("Finite Miller-line trace: " << layout.required_witness_size - prefix.unknowns - 1
@@ -199,7 +200,7 @@ BOOST_AUTO_TEST_CASE(window_table_lines_and_frobenius_tails_match_native_group_a
 }
 
 BOOST_AUTO_TEST_CASE(neutral_terms_still_require_membership_and_bind_the_evaluated_lines) {
-    auto key = groth16_square_fixture::verification_key();
+    const auto key = groth16_square_fixture::verification_key();
     const auto st = lines::statement::prepare(key, {9}, policy::allow_identity);
     BOOST_REQUIRE(st);
     fp::system_type prefix;
@@ -252,15 +253,47 @@ BOOST_AUTO_TEST_CASE(neutral_terms_still_require_membership_and_bind_the_evaluat
         }
         ++i;
     });
+}
 
+BOOST_AUTO_TEST_CASE(folded_witness_with_delta_at_infinity_matches_the_single_pairing) {
+    using curve = lines::statement::curve_type;
+    auto key = groth16_square_fixture::verification_key();
     key.delta_g2 = g2::zero();
-    const auto neutral_st = lines::statement::prepare(key, {9}, policy::allow_identity);
-    BOOST_REQUIRE(neutral_st);
-    const auto neutral = lines::constrain_batches(prefix.unknowns, p, *neutral_st, discard);
-    BOOST_CHECK(!neutral.neg_c_inverse_y.size && !neutral.neg_c_x_over_y.size);
-    for (const auto &s : neutral.steps) {
+    const auto st = lines::statement::prepare(key, {9}, policy::allow_identity);
+    BOOST_REQUIRE(st);
+    fp::system_type prefix;
+    const auto p = points::constrain(prefix, st->proof_points);
+    const auto trace = lines::constrain_batches(prefix.unknowns, p, *st, [](const auto &) { });
+    BOOST_CHECK(!trace.neg_c_inverse_y.size && !trace.neg_c_x_over_y.size);
+    for (const auto &s : trace.steps) {
         BOOST_CHECK(s.fixed.slope.is_zero() && s.fixed.intercept.is_zero());
     }
+
+    fp::system_type inputs {trace.required_witness_size - 1, {}}, final_batch;
+    const auto root = extension::reserve(inputs);
+    std::size_t batches = 0;
+    const auto layout = loop::constrain_batches(inputs.unknowns, trace, root, [&](auto &batch, const auto &) {
+        if (++batches == folded_products) {
+            final_batch = std::move(batch);    // The last operation applies the neutral fixed line.
+        }
+    });
+    BOOST_REQUIRE_EQUAL(batches, folded_products);
+    const auto proof = groth16_square_fixture::proofs().front();
+    auto w = proof_witness(prefix, p, proof, layout.required_witness_size);
+    trace.assign(w);
+    extension::assign(w, root, root_value);
+    layout.assign(w, trace);
+    BOOST_REQUIRE(final_batch.is_satisfied(w));
+
+    // Checking the first doubling in the quotient detects a stray omega that final exponentiation would remove.
+    const auto doubled = extension::representative(w, layout.prefixes.front()) * root_value.squared();
+    const auto first_line = line_value(native_lines(proof.g_A, proof.g_B).front());
+    BOOST_CHECK(doubled.data[0] * first_line.data[1] == doubled.data[1] * first_line.data[0]);
+    const fp::integer_type m(lines::params::ate_loop_count.backend().to_cpp_int());
+    const auto unfolded = extension::representative(w, layout.prefixes.back()) * root_value.pow(m);
+    const auto single = algebra::pair_reduced<curve>(proof.g_A, proof.g_B);
+    BOOST_REQUIRE(single);
+    BOOST_CHECK(algebra::final_exponentiation<curve>(unfolded) == single);
 }
 
 BOOST_AUTO_TEST_CASE(folded_prefixes_and_reduced_double_pairing_on_the_five_bn254_vectors) {
@@ -324,30 +357,36 @@ BOOST_AUTO_TEST_CASE(folded_witness_binds_table_factors_lines_and_accumulators) 
     }
     // Derive the values before emitting any rows so both assignments can be checked in one streaming pass.
     const auto variable = native_lines(proof.g_A, proof.g_B), fixed = native_lines(-proof.g_C, key.delta_g2);
-    const auto values = [&](bool a_is_zero) {
+    const auto values = [&](const native &z, bool a_is_zero) {
         const lines::line<fq2> zero {fq2::zero(), fq2::zero()};
         std::vector<native> out;
         loop::evaluate(
-            root_value, [&](std::size_t i) { return std::array {a_is_zero ? zero : variable[i], fixed[i]}; },
+            z, [&](std::size_t i) { return std::array {a_is_zero ? zero : variable[i], fixed[i]}; },
             [&](const native &v) { out.push_back(v); });
         return out;
     };
-    const auto finite_values = values(false), neutral_values = values(true);
+    const auto finite_values = values(root_value, false), neutral_values = values(root_value, true);
+    const auto &chain = lines::schedule();
+    const std::size_t negative_step =
+        std::find_if(chain.begin(), chain.end(), [](const auto &step) { return step.sign < 0; }) - chain.begin();
+    BOOST_REQUIRE_LT(negative_step, chain.size() - 2);    // Before either Frobenius tail.
     auto lifted = finite;
-    std::size_t count = 0, rows = 0, width = 0, nonzero = 0, odd_factor = 0;
-    const auto layout = loop::constrain_batches(inputs.unknowns, trace, root, [&](auto &batch, const auto &op) {
+    std::size_t count = 0, rows = 0, width = 0, odd_factor = 0;
+    const auto layout = loop::constrain_batches(inputs.unknowns, trace, root, [&](const auto &batch, const auto &op) {
         rows += batch.num_constraints();
         width = std::max(width, batch.max_products_per_constraint());
-        batch = batch.normalized();
-        nonzero += coefficient_count(batch);
-        const auto check = [&](auto &w, const native &value) {
+        const auto assign = [&](auto &w, const native &value) {
             w.resize(batch.unknowns + 1, fp::scalar_type::zero());
             extension::assign(w, op.result, value);
             fp::assign(w, op.checks);
-            BOOST_REQUIRE(batch.is_satisfied(w));
         };
-        check(finite, finite_values.at(count));
-        check(neutral, neutral_values.at(count));
+        assign(finite, finite_values.at(count));
+        assign(neutral, neutral_values.at(count));
+        BOOST_REQUIRE(batch.is_satisfied(finite));
+        // Each main-loop step emits three products. The final Frobenius step emits its two lines.
+        if (count < 3 || count / 3 == negative_step || count >= folded_products - 2) {
+            BOOST_REQUIRE(batch.is_satisfied(neutral));
+        }
         if (count == 2) {    // The first fixed line uses the common -C evaluation multiplier.
             reject_flip(batch, finite, trace.neg_c_x_over_y.first);
         } else if (count == 5) {    // The completed 3B factor is an input to the next table addition.
@@ -359,12 +398,12 @@ BOOST_AUTO_TEST_CASE(folded_witness_binds_table_factors_lines_and_accumulators) 
         ++count;
     });
     BOOST_REQUIRE_EQUAL(count, finite_values.size());
-    BOOST_CHECK_EQUAL(layout.prefixes.size(), lines::schedule().size());
-    BOOST_CHECK_EQUAL(count, 65U + 11U + 3U + 2U * 81U);
+    BOOST_CHECK_EQUAL(layout.prefixes.size(), chain.size());
+    BOOST_CHECK_EQUAL(count, folded_products);
     BOOST_CHECK_LE(width, 2047U);
     BOOST_TEST_MESSAGE("Folded Miller loop: " << layout.required_witness_size - inputs.unknowns - 1
                                               << " new bits excluding the shared root, " << rows << " rows, widest "
-                                              << width << " products, " << nonzero << " nonzero coefficients");
+                                              << width << " products");
     lifted.resize(layout.required_witness_size, fp::scalar_type::zero());
     layout.assign(lifted, trace);
     BOOST_CHECK(lifted == finite);
@@ -373,8 +412,15 @@ BOOST_AUTO_TEST_CASE(folded_witness_binds_table_factors_lines_and_accumulators) 
     BOOST_REQUIRE(single);
     BOOST_CHECK(algebra::final_exponentiation<curve>(extension::representative(neutral, layout.prefixes.back()) *
                                                      root_value.pow(m)) == single);
-    // Z = [omega] squares to the identity on the first step, outside the chosen finite output chart.
-    extension::assign(lifted, root, native(sextic::zero(), sextic::one()));
+    // Choose Z with [Z]^3 = [M_3]. Cubing is inverted by (p^6 + 2)/3 in the quotient of order p^6 + 1.
+    const auto m3 = line_value(variable[0]) * line_value(fixed[0]) * line_value(variable[1]) * line_value(fixed[1]);
+    const fp::integer_type cube_root_exponent = (algebra::fields::field_order<sextic::field_type>() + 2) / 3;
+    const auto failing_root = m3.pow(cube_root_exponent);
+    const auto products = values(failing_root, false);
+    const auto outside_chart =
+        std::find_if(products.begin(), products.end(), [](const native &v) { return v.data[1].is_zero(); });
+    BOOST_REQUIRE_EQUAL(outside_chart - products.begin(), 5);    // The sixth product completes 3B.
+    extension::assign(lifted, root, failing_root);
     const auto before = lifted;
     BOOST_CHECK_THROW(layout.assign(lifted, trace), std::invalid_argument);
     BOOST_CHECK(lifted == before);
