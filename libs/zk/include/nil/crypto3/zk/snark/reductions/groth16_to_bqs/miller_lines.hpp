@@ -278,6 +278,12 @@ namespace nil::crypto3::zk::snark::reductions {
             return {read(w, neg_c_x_over_y) * s.fixed.slope, read(w, neg_c_inverse_y) * s.fixed.intercept};
         }
 
+        // Read the two normalized lines for this step at A and -C, in Miller multiplication order.
+        std::array<line<fq2>, 2> evaluated_lines(const fp::witness_type &w, std::size_t i) const {
+            const auto &s = steps.at(i);
+            return {{{read(w, s.evaluated.slope), read(w, s.evaluated.intercept)}, fixed_at_minus_c(w, s)}};
+        }
+
         // Decode a two-word internal Fp2 value, reducing both representatives modulo p.
         static fq2 read(const fp::witness_type &w, const words &x) {
             return {read(w, x[0]), read(w, x[1])};

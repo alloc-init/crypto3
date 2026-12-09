@@ -109,6 +109,39 @@ namespace nil::crypto3::zk::snark::reductions {
             if (root.data[1].is_zero()) {
                 throw std::invalid_argument("expected a finite Miller root coordinate");
             }
+            return evaluate_native(root, lines_at, visit);
+        }
+
+        // Seeding the native walk with one gives [M] before the lifter has chosen Z.
+        template<typename LinesAt>
+            requires std::same_as<std::remove_cvref_t<std::invoke_result_t<LinesAt &, std::size_t &>>, line_pair>
+        static native miller_class(LinesAt lines_at) {
+            return evaluate_native(native::one(), lines_at, [](const native &) { }).back();
+        }
+
+        // Read the previously lifted line coefficients and Z. Publish the outputs only after all
+        // finite charts, exact quotients and carries succeed, so another root can be tried on failure.
+        void assign(fp::witness_type &destination, const lines &trace) const {
+            if (destination.size() < required_witness_size || operations.empty() ||
+                operations.front().result.first >= required_witness_size) {
+                throw std::out_of_range("BQS witness too short for the folded Miller loop");
+            }
+            const auto first = operations.front().result.first;
+            fp::witness_type w(destination.begin(), destination.begin() + first);
+            w.resize(required_witness_size, fp::scalar_type::zero());
+            const auto lines_at = [&](std::size_t i) { return trace.evaluated_lines(w, i); };
+            std::size_t index = 0;
+            evaluate(extension::representative(w, root), lines_at, [&](const native &value) {
+                const auto &op = operations.at(index++);
+                extension::assign(w, op.result, value);
+                fp::assign(w, op.checks);
+            });
+            std::copy(w.begin() + first, w.end(), destination.begin() + first);
+        }
+
+    private:
+        template<typename LinesAt, typename Visit>
+        static std::vector<native> evaluate_native(const native &seed, LinesAt lines_at, Visit visit) {
             const auto multiply = [&](const native &x, const native &y, bool inverse_x, bool inverse_y) {
                 const auto a = inverse_x ? x.unitary_inversed() : x;
                 const auto z =
@@ -123,35 +156,9 @@ namespace nil::crypto3::zk::snark::reductions {
                 }
                 return x;
             };
-            return fold(root, multiply, apply);
+            return fold(seed, multiply, apply);
         }
 
-        // Read the previously lifted line coefficients and Z. Publish the outputs only after all
-        // finite charts, exact quotients and carries succeed, so another root can be tried on failure.
-        void assign(fp::witness_type &destination, const lines &trace) const {
-            if (destination.size() < required_witness_size || operations.empty() ||
-                operations.front().result.first >= required_witness_size) {
-                throw std::out_of_range("BQS witness too short for the folded Miller loop");
-            }
-            const auto first = operations.front().result.first;
-            fp::witness_type w(destination.begin(), destination.begin() + first);
-            w.resize(required_witness_size, fp::scalar_type::zero());
-            const auto lines_at = [&](std::size_t i) {
-                const auto &s = trace.steps.at(i);
-                const lines::line<lines::fq2> variable {lines::read(w, s.evaluated.slope),
-                                                        lines::read(w, s.evaluated.intercept)};
-                return std::array {variable, trace.fixed_at_minus_c(w, s)};
-            };
-            std::size_t index = 0;
-            evaluate(extension::representative(w, root), lines_at, [&](const native &value) {
-                const auto &op = operations.at(index++);
-                extension::assign(w, op.result, value);
-                fp::assign(w, op.checks);
-            });
-            std::copy(w.begin() + first, w.end(), destination.begin() + first);
-        }
-
-    private:
         // On adding signed prefixes k and d the folded factors multiply. A negative digit inverts
         // its table factor because the vertical line for d and -d lies in Fp6. Node zero contributes
         // 1/Z. Frobenius nodes 1 and 2 have no table factor. Compilation and lifting use this same walk.
