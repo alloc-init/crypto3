@@ -83,7 +83,8 @@ namespace nil::crypto3::zk::snark::reductions {
         // existing folded-result words, so its six coefficient equations enforce equality directly.
         template<typename Consume>
         static groth16_bqs_pairing_check constrain_batches(std::size_t unknowns, const statement &st,
-                                                           const loop &folded, Consume consume) {
+                                                           const loop &folded, Consume consume,
+                                                           fp::modular_output output = fp::modular_output::expanded) {
             if (folded.prefixes.empty() || !folded.required_witness_size ||
                 unknowns < folded.required_witness_size - 1) {
                 throw std::invalid_argument("incompatible folded Miller layout");
@@ -97,7 +98,8 @@ namespace nil::crypto3::zk::snark::reductions {
             using linear = extension::linear_coordinate;
             const auto emit = [&](const linear &x, const linear &y, coordinate z, bool inverse_y = false) {
                 auto equations = extension::product_equations(x, y, z, false, inverse_y);
-                const auto &op = check.products.emplace_back(z, fp::constrain_modular(rows, std::move(equations)));
+                const auto &op =
+                    check.products.emplace_back(z, fp::constrain_modular(rows, std::move(equations), 0, output));
                 const auto next = rows.unknowns;
                 consume(rows, op);
                 rows = {next, {}};

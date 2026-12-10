@@ -65,7 +65,8 @@ namespace nil::crypto3::zk::snark::reductions {
         // Stream one six-coordinate operation at a time. Its slots and all row indices are absolute.
         template<typename Consume>
         static groth16_bqs_miller_loop constrain_batches(std::size_t unknowns, const lines &trace, coordinate root,
-                                                         Consume consume) {
+                                                         Consume consume,
+                                                         fp::modular_output output = fp::modular_output::expanded) {
             if (!trace.required_witness_size || unknowns < trace.required_witness_size - 1 ||
                 trace.steps.size() != lines::schedule().size()) {
                 throw std::invalid_argument("incompatible Miller line layout");
@@ -76,7 +77,8 @@ namespace nil::crypto3::zk::snark::reductions {
             const auto emit = [&](coordinate x, const auto &y, bool inverse_x = false, bool inverse_y = false) {
                 const auto z = extension::reserve(rows);
                 auto equations = extension::product_equations(x, y, z, inverse_x, inverse_y);
-                const auto &op = loop.operations.emplace_back(z, fp::constrain_modular(rows, std::move(equations)));
+                const auto &op =
+                    loop.operations.emplace_back(z, fp::constrain_modular(rows, std::move(equations), 0, output));
                 const auto next = rows.unknowns;
                 consume(rows, op);
                 rows = {next, {}};

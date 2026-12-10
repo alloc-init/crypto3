@@ -60,6 +60,7 @@ namespace nil::crypto3::zk::snark::reductions {
         using integer_type = boost::multiprecision::cpp_int;
 
         static constexpr std::size_t word_bits = boost::multiprecision::msb(BaseField::modulus) + 1;
+        static constexpr std::size_t product_limit = 2047;
         static_assert(LimbBits > 0 && LimbBits <= 64);
         static_assert(LimbBits + 2 < scalar_field_type::modulus_bits);
         static constexpr std::size_t limb_count = (word_bits + LimbBits - 1) / LimbBits;
@@ -164,6 +165,8 @@ namespace nil::crypto3::zk::snark::reductions {
 
         using modular_equation = std::vector<modular_term>;
 
+        enum class modular_output { expanded, compact };
+
         struct modular_operation {
             struct reduction {
                 bit_range quotient;
@@ -179,6 +182,7 @@ namespace nil::crypto3::zk::snark::reductions {
             std::vector<modular_equation> equations;
             std::vector<reduction> reductions;
             std::vector<group> groups;
+            std::size_t widest_row = 0;
         };
 
         // Allocate consecutive unknown slots while keeping room for w[0] in the witness length.
@@ -284,7 +288,8 @@ namespace nil::crypto3::zk::snark::reductions {
         // Require every equation to vanish modulo p on the supplied words. A width of zero chooses
         // between one and two bits using the auxiliary-bit and row cost for the complete operation.
         static modular_operation constrain_modular(system_type &system, std::vector<modular_equation> equations,
-                                                   unsigned limb_bits = 0) {
+                                                   unsigned limb_bits = 0,
+                                                   modular_output output = modular_output::expanded) {
             for (auto &equation : equations) {
                 for (auto &term : equation) {
                     for (auto word : {term.left, term.right}) {
@@ -320,7 +325,15 @@ namespace nil::crypto3::zk::snark::reductions {
             }
             best->equations = std::move(equations);
             system_type rows {system.unknowns, {}};
-            emit_modular(rows, *best);
+            for (auto &reduction : best->reductions) {
+                reduction.quotient = reserve_bits(rows, reduction.quotient.size);
+            }
+            for (auto &group : best->groups) {
+                group.carry = reserve_bits(rows, group.carry.size);
+            }
+            if (output == modular_output::expanded) {
+                expand_modular(rows, *best);
+            }
             append(system, rows);
             return std::move(*best);
         }
@@ -489,7 +502,7 @@ namespace nil::crypto3::zk::snark::reductions {
                          const integer_type &bound) {
                 const auto extra = std::count_if(left_limbs.begin(), left_limbs.end(),
                                                  [&](auto limb) { return !limbs.contains(limb); });
-                if (limbs.size() + extra > 2047) {
+                if (limbs.size() + extra > product_limit) {
                     return false;
                 }
                 const integer_type total_bound = residual_bound + (bound << next_shift);
@@ -521,6 +534,7 @@ namespace nil::crypto3::zk::snark::reductions {
                 // If every |E_i| < r, the individual rows already establish integer equality.
                 if (group.modulus_bits) {
                     plan.groups.push_back({begin, end, group.modulus_bits, {0, group.carry_bits}});
+                    plan.widest_row = std::max({plan.widest_row, std::size_t(1), group.limbs.size()});
                 }
                 group = {};
                 begin = end;
@@ -538,6 +552,7 @@ namespace nil::crypto3::zk::snark::reductions {
                     });
                 }
                 // Each of the mass units weighs at most p-1, so an honest S/p is strictly below mass.
+                plan.widest_row = std::max({plan.widest_row, std::size_t(1), left_limbs.size()});
                 const auto qbits = mass == 0 ? 0 : bits_needed(mass - 1);
                 const integer_type max_sum = mass * (modulus() - 1);
                 const integer_type max_qp = ((integer_type(1) << qbits) - 1) * modulus();
@@ -618,7 +633,9 @@ namespace nil::crypto3::zk::snark::reductions {
                         auto &form = linear ? rhs : right_factors[limb];
                         for (std::size_t j = 0; j < term.right.size; ++j) {
                             if (!weights[offset + j].is_zero()) {
-                                form.add_term(variable_type(term.right.first + j), weights[offset + j]);
+                                // The weight is already in Fr. Copy it directly into the sparse term.
+                                auto &entry = form.terms.emplace_back(variable_type(term.right.first + j));
+                                entry.coeff = weights[offset + j];
                             }
                         }
                     });
@@ -639,18 +656,18 @@ namespace nil::crypto3::zk::snark::reductions {
             }
         };
 
-        // Emit S_i = k_i*p in Fr first, then one bounded low-residue equation per group.
-        static void emit_modular(system_type &rows, modular_operation &op) {
+    public:
+        // Expand a compiled operation at its original absolute slots. The same emitter serves
+        // standalone gadgets and a complete verifier streamed one batch at a time.
+        static void expand_modular(system_type &rows, const modular_operation &op) {
             for (std::size_t i = 0; i < op.equations.size(); ++i) {
-                auto &q = op.reductions[i].quotient;
-                q = reserve_bits(rows, q.size);
+                const auto q = op.reductions[i].quotient;
                 modular_row row;
                 row.add(op.equations[i], op.limb_bits, 0, word_mask());
                 math::add_scaled(row.rhs, as_scalar(modulus()), packed(q));
                 row.append_to(rows);
             }
-            for (auto &group : op.groups) {
-                group.carry = reserve_bits(rows, group.carry.size);
+            for (const auto &group : op.groups) {
                 const integer_type radix = integer_type(1) << group.modulus_bits;
                 const integer_type mask = radix - 1;
                 modular_row row;
@@ -667,6 +684,7 @@ namespace nil::crypto3::zk::snark::reductions {
             }
         }
 
+    private:
         // Evaluate the same weighted limbs as integers; internal words may be any encoded representative.
         static integer_type modular_sum(const witness_type &w, const modular_equation &equation, unsigned width,
                                         std::size_t shift, const integer_type &mask) {

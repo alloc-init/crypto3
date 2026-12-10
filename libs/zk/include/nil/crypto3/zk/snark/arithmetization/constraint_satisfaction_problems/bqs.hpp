@@ -83,6 +83,18 @@ namespace nil::crypto3::zk::snark {
             return maximum;
         }
 
+        // On normalized sparse rows each stored term is exactly one nonzero matrix coefficient.
+        std::size_t num_stored_coefficients() const {
+            std::size_t count = 0;
+            for (const auto &row : constraints) {
+                count += row.c.terms.size();
+                for (const auto &[a, b] : row.products) {
+                    count += a.terms.size() + b.terms.size();
+                }
+            }
+            return count;
+        }
+
         /** Check the raw indices, including terms that would vanish during normalization. */
         bool is_valid() const {
             if (unknowns == std::numeric_limits<std::size_t>::max()) {
@@ -114,39 +126,54 @@ namespace nil::crypto3::zk::snark {
                              [](const auto &bit) { return bit.is_zero() || bit.is_one(); })) {
                 return false;
             }
+            // After the Boolean check each linear form is a sum of the selected coefficients.
+            const auto evaluate = [&](const linear_combination_type &form) {
+                auto sum = field_value_type::zero();
+                for (const auto &term : form) {
+                    if (witness[term.index].is_one()) {
+                        sum += term.coeff;
+                    }
+                }
+                return sum;
+            };
             for (const auto &row : constraints) {
                 auto sum = field_value_type::zero();
                 for (const auto &[a, b] : row.products) {
-                    sum += a.evaluate(witness) * b.evaluate(witness);
+                    sum += evaluate(a) * evaluate(b);
                 }
-                if (sum != witness[0] * row.c.evaluate(witness)) {
+                if (sum != evaluate(row.c)) {
                     return false;
                 }
             }
             return true;
         }
 
-        /** Return a canonical sparse copy, preserving row and product order. */
-        bqs_constraint_system normalized() const {
+        /** Normalize each form in place, preserving row and product order. */
+        void normalize() {
             if (!is_valid()) {
                 throw std::invalid_argument("bqs: invalid witness dimension, product count or term index");
             }
-            const auto normalize = [](const linear_combination_type &form) {
-                // The sparse constructor sorts by column and combines repeated coefficients.
-                linear_combination_type result(form.terms);
-                std::erase_if(result.terms, [](const auto &term) { return term.coeff.is_zero(); });
-                return result;
-            };
-            bqs_constraint_system result {unknowns, {}};
-            result.constraints.reserve(constraints.size());
-            for (const auto &row : constraints) {
-                auto &normalized_row = result.constraints.emplace_back();
-                normalized_row.products.reserve(row.products.size());
-                for (const auto &[a, b] : row.products) {
-                    normalized_row.products.emplace_back(normalize(a), normalize(b));
+            const auto normalize_form = [](linear_combination_type &form) {
+                // Reuse the sparse constructor only for forms that need sorting or contain repeated columns.
+                const auto unordered = [](const auto &a, const auto &b) { return a.index >= b.index; };
+                if (std::adjacent_find(form.begin(), form.end(), unordered) != form.end()) {
+                    form = linear_combination_type(form.terms);
                 }
-                normalized_row.c = normalize(row.c);
+                std::erase_if(form.terms, [](const auto &term) { return term.coeff.is_zero(); });
+            };
+            for (auto &row : constraints) {
+                for (auto &[a, b] : row.products) {
+                    normalize_form(a);
+                    normalize_form(b);
+                }
+                normalize_form(row.c);
             }
+        }
+
+        /** Return a canonical sparse copy. */
+        bqs_constraint_system normalized() const {
+            auto result = *this;
+            result.normalize();
             return result;
         }
 

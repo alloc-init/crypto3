@@ -53,6 +53,10 @@ namespace nil {
                                 const typename policy_type::ate_g2_precomputed_type &prec_Q) {
 
                         typename gt_type::value_type f = gt_type::value_type::one();
+                        // Precomputation stores no lines for the identity, whose pairing contributes one.
+                        if (prec_Q.is_zero) {
+                            return f;
+                        }
 
                         std::size_t idx = 0;
 
