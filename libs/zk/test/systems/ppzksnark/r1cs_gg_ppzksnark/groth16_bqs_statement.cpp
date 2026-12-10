@@ -114,6 +114,32 @@ BOOST_AUTO_TEST_CASE(sparse_coefficients_follow_their_public_input_indices) {
     BOOST_CHECK(!statement::prepare(key, {0, 0, 0, 0}));
 }
 
+BOOST_AUTO_TEST_CASE(native_verifier_accepts_partially_accumulated_input_coefficients) {
+    using var = nil::crypto3::math::linear_variable<curve::scalar_field_type>;
+    snark_type::constraint_system_type circuit;
+    circuit.primary_input_size = 4;
+    circuit.auxiliary_input_size = 1;
+    circuit.add_constraint({var(1), var(2), var(5)});
+    circuit.add_constraint({var(5), var(3), var(4)});
+    const statement::primary_input_type inputs {2, 3, 4, 24};
+    const auto [pk, dense] = snark_type::generate(circuit);
+    const auto proof = snark_type::prove(pk, inputs, {6});
+    BOOST_REQUIRE(snark_type::verify(dense, inputs, proof));
+
+    // Fold the second input into the constant, leaving a gap between the remaining coefficients.
+    auto sparse = dense;
+    const auto &ic = dense.gamma_ABC_g1;
+    sparse.gamma_ABC_g1 = ic.accumulate_chunk(inputs.begin() + 1, inputs.begin() + 2, 1);
+    BOOST_REQUIRE(sparse.gamma_ABC_g1.rest.indices == (std::vector<std::size_t> {0, 2, 3}));
+    BOOST_CHECK(sparse.gamma_ABC_g1.first == ic.first + ic.rest.values[1] * inputs[1]);
+    BOOST_CHECK(snark_type::verify(sparse, inputs, proof));
+
+    auto changed = inputs;
+    changed.back() += 1;
+    BOOST_CHECK(!snark_type::verify(dense, changed, proof));
+    BOOST_CHECK(!snark_type::verify(sparse, changed, proof));
+}
+
 BOOST_AUTO_TEST_CASE(prepares_five_ordered_scalars_with_the_finite_point_policy) {
     auto key = simple_key();
     const auto g = g1::one();
