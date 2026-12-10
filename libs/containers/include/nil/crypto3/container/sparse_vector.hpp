@@ -232,59 +232,27 @@ namespace nil {
                     resulting_vector.domain_size_ = domain_size_;
 
                     const std::size_t range_len = std::distance(first, last);
-                    bool in_block = false;
-                    std::size_t first_pos = -1,
-                                last_pos = -1;    // g++ -flto emits unitialized warning, even though in_block
-                    // guards for such cases.
-
-                    for (std::size_t i = 0; i < indices.size(); ++i) {
-                        const bool matching_pos = (offset <= indices[i] && indices[i] < offset + range_len);
-                        // printf("i = %zu, pos[i] = %zu, offset = %zu, w_size = %zu\n", i, indices[i], offset,
-                        // w_size);
-                        bool copy_over;
-
-                        if (in_block) {
-                            if (matching_pos && last_pos == i - 1) {
-                                // block can be extended, do it
-                                last_pos = i;
-                                copy_over = false;
-                            } else {
-                                // block has ended here
-                                in_block = false;
-                                copy_over = true;
-
-                                accumulated_value = accumulated_value +
-                                                    algebra::multiexp<algebra::policies::multiexp_method_bos_coster>(
-                                                        values.begin() + first_pos, values.begin() + last_pos + 1,
-                                                        first + (indices[first_pos] - offset),
-                                                        last + (indices[last_pos] - offset) + 1, chunks);
-                            }
-                        } else {
-                            if (matching_pos) {
-                                // block can be started
-                                first_pos = i;
-                                last_pos = i;
-                                in_block = true;
-                                copy_over = false;
-                            } else {
-                                copy_over = true;
-                            }
-                        }
-
-                        if (copy_over) {
-                            resulting_vector.indices.emplace_back(indices[i]);
+                    for (std::size_t i = 0; i < indices.size();) {
+                        const auto index = indices[i];
+                        if (index < offset || index - offset >= range_len) {
+                            resulting_vector.indices.emplace_back(index);
                             resulting_vector.values.emplace_back(values[i]);
+                            ++i;
+                            continue;
                         }
-                    }
 
-                    if (in_block) {
+                        // A multiexponentiation can use a scalar slice only while the public indices are consecutive.
+                        const auto run_begin = i++;
+                        const auto scalar_begin = first + (index - offset);
+                        auto scalar_end = scalar_begin + 1;
+                        while (i < indices.size() && scalar_end != last && indices[i] == indices[i - 1] + 1) {
+                            ++i;
+                            ++scalar_end;
+                        }
                         accumulated_value =
-                            accumulated_value + algebra::multiexp<algebra::policies::multiexp_method_bos_coster>(
-                                                    values.begin() + first_pos,
-                                                    values.begin() + last_pos + 1,
-                                                    first + (indices[first_pos] - offset),
-                                                    first + (indices[last_pos] - offset) + 1,
-                                                    chunks);
+                            accumulated_value +
+                            algebra::multiexp<algebra::policies::multiexp_method_bos_coster>(
+                                values.begin() + run_begin, values.begin() + i, scalar_begin, scalar_end, chunks);
                     }
 
                     return std::make_pair(accumulated_value, resulting_vector);
