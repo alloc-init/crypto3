@@ -38,6 +38,7 @@
 #include <boost/math/constants/constants.hpp>
 #include <boost/multiprecision/number.hpp>
 
+#include <nil/crypto3/algebra/fields/detail/exponentiation.hpp>
 #include <nil/crypto3/algebra/type_traits.hpp>
 #include <nil/crypto3/algebra/fields/params.hpp>
 
@@ -222,7 +223,13 @@ namespace nil {
                     const integral_type exponent = multiplicative_group_order / n;
                     const value_type generator =
                         value_type(algebra::fields::arithmetic_params<FieldType>::multiplicative_generator);
-                    const value_type omega = generator.pow(exponent);
+                    const value_type omega = [&] {
+                        if constexpr (requires { generator.pow(exponent); }) {
+                            return generator.pow(exponent);
+                        } else {
+                            return algebra::fields::detail::power(generator, exponent);
+                        }
+                    }();
 
                     if (omega.pow(n) != value_type::one()) {
                         throw std::invalid_argument("unity_root: failed to construct a root of the requested order");

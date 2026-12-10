@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <vector>
 #include <ostream>
 #include <iterator>
@@ -143,7 +144,24 @@ namespace nil {
                 static polynomial_dfs
                     extension_from_coefficients(std::array<polynomial_dfs<SmallFieldValueType>*, dimension>
                                                     coefficients) {
-                    polynomial_dfs result(coefficients[0]->degree(), coefficients[0]->size());
+                    size_type domain_size = 1;
+                    size_type degree = 0;
+                    for (const auto* coefficient : coefficients) {
+                        domain_size = std::max(domain_size, coefficient->size());
+                        degree = std::max(degree, coefficient->degree());
+                    }
+
+                    // Each result row must use evaluations at the same domain point.
+                    std::array<std::optional<polynomial_dfs<SmallFieldValueType>>, dimension> lifted;
+                    for (std::size_t j = 0; j < dimension; ++j) {
+                        if (coefficients[j]->size() < domain_size) {
+                            lifted[j].emplace(*coefficients[j]);
+                            lifted[j]->resize(domain_size);
+                            coefficients[j] = &*lifted[j];
+                        }
+                    }
+
+                    polynomial_dfs result(degree, domain_size);
                     for (std::size_t i = 0; i < result.size(); ++i) {
                         std::array<SmallFieldValueType, dimension> element;
                         for (std::size_t j = 0; j < dimension; ++j) {

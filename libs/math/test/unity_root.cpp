@@ -34,6 +34,7 @@
 
 #include <nil/crypto3/algebra/fields/alt_bn128/base_field.hpp>
 #include <nil/crypto3/algebra/fields/arithmetic_params/alt_bn128.hpp>
+#include <nil/crypto3/algebra/fields/arithmetic_params/babybear.hpp>
 #include <nil/crypto3/algebra/fields/arithmetic_params/bls12.hpp>
 #include <nil/crypto3/math/algorithms/unity_root.hpp>
 
@@ -110,6 +111,14 @@ BOOST_AUTO_TEST_CASE(radix2_roots_are_unchanged) {
     for (const std::size_t order : orders) {
         BOOST_CHECK_EQUAL(math::unity_root<radix2_field>(order), previous_radix2_unity_root<radix2_field>(order));
     }
+}
+
+BOOST_AUTO_TEST_CASE(babybear_fp4_radix2_root_has_exact_order) {
+    using field_type = algebra::fields::babybear_fp4;
+    const auto root = math::unity_root<field_type>(128);
+    BOOST_CHECK_EQUAL(root.pow(128u), field_type::value_type::one());
+    BOOST_CHECK_NE(root.pow(64u), field_type::value_type::one());
+    BOOST_CHECK_EQUAL(root.squared(), math::unity_root<field_type>(64));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -69,15 +69,16 @@ namespace nil {
                                    FieldValueType::field_type::arity>
                             result;
 
-                        for (std::size_t i = 0;
-                             i < FieldValueType::field_type::arity / FieldValueType::underlying_type::field_type::arity;
-                             i++) {
-                            std::array<typename FieldValueType::field_type::integral_type,
-                                       FieldValueType::underlying_type::field_type::arity>
-                                intermediate_res = fill_field_data(field_elem.data[i]);
-                            std::copy(intermediate_res.begin(),
-                                      intermediate_res.end(),
-                                      result.begin() + i * FieldValueType::underlying_type::field_type::arity);
+                        if constexpr (algebra::FieldElementWithCoordinates<FieldValueType>) {
+                            for (std::size_t i = 0; i < result.size(); ++i) {
+                                result[i] = field_elem.coordinate(i).to_integral();
+                            }
+                        } else {
+                            constexpr std::size_t underlying_arity = FieldValueType::underlying_type::field_type::arity;
+                            for (std::size_t i = 0; i < result.size() / underlying_arity; ++i) {
+                                const auto component = fill_field_data(field_elem.data[i]);
+                                std::copy(component.begin(), component.end(), result.begin() + i * underlying_arity);
+                            }
                         }
 
                         return result;
