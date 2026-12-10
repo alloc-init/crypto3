@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <stdexcept>
@@ -109,15 +110,16 @@ namespace nil::crypto3::zk::snark::reductions {
 
             fp::system_type rows {system.unknowns, {}};
             operation op {.left = x, .right = y};
-            std::vector<fp::modular_equation> equations(degree);
+            std::vector<fp::modular_equation> equations;
             if (expected == chart::identity) {
+                equations.resize(degree);
                 for (std::size_t i = 0; i < degree; ++i) {
                     // Both terms have coefficient one, giving x[i] + y[i] = 0 modulo p.
                     equations[i] = {{1, (*x)[i]}, {1, (*y)[i]}};
                 }
             } else {
                 op.result = reserve(rows);
-                product_equations(equations, *x, *y, *op.result);
+                equations = product_equations(*x, *y, *op.result);
             }
             return finish(system, rows, std::move(op), std::move(equations));
         }
@@ -213,7 +215,6 @@ namespace nil::crypto3::zk::snark::reductions {
             fp::assign(witness, op.checks);
         }
 
-    private:
         // Return the i-th Fp basis element of Fp6 in the same coefficient order as the witness.
         static sextic_type basis(std::size_t i) {
             auto e = sextic_type::zero();
@@ -221,6 +222,63 @@ namespace nil::crypto3::zk::snark::reductions {
             return e;
         }
 
+        // A finite coordinate expressed as a sum of weighted Fp words. Unused terms contribute zero.
+        struct weighted_word {
+            fp::bit_range word {};
+            sextic_type coefficient = sextic_type::zero();
+        };
+        using linear_coordinate = std::array<weighted_word, degree>;
+
+        // Substitute a linear expression for y directly in x*y + v - z*x - z*y = 0.
+        // The finite coordinate zero represents [omega], including when every term of y vanishes.
+        static std::vector<fp::modular_equation> product_equations(const coordinate &x, const linear_coordinate &y,
+                                                                   const coordinate &z, bool inverse_x = false,
+                                                                   bool inverse_y = false) {
+            std::vector<fp::modular_equation> equations(degree);
+            add_term(equations, native_type::mul_by_non_residue(sextic_type::one()));
+            for (std::size_t i = 0; i < degree; ++i) {
+                const auto xi = inverse_x ? -basis(i) : basis(i);
+                const auto yi = inverse_y ? -y[i].coefficient : y[i].coefficient;
+                for (std::size_t j = 0; j < degree; ++j) {
+                    const auto yj = inverse_y ? -y[j].coefficient : y[j].coefficient;
+                    const auto zj = basis(j);
+                    add_term(equations, xi * yj, x[i], y[j].word);
+                    add_term(equations, -xi * zj, x[i], z[j]);
+                    add_term(equations, -yi * zj, y[i].word, z[j]);
+                }
+            }
+            return equations;
+        }
+
+        // An inverse class has coordinate -x, so the input signs require no extra witness words.
+        // At y = -x the finite product equations would require x^2 = v.
+        // Since v is a nonsquare in Fp6, the finite-output equations reject every inverse pair.
+        static std::vector<fp::modular_equation> product_equations(const coordinate &x, const coordinate &y,
+                                                                   const coordinate &z, bool inverse_x = false,
+                                                                   bool inverse_y = false) {
+            if (x != y || inverse_x != inverse_y) {
+                linear_coordinate terms;
+                for (std::size_t i = 0; i < degree; ++i) {
+                    terms[i] = {y[i], basis(i)};
+                }
+                return product_equations(x, terms, z, inverse_x, inverse_y);
+            }
+            std::vector<fp::modular_equation> equations(degree);
+            add_term(equations, native_type::mul_by_non_residue(sextic_type::one()));
+            for (std::size_t i = 0; i < degree; ++i) {
+                for (std::size_t j = 0; j < degree; ++j) {
+                    const auto coefficient = basis(i) * basis(j);
+                    add_term(equations, inverse_x ? coefficient.doubled() : -coefficient.doubled(), x[i], z[j]);
+                    if (i <= j) {
+                        // In x^2 each off-diagonal pair occurs twice with the same coefficient.
+                        add_term(equations, i == j ? coefficient : coefficient.doubled(), x[i], x[j]);
+                    }
+                }
+            }
+            return equations;
+        }
+
+    private:
         // Add coefficient[i] * left * right to equation i. A default factor reads the constant w[0] = 1.
         static void add_term(std::vector<fp::modular_equation> &equations, const sextic_type &coefficient,
                              fp::bit_range left = {0, 1}, fp::bit_range right = {0, 1}) {
@@ -228,29 +286,6 @@ namespace nil::crypto3::zk::snark::reductions {
                 const auto &c = coefficient.data[i / 2].data[i % 2];
                 if (!c.is_zero()) {
                     equations[i].push_back({fp2::as_integer(c), left, right});
-                }
-            }
-        }
-
-        // Expand x*y + v - z*x - z*y = 0 into six Fp equations. At y = -x this would require x^2 = v.
-        // Since v is a nonsquare in Fp6, the finite-output equations reject every inverse pair.
-        static void product_equations(std::vector<fp::modular_equation> &equations, const coordinate &x,
-                                      const coordinate &y, const coordinate &z) {
-            add_term(equations, native_type::mul_by_non_residue(sextic_type::one()));
-            for (std::size_t i = 0; i < degree; ++i) {
-                for (std::size_t j = 0; j < degree; ++j) {
-                    const auto coefficient = basis(i) * basis(j);
-                    if (x == y) {
-                        add_term(equations, -coefficient.doubled(), x[i], z[j]);
-                        if (i <= j) {
-                            // In x^2 each off-diagonal pair occurs twice with the same coefficient.
-                            add_term(equations, i == j ? coefficient : coefficient.doubled(), x[i], x[j]);
-                        }
-                    } else {
-                        add_term(equations, coefficient, x[i], y[j]);
-                        add_term(equations, -coefficient, x[i], z[j]);
-                        add_term(equations, -coefficient, y[i], z[j]);
-                    }
                 }
             }
         }
