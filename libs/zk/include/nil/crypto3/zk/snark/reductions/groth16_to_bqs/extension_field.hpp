@@ -146,10 +146,9 @@ namespace nil::crypto3::zk::snark::reductions {
             fp::system_type rows {system.unknowns, {}};
             operation op {.result = reserve(rows), .left = x, .frobenius_power = power};
             std::vector<fp::modular_equation> equations(degree);
-            const native_type omega(sextic_type::zero(), sextic_type::one());
-            const auto scale = omega.Frobenius_map(power).data[1].inversed();
+            const auto terms = linear_terms(*x, power);
             for (std::size_t i = 0; i < degree; ++i) {
-                add_term(equations, basis(i).Frobenius_map(power) * scale, {0, 1}, (*x)[i]);
+                add_term(equations, terms[i].coefficient, {0, 1}, terms[i].word);
                 equations[i].push_back({-1, (*op.result)[i]});
             }
             return finish(system, rows, std::move(op), std::move(equations));
@@ -229,25 +228,47 @@ namespace nil::crypto3::zk::snark::reductions {
         };
         using linear_coordinate = std::array<weighted_word, degree>;
 
-        // Substitute a linear expression for y directly in x*y + v - z*x - z*y = 0.
-        // The finite coordinate zero represents [omega], including when every term of y vanishes.
-        static std::vector<fp::modular_equation> product_equations(const coordinate &x, const linear_coordinate &y,
-                                                                   const coordinate &z, bool inverse_x = false,
-                                                                   bool inverse_y = false) {
+        // Express a finite coordinate or its p^power Frobenius directly in the original six words.
+        static linear_coordinate linear_terms(const coordinate &x, unsigned power = 0) {
+            linear_coordinate terms;
+            for (std::size_t i = 0; i < degree; ++i) {
+                terms[i] = {x[i], basis(i)};
+            }
+            if (power %= 12; power != 0) {
+                const native_type omega(sextic_type::zero(), sextic_type::one());
+                const auto scale = omega.Frobenius_map(power).data[1].inversed();
+                for (auto &term : terms) {
+                    term.coefficient = term.coefficient.Frobenius_map(power) * scale;
+                }
+            }
+            return terms;
+        }
+
+        // Substitute both linear expressions directly in x*y + v - z*x - z*y = 0. The finite
+        // coordinate zero represents [omega], including when every term of an operand vanishes.
+        static std::vector<fp::modular_equation> product_equations(const linear_coordinate &x,
+                                                                   const linear_coordinate &y, const coordinate &z,
+                                                                   bool inverse_x = false, bool inverse_y = false) {
             std::vector<fp::modular_equation> equations(degree);
             add_term(equations, native_type::mul_by_non_residue(sextic_type::one()));
             for (std::size_t i = 0; i < degree; ++i) {
-                const auto xi = inverse_x ? -basis(i) : basis(i);
+                const auto xi = inverse_x ? -x[i].coefficient : x[i].coefficient;
                 const auto yi = inverse_y ? -y[i].coefficient : y[i].coefficient;
                 for (std::size_t j = 0; j < degree; ++j) {
                     const auto yj = inverse_y ? -y[j].coefficient : y[j].coefficient;
                     const auto zj = basis(j);
-                    add_term(equations, xi * yj, x[i], y[j].word);
-                    add_term(equations, -xi * zj, x[i], z[j]);
+                    add_term(equations, xi * yj, x[i].word, y[j].word);
+                    add_term(equations, -xi * zj, x[i].word, z[j]);
                     add_term(equations, -yi * zj, y[i].word, z[j]);
                 }
             }
             return equations;
+        }
+
+        static std::vector<fp::modular_equation> product_equations(const coordinate &x, const linear_coordinate &y,
+                                                                   const coordinate &z, bool inverse_x = false,
+                                                                   bool inverse_y = false) {
+            return product_equations(linear_terms(x), y, z, inverse_x, inverse_y);
         }
 
         // An inverse class has coordinate -x, so the input signs require no extra witness words.
@@ -257,11 +278,7 @@ namespace nil::crypto3::zk::snark::reductions {
                                                                    const coordinate &z, bool inverse_x = false,
                                                                    bool inverse_y = false) {
             if (x != y || inverse_x != inverse_y) {
-                linear_coordinate terms;
-                for (std::size_t i = 0; i < degree; ++i) {
-                    terms[i] = {y[i], basis(i)};
-                }
-                return product_equations(x, terms, z, inverse_x, inverse_y);
+                return product_equations(linear_terms(x), linear_terms(y), z, inverse_x, inverse_y);
             }
             std::vector<fp::modular_equation> equations(degree);
             add_term(equations, native_type::mul_by_non_residue(sextic_type::one()));
