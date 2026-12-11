@@ -104,28 +104,30 @@ BOOST_AUTO_TEST_CASE(extension_from_coefficients_aligns_coordinate_domains) {
     using extension_dfs = polynomial_dfs<extension_value>;
 
     base_dfs linear;
-    linear.from_coefficients(std::array{base_value(0), base_value(1)});
+    linear.from_coefficients(std::array {base_value(0), base_value(1)});
     base_dfs zero;
 
     const std::array constant_first = {
-        extension_value({7, 0, 0, 0}), extension_value({0, 1, 0, 0}),
+        extension_value({7, 0, 0, 0}),
+        extension_value({0, 1, 0, 0}),
     };
     const std::array linear_first = {
-        extension_value({0, 7, 0, 0}), extension_value({1, 0, 0, 0}),
+        extension_value({0, 7, 0, 0}),
+        extension_value({1, 0, 0, 0}),
     };
 
     for (std::size_t constant_domain_size : {1u, 4u}) {
         base_dfs constant(0, constant_domain_size, base_value(7));
         const auto domain_size = std::max(constant_domain_size, linear.size());
 
-        auto combined = extension_dfs::extension_from_coefficients(std::array{&constant, &linear, &zero, &zero});
+        auto combined = extension_dfs::extension_from_coefficients(std::array {&constant, &linear, &zero, &zero});
         BOOST_CHECK_EQUAL(combined.size(), domain_size);
         BOOST_CHECK_EQUAL(combined.degree(), 1u);
         const auto constant_first_coefficients = combined.coefficients();
         BOOST_CHECK_EQUAL_COLLECTIONS(constant_first_coefficients.begin(), constant_first_coefficients.end(),
                                       constant_first.begin(), constant_first.end());
 
-        combined = extension_dfs::extension_from_coefficients(std::array{&linear, &constant, &zero, &zero});
+        combined = extension_dfs::extension_from_coefficients(std::array {&linear, &constant, &zero, &zero});
         BOOST_CHECK_EQUAL(combined.size(), domain_size);
         BOOST_CHECK_EQUAL(combined.degree(), 1u);
         const auto linear_first_coefficients = combined.coefficients();
