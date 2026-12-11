@@ -135,11 +135,12 @@ namespace nil {
                         }
                     }
 
+                    // Supply every public input column in table order. An empty column represents zeros.
                     static inline bool process(
                         const typename public_preprocessor_type::preprocessed_data_type::common_data_type &common_data,
                         const proof_type &proof,
-                        const plonk_table_description<FieldType> &table_description,
-                        const plonk_constraint_system<FieldType> &constraint_system,
+                        const plonk_table_description<SmallFieldType> &table_description,
+                        const plonk_constraint_system<SmallFieldType> &constraint_system,
                         commitment_scheme_type &commitment_scheme,
                         const std::vector<std::vector<typename FieldType::value_type>> &public_input) {
                         PROFILE_SCOPE("Verifier with public input");
@@ -149,7 +150,8 @@ namespace nil {
 
                         typename FieldType::value_type evaluation_challenge;
                         std::queue<typename FieldType::value_type> queue;
-                        fill_challenge_queue(common_data, proof, constraint_system, commitment_scheme, transcript,
+                        auto transcript_copy = transcript;
+                        fill_challenge_queue(common_data, proof, constraint_system, commitment_scheme, transcript_copy,
                                              queue, evaluation_challenge);
 
                         if (!verify_partial_proof(common_data, proof, table_description, constraint_system,
@@ -266,6 +268,11 @@ namespace nil {
                         typename FieldType::value_type &F_consolidated_out,
                         const typename FieldType::value_type &evaluation_challenge) {
                         // TODO: process rotations for public input.
+
+                        if (public_input.size() != table_description.public_input_columns) {
+                            BOOST_LOG_TRIVIAL(info) << "Verification failed: public input column count mismatch.";
+                            return false;
+                        }
 
                         // If public input sizes are set, all of them should be set.
                         if (constraint_system.public_input_sizes_num() != 0 &&

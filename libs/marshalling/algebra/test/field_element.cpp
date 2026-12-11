@@ -32,6 +32,7 @@
 #include <boost/algorithm/string/case_conv.hpp>
 #include <boost/random/mersenne_twister.hpp>
 #include <boost/random/uniform_int.hpp>
+#include <array>
 #include <iostream>
 #include <iomanip>
 #include <iterator>
@@ -49,6 +50,7 @@
 #include <nil/crypto3/algebra/curves/alt_bn128.hpp>
 #include <nil/crypto3/algebra/curves/bls12.hpp>
 #include <nil/crypto3/algebra/curves/detail/marshalling.hpp>
+#include <nil/crypto3/algebra/fields/babybear/base_field.hpp>
 
 #include <nil/marshalling/algorithms/pack.hpp>
 #include <nil/crypto3/marshalling/algebra/types/field_element.hpp>
@@ -197,6 +199,18 @@ using checked_field_types =
     boost::mpl::list<bn254::scalar_field_type, bn254::base_field_type, bn254::g2_type<>::field_type, bn254::gt_type>;
 
 BOOST_AUTO_TEST_SUITE(field_element_test_suite)
+
+BOOST_AUTO_TEST_CASE(field_element_babybear_fp4) {
+    using field_type = nil::crypto3::algebra::fields::babybear_fp4;
+    using value_type = field_type::value_type;
+    const value_type value(value_type::data_type {1, 2, 3, 4});
+
+    const auto coefficients = nil::crypto3::marshalling::types::detail::fill_field_data(value);
+    const std::array<field_type::integral_type, field_type::arity> expected {1, 2, 3, 4};
+    BOOST_CHECK_EQUAL_COLLECTIONS(coefficients.begin(), coefficients.end(), expected.begin(), expected.end());
+    test_field_element<value_type, nil::marshalling::option::big_endian>(value);
+    test_field_element<value_type, nil::marshalling::option::little_endian>(value);
+}
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(checked_field_element_bn254_be, FieldType, checked_field_types) {
     test_checked_field_element<FieldType, nil::marshalling::option::big_endian>();
