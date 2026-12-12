@@ -26,7 +26,7 @@ cm_workspace(crypto3)
 if(APPLE)
     # silence unnecessary warning when linking tests on mac
     set(CMAKE_CXX_ARCHIVE_FINISH
-        "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
+            "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
 endif()
 
 cm_setup_version(VERSION 0.3.0 PREFIX ${CMAKE_WORKSPACE_NAME})
@@ -34,13 +34,6 @@ cm_setup_version(VERSION 0.3.0 PREFIX ${CMAKE_WORKSPACE_NAME})
 option(BUILD_TESTS "Enable tests" TRUE)# used by CMTest module; If set to false, tests are removed from crypto3::all target. User still can build individual ones.
 option(BUILD_BENCH_TESTS "Build performance benchmark tests" FALSE)
 option(BUILD_DOCS "Build with configuring Doxygen documentation compiler" FALSE)
-
-# The file compile_commands.json is generated in build directory, so LSP could
-# pick it up and guess all include paths, defines and other stuff.
-if(CMAKE_EXPORT_COMPILE_COMMANDS)
-    set(CMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES
-            ${CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES})
-endif()
 
 if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
     add_compile_options(-fdiagnostics-color=always)

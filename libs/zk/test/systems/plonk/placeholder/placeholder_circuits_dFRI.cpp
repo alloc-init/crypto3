@@ -52,6 +52,8 @@ BOOST_AUTO_TEST_CASE(circuit1) {
                                    random_test_initializer.generic_random_engine);
     test_runner_type test_runner(circuit, circuit);
     BOOST_CHECK(test_runner.run_test());
+    placeholder_dFRI_test_runner<field_type, hash_type, hash_type, true> with_grinding(circuit, circuit);
+    BOOST_CHECK(with_grinding.run_test());
 }
 
 BOOST_AUTO_TEST_CASE(circuit2) {

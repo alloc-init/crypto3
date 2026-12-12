@@ -95,7 +95,7 @@ struct placeholder_dFRI_test_runner {
                            circuit2_in.lookup_tables),
         assignments1(circuit1_in.table), assignments2(circuit2_in.table),
         table_rows_log(std::log2(circuit1_in.table_rows)),
-        fri_params(1, table_rows_log, placeholder_test_params::lambda, 4) {
+        fri_params(1, table_rows_log, placeholder_test_params::lambda, 4, UseGrinding, UseGrinding ? 4 : 16) {
         if (circuit1_in.table_rows != circuit2_in.table_rows)
             throw "Tables of different sizes not permitted.";
     }
@@ -207,9 +207,21 @@ struct placeholder_dFRI_test_runner {
             std::make_shared<public_input_type>(assignments1.public_inputs()),
             std::make_shared<public_input_type>(assignments2.public_inputs())};
 
-        bool verifier_res = placeholder_dfri_verifier<field_type, lpc_placeholder_params_type>::process(
-            common_datas, agg_proof, table_descriptions, constraint_systems, commitment_schemes, public_inputs);
-        return verifier_res;
+        using verifier = placeholder_dfri_verifier<field_type, lpc_placeholder_params_type>;
+        if constexpr (UseGrinding) {
+            auto invalid = agg_proof;
+            invalid.aggregated_proof.initial_proofs_per_prover.pop_back();
+            BOOST_CHECK(!verifier::process(common_datas, invalid, table_descriptions, constraint_systems,
+                                           commitment_schemes, public_inputs));
+            invalid = agg_proof;
+            auto &last = invalid.aggregated_proof.fri_proof.fri_commitments_proof_part.final_polynomial;
+            last.resize(2 + (fri_params.max_degree >> fri_params.r));
+            last.back() = field_type::value_type::one();
+            BOOST_CHECK(!verifier::process(common_datas, invalid, table_descriptions, constraint_systems,
+                                           commitment_schemes, public_inputs));
+        }
+        return verifier::process(common_datas, agg_proof, table_descriptions, constraint_systems, commitment_schemes,
+                                 public_inputs);
     }
 
     // Fields for circuit 1.

@@ -31,23 +31,27 @@ namespace nil::crypto3::math {
     // necessarily default constructible or mutable.
     template<typename T>
     concept VectorExpression =
-        requires(const std::remove_cvref_t<T> &value, typename std::remove_cvref_t<T>::size_type i) {
-            typename std::remove_cvref_t<T>::value_type;
-            typename std::remove_cvref_t<T>::size_type;
-            { value.size() } -> std::convertible_to<typename std::remove_cvref_t<T>::size_type>;
-            { value(i) } -> std::convertible_to<typename std::remove_cvref_t<T>::value_type>;
-        };
+            requires(const std::remove_cvref_t<T> &value, typename std::remove_cvref_t<T>::size_type i)
+            {
+                typename std::remove_cvref_t<T>::value_type;
+                typename std::remove_cvref_t<T>::size_type;
+                { value.size() } -> std::convertible_to<typename std::remove_cvref_t<T>::size_type>;
+                { value(i) } -> std::convertible_to<typename std::remove_cvref_t<T>::value_type>;
+            };
 
     template<typename T>
     concept MatrixExpression = requires(const std::remove_cvref_t<T> &value,
-                                        typename std::remove_cvref_t<T>::size_type i) {
+                                        typename std::remove_cvref_t<T>::size_type i)
+    {
         typename std::remove_cvref_t<T>::value_type;
         typename std::remove_cvref_t<T>::size_type;
         { value(i, i) } -> std::convertible_to<typename std::remove_cvref_t<T>::value_type>;
-    } && (requires(const std::remove_cvref_t<T> &value) {
+    } && (requires(const std::remove_cvref_t<T> &value)
+    {
         { value.rows() } -> std::convertible_to<typename std::remove_cvref_t<T>::size_type>;
         { value.columns() } -> std::convertible_to<typename std::remove_cvref_t<T>::size_type>;
-    } || requires(const std::remove_cvref_t<T> &value) {
+    } || requires(const std::remove_cvref_t<T> &value)
+    {
         { value.size1() } -> std::convertible_to<typename std::remove_cvref_t<T>::size_type>;
         { value.size2() } -> std::convertible_to<typename std::remove_cvref_t<T>::size_type>;
     });
@@ -72,19 +76,19 @@ namespace nil::crypto3::math {
 
     template<typename T>
     concept VectorBackend =
-        VectorExpression<T> && std::semiregular<T> &&
-        requires(T &value, typename T::size_type i, typename T::value_type element) { value(i) = element; };
+            VectorExpression<T> && std::semiregular<T> &&
+            requires(T &value, typename T::size_type i, typename T::value_type element) { value(i) = element; };
 
     template<typename T>
     concept MatrixBackend =
-        MatrixExpression<T> && std::semiregular<T> &&
-        requires(T &value, typename T::size_type i, typename T::value_type element) { value(i, i) = element; };
+            MatrixExpression<T> && std::semiregular<T> &&
+            requires(T &value, typename T::size_type i, typename T::value_type element) { value(i, i) = element; };
 
     template<typename T>
     concept ResizableVectorBackend =
-        VectorBackend<T> && requires(T &value, typename T::size_type i) { value.resize(i); };
+            VectorBackend<T> && requires(T &value, typename T::size_type i) { value.resize(i); };
 
     template<typename T>
     concept ResizableMatrixBackend =
-        MatrixBackend<T> && requires(T &value, typename T::size_type i) { value.resize(i, i); };
-}    // namespace nil::crypto3::math
+            MatrixBackend<T> && requires(T &value, typename T::size_type i) { value.resize(i, i); };
+} // namespace nil::crypto3::math

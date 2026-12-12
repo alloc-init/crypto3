@@ -218,6 +218,44 @@ namespace nil {
                         for (auto const& it : this->_trees) {
                             transcript(it.second.root());
                         }
+                        if (!absorb_opening_claims(transcript))
+                            throw std::invalid_argument("LPC opening claims disagree with the evaluation points");
+                    }
+
+                    bool absorb_opening_claims(transcript_type& transcript) const {
+                        if constexpr (requires { fri_type::transcript_domains::lpc_openings_domain; }) {
+                            const auto domain = fri_type::transcript_domains::lpc_openings_domain;
+                            transcript(domain.begin(), domain.end());
+                            // Bind all claimed (point, value) pairs before sampling theta.
+                            // Lengths and batch IDs use a fixed, big-endian uint64 encoding.
+                            std::vector<std::uint8_t> encoded;
+                            auto count = [&](std::uint64_t value) {
+                                for (int shift = 56; shift >= 0; shift -= 8)
+                                    encoded.push_back(static_cast<std::uint8_t>(value >> shift));
+                            };
+                            count(this->_points.size());
+                            if (this->_points.size() != this->_z.get_batches_num()) return false;
+                            for (const auto batch : this->_z.get_batches()) {
+                                const auto it = this->_points.find(batch);
+                                const auto &polys = this->_z.get(batch);
+                                if (it == this->_points.end() || it->second.size() != polys.size()) return false;
+                                count(batch);
+                                count(polys.size());
+                                for (std::size_t i = 0; i < polys.size(); ++i) {
+                                    const auto &points = it->second[i];
+                                    if (points.size() != polys[i].size()) return false;
+                                    count(points.size());
+                                    ::nil::crypto3::zk::algorithms::detail::fri_field_element_consumer<fri_type> pairs(2 * points.size());
+                                    for (std::size_t j = 0; j < points.size(); ++j) {
+                                        pairs.consume(points[j]);
+                                        pairs.consume(polys[i][j]);
+                                    }
+                                    encoded.insert(encoded.end(), pairs.begin(), pairs.end());
+                                }
+                            }
+                            transcript(encoded);
+                        }
+                        return true;
                     }
 
                     /** This function must be called for the cases where we want to skip the
@@ -276,7 +314,7 @@ namespace nil {
                             nil::crypto3::zk::algorithms::run_grinding<fri_type>(_fri_params, transcript);
 
                         challenges_out =
-                            transcript.template challenges<typename fri_type::field_type>(this->_fri_params.lambda);
+                            nil::crypto3::zk::algorithms::detail::query_challenges<fri_type>(transcript, _fri_params);
 
                         fri_proof_out.fri_round_proof =
                             nil::crypto3::zk::algorithms::query_phase_round_proofs<fri_type, polynomial_type>(
@@ -517,6 +555,7 @@ namespace nil {
                         for (auto const& it : commitments) {
                             transcript(commitments.at(it.first));
                         }
+                        if (!absorb_opening_claims(transcript)) return false;
 
                         size_t total_points = get_total_points();
                         typename std::vector<value_type> U(total_points);

@@ -36,9 +36,9 @@
 namespace nil {
     namespace crypto3 {
         namespace algebra {
-
             template<typename T>
-            concept FieldValue = requires(const T &a, const T &b, const boost::multiprecision::cpp_int &exponent) {
+            concept FieldValue = requires(const T &a, const T &b, const boost::multiprecision::cpp_int &exponent)
+            {
                 typename T::field_type;
                 { T::zero() } -> std::convertible_to<T>;
                 { T::one() } -> std::convertible_to<T>;
@@ -53,7 +53,8 @@ namespace nil {
             };
 
             template<typename T>
-            concept Field = requires {
+            concept Field = requires
+            {
                 typename T::value_type;
                 typename T::integral_type;
                 typename T::modular_type;
@@ -64,34 +65,38 @@ namespace nil {
             };
 
             template<typename T>
-            concept ExtendedField = Field<T> && requires {
+            concept ExtendedField = Field<T> && requires
+            {
                 typename T::extension_policy;
                 typename T::underlying_field_type;
             };
 
             template<typename T>
-            concept ExtendedFieldValue = FieldValue<T> && ExtendedField<typename T::field_type> && requires {
+            concept ExtendedFieldValue = FieldValue<T> && ExtendedField<typename T::field_type> && requires
+            {
                 typename T::underlying_type;
                 requires std::same_as<typename T::underlying_type,
-                                      typename T::field_type::underlying_field_type::value_type>;
+                    typename T::field_type::underlying_field_type::value_type>;
             };
 
             template<typename T>
             concept FieldElementWithCoordinates =
-                FieldValue<T> && requires(T &value, const T &const_value, std::size_t index) {
-                    value.coordinate(index);
-                    const_value.coordinate(index);
-                    requires std::is_lvalue_reference_v<decltype(value.coordinate(index))>;
-                    requires std::is_lvalue_reference_v<decltype(const_value.coordinate(index))>;
-                    requires(!std::is_const_v<std::remove_reference_t<decltype(value.coordinate(index))>>);
-                    requires std::is_const_v<std::remove_reference_t<decltype(const_value.coordinate(index))>>;
-                    requires std::same_as<std::remove_cvref_t<decltype(value.coordinate(index))>,
-                                          std::remove_cvref_t<decltype(const_value.coordinate(index))>>;
-                    requires FieldValue<std::remove_cvref_t<decltype(value.coordinate(index))>>;
-                };
+                    FieldValue<T> && requires(T &value, const T &const_value, std::size_t index)
+                    {
+                        value.coordinate(index);
+                        const_value.coordinate(index);
+                        requires std::is_lvalue_reference_v<decltype(value.coordinate(index))>;
+                        requires std::is_lvalue_reference_v<decltype(const_value.coordinate(index))>;
+                        requires(!std::is_const_v<std::remove_reference_t<decltype(value.coordinate(index))>>);
+                        requires std::is_const_v<std::remove_reference_t<decltype(const_value.coordinate(index))>>;
+                        requires std::same_as<std::remove_cvref_t<decltype(value.coordinate(index))>,
+                            std::remove_cvref_t<decltype(const_value.coordinate(index))>>;
+                        requires FieldValue<std::remove_cvref_t<decltype(value.coordinate(index))>>;
+                    };
 
             template<typename T>
-            concept Curve = requires {
+            concept Curve = requires
+            {
                 typename T::base_field_type;
                 typename T::scalar_field_type;
                 typename T::template g1_type<>;
@@ -106,7 +111,8 @@ namespace nil {
             concept CurveWithTargetGroup = Curve<T> && requires { typename T::gt_type; };
 
             template<typename T>
-            concept CurveElement = requires(T &value, const T &const_value) {
+            concept CurveElement = requires(T &value, const T &const_value)
+            {
                 typename T::field_type;
                 typename T::group_type;
                 { T::zero() } -> std::convertible_to<T>;
@@ -117,7 +123,8 @@ namespace nil {
             };
 
             template<typename T>
-            concept CurveGroup = requires {
+            concept CurveGroup = requires
+            {
                 typename T::params_type;
                 typename T::curve_type;
                 typename T::field_type;
@@ -127,9 +134,8 @@ namespace nil {
                 requires CurveElement<typename T::value_type>;
                 requires std::same_as<typename T::value_type::group_type, T>;
             };
+        } // namespace algebra
+    } // namespace crypto3
+} // namespace nil
 
-        }    // namespace algebra
-    }    // namespace crypto3
-}    // namespace nil
-
-#endif    // CRYPTO3_ALGEBRA_TYPE_TRAITS_HPP
+#endif // CRYPTO3_ALGEBRA_TYPE_TRAITS_HPP

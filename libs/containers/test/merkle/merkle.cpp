@@ -112,6 +112,9 @@ void testing_validate_template(std::vector<Element> data) {
     BOOST_CHECK(true == good_validate);
     BOOST_CHECK(false == wrong_leaf_validate);
     BOOST_CHECK(false == wrong_data_validate);
+    BOOST_CHECK(proof.validate_at(data[0], 0, tree.leaves()));
+    BOOST_CHECK(!proof.validate_at(data[0], 1, tree.leaves()));
+    BOOST_CHECK(!proof.validate_at(data[0], 0, tree.leaves() * Arity));
 }
 
 template<typename Hash, size_t Arity, typename ValueType, std::size_t N>
