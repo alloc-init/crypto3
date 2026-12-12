@@ -41,7 +41,7 @@ namespace nil {
         namespace random {
             /*!
              * @brief
-             * @tparam AlgebraicType denote an some algebraic type (field, curve group types).
+             * @tparam FieldType denote an some algebraic type (field, curve group types).
              * @tparam Engine denote an some base \RandomNumberEngine generating random numbers
              *
              * The class template algebraic_engine is a pseudo-random number engine adaptor that generate random values
@@ -53,15 +53,15 @@ namespace nil {
              * algebraic_engine is adapter wrapping some base \RandomNumberEngine (Engine), so instead it has
              * constructor and seed function with parameter of Engine::result_type.
              */
-            template<typename AlgebraicType, typename Engine = boost::random::mt19937, typename = void>
+            template<typename FieldType, typename Engine = boost::random::mt19937, typename = void>
             struct algebraic_engine;
 
-            template<typename AlgebraicType, typename Engine>
-                requires algebra::Field<AlgebraicType> && (!algebra::ExtendedField<AlgebraicType>) &&
+            template<typename FieldType, typename Engine>
+                requires algebra::Field<FieldType> && (!algebra::ExtendedField<FieldType>) &&
                          boost::is_integral<typename Engine::result_type>::value
-            struct algebraic_engine<AlgebraicType, Engine, void> {
+            struct algebraic_engine<FieldType, Engine, void> {
             protected:
-                typedef AlgebraicType field_type;
+                typedef FieldType field_type;
                 typedef typename field_type::value_type field_value_type;
                 typedef typename field_type::integral_type integral_type;
 

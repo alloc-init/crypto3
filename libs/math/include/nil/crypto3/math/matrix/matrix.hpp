@@ -57,7 +57,8 @@ namespace nil::crypto3::math {
         }
 
         template<MatrixExpression Expression>
-            requires requires(backend_type &backend, Expression &&expression) {
+            requires requires(backend_type &backend, Expression &&expression)
+            {
                 backend = std::forward<Expression>(expression);
             }
         matrix &operator=(Expression &&expression) {
@@ -86,8 +87,7 @@ namespace nil::crypto3::math {
         }
 
         void resize(size_type rows, size_type columns)
-            requires ResizableMatrixBackend<backend_type>
-        {
+            requires ResizableMatrixBackend<backend_type> {
             backend_.resize(rows, columns);
         }
 
@@ -146,5 +146,4 @@ namespace nil::crypto3::math {
 
     template<MatrixBackend Backend>
     matrix(Backend) -> matrix<Backend>;
-
-}    // namespace nil::crypto3::math
+} // namespace nil::crypto3::math

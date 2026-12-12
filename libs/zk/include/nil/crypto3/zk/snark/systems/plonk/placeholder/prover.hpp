@@ -29,6 +29,7 @@
 #define CRYPTO3_ZK_PLONK_PLACEHOLDER_PROVER_HPP
 
 #include <set>
+#include <stdexcept>
 
 #include <nil/crypto3/zk/math/cached_assignment_table.hpp>
 #include <nil/crypto3/zk/math/centralized_expression_evaluator.hpp>
@@ -46,6 +47,11 @@
 #include <nil/crypto3/math/detail/scoped_profiler.hpp>
 
 namespace nil::crypto3::zk::snark {
+    class placeholder_quotient_error : public std::logic_error {
+    public:
+        using std::logic_error::logic_error;
+    };
+
     namespace detail {
         template<typename FieldType>
         static inline std::vector<math::polynomial<typename FieldType::value_type>>
@@ -300,7 +306,7 @@ namespace nil::crypto3::zk::snark {
             if (T_consolidated * preprocessed_public_data.common_data->Z != F_consolidated_normal) {
                 // BOOST_LOG_TRIVIAL(info) << "F_consolidated_normal = " << F_consolidated_normal << std::endl;
                 // BOOST_LOG_TRIVIAL(info) << "Z = " << preprocessed_public_data.common_data->Z << std::endl;
-                throw std::logic_error("Can't divide F Consolidated on Z. Prover failed.");
+                throw placeholder_quotient_error("Can't divide F Consolidated on Z. Prover failed.");
             }
 
             return T_consolidated;

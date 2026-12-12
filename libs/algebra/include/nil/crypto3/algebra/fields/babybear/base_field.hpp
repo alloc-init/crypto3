@@ -25,6 +25,8 @@
 #ifndef CRYPTO3_ALGEBRA_FIELDS_BABYBEAR_BASE_FIELD_HPP
 #define CRYPTO3_ALGEBRA_FIELDS_BABYBEAR_BASE_FIELD_HPP
 
+#include <string_view>
+
 #include <nil/crypto3/algebra/fields/detail/element/fp.hpp>
 
 #include <nil/crypto3/algebra/fields/params.hpp>
@@ -94,6 +96,28 @@ namespace nil {
 
                 struct babybear_fp4 : public fpn<detail::babybear_fp4_binomial_extension_params<babybear_fp4>> {
                     using small_subfield = babybear;
+                };
+
+                namespace detail {
+                    template<typename FieldType>
+                    struct babybear_fp8_binomial_extension_params {
+                        static constexpr std::size_t dimension = 8;
+                        using field_type = FieldType;
+                        using base_field_type = babybear;
+                        // X^8 - 11 is irreducible: 8 divides p-1 and 11 is a nonsquare.
+                        static constexpr base_field_type::value_type non_residue = 11;
+                        // X^p = X * 11^((p-1)/8).
+                        static constexpr base_field_type::value_type dim_unity_root = 420899707;
+                    };
+                }
+
+                struct babybear_fp8 : public fpn<detail::babybear_fp8_binomial_extension_params<babybear_fp8>> {
+                    using small_subfield = babybear;
+                    static constexpr std::string_view fiat_shamir_coordinate_domain =
+                        "crypto3/babybear-fp8/fiat-shamir/v1";
+                    static constexpr std::string_view fri_final_polynomial_domain = "crypto3/babybear-fp8/fri-final/v1";
+                    static constexpr std::string_view fri_query_domain = "crypto3/babybear-fp8/fri-query/v1";
+                    static constexpr std::string_view lpc_openings_domain = "crypto3/babybear-fp8/lpc-openings/v1";
                 };
 
             }    // namespace fields

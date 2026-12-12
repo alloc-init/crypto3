@@ -78,6 +78,17 @@ namespace nil {
                     constexpr static integral_type arithmetic_generator = 0u;
                     constexpr static integral_type geometric_generator = 0u;
                 };
+
+                template<>
+                struct arithmetic_params<babybear_fp8> : public params<babybear> {
+                    // FFT domains use roots from the BabyBear base field.
+                    static constexpr std::size_t s = arithmetic_params<babybear>::s;
+                    static constexpr integral_type root_of_unity = arithmetic_params<babybear>::root_of_unity;
+                    static constexpr babybear_fp8::value_type multiplicative_generator{
+                        babybear_fp8::value_type::data_type{5, 1, 0, 0, 0, 0, 0, 0}};
+                    static constexpr integral_type arithmetic_generator = 0u;
+                    static constexpr integral_type geometric_generator = 0u;
+                };
             }    // namespace fields
         }    // namespace algebra
     }    // namespace crypto3

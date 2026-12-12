@@ -27,6 +27,9 @@
 #ifndef CRYPTO3_ZK_TRANSCRIPT_FIAT_SHAMIR_HEURISTIC_HPP
 #define CRYPTO3_ZK_TRANSCRIPT_FIAT_SHAMIR_HEURISTIC_HPP
 
+#include <bit>
+#include <cstdint>
+
 #include <nil/marshalling/algorithms/pack.hpp>
 #include <nil/crypto3/marshalling/algebra/types/field_element.hpp>
 #include <nil/crypto3/marshalling/algebra/types/curve_element.hpp>
@@ -179,6 +182,9 @@ namespace nil {
                     typename std::enable_if<(HashType::digest_bits >= FieldType::modulus_bits),
                                             typename FieldType::value_type>::type
                         challenge() {
+                        if constexpr (requires { FieldType::fiat_shamir_coordinate_domain; }) {
+                            return sample_extension_coordinates<FieldType>();
+                        }
                         state = hash<hash_type>(state);
                         nil::marshalling::status_type status;
                         boost::multiprecision::number<modular_backend_of_hash_size> raw_result =
@@ -247,6 +253,31 @@ namespace nil {
                     }
 
                 private:
+                    // Versioned small-prime extension protocols sample every coordinate.
+                    // A scalar constructor embeds only in the prime subfield.
+                    template<typename FieldType>
+                    typename FieldType::value_type sample_extension_coordinates() {
+                        using value_type = typename FieldType::value_type;
+                        static_assert(FieldType::underlying_field_type::arity == 1);
+                        static_assert(FieldType::modulus_bits <= 32 && hash_type::digest_bits >= 32);
+                        constexpr auto modulus = static_cast<std::uint32_t>(FieldType::modulus);
+                        constexpr auto mask = std::bit_ceil(std::uint64_t(modulus)) - 1;
+                        const auto domain = FieldType::fiat_shamir_coordinate_domain;
+                        (*this)(domain.begin(), domain.end());
+                        value_type result{};
+                        std::size_t coordinate = 0;
+                        while (coordinate < FieldType::arity) {
+                            state = hash<hash_type>(state);
+                            for (std::size_t i = 0; i + 4 <= state.size() && coordinate < FieldType::arity; i += 4) {
+                                std::uint32_t candidate = 0;
+                                for (std::size_t j = 0; j < 4; ++j) candidate = (candidate << 8) | state[i + j];
+                                candidate &= mask;
+                                if (candidate < modulus) result.coordinate(coordinate++) = candidate;
+                            }
+                        }
+                        return result;
+                    }
+
                     typename hash_type::digest_type state;
                 };
 

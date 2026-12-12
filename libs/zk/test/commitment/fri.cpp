@@ -125,6 +125,11 @@ void fri_basic_test() {
     typename FieldType::value_type verifier_next_challenge = transcript_verifier.template challenge<FieldType>();
     typename FieldType::value_type prover_next_challenge = transcript.template challenge<FieldType>();
     BOOST_CHECK(verifier_next_challenge == prover_next_challenge);
+
+    auto invalid = proof;
+    invalid.query_proofs.front().round_proofs.back().y.clear();
+    typename fri_type::transcript_type invalid_transcript(init_blob);
+    BOOST_CHECK(!zk::algorithms::verify_eval<fri_type>(invalid, root, params, invalid_transcript));
 }
 
 BOOST_AUTO_TEST_CASE(fri_basic_test_polynomial_dfs) {

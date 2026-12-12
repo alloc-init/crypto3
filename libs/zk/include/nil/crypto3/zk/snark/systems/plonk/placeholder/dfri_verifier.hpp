@@ -81,9 +81,21 @@ namespace nil {
                             throw std::invalid_argument("Invalid size for verification input arguments.");
                         }
 
-                        // fri params must be the same for all provers.
-                        // TODO: add a check that they are the same!!
-                        auto fri_params = commitment_schemes[0]->get_fri_params();
+                        const auto &aggregate = agg_proof.aggregated_proof;
+                        if (N == 0 || aggregate.initial_proofs_per_prover.size() != N) return false;
+                        const auto &fri_params = commitment_schemes[0]->get_fri_params();
+                        const auto &fri = aggregate.fri_proof.fri_commitments_proof_part;
+                        const auto &rounds = aggregate.fri_proof.fri_round_proof.round_proofs;
+                        if (!algorithms::valid_fri_commitment_sizes<fri_type>(fri_params, fri.fri_roots.size(),
+                                                                            fri.final_polynomial) ||
+                            rounds.size() != fri_params.lambda) return false;
+                        for (const auto &query : rounds)
+                            if (query.size() != fri_params.step_list.size()) return false;
+                        for (size_t i = 0; i < N; ++i) {
+                            if (commitment_schemes[i]->get_fri_params() != fri_params ||
+                                aggregate.initial_proofs_per_prover[i].initial_fri_proofs.initial_proofs.size() !=
+                                    fri_params.lambda) return false;
+                        }
                         std::size_t domain_size = fri_params.D[0]->size();
                         std::size_t coset_size = 1 << fri_params.step_list[0];
 
@@ -158,6 +170,7 @@ namespace nil {
                             for (auto const &it : commitments[i]) {
                                 transcripts[i](commitments[i].at(it.first));
                             }
+                            if (!commitment_schemes[i]->absorb_opening_claims(transcripts[i])) return false;
                         }
 
                         std::vector<std::size_t> starting_indexes(N);
@@ -188,9 +201,12 @@ namespace nil {
                             agg_proof.aggregated_proof.fri_proof.fri_commitments_proof_part.fri_roots;
                         std::vector<value_type> alphas = nil::crypto3::zk::algorithms::generate_alphas<fri_type>(
                             fri_roots, fri_params, aggregated_transcript);
+                        nil::crypto3::zk::algorithms::detail::absorb_final_polynomial<fri_type>(
+                            agg_proof.aggregated_proof.fri_proof.fri_commitments_proof_part.final_polynomial,
+                            aggregated_transcript);
 
                         if (fri_params.use_grinding &&
-                            fri_type::grinding_type::verify(aggregated_transcript,
+                            !fri_type::grinding_type::verify(aggregated_transcript,
                                                             agg_proof.aggregated_proof.proof_of_work,
                                                             fri_params.grinding_parameter)) {
                             BOOST_LOG_TRIVIAL(info) << "dFRI Verification failed: wrong grinding.";

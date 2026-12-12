@@ -33,6 +33,8 @@
 
 #include <boost/log/trivial.hpp>
 
+#include <bit>
+#include <limits>
 #include <memory>
 #include <unordered_map>
 #include <map>
@@ -91,6 +93,7 @@ namespace nil {
                         using grinding_type = GrindingType;
 
                         typedef FieldType field_type;
+                        using transcript_domains = FieldType;
                         typedef MerkleTreeHashType merkle_tree_hash_type;
                         typedef TranscriptHashType transcript_hash_type;
 
@@ -342,6 +345,40 @@ namespace nil {
                     using fri_field_element_consumer = ::nil::crypto3::zk::detail::field_element_consumer<
                         typename FRI::field_type, typename FRI::merkle_tree_hash_type::word_type,
                         typename FRI::field_element_type>;
+
+                    template<typename FRI>
+                    void absorb_final_polynomial(const typename FRI::polynomial_type &polynomial,
+                                                 typename FRI::transcript_type &transcript) {
+                        if constexpr (requires { FRI::transcript_domains::fri_final_polynomial_domain; }) {
+                            const auto domain = FRI::transcript_domains::fri_final_polynomial_domain;
+                            transcript(domain.begin(), domain.end());
+                            // Coefficients have a fixed-size canonical wire encoding.
+                            fri_field_element_consumer<FRI> bytes(polynomial.size());
+                            for (const auto &coefficient : polynomial) bytes.consume(coefficient);
+                            transcript(bytes);
+                        }
+                    }
+
+                    template<typename FRI>
+                    auto query_challenge(typename FRI::transcript_type &transcript, std::size_t domain_size) {
+                        if constexpr (requires { FRI::transcript_domains::fri_query_domain; }) {
+                            if (!std::has_single_bit(domain_size) || domain_size >= FRI::field_type::modulus)
+                                throw std::invalid_argument("Expected a radix-two FRI domain in the base field");
+                            const auto domain = FRI::transcript_domains::fri_query_domain;
+                            transcript(domain.begin(), domain.end());
+                            const auto index = transcript.template int_challenge<std::uint64_t>() & (domain_size - 1);
+                            return typename FRI::field_type::value_type(index);
+                        } else {
+                            return transcript.template challenge<typename FRI::field_type>();
+                        }
+                    }
+
+                    template<typename FRI>
+                    auto query_challenges(typename FRI::transcript_type &transcript, const typename FRI::params_type &params) {
+                        std::vector<typename FRI::field_type::value_type> challenges(params.lambda);
+                        for (auto &value : challenges) value = query_challenge<FRI>(transcript, params.D[0]->size());
+                        return challenges;
+                    }
                 }    // namespace detail
 
                 template<
@@ -739,7 +776,7 @@ namespace nil {
                     } else {
                         commitments_proof.final_polynomial = f;
                     }
-
+                    detail::absorb_final_polynomial<FRI>(commitments_proof.final_polynomial, transcript);
                     return std::make_tuple(fs, fri_trees, commitments_proof);
                 }
 
@@ -995,7 +1032,7 @@ namespace nil {
                     const math::polynomial<typename FRI::field_type::value_type> &final_polynomial) {
                     PROFILE_SCOPE("Basic FRI query phase");
                     std::vector<typename FRI::field_type::value_type> challenges =
-                        transcript.template challenges<typename FRI::field_type>(fri_params.lambda);
+                        detail::query_challenges<FRI>(transcript, fri_params);
 
                     return query_phase_with_challenges<FRI, polynomial_dfs_type>(
                         precommitments, fri_params, challenges, g, g_coeffs, fri_trees, fs, final_polynomial);
@@ -1093,25 +1130,26 @@ namespace nil {
                     verify_initial_proof(const std::map<std::size_t, typename FRI::initial_proof_type> &initial_proof,
                                          const std::map<std::size_t, typename FRI::commitment_type> &commitments,
                                          const std::vector<std::pair<std::size_t, std::size_t>> &correct_order_idx,
-                                         std::size_t coset_size) {
-                    for (auto const &it : initial_proof) {
-                        auto k = it.first;
-                        if (initial_proof.at(k).p.root() != commitments.at(k)) {
+                                         std::size_t coset_size, std::size_t leaf_index, std::size_t leaves) {
+                    if (initial_proof.size() != commitments.size()) return false;
+                    for (const auto &[k, opening] : initial_proof) {
+                        auto commitment = commitments.find(k);
+                        if (commitment == commitments.end() || opening.p.root() != commitment->second) {
                             BOOST_LOG_TRIVIAL(info)
                                 << "FRI verification failed: Wrong initial proof, commitment does not match.";
                             return false;
                         }
 
-                        detail::fri_field_element_consumer<FRI> leaf_data(coset_size *
-                                                                          initial_proof.at(k).values.size());
+                        detail::fri_field_element_consumer<FRI> leaf_data(coset_size * opening.values.size());
 
-                        for (std::size_t i = 0; i < initial_proof.at(k).values.size(); i++) {
+                        for (const auto &polynomial : opening.values) {
+                            if (polynomial.size() != coset_size / FRI::m) return false;
                             for (auto [idx, pair_idx] : correct_order_idx) {
-                                leaf_data.consume(initial_proof.at(k).values[i][idx][0]);
-                                leaf_data.consume(initial_proof.at(k).values[i][idx][1]);
+                                leaf_data.consume(polynomial[idx][0]);
+                                leaf_data.consume(polynomial[idx][1]);
                             }
                         }
-                        if (!initial_proof.at(k).p.validate(leaf_data)) {
+                        if (!opening.p.validate_at(leaf_data, leaf_index, leaves)) {
                             BOOST_LOG_TRIVIAL(info) << "FRI verification failed: Wrong initial proof.";
                             return false;
                         }
@@ -1163,22 +1201,27 @@ namespace nil {
                 }
 
                 template<typename FRI>
+                static bool valid_fri_commitment_sizes(const typename FRI::params_type &params,
+                                                       std::size_t roots, const typename FRI::polynomial_type &final) {
+                    // Each binary fold halves the maximum degree with integer truncation.
+                    return params.lambda > 0 && check_step_list<FRI>(params) &&
+                           roots == params.step_list.size() && params.D.size() >= params.r &&
+                           params.r < std::numeric_limits<std::size_t>::digits && !final.empty() &&
+                           final.degree() <= (params.max_degree >> params.r);
+                }
+
+                template<typename FRI>
                 static bool check_argument_sizes(
                     const typename FRI::proof_type &proof,
                     const typename FRI::params_type &fri_params,
                     const std::vector<typename FRI::field_type::value_type> &combined_U,
                     const std::vector<std::vector<std::tuple<std::size_t, std::size_t>>> &poly_ids,
                     const std::vector<math::polynomial<typename FRI::field_type::value_type>> &denominators) {
-                    BOOST_ASSERT(check_step_list<FRI>(fri_params));
-                    BOOST_ASSERT(combined_U.size() == denominators.size());
-                    BOOST_ASSERT(combined_U.size() == poly_ids.size());
-
-                    // TODO: Add size correctness checks.
-
-                    if (proof.final_polynomial.degree() >
-                        std::pow(2, std::log2(fri_params.max_degree + 1) - fri_params.r + 1) - 1) {
-                        BOOST_LOG_TRIVIAL(info) << "FRI verification failed: Wrong argument sizes.";
-                        return false;
+                    if (!valid_fri_commitment_sizes<FRI>(fri_params, proof.fri_roots.size(), proof.final_polynomial) ||
+                        combined_U.size() != denominators.size() || combined_U.size() != poly_ids.size() ||
+                        proof.query_proofs.size() != fri_params.lambda) return false;
+                    for (const auto &query : proof.query_proofs) {
+                        if (query.round_proofs.size() != fri_params.step_list.size()) return false;
                     }
                     return true;
                 }
@@ -1198,6 +1241,9 @@ namespace nil {
                                                std::size_t &domain_size,
                                                std::size_t &t) {
                     size_t coset_size = 1 << fri_params.step_list[i];
+                    const auto next_pairs = i + 1 == fri_params.step_list.size() ? std::size_t{1} :
+                        (std::size_t{1} << fri_params.step_list[i + 1]) / FRI::m;
+                    if (y.size() != coset_size / FRI::m || round_proof.y.size() != next_pairs) return false;
                     if (round_proof.p.root() != fri_root) {
                         BOOST_LOG_TRIVIAL(info)
                             << "FRI verification failed: wrong FRI root on round proof " << i << ".";
@@ -1213,7 +1259,8 @@ namespace nil {
                         leaf_data.consume(y[idx][0]);
                         leaf_data.consume(y[idx][1]);
                     }
-                    if (!round_proof.p.validate(leaf_data)) {
+                    const auto leaves = domain_size / coset_size;
+                    if (!round_proof.p.validate_at(leaf_data, x_index % leaves, leaves)) {
                         BOOST_LOG_TRIVIAL(info) << "Wrong round merkle proof on " << i << "-th round";
                         return false;
                     }
@@ -1322,7 +1369,7 @@ namespace nil {
                     typename FRI::field_type::value_type &x_out,
                     std::uint64_t &x_index_out) {
                     typename FRI::field_type::value_type x_challenge =
-                        transcript.template challenge<typename FRI::field_type>();
+                        detail::query_challenge<FRI>(transcript, domain_size);
 
                     x_index_out = static_cast<std::uint64_t>(
                         x_challenge.binomial_extension_coefficient(0).to_integral() % domain_size);
@@ -1333,12 +1380,20 @@ namespace nil {
                         get_correct_order<FRI>(x_index_out, domain_size, fri_params.step_list[0], s_indices);
 
                     // Check initial proof.
-                    if (!verify_initial_proof<FRI>(initial_proof, commitments, correct_order_idx, coset_size)) {
+                    const auto leaves = domain_size / coset_size;
+                    if (!verify_initial_proof<FRI>(initial_proof, commitments, correct_order_idx,
+                                                   coset_size, x_index_out % leaves, leaves)) {
                         BOOST_LOG_TRIVIAL(info) << "Initial FRI proof/consistency check verification failed.";
                         return false;
                     }
 
                     // Calculate combinedQ values
+                    for (const auto &point : poly_ids) {
+                        for (const auto &[batch, poly] : point) {
+                            const auto it = initial_proof.find(batch);
+                            if (it == initial_proof.end() || poly >= it->second.values.size()) return false;
+                        }
+                    }
                     combined_Q_y_out =
                         calculate_combined_Q_values<FRI>(combined_U, initial_proof, poly_ids, s_indices, denominators,
                                                          s, theta, coset_size, starting_index);
@@ -1424,6 +1479,7 @@ namespace nil {
 
                     std::vector<typename FRI::field_type::value_type> alphas =
                         generate_alphas<FRI>(proof.fri_roots, fri_params, transcript);
+                    detail::absorb_final_polynomial<FRI>(proof.final_polynomial, transcript);
 
                     if (fri_params.use_grinding &&
                         !FRI::grinding_type::verify(transcript, proof.proof_of_work, fri_params.grinding_parameter)) {

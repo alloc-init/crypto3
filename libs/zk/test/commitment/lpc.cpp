@@ -40,6 +40,8 @@
 #include <nil/crypto3/algebra/fields/arithmetic_params/bls12.hpp>
 #include <nil/crypto3/algebra/curves/params/multiexp/bls12.hpp>
 #include <nil/crypto3/algebra/curves/params/wnaf/bls12.hpp>
+#include <nil/crypto3/algebra/fields/arithmetic_params/babybear.hpp>
+#include <nil/crypto3/hash/keccak.hpp>
 
 #include <nil/crypto3/math/algorithms/unity_root.hpp>
 #include <nil/crypto3/math/domains/evaluation_domain.hpp>
@@ -117,6 +119,30 @@ struct test_fixture {
 };
 
 BOOST_AUTO_TEST_SUITE(lpc_math_polynomial_suite);
+
+BOOST_AUTO_TEST_CASE(fp8_opening_claims_bind_points_and_values_before_batching) {
+    using field = algebra::fields::babybear_fp8;
+    using hash = hashes::keccak_1600<256>;
+    using lpc = zk::commitments::list_polynomial_commitment<field,
+        zk::commitments::list_polynomial_commitment_params<hash, hash, 2>>;
+    using scheme = zk::commitments::lpc_commitment_scheme<lpc>;
+    auto sample = [](std::size_t batch, unsigned point, unsigned value) {
+        scheme verifier(typename lpc::fri_type::params_type(1, 4, 2, 2));
+        verifier.set_batch_size(batch, 1);
+        verifier.append_eval_point(batch, point);
+        verifier._z.set_batch_size(batch, 1);
+        verifier._z.set_poly_points_number(batch, 0, 1);
+        verifier._z.set(batch, 0, 0, value);
+        scheme::transcript_type transcript;
+        BOOST_REQUIRE(verifier.absorb_opening_claims(transcript));
+        return transcript.challenge<field>();
+    };
+    const auto reference = sample(0, 7, 42);
+    BOOST_CHECK(reference == sample(0, 7, 42));
+    BOOST_CHECK(reference != sample(1, 7, 42));
+    BOOST_CHECK(reference != sample(0, 8, 42));
+    BOOST_CHECK(reference != sample(0, 7, 43));
+}
 
 BOOST_FIXTURE_TEST_CASE(lpc_basic_test, test_fixture) {
     // Setup types.
