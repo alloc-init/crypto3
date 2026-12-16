@@ -180,19 +180,16 @@ namespace nil {
 
                     template<typename TIter>
                     static nil::marshalling::status_type process(const group_value_type &point, TIter &iter) {
-                        using chunk_type = typename TIter::value_type;
+                        using chunk_type = typename std::iterator_traits<TIter>::value_type;
 
-                        constexpr static const chunk_type I_bit = 0x40;
                         typename group_type::curve_type::template g1_type<typename algebra::curves::coordinates::affine,
                                                                           form>::value_type point_affine =
                             point.to_affine();
                         chunk_type m_unit = detail::evaluate_m_unit<chunk_type>(point, true);
-                        if (!(I_bit & m_unit)) {
-                            // We assume here, that write_data doesn't change the iter
-                            write_data<params_type::bit_length(), endianness>(
-                                static_cast<typename group_value_type::field_type::integral_type>(point_affine.X.data),
-                                iter);
-                        }
+                        // Write the zero affine X for infinity too, even when reusing a nonzero buffer.
+                        write_data<params_type::bit_length(), endianness>(
+                            static_cast<typename group_value_type::field_type::integral_type>(point_affine.X.data),
+                            iter);
                         (*iter) |= m_unit;
 
                         return nil::marshalling::status_type::success;
@@ -214,34 +211,30 @@ namespace nil {
 
                     template<typename TIter>
                     static nil::marshalling::status_type process(const group_value_type &point, TIter &iter) {
-                        using chunk_type = typename TIter::value_type;
+                        using chunk_type = typename std::iterator_traits<TIter>::value_type;
 
                         constexpr static const std::size_t sizeof_field_element =
                             params_type::bit_length() / (group_value_type::field_type::arity);
                         constexpr static const std::size_t units_bits = 8;
-                        constexpr static const std::size_t chunk_bits = sizeof(typename TIter::value_type) * units_bits;
+                        constexpr static const std::size_t chunk_bits = sizeof(chunk_type) * units_bits;
                         constexpr static const std::size_t sizeof_field_element_chunks_count =
                             (sizeof_field_element / chunk_bits) + ((sizeof_field_element % chunk_bits) ? 1 : 0);
 
-                        constexpr static const chunk_type I_bit = 0x40;
                         typename group_type::curve_type::template g2_type<typename algebra::curves::coordinates::affine,
                                                                           form>::value_type point_affine =
                             point.to_affine();
                         chunk_type m_unit = detail::evaluate_m_unit<chunk_type>(point, true);
-                        if (!(I_bit & m_unit)) {
-                            TIter write_iter = iter;
-                            // We assume here, that write_data doesn't change the iter
-                            write_data<sizeof_field_element, endianness>(
-                                static_cast<typename group_value_type::field_type::integral_type>(
-                                    point_affine.X.data[1].data),
-                                write_iter);
-                            write_iter += sizeof_field_element_chunks_count;
-                            // We assume here, that write_data doesn't change the iter
-                            write_data<sizeof_field_element, endianness>(
-                                static_cast<typename group_value_type::field_type::integral_type>(
-                                    point_affine.X.data[0].data),
-                                write_iter);
-                        }
+                        // Both components must be overwritten, including for the point at infinity.
+                        TIter write_iter = iter;
+                        write_data<sizeof_field_element, endianness>(
+                            static_cast<typename group_value_type::field_type::integral_type>(
+                                point_affine.X.data[1].data),
+                            write_iter);
+                        write_iter += sizeof_field_element_chunks_count;
+                        write_data<sizeof_field_element, endianness>(
+                            static_cast<typename group_value_type::field_type::integral_type>(
+                                point_affine.X.data[0].data),
+                            write_iter);
                         (*iter) |= m_unit;
 
                         return nil::marshalling::status_type::success;
@@ -676,13 +669,12 @@ namespace nil {
                     }
                 };
 
-                template<typename Coordinates>
-                struct curve_element_reader<
-                    nil::marshalling::endian::big_endian,
-                    typename algebra::curves::bls12_381::template g1_type<Coordinates,
-                                                                          algebra::curves::forms::short_weierstrass>> {
-                    using group_type = typename algebra::curves::bls12_381::
-                        template g1_type<Coordinates, algebra::curves::forms::short_weierstrass>;
+                template<typename GroupType>
+                    requires std::is_same_v<typename GroupType::curve_type, algebra::curves::bls12_381> &&
+                             std::is_same_v<typename GroupType::value_type::form,
+                                            algebra::curves::forms::short_weierstrass>
+                struct curve_element_reader<nil::marshalling::endian::big_endian, GroupType> {
+                    using group_type = GroupType;
                     using group_value_type = typename group_type::value_type;
                     using coordinates = typename group_value_type::coordinates;
                     using form = typename group_value_type::form;
@@ -691,116 +683,62 @@ namespace nil {
 
                     template<typename TIter>
                     static nil::marshalling::status_type process(group_value_type &point, TIter &iter) {
-                        using chunk_type = typename TIter::value_type;
+                        using field_type = typename group_type::field_type;
+                        using field_value_type = typename field_type::value_type;
+                        using base_field_type = typename group_type::curve_type::base_field_type;
+                        using integral_type = typename base_field_type::integral_type;
+                        using type_base = nil::marshalling::field_type<nil::marshalling::option::big_endian>;
+                        using component_validator = types::detail::
+                            canonical_field_element_encoding_validator<type_base, typename base_field_type::value_type>;
 
-                        const chunk_type m_unit = *iter & 0xE0;
-                        BOOST_ASSERT(m_unit != 0x20 && m_unit != 0x60 && m_unit != 0xE0);
+                        const std::uint8_t first = *iter;
+                        const bool compressed = first & 0x80;
+                        const bool infinity = first & 0x40;
+                        const bool sign = first & 0x20;
+                        if (!compressed || (infinity && sign)) {
+                            return nil::marshalling::status_type::invalid_msg_data;
+                        }
 
-                        constexpr static const std::size_t sizeof_field_element =
-                            params_type::bit_length() / (group_value_type::field_type::arity);
-                        constexpr static const std::size_t units_bits = 8;
-                        constexpr static const std::size_t chunk_bits = sizeof(chunk_type) * units_bits;
-                        constexpr static const std::size_t sizeof_field_element_chunks_count =
-                            (sizeof_field_element / chunk_bits) + ((sizeof_field_element % chunk_bits) ? 1 : 0);
-                        using g1_value_type = group_value_type;
-                        using g1_field_type = typename group_value_type::field_type;
-                        using g1_field_value_type = typename g1_field_type::value_type;
-                        using integral_type = typename g1_value_type::field_type::integral_type;
+                        // Only the first component carries flags. Check unused bits before the 381-bit
+                        // import discards them, and check each integer before field construction reduces it.
+                        constexpr std::size_t component_length = params_type::length() / field_type::arity;
+                        field_value_type x;
+                        for (std::size_t i = 0; i < field_type::arity; ++i) {
+                            auto component = iter + i * component_length;
+                            if (i != 0 && !component_validator {}(component)) {
+                                return nil::marshalling::status_type::invalid_msg_data;
+                            }
+                            const auto raw =
+                                read_data<base_field_type::modulus_bits, integral_type, endianness>(component);
+                            if (raw >= base_field_type::modulus) {
+                                return nil::marshalling::status_type::invalid_msg_data;
+                            }
+                            // G2 encodes the imaginary component before the real component.
+                            x.coordinate(field_type::arity - 1 - i) = raw;
+                        }
 
-                        constexpr static const chunk_type I_bit = 0x40;
-                        constexpr static const chunk_type S_bit = 0x20;
-
-                        if (m_unit & I_bit) {
-                            BOOST_ASSERT(iter + sizeof_field_element_chunks_count ==
-                                         std::find(iter, iter + sizeof_field_element_chunks_count, true));
-                            point = g1_value_type();    // point at infinity
+                        if (infinity) {
+                            if (!x.is_zero()) {
+                                return nil::marshalling::status_type::invalid_msg_data;
+                            }
+                            point = group_value_type::zero();
                             return nil::marshalling::status_type::success;
                         }
 
-                        integral_type x = read_data<sizeof_field_element, integral_type, endianness>(iter);
-
-                        g1_field_value_type x_mod(x);
-                        g1_field_value_type y2_mod = x_mod.pow(3u) + g1_field_value_type(4u);
-                        BOOST_ASSERT(y2_mod.is_square());
-                        g1_field_value_type y_mod = y2_mod.sqrt();
-                        bool Y_bit = detail::sign_gf_p<g1_field_type>(y_mod);
-                        if (Y_bit == bool(m_unit & S_bit)) {
-                            g1_value_type result(x_mod, y_mod, g1_field_value_type::one());
-                            BOOST_ASSERT(result.is_well_formed());
-                            point = result;
-                        } else {
-                            g1_value_type result(x_mod, -y_mod, g1_field_value_type::one());
-                            BOOST_ASSERT(result.is_well_formed());
-                            point = result;
+                        // Y = 0 would have order two. The Fp2 square root also requires a nonzero square.
+                        const auto y_squared = x.squared() * x + group_type::params_type::b;
+                        if (y_squared.is_zero() || !y_squared.is_square()) {
+                            return nil::marshalling::status_type::invalid_msg_data;
                         }
-
-                        return nil::marshalling::status_type::success;
-                    }
-                };
-
-                template<typename Coordinates>
-                struct curve_element_reader<
-                    nil::marshalling::endian::big_endian,
-                    typename algebra::curves::bls12_381::template g2_type<Coordinates,
-                                                                          algebra::curves::forms::short_weierstrass>> {
-                    using group_type = typename algebra::curves::bls12_381::
-                        template g2_type<Coordinates, algebra::curves::forms::short_weierstrass>;
-                    using group_value_type = typename group_type::value_type;
-                    using coordinates = typename group_value_type::coordinates;
-                    using form = typename group_value_type::form;
-                    using endianness = nil::marshalling::endian::big_endian;
-                    using params_type = curve_element_marshalling_params<group_type>;
-
-                    template<typename TIter>
-                    static nil::marshalling::status_type process(group_value_type &point, TIter &iter) {
-                        using chunk_type = typename TIter::value_type;
-
-                        const chunk_type m_unit = *iter & 0xE0;
-                        BOOST_ASSERT(m_unit != 0x20 && m_unit != 0x60 && m_unit != 0xE0);
-
-                        constexpr static const std::size_t sizeof_field_element =
-                            params_type::bit_length() / (group_value_type::field_type::arity);
-                        constexpr static const std::size_t units_bits = 8;
-                        constexpr static const std::size_t chunk_bits = sizeof(chunk_type) * units_bits;
-                        constexpr static const std::size_t sizeof_field_element_chunks_count =
-                            (sizeof_field_element / chunk_bits) + ((sizeof_field_element % chunk_bits) ? 1 : 0);
-                        using g2_value_type = group_value_type;
-                        using g2_field_type = typename g2_value_type::field_type;
-                        using g2_field_value_type = typename g2_field_type::value_type;
-                        using integral_type = typename g2_value_type::field_type::integral_type;
-
-                        constexpr static const chunk_type I_bit = 0x40;
-                        constexpr static const chunk_type S_bit = 0x20;
-
-                        if (m_unit & I_bit) {
-                            BOOST_ASSERT(iter + 2 * sizeof_field_element_chunks_count ==
-                                         std::find(iter, iter + 2 * sizeof_field_element_chunks_count, true));
-                            point = g2_value_type();    // point at infinity
-                            return nil::marshalling::status_type::success;
+                        auto y = y_squared.sqrt();
+                        if (detail::sign_gf_p<field_type>(y) != sign) {
+                            y = -y;
                         }
-
-                        TIter read_iter = iter;
-
-                        integral_type x_1 = read_data<sizeof_field_element, integral_type, endianness>(read_iter);
-                        read_iter += sizeof_field_element_chunks_count;
-
-                        integral_type x_0 = read_data<sizeof_field_element, integral_type, endianness>(read_iter);
-
-                        g2_field_value_type x_mod(x_0, x_1);
-                        g2_field_value_type y2_mod = x_mod.pow(3u) + g2_field_value_type(4u, 4u);
-                        BOOST_ASSERT(y2_mod.is_square());
-                        g2_field_value_type y_mod = y2_mod.sqrt();
-                        bool Y_bit = detail::sign_gf_p<g2_field_type>(y_mod);
-                        if (Y_bit == bool(m_unit & S_bit)) {
-                            g2_value_type result(x_mod, y_mod, g2_field_value_type::one());
-                            BOOST_ASSERT(result.is_well_formed());
-                            point = result;
-                        } else {
-                            g2_value_type result(x_mod, -y_mod, g2_field_value_type::one());
-                            BOOST_ASSERT(result.is_well_formed());
-                            point = result;
+                        const group_value_type result(x, y, field_value_type::one());
+                        if (!result.is_well_formed() || !algebra::curves::detail::subgroup_check(result)) {
+                            return nil::marshalling::status_type::invalid_msg_data;
                         }
-
+                        point = result;
                         return nil::marshalling::status_type::success;
                     }
                 };

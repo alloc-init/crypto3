@@ -44,6 +44,7 @@ macro(define_marshalling_test name)
 endmacro()
 
 set(TESTS_NAMES
+    "bls12_381_decoding"
     "curve_element"
     "curve_element_fixed_size_container"
     "curve_element_non_fixed_size_container"
