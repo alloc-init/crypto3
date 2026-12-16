@@ -1,5 +1,4 @@
 //---------------------------------------------------------------------------//
-// Copyright (c) 2026 [[alloc]init]
 // Copyright (c) 2026 Alloc Init Labs Inc.
 //
 // MIT License
@@ -42,6 +41,9 @@
 namespace nil {
     namespace crypto3 {
         namespace containers {
+            // Adapted from the original append-only Merkle tree implementation.
+            // Copyright (c) 2026 [[alloc]init]
+
             /*!
              * @brief Binary Merkle tree with the hash and inclusion rules of RFC 9162, sections 2.1.1 and 2.1.3.
              *

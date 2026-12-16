@@ -1,5 +1,4 @@
 //---------------------------------------------------------------------------//
-// Copyright (c) 2026 [[alloc]init]
 // Copyright (c) 2026 Alloc Init Labs Inc.
 //
 // MIT License
@@ -49,6 +48,9 @@ namespace {
         return {static_cast<std::uint8_t>(index), static_cast<std::uint8_t>(index >> 8)};
     }
 }    // namespace
+
+// Adapted from the original append-only Merkle tree tests.
+// Copyright (c) 2026 [[alloc]init]
 
 BOOST_AUTO_TEST_SUITE(append_only_merkle_tree_tests)
 
