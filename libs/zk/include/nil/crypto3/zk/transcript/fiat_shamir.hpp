@@ -264,15 +264,17 @@ namespace nil {
                         constexpr auto mask = std::bit_ceil(std::uint64_t(modulus)) - 1;
                         const auto domain = FieldType::fiat_shamir_coordinate_domain;
                         (*this)(domain.begin(), domain.end());
-                        value_type result{};
+                        value_type result {};
                         std::size_t coordinate = 0;
                         while (coordinate < FieldType::arity) {
                             state = hash<hash_type>(state);
                             for (std::size_t i = 0; i + 4 <= state.size() && coordinate < FieldType::arity; i += 4) {
                                 std::uint32_t candidate = 0;
-                                for (std::size_t j = 0; j < 4; ++j) candidate = (candidate << 8) | state[i + j];
+                                for (std::size_t j = 0; j < 4; ++j)
+                                    candidate = (candidate << 8) | state[i + j];
                                 candidate &= mask;
-                                if (candidate < modulus) result.coordinate(coordinate++) = candidate;
+                                if (candidate < modulus)
+                                    result.coordinate(coordinate++) = candidate;
                             }
                         }
                         return result;

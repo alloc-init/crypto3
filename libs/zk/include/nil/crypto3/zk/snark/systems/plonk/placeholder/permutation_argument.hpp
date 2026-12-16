@@ -74,21 +74,21 @@ namespace nil {
                     };
 
                     static inline prover_result_type
-                    prove_eval(const plonk_constraint_system<SmallFieldType> &constraint_system,
-                               const typename placeholder_public_preprocessor<
-                                   SmallFieldType, ParamsType>::preprocessed_data_type preprocessed_data,
-                               const plonk_table_description<SmallFieldType> &table_description,
-                               const plonk_polynomial_dfs_table<SmallFieldType> &column_polynomials,
-                               typename ParamsType::commitment_scheme_type &commitment_scheme,
-                               transcript_type &transcript) {
+                        prove_eval(const plonk_constraint_system<SmallFieldType> &constraint_system,
+                                   const typename placeholder_public_preprocessor<
+                                       SmallFieldType, ParamsType>::preprocessed_data_type preprocessed_data,
+                                   const plonk_table_description<SmallFieldType> &table_description,
+                                   const plonk_polynomial_dfs_table<SmallFieldType> &column_polynomials,
+                                   typename ParamsType::commitment_scheme_type &commitment_scheme,
+                                   transcript_type &transcript) {
                         PROFILE_SCOPE("Permutation argument prove eval");
 
                         const std::vector<math::polynomial_dfs<typename SmallFieldType::value_type>> &S_sigma =
-                                preprocessed_data.permutation_polynomials;
+                            preprocessed_data.permutation_polynomials;
                         const std::vector<math::polynomial_dfs<typename SmallFieldType::value_type>> &S_id =
-                                preprocessed_data.identity_polynomials;
+                            preprocessed_data.identity_polynomials;
                         std::shared_ptr<math::evaluation_domain<SmallFieldType>> basic_domain =
-                                preprocessed_data.common_data->basic_domain;
+                            preprocessed_data.common_data->basic_domain;
 
                         auto permuted_columns = constraint_system.permuted_columns();
                         std::vector<std::size_t> global_indices;
@@ -129,7 +129,7 @@ namespace nil {
                         V_P[0] = FieldType::value_type::one();
 
                         auto V_P_parts = std::make_unique<std::vector<value_type>>(basic_domain->size(),
-                            FieldType::value_type::zero());
+                                                                                   FieldType::value_type::zero());
                         for (std::size_t j = 1; j < basic_domain->size(); ++j) {
                             value_type nom = FieldType::value_type::one();
                             value_type denom = FieldType::value_type::one();
@@ -237,7 +237,7 @@ namespace nil {
                             F_dfs_1_parts.back() = previous_poly * g - V_P_shifted * h;
                             F_dfs[1] += polynomial_sum<FieldType>(std::move(F_dfs_1_parts));
                             F_dfs[1] *= polynomial_dfs_type(preprocessed_data.q_last + preprocessed_data.q_blind) -
-                                    one_polynomial;
+                                        one_polynomial;
                         }
 
                         /* F_dfs[2] = preprocessed_data.q_last * V_P * (V_P - one_polynomial); */
@@ -390,9 +390,9 @@ namespace nil {
                         return reduced;
                     };
                 };
-            } // namespace snark
-        } // namespace zk
-    } // namespace crypto3
-} // namespace nil
+            }    // namespace snark
+        }    // namespace zk
+    }    // namespace crypto3
+}    // namespace nil
 
-#endif // #ifndef CRYPTO3_ZK_PLONK_PLACEHOLDER_PERMUTATION_ARGUMENT_HPP
+#endif    // #ifndef CRYPTO3_ZK_PLONK_PLACEHOLDER_PERMUTATION_ARGUMENT_HPP

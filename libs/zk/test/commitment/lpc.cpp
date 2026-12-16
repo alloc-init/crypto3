@@ -123,8 +123,9 @@ BOOST_AUTO_TEST_SUITE(lpc_math_polynomial_suite);
 BOOST_AUTO_TEST_CASE(fp8_opening_claims_bind_points_and_values_before_batching) {
     using field = algebra::fields::babybear_fp8;
     using hash = hashes::keccak_1600<256>;
-    using lpc = zk::commitments::list_polynomial_commitment<field,
-        zk::commitments::list_polynomial_commitment_params<hash, hash, 2>>;
+    using lpc =
+        zk::commitments::list_polynomial_commitment<field,
+                                                    zk::commitments::list_polynomial_commitment_params<hash, hash, 2>>;
     using scheme = zk::commitments::lpc_commitment_scheme<lpc>;
     auto sample = [](std::size_t batch, unsigned point, unsigned value) {
         scheme verifier(typename lpc::fri_type::params_type(1, 4, 2, 2));

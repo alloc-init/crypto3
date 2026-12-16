@@ -130,12 +130,15 @@ namespace nil {
                     // Verify membership at a verifier-selected position in a complete arity^h tree.
                     template<typename Hashable>
                     bool validate_at(const Hashable &leaf, std::size_t index, std::size_t leaves) const {
-                        if (index >= leaves || _li != index) return false;
+                        if (index >= leaves || _li != index)
+                            return false;
                         for (const auto &layer : _path) {
-                            if (leaves < arity || leaves % arity != 0) return false;
+                            if (leaves < arity || leaves % arity != 0)
+                                return false;
                             const auto own = index % arity;
                             for (std::size_t i = 0; i < layer.size(); ++i) {
-                                if (layer[i].position() != i + (i >= own)) return false;
+                                if (layer[i].position() != i + (i >= own))
+                                    return false;
                             }
                             index /= arity;
                             leaves /= arity;
