@@ -175,7 +175,7 @@ namespace nil {
                     // Generate key pair
                     template<typename DistributionType = boost::random::uniform_int_distribution<
                                  typename CurveType::scalar_field_type::integral_type>,
-                             typename GeneratorType = boost::random::mt19937>
+                             typename GeneratorType = boost::random::random_device>
                     static inline keypair_type generate(const constraint_system_type &constraint_system) {
                         return Generator::template process<DistributionType, GeneratorType>(constraint_system);
                     }
@@ -183,7 +183,7 @@ namespace nil {
                     // Generate SRS pair
                     template<typename DistributionType = boost::random::uniform_int_distribution<
                                  typename CurveType::scalar_field_type::integral_type>,
-                             typename GeneratorType = boost::random::mt19937>
+                             typename GeneratorType = boost::random::random_device>
                     static inline srs_pair_type generate(std::size_t num_proofs) {
                         return Generator::template process<DistributionType, GeneratorType>(num_proofs);
                     }
@@ -259,7 +259,7 @@ namespace nil {
                     template<typename KeyPairType,
                              typename DistributionType = boost::random::uniform_int_distribution<
                                  typename CurveType::scalar_field_type::integral_type>,
-                             typename GeneratorType = boost::random::mt19937>
+                             typename GeneratorType = boost::random::random_device>
                     static inline KeyPairType generate(const constraint_system_type &constraint_system) {
                         return Generator::template process<KeyPairType, DistributionType, GeneratorType>(
                             constraint_system);
