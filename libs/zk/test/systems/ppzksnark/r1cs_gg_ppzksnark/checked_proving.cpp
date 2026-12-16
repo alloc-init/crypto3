@@ -59,8 +59,15 @@ BOOST_AUTO_TEST_CASE(groth16_checks_the_assignment_before_proving) {
 
     BOOST_CHECK_THROW(proof_system::prove(pk, {9}, {2, 4}), std::invalid_argument);
     BOOST_CHECK_THROW(proof_system::prove(pk, {8}, {2, 5}), std::invalid_argument);
-    const auto proof = proof_system::prove(pk, {8}, {2, 4});
-    BOOST_CHECK(proof_system::verify(vk, {8}, proof));
+
+    // Mixed addition handles zero and one directly, leaving an empty multiexponentiation.
+    for (int x : {0, 1, 2}) {
+        BOOST_TEST_CONTEXT("private input " << x) {
+            const proof_system::primary_input_type input {x * x * x};
+            const auto proof = proof_system::prove(pk, input, {x, x * x});
+            BOOST_CHECK(proof_system::verify(vk, input, proof));
+        }
+    }
 
     pk.constraint_system.constraints.back().c.terms.front().index = std::numeric_limits<std::size_t>::max();
     BOOST_CHECK_THROW(proof_system::prove(pk, {8}, {2, 4}), std::out_of_range);

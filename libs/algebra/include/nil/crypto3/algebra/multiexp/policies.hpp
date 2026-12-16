@@ -109,6 +109,9 @@ namespace nil {
 
                         std::size_t length = std::distance(bases, bases_end);
                         assert(length == std::distance(exponents, exponents_end));
+                        if (length == 0) {
+                            return base_value_type::zero();
+                        }
 
                         // empirically, this seems to be a decent estimate of the optimal value of c
                         std::size_t log2_length = std::log2(length);
