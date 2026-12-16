@@ -57,11 +57,11 @@ BOOST_AUTO_TEST_SUITE(zk_transcript_test_suite)
 
 BOOST_AUTO_TEST_CASE(babybear_fp8_challenges_use_all_coordinates) {
     using field = algebra::fields::babybear_fp8;
-    transcript::fiat_shamir_heuristic_sequential<hashes::keccak_1600<256>> tr(std::array<std::uint8_t, 1>{11});
+    transcript::fiat_shamir_heuristic_sequential<hashes::keccak_1600<256>> tr(std::array<std::uint8_t, 1> {11});
     // Both independent Keccak vectors reject a 31-bit candidate and need a second digest.
-    const std::array<std::array<std::uint32_t, 8>, 2> expected{{
-        {1420321165, 1648716207, 1917625982, 501076966, 1995184247, 321597386, 1771961104, 1809733318},
-        {1949894843, 1778194942, 640137439, 1859711685, 1224525986, 1441024197, 268135512, 417244091}}};
+    const std::array<std::array<std::uint32_t, 8>, 2> expected {
+        {{1420321165, 1648716207, 1917625982, 501076966, 1995184247, 321597386, 1771961104, 1809733318},
+         {1949894843, 1778194942, 640137439, 1859711685, 1224525986, 1441024197, 268135512, 417244091}}};
     for (const auto &coefficients : expected) {
         const auto challenge = tr.challenge<field>();
         for (std::size_t i = 0; i < coefficients.size(); ++i)
@@ -75,8 +75,8 @@ BOOST_AUTO_TEST_CASE(babybear_fp8_challenges_use_all_coordinates) {
     const cpp_int group_order = boost::multiprecision::pow(cpp_int(2013265921), 8) - 1;
     const auto g = algebra::fields::arithmetic_params<field>::multiplicative_generator;
     BOOST_REQUIRE(g.pow(group_order).is_one());
-    for (auto prime : {"2", "3", "5", "17", "31", "97", "12241", "1666201", "32472031", "74565857",
-                       "1706804017873", "3889181823063218424889"}) {
+    for (auto prime : {"2", "3", "5", "17", "31", "97", "12241", "1666201", "32472031", "74565857", "1706804017873",
+                       "3889181823063218424889"}) {
         BOOST_CHECK(!g.pow(cpp_int(group_order / cpp_int(prime))).is_one());
     }
 }
@@ -169,7 +169,7 @@ BOOST_AUTO_TEST_SUITE_END()
 BOOST_AUTO_TEST_SUITE(transcript_test_curves)
 
 template<typename curve_type, typename hash_type>
-void test_transcript(typename curve_type::base_field_type::value_type const& expected_value) {
+void test_transcript(typename curve_type::base_field_type::value_type const &expected_value) {
     using field_type = typename curve_type::base_field_type;
     using g1_type = typename curve_type::template g1_type<>;
 

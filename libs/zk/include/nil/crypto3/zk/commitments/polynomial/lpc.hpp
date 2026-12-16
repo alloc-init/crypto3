@@ -234,18 +234,22 @@ namespace nil {
                                     encoded.push_back(static_cast<std::uint8_t>(value >> shift));
                             };
                             count(this->_points.size());
-                            if (this->_points.size() != this->_z.get_batches_num()) return false;
+                            if (this->_points.size() != this->_z.get_batches_num())
+                                return false;
                             for (const auto batch : this->_z.get_batches()) {
                                 const auto it = this->_points.find(batch);
-                                const auto &polys = this->_z.get(batch);
-                                if (it == this->_points.end() || it->second.size() != polys.size()) return false;
+                                const auto& polys = this->_z.get(batch);
+                                if (it == this->_points.end() || it->second.size() != polys.size())
+                                    return false;
                                 count(batch);
                                 count(polys.size());
                                 for (std::size_t i = 0; i < polys.size(); ++i) {
-                                    const auto &points = it->second[i];
-                                    if (points.size() != polys[i].size()) return false;
+                                    const auto& points = it->second[i];
+                                    if (points.size() != polys[i].size())
+                                        return false;
                                     count(points.size());
-                                    ::nil::crypto3::zk::algorithms::detail::fri_field_element_consumer<fri_type> pairs(2 * points.size());
+                                    ::nil::crypto3::zk::algorithms::detail::fri_field_element_consumer<fri_type> pairs(
+                                        2 * points.size());
                                     for (std::size_t j = 0; j < points.size(); ++j) {
                                         pairs.consume(points[j]);
                                         pairs.consume(polys[i][j]);
@@ -555,7 +559,8 @@ namespace nil {
                         for (auto const& it : commitments) {
                             transcript(commitments.at(it.first));
                         }
-                        if (!absorb_opening_claims(transcript)) return false;
+                        if (!absorb_opening_claims(transcript))
+                            return false;
 
                         size_t total_points = get_total_points();
                         typename std::vector<value_type> U(total_points);

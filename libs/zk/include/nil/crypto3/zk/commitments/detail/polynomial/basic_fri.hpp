@@ -354,7 +354,8 @@ namespace nil {
                             transcript(domain.begin(), domain.end());
                             // Coefficients have a fixed-size canonical wire encoding.
                             fri_field_element_consumer<FRI> bytes(polynomial.size());
-                            for (const auto &coefficient : polynomial) bytes.consume(coefficient);
+                            for (const auto &coefficient : polynomial)
+                                bytes.consume(coefficient);
                             transcript(bytes);
                         }
                     }
@@ -374,9 +375,11 @@ namespace nil {
                     }
 
                     template<typename FRI>
-                    auto query_challenges(typename FRI::transcript_type &transcript, const typename FRI::params_type &params) {
+                    auto query_challenges(typename FRI::transcript_type &transcript,
+                                          const typename FRI::params_type &params) {
                         std::vector<typename FRI::field_type::value_type> challenges(params.lambda);
-                        for (auto &value : challenges) value = query_challenge<FRI>(transcript, params.D[0]->size());
+                        for (auto &value : challenges)
+                            value = query_challenge<FRI>(transcript, params.D[0]->size());
                         return challenges;
                     }
                 }    // namespace detail
@@ -1131,7 +1134,8 @@ namespace nil {
                                          const std::map<std::size_t, typename FRI::commitment_type> &commitments,
                                          const std::vector<std::pair<std::size_t, std::size_t>> &correct_order_idx,
                                          std::size_t coset_size, std::size_t leaf_index, std::size_t leaves) {
-                    if (initial_proof.size() != commitments.size()) return false;
+                    if (initial_proof.size() != commitments.size())
+                        return false;
                     for (const auto &[k, opening] : initial_proof) {
                         auto commitment = commitments.find(k);
                         if (commitment == commitments.end() || opening.p.root() != commitment->second) {
@@ -1143,7 +1147,8 @@ namespace nil {
                         detail::fri_field_element_consumer<FRI> leaf_data(coset_size * opening.values.size());
 
                         for (const auto &polynomial : opening.values) {
-                            if (polynomial.size() != coset_size / FRI::m) return false;
+                            if (polynomial.size() != coset_size / FRI::m)
+                                return false;
                             for (auto [idx, pair_idx] : correct_order_idx) {
                                 leaf_data.consume(polynomial[idx][0]);
                                 leaf_data.consume(polynomial[idx][1]);
@@ -1201,13 +1206,12 @@ namespace nil {
                 }
 
                 template<typename FRI>
-                static bool valid_fri_commitment_sizes(const typename FRI::params_type &params,
-                                                       std::size_t roots, const typename FRI::polynomial_type &final) {
+                static bool valid_fri_commitment_sizes(const typename FRI::params_type &params, std::size_t roots,
+                                                       const typename FRI::polynomial_type &final) {
                     // Each binary fold halves the maximum degree with integer truncation.
-                    return params.lambda > 0 && check_step_list<FRI>(params) &&
-                           roots == params.step_list.size() && params.D.size() >= params.r &&
-                           params.r < std::numeric_limits<std::size_t>::digits && !final.empty() &&
-                           final.degree() <= (params.max_degree >> params.r);
+                    return params.lambda > 0 && check_step_list<FRI>(params) && roots == params.step_list.size() &&
+                           params.D.size() >= params.r && params.r < std::numeric_limits<std::size_t>::digits &&
+                           !final.empty() && final.degree() <= (params.max_degree >> params.r);
                 }
 
                 template<typename FRI>
@@ -1219,9 +1223,11 @@ namespace nil {
                     const std::vector<math::polynomial<typename FRI::field_type::value_type>> &denominators) {
                     if (!valid_fri_commitment_sizes<FRI>(fri_params, proof.fri_roots.size(), proof.final_polynomial) ||
                         combined_U.size() != denominators.size() || combined_U.size() != poly_ids.size() ||
-                        proof.query_proofs.size() != fri_params.lambda) return false;
+                        proof.query_proofs.size() != fri_params.lambda)
+                        return false;
                     for (const auto &query : proof.query_proofs) {
-                        if (query.round_proofs.size() != fri_params.step_list.size()) return false;
+                        if (query.round_proofs.size() != fri_params.step_list.size())
+                            return false;
                     }
                     return true;
                 }
@@ -1241,9 +1247,11 @@ namespace nil {
                                                std::size_t &domain_size,
                                                std::size_t &t) {
                     size_t coset_size = 1 << fri_params.step_list[i];
-                    const auto next_pairs = i + 1 == fri_params.step_list.size() ? std::size_t{1} :
-                        (std::size_t{1} << fri_params.step_list[i + 1]) / FRI::m;
-                    if (y.size() != coset_size / FRI::m || round_proof.y.size() != next_pairs) return false;
+                    const auto next_pairs = i + 1 == fri_params.step_list.size() ?
+                                                std::size_t {1} :
+                                                (std::size_t {1} << fri_params.step_list[i + 1]) / FRI::m;
+                    if (y.size() != coset_size / FRI::m || round_proof.y.size() != next_pairs)
+                        return false;
                     if (round_proof.p.root() != fri_root) {
                         BOOST_LOG_TRIVIAL(info)
                             << "FRI verification failed: wrong FRI root on round proof " << i << ".";
@@ -1381,8 +1389,8 @@ namespace nil {
 
                     // Check initial proof.
                     const auto leaves = domain_size / coset_size;
-                    if (!verify_initial_proof<FRI>(initial_proof, commitments, correct_order_idx,
-                                                   coset_size, x_index_out % leaves, leaves)) {
+                    if (!verify_initial_proof<FRI>(initial_proof, commitments, correct_order_idx, coset_size,
+                                                   x_index_out % leaves, leaves)) {
                         BOOST_LOG_TRIVIAL(info) << "Initial FRI proof/consistency check verification failed.";
                         return false;
                     }
@@ -1391,7 +1399,8 @@ namespace nil {
                     for (const auto &point : poly_ids) {
                         for (const auto &[batch, poly] : point) {
                             const auto it = initial_proof.find(batch);
-                            if (it == initial_proof.end() || poly >= it->second.values.size()) return false;
+                            if (it == initial_proof.end() || poly >= it->second.values.size())
+                                return false;
                         }
                     }
                     combined_Q_y_out =

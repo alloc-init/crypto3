@@ -84,8 +84,8 @@ namespace nil {
                     // FFT domains use roots from the BabyBear base field.
                     static constexpr std::size_t s = arithmetic_params<babybear>::s;
                     static constexpr integral_type root_of_unity = arithmetic_params<babybear>::root_of_unity;
-                    static constexpr babybear_fp8::value_type multiplicative_generator{
-                        babybear_fp8::value_type::data_type{5, 1, 0, 0, 0, 0, 0, 0}};
+                    static constexpr babybear_fp8::value_type multiplicative_generator {
+                        babybear_fp8::value_type::data_type {5, 1, 0, 0, 0, 0, 0, 0}};
                     static constexpr integral_type arithmetic_generator = 0u;
                     static constexpr integral_type geometric_generator = 0u;
                 };

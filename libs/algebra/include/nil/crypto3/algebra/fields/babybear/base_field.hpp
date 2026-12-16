@@ -109,7 +109,7 @@ namespace nil {
                         // X^p = X * 11^((p-1)/8).
                         static constexpr base_field_type::value_type dim_unity_root = 420899707;
                     };
-                }
+                }    // namespace detail
 
                 struct babybear_fp8 : public fpn<detail::babybear_fp8_binomial_extension_params<babybear_fp8>> {
                     using small_subfield = babybear;
