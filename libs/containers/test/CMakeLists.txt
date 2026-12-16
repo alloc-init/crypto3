@@ -64,7 +64,8 @@ macro(define_container_test test)
     endif()
 endmacro()
 
-set(TESTS_NAMES "merkle/merkle")
+set(TESTS_NAMES "merkle/merkle"
+               "merkle/append_only_tree")
 
 foreach(TEST_NAME ${TESTS_NAMES})
     define_container_test(${TEST_NAME})
