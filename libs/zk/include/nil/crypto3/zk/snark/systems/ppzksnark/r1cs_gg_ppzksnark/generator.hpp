@@ -28,6 +28,7 @@
 #define CRYPTO3_ZK_R1CS_GG_PPZKSNARK_BASIC_GENERATOR_HPP
 
 #include <stdexcept>
+#include <utility>
 
 #include <boost/random/random_device.hpp>
 
@@ -91,7 +92,7 @@ namespace nil {
                     template<typename DistributionType =
                                  boost::random::uniform_int_distribution<typename scalar_field_type::integral_type>,
                              typename GeneratorType = boost::random::random_device>
-                    static inline auto basic_process(const constraint_system_type &constraint_system) {
+                    static inline auto basic_process(constraint_system_type constraint_system) {
                         GeneratorType generator;
                         const auto sample = [&generator] {
                             return algebra::random_element<scalar_field_type, DistributionType>(generator);
@@ -108,13 +109,13 @@ namespace nil {
 
                         const auto g1_generator = sample() * g1_type::value_type::one();
                         const auto g2_generator = sample() * g2_type::value_type::one();
-                        return deterministic_basic_process(constraint_system, t, alpha, beta, gamma, delta,
+                        return deterministic_basic_process(std::move(constraint_system), t, alpha, beta, gamma, delta,
                                                            g1_generator, g2_generator);
                     }
 
                     // Shared setup arithmetic. Calling this directly with known trapdoor values is unsafe
                     // and intended only for tests.
-                    static inline auto deterministic_basic_process(const constraint_system_type &constraint_system,
+                    static inline auto deterministic_basic_process(constraint_system_type constraint_system,
                                                                    const typename scalar_field_type::value_type &t,
                                                                    const typename scalar_field_type::value_type &alpha,
                                                                    const typename scalar_field_type::value_type &beta,
@@ -133,13 +134,13 @@ namespace nil {
                             throw std::invalid_argument("Groth16 setup requires a nonempty H query");
                         }
 
-                        /* Make the B_query "lighter" if possible */
-                        constraint_system_type r1cs_copy(constraint_system);
-                        r1cs_copy.swap_AB_if_beneficial();
+                        // Optimize the same rows that the proving key will retain.
+                        constraint_system.swap_AB_if_beneficial();
 
                         /* A quadratic arithmetic program evaluated at t. */
                         qap_instance_evaluation<scalar_field_type> qap =
-                            reductions::r1cs_to_qap<scalar_field_type>::instance_map_with_evaluation(r1cs_copy, t);
+                            reductions::r1cs_to_qap<scalar_field_type>::instance_map_with_evaluation(constraint_system,
+                                                                                                     t);
                         if (qap.Zt.is_zero()) {
                             throw std::invalid_argument("Groth16 setup requires t outside the QAP domain");
                         }
@@ -265,11 +266,11 @@ namespace nil {
                         container::accumulation_vector<g1_type> gamma_ABC_g1(std::move(gamma_ABC_g1_0),
                                                                              std::move(gamma_ABC_g1_values));
 
-                        return std::make_tuple(std::move(alpha_g1), std::move(beta_g1), std::move(beta_g2),
-                                               std::move(delta_g1), std::move(delta_g2), std::move(gamma_g2),
-                                               std::move(A_query), std::move(B_query), std::move(H_query),
-                                               std::move(L_query), std::move(r1cs_copy), std::move(alpha_g1_beta_g2),
-                                               std::move(gamma_ABC_g1), std::move(gamma_g1));
+                        return std::make_tuple(
+                            std::move(alpha_g1), std::move(beta_g1), std::move(beta_g2), std::move(delta_g1),
+                            std::move(delta_g2), std::move(gamma_g2), std::move(A_query), std::move(B_query),
+                            std::move(H_query), std::move(L_query), std::move(constraint_system),
+                            std::move(alpha_g1_beta_g2), std::move(gamma_ABC_g1), std::move(gamma_g1));
                     }
 
                     template<typename KeyPairType,
@@ -278,11 +279,11 @@ namespace nil {
                              typename GeneratorType = boost::random::random_device>
                     static inline
                         typename std::enable_if<std::is_same<keypair_type, KeyPairType>::value, KeyPairType>::type
-                        process(const constraint_system_type &constraint_system) {
+                        process(constraint_system_type constraint_system) {
 
                         auto [alpha_g1, beta_g1, beta_g2, delta_g1, delta_g2, gamma_g2, A_query, B_query, H_query,
-                              L_query, r1cs_copy, alpha_g1_beta_g2, gamma_ABC_g1, gamma_g1] =
-                            basic_process<DistributionType, GeneratorType>(constraint_system);
+                              L_query, optimized_system, alpha_g1_beta_g2, gamma_ABC_g1, gamma_g1] =
+                            basic_process<DistributionType, GeneratorType>(std::move(constraint_system));
 
                         verification_key_type vk =
                             verification_key_type(alpha_g1_beta_g2, gamma_g2, delta_g2, gamma_ABC_g1);
@@ -296,7 +297,7 @@ namespace nil {
                                                                std::move(B_query),
                                                                std::move(H_query),
                                                                std::move(L_query),
-                                                               std::move(r1cs_copy));
+                                                               std::move(optimized_system));
 
                         return {std::move(pk), std::move(vk)};
                     }
@@ -307,11 +308,11 @@ namespace nil {
                              typename GeneratorType = boost::random::random_device>
                     static inline typename std::enable_if<std::is_same<extended_keypair_type, KeyPairType>::value,
                                                           KeyPairType>::type
-                        process(const constraint_system_type &constraint_system) {
+                        process(constraint_system_type constraint_system) {
 
                         auto [alpha_g1, beta_g1, beta_g2, delta_g1, delta_g2, gamma_g2, A_query, B_query, H_query,
-                              L_query, r1cs_copy, alpha_g1_beta_g2, gamma_ABC_g1, gamma_g1] =
-                            basic_process<DistributionType, GeneratorType>(constraint_system);
+                              L_query, optimized_system, alpha_g1_beta_g2, gamma_ABC_g1, gamma_g1] =
+                            basic_process<DistributionType, GeneratorType>(std::move(constraint_system));
 
                         extended_verification_key_type vk = extended_verification_key_type(
                             alpha_g1_beta_g2, gamma_g2, delta_g2, delta_g1, gamma_ABC_g1, gamma_g1);
@@ -325,7 +326,7 @@ namespace nil {
                                                                std::move(B_query),
                                                                std::move(H_query),
                                                                std::move(L_query),
-                                                               std::move(r1cs_copy));
+                                                               std::move(optimized_system));
 
                         return {std::move(pk), std::move(vk)};
                     }

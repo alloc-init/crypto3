@@ -27,6 +27,8 @@
 #ifndef CRYPTO3_ZK_R1CS_GG_PPZKSNARK_ENCRYPTED_INPUT_GENERATOR_HPP
 #define CRYPTO3_ZK_R1CS_GG_PPZKSNARK_ENCRYPTED_INPUT_GENERATOR_HPP
 
+#include <utility>
+
 #include <nil/crypto3/zk/snark/systems/ppzksnark/r1cs_gg_ppzksnark/generator.hpp>
 
 namespace nil {
@@ -62,10 +64,10 @@ namespace nil {
                              typename GeneratorType = boost::random::random_device>
                     static inline
                         typename std::enable_if<std::is_same<keypair_type, KeyPairType>::value, KeyPairType>::type
-                        process(const constraint_system_type &constraint_system) {
+                        process(constraint_system_type constraint_system) {
 
                         return basic_generator_type::template process<keypair_type, DistributionType, GeneratorType>(
-                            constraint_system);
+                            std::move(constraint_system));
                     }
                 };
             }    // namespace snark

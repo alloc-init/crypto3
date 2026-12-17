@@ -28,6 +28,7 @@
 #define CRYPTO3_R1CS_GG_PPZKSNARK_HPP
 
 #include <type_traits>
+#include <utility>
 
 #include <nil/crypto3/zk/snark/systems/ppzksnark/r1cs_gg_ppzksnark/detail/basic_policy.hpp>
 
@@ -127,8 +128,10 @@ namespace nil {
                     typedef typename policy_type::keypair_type keypair_type;
                     typedef typename policy_type::proof_type proof_type;
 
-                    static inline keypair_type generate(const constraint_system_type &constraint_system) {
-                        return Generator::template process<keypair_type>(constraint_system);
+                    // Pass a non-const matrix with std::move to transfer its rows and terms to the proving key.
+                    // Setup copies an lvalue or const matrix once and preserves the original.
+                    static inline keypair_type generate(constraint_system_type constraint_system) {
+                        return Generator::template process<keypair_type>(std::move(constraint_system));
                     }
 
                     static inline proof_type prove(const proving_key_type &pk,
@@ -176,8 +179,9 @@ namespace nil {
                     template<typename DistributionType = boost::random::uniform_int_distribution<
                                  typename CurveType::scalar_field_type::integral_type>,
                              typename GeneratorType = boost::random::random_device>
-                    static inline keypair_type generate(const constraint_system_type &constraint_system) {
-                        return Generator::template process<DistributionType, GeneratorType>(constraint_system);
+                    static inline keypair_type generate(constraint_system_type constraint_system) {
+                        return Generator::template process<DistributionType, GeneratorType>(
+                            std::move(constraint_system));
                     }
 
                     // Generate SRS pair
@@ -256,13 +260,13 @@ namespace nil {
                     typedef typename policy_type::proof_type proof_type;
 
                     // Generate key pair
-                    template<typename KeyPairType,
+                    template<typename KeyPairType = keypair_type,
                              typename DistributionType = boost::random::uniform_int_distribution<
                                  typename CurveType::scalar_field_type::integral_type>,
                              typename GeneratorType = boost::random::random_device>
-                    static inline KeyPairType generate(const constraint_system_type &constraint_system) {
+                    static inline KeyPairType generate(constraint_system_type constraint_system) {
                         return Generator::template process<KeyPairType, DistributionType, GeneratorType>(
-                            constraint_system);
+                            std::move(constraint_system));
                     }
 
                     // Proving
