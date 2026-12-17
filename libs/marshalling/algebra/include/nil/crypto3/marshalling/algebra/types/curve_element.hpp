@@ -243,6 +243,25 @@ namespace nil {
                                   "crypto3::curve_element type");
                 };
 
+                namespace detail {
+                    struct finite_curve_element_validator {
+                        template<typename MarshalledPoint>
+                        bool operator()(const MarshalledPoint &point) const {
+                            return !point.value().is_zero();
+                        }
+                    };
+                }    // namespace detail
+
+                /// @brief A curve element whose read() rejects the point at infinity.
+                /// @details Returns invalid_msg_data and preserves the previous value on infinity.
+                /// The underlying curve codec determines the other decoding checks.
+                template<typename TTypeBase, typename CurveGroupType>
+                using finite_curve_element =
+                    curve_element<TTypeBase,
+                                  CurveGroupType,
+                                  nil::marshalling::option::contents_validator<detail::finite_curve_element_validator>,
+                                  nil::marshalling::option::fail_on_invalid<>>;
+
                 /// @brief Equality comparison operator.
                 /// @param[in] field1 First field.
                 /// @param[in] field2 Second field.
