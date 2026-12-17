@@ -59,7 +59,7 @@ namespace nil {
                     template<typename KeyPairType,
                              typename DistributionType =
                                  boost::random::uniform_int_distribution<typename scalar_field_type::integral_type>,
-                             typename GeneratorType = boost::random::mt19937>
+                             typename GeneratorType = boost::random::random_device>
                     static inline
                         typename std::enable_if<std::is_same<keypair_type, KeyPairType>::value, KeyPairType>::type
                         process(const constraint_system_type &constraint_system) {

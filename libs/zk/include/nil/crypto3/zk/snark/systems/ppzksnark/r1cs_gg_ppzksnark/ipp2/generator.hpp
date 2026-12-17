@@ -26,6 +26,8 @@
 #ifndef CRYPTO3_ZK_R1CS_GG_PPZKSNARK_IPP2_GENERATOR_HPP
 #define CRYPTO3_ZK_R1CS_GG_PPZKSNARK_IPP2_GENERATOR_HPP
 
+#include <stdexcept>
+
 #include <nil/crypto3/zk/snark/systems/ppzksnark/r1cs_gg_ppzksnark/generator.hpp>
 #include <nil/crypto3/zk/snark/systems/ppzksnark/r1cs_gg_ppzksnark/ipp2/srs.hpp>
 
@@ -52,7 +54,7 @@ namespace nil {
 
                     template<typename DistributionType =
                                  boost::random::uniform_int_distribution<typename scalar_field_type::integral_type>,
-                             typename GeneratorType = boost::random::mt19937>
+                             typename GeneratorType = boost::random::random_device>
                     static inline keypair_type process(const constraint_system_type &constraint_system) {
                         auto [alpha_g1,
                               beta_g1,
@@ -67,7 +69,8 @@ namespace nil {
                               r1cs_copy,
                               alpha_g1_beta_g2,
                               gamma_ABC_g1,
-                              gamma_g1] = std::move(basic_generator::basic_process(constraint_system));
+                              gamma_g1] =
+                            basic_generator::template basic_process<DistributionType, GeneratorType>(constraint_system);
 
                         verification_key_type vk(alpha_g1, beta_g2, gamma_g2, delta_g2, gamma_ABC_g1);
 
@@ -87,11 +90,15 @@ namespace nil {
 
                     template<typename DistributionType =
                                  boost::random::uniform_int_distribution<typename scalar_field_type::integral_type>,
-                             typename GeneratorType = boost::random::mt19937>
+                             typename GeneratorType = boost::random::random_device>
                     static inline srs_pair_type process(std::size_t num_proofs) {
-                        srs_type srs(num_proofs,
-                                     random_element<scalar_field_type, DistributionType, GeneratorType>(),
-                                     random_element<scalar_field_type, DistributionType, GeneratorType>());
+                        GeneratorType generator;
+                        const auto alpha = algebra::random_element<scalar_field_type, DistributionType>(generator);
+                        const auto beta = algebra::random_element<scalar_field_type, DistributionType>(generator);
+                        if (alpha.is_zero() || beta.is_zero() || alpha == beta) {
+                            throw std::invalid_argument("Groth16 aggregation requires distinct nonzero SRS scalars");
+                        }
+                        srs_type srs(num_proofs, alpha, beta);
                         return srs.specialize(num_proofs);
                     }
                 };
