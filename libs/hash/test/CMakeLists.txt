@@ -59,6 +59,7 @@ set(TESTS_NAMES
         "sha1"
         "sha2"
         "sha3"
+        "shake"
         "static_digest"
         "poseidon"
         "hash_to_curve"
