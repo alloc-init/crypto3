@@ -36,11 +36,10 @@ namespace nil {
     namespace crypto3 {
         namespace algebra {
 
-            template<typename InputBaseIterator>
-            inline typename std::iterator_traits<InputBaseIterator>::value_type inner_product(InputBaseIterator a_begin,
-                                                                                              InputBaseIterator a_end,
-                                                                                              InputBaseIterator b_begin,
-                                                                                              InputBaseIterator b_end) {
+            template<typename InputBaseIterator, typename InputFieldIterator = InputBaseIterator>
+            inline typename std::iterator_traits<InputBaseIterator>::value_type
+                inner_product(InputBaseIterator a_begin, InputBaseIterator a_end, InputFieldIterator b_begin,
+                              InputFieldIterator b_end) {
                 return multiexp<policies::multiexp_method_naive_plain>(a_begin, a_end, b_begin, b_end, 1);
             }
         }    // namespace algebra

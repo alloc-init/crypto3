@@ -43,11 +43,12 @@ namespace nil {
 
             using namespace nil::crypto3::algebra;
 
-            template<typename FieldType, typename ValueType>
-            class evaluation_domain;
-
-            template<typename FieldType, typename ValueType = typename FieldType::value_type>
-            class basic_radix2_domain : public evaluation_domain<FieldType, ValueType> {
+            template<typename FieldType, typename ValueType = typename FieldType::value_type,
+                     typename Allocator = std::allocator<ValueType>>
+            class basic_radix2_domain : public evaluation_domain<FieldType, ValueType, Allocator> {
+                using base_type = evaluation_domain<FieldType, ValueType, Allocator>;
+                using typename base_type::field_vector_type;
+                using typename base_type::value_vector_type;
                 typedef typename FieldType::value_type field_value_type;
                 typedef ValueType value_type;
                 typedef std::pair<std::vector<field_value_type>, std::vector<field_value_type>> cache_type;
@@ -60,7 +61,8 @@ namespace nil {
                     detail::create_fft_cache<FieldType>(this->m, omega.inversed(), fft_cache->second);
                 }
 
-                void inverse_fft_impl(std::vector<value_type> &a) const {
+                template<typename BufferAllocator>
+                void inverse_fft_impl(std::vector<value_type, BufferAllocator> &a) const {
                     if (a.size() != this->m) {
                         if (a.size() < this->m) {
                             a.resize(this->m, value_type::zero());
@@ -79,12 +81,11 @@ namespace nil {
 
             public:
                 typedef FieldType field_type;
-                using evaluation_domain<FieldType, ValueType>::evaluate_all_lagrange_polynomials;
+                using base_type::evaluate_all_lagrange_polynomials;
 
                 field_value_type omega;
 
-                basic_radix2_domain(const std::size_t m) :
-                    evaluation_domain<FieldType, ValueType>(m), omega(unity_root<FieldType>(m)) {
+                basic_radix2_domain(const std::size_t m) : base_type(m), omega(unity_root<FieldType>(m)) {
                     if (m <= 1)
                         throw std::invalid_argument("basic_radix2(): expected m > 1");
 
@@ -99,7 +100,7 @@ namespace nil {
                     create_fft_cache();
                 }
 
-                void fft(std::vector<value_type> &a) override {
+                void fft(value_vector_type &a) override {
                     if (a.size() != this->m) {
                         if (a.size() < this->m) {
                             a.resize(this->m, value_type::zero());
@@ -164,7 +165,7 @@ namespace nil {
                     }
                 }
 
-                void inverse_fft(std::vector<value_type> &a) override {
+                void inverse_fft(value_vector_type &a) override {
                     inverse_fft_impl(a);
                 }
 
@@ -217,7 +218,7 @@ namespace nil {
                     return z;
                 }
 
-                void add_poly_z(const field_value_type &coeff, std::vector<field_value_type> &H) override {
+                void add_poly_z(const field_value_type &coeff, field_vector_type &H) override {
                     if (H.size() != this->m + 1)
                         throw std::invalid_argument("basic_radix2: expected H.size() == this->m+1");
 
@@ -225,7 +226,7 @@ namespace nil {
                     H[0] -= coeff;
                 }
 
-                void divide_by_z_on_coset(std::vector<field_value_type> &P) override {
+                void divide_by_z_on_coset(field_vector_type &P) override {
                     const field_value_type coset = fields::arithmetic_params<FieldType>::multiplicative_generator;
                     const field_value_type Z_inverse_at_coset = this->compute_vanishing_polynomial(coset).inversed();
                     for (field_value_type &value : P) {

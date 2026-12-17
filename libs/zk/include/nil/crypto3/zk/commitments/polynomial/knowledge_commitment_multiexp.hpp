@@ -73,7 +73,7 @@ namespace nil {
                     const field_value_type zero = field_value_type::zero();
                     const field_value_type one = field_value_type::one();
 
-                    std::vector<field_value_type> p;
+                    algebra::detail::mixed_addition_scalars<MultiexpMethod, InputFieldIterator> selected;
                     std::vector<typename knowledge_commitment<T1, T2>::value_type> g;
 
                     typename knowledge_commitment<T1, T2>::value_type acc =
@@ -83,7 +83,7 @@ namespace nil {
                         const std::size_t scalar_position = (*index_it) - min_idx;
                         assert(scalar_position < scalar_length);
 
-                        const field_value_type scalar = *(scalar_start + scalar_position);
+                        const field_value_type &scalar = *(scalar_start + scalar_position);
 
                         if (scalar == zero) {
                             // do nothing
@@ -96,7 +96,7 @@ namespace nil {
                             acc.h = acc.h + value_it->h;
 #endif
                         } else {
-                            p.emplace_back(scalar);
+                            selected.append(scalar);
                             g.emplace_back(*value_it);
                         }
 
@@ -104,7 +104,9 @@ namespace nil {
                         ++value_it;
                     }
 
-                    return acc + algebra::multiexp<MultiexpMethod>(g.begin(), g.end(), p.begin(), p.end(), chunks);
+                    const auto scalars = selected.view();
+                    return acc + algebra::multiexp<MultiexpMethod>(g.begin(), g.end(), scalars.begin(), scalars.end(),
+                                                                   chunks);
                 }
 
                 template<typename T1, typename T2, typename FieldType>

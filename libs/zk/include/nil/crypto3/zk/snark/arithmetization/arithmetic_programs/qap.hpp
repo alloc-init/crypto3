@@ -39,8 +39,12 @@
 #define CRYPTO3_ZK_QAP_HPP
 
 #include <map>
+#include <span>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
+#include <nil/crypto3/algebra/detail/cleansing_allocator.hpp>
 #include <nil/crypto3/algebra/random_element.hpp>
 #include <nil/crypto3/algebra/multiexp/inner_product.hpp>
 
@@ -299,7 +303,8 @@ namespace nil {
                 /*************************  WITNESS ***********************************/
 
                 /**
-                 * A QAP witness.
+                 * A QAP witness owns both coefficient buffers. Their allocator clears the full
+                 * allocation whenever storage is released, including growth and exception paths.
                  */
                 template<typename FieldType>
                 class qap_witness {
@@ -313,8 +318,25 @@ namespace nil {
 
                     field_value_type d1, d2, d3;
 
-                    std::vector<field_value_type> coefficients_for_ABCs;
-                    std::vector<field_value_type> coefficients_for_H;
+                    using coefficient_vector = algebra::detail::cleansing_vector<field_value_type>;
+                    coefficient_vector coefficients_for_ABCs;
+                    coefficient_vector coefficients_for_H;
+
+                    template<typename Assignment, typename H>
+                        requires(std::is_same_v<std::remove_cvref_t<Assignment>, coefficient_vector> &&
+                                 std::is_same_v<std::remove_cvref_t<H>, coefficient_vector>)
+                    qap_witness(const std::size_t num_variables,
+                                const std::size_t degree,
+                                const std::size_t num_inputs,
+                                const field_value_type &d1,
+                                const field_value_type &d2,
+                                const field_value_type &d3,
+                                Assignment &&assignment,
+                                H &&h) :
+                        num_variables(num_variables), degree(degree), num_inputs(num_inputs), d1(d1), d2(d2), d3(d3),
+                        coefficients_for_ABCs(std::forward<Assignment>(assignment)),
+                        coefficients_for_H(std::forward<H>(h)) {
+                    }
 
                     qap_witness(const std::size_t num_variables,
                                 const std::size_t degree,
@@ -324,8 +346,8 @@ namespace nil {
                                 const field_value_type &d3,
                                 const std::vector<field_value_type> &coefficients_for_ABCs,
                                 const std::vector<field_value_type> &coefficients_for_H) :
-                        num_variables(num_variables), degree(degree), num_inputs(num_inputs), d1(d1), d2(d2), d3(d3),
-                        coefficients_for_ABCs(coefficients_for_ABCs), coefficients_for_H(coefficients_for_H) {
+                        qap_witness(num_variables, degree, num_inputs, d1, d2, d3,
+                                    coefficient_spans {coefficients_for_ABCs, coefficients_for_H}) {
                     }
 
                     qap_witness(const std::size_t num_variables,
@@ -336,15 +358,46 @@ namespace nil {
                                 const field_value_type &d3,
                                 const std::vector<field_value_type> &coefficients_for_ABCs,
                                 std::vector<field_value_type> &&coefficients_for_H) :
-                        num_variables(num_variables), degree(degree), num_inputs(num_inputs), d1(d1), d2(d2), d3(d3),
-                        coefficients_for_ABCs(coefficients_for_ABCs),
-                        coefficients_for_H(std::move(coefficients_for_H)) {
+                        qap_witness(num_variables, degree, num_inputs, d1, d2, d3,
+                                    transferred_h {coefficients_for_H}.prepare(coefficients_for_ABCs)) {
                     }
 
                     qap_witness(const qap_witness<field_type> &other) = default;
                     qap_witness(qap_witness<field_type> &&other) = default;
                     qap_witness &operator=(const qap_witness<field_type> &other) = default;
                     qap_witness &operator=(qap_witness<field_type> &&other) = default;
+
+                private:
+                    struct coefficient_spans {
+                        std::span<const field_value_type> assignment, h;
+                    };
+
+                    // This temporary owns the ordinary H storage until the delegated constructor
+                    // finishes, including if copying the blinding factors or coefficients throws.
+                    struct transferred_h {
+                        std::vector<field_value_type> &source;
+
+                        coefficient_spans prepare(const std::vector<field_value_type> &assignment) const {
+                            const coefficient_spans inputs {assignment, source};
+                            // Expose old values beyond the logical end to the wipe without reallocating.
+                            source.resize(source.capacity());
+                            return inputs;
+                        }
+
+                        ~transferred_h() {
+                            static_assert(std::is_trivially_destructible_v<field_value_type>);
+                            algebra::detail::cleanse(source.data(), source.size() * sizeof(field_value_type));
+                            std::vector<field_value_type>().swap(source);
+                        }
+                    };
+
+                    qap_witness(std::size_t num_variables, std::size_t degree, std::size_t num_inputs,
+                                const field_value_type &d1, const field_value_type &d2, const field_value_type &d3,
+                                coefficient_spans inputs) :
+                        num_variables(num_variables), degree(degree), num_inputs(num_inputs), d1(d1), d2(d2), d3(d3),
+                        coefficients_for_ABCs(inputs.assignment.begin(), inputs.assignment.end()),
+                        coefficients_for_H(inputs.h.begin(), inputs.h.end()) {
+                    }
                 };
 
             }    // namespace snark

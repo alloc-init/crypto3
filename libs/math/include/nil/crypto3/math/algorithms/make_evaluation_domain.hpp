@@ -92,6 +92,28 @@ namespace nil {
                                        FieldType::value_type::zero());
                 }
 
+                // Try the requested size first, then round its smaller part up to a power of two.
+                template<typename FieldType, typename ValueType, typename Allocator = std::allocator<ValueType>>
+                std::shared_ptr<evaluation_domain<FieldType, ValueType, Allocator>> make_radix2_domain(std::size_t m) {
+                    if (m <= 1) {
+                        return {};
+                    }
+                    const std::size_t big = 1ul << (std::size_t(std::ceil(std::log2(m))) - 1);
+                    const std::size_t rounded_small = 1ul << std::size_t(std::ceil(std::log2(m - big)));
+                    for (const auto size : {m, big + rounded_small}) {
+                        if (is_basic_radix2_domain<FieldType>(size)) {
+                            return std::make_shared<basic_radix2_domain<FieldType, ValueType, Allocator>>(size);
+                        }
+                        if (is_extended_radix2_domain<FieldType>(size)) {
+                            return std::make_shared<extended_radix2_domain<FieldType, ValueType, Allocator>>(size);
+                        }
+                        if (is_step_radix2_domain<FieldType>(size)) {
+                            return std::make_shared<step_radix2_domain<FieldType, ValueType, Allocator>>(size);
+                        }
+                    }
+                    return {};
+                }
+
             }    // namespace detail
 
             /*!
@@ -107,42 +129,7 @@ namespace nil {
 
                 typedef std::shared_ptr<evaluation_domain<FieldType, ValueType>> result_type;
 
-                const std::size_t big = 1ul << (std::size_t(std::ceil(std::log2(m))) - 1);
-                const std::size_t rounded_small = (1ul << std::size_t(std::ceil(std::log2(m - big))));
-
-                if (detail::is_basic_radix2_domain<FieldType>(m)) {
-                    result_type result;
-                    result.reset(new basic_radix2_domain<FieldType, ValueType>(m));
-                    return result;
-                }
-
-                if (detail::is_extended_radix2_domain<FieldType>(m)) {
-                    result_type result;
-                    result.reset(new extended_radix2_domain<FieldType, ValueType>(m));
-                    return result;
-                }
-
-                if (detail::is_step_radix2_domain<FieldType>(m)) {
-                    result_type result;
-                    result.reset(new step_radix2_domain<FieldType, ValueType>(m));
-                    return result;
-                }
-
-                if (detail::is_basic_radix2_domain<FieldType>(big + rounded_small)) {
-                    result_type result;
-                    result.reset(new basic_radix2_domain<FieldType, ValueType>(big + rounded_small));
-                    return result;
-                }
-
-                if (detail::is_extended_radix2_domain<FieldType>(big + rounded_small)) {
-                    result_type result;
-                    result.reset(new extended_radix2_domain<FieldType, ValueType>(big + rounded_small));
-                    return result;
-                }
-
-                if (detail::is_step_radix2_domain<FieldType>(big + rounded_small)) {
-                    result_type result;
-                    result.reset(new step_radix2_domain<FieldType, ValueType>(big + rounded_small));
+                if (auto result = detail::make_radix2_domain<FieldType, ValueType>(m)) {
                     return result;
                 }
 

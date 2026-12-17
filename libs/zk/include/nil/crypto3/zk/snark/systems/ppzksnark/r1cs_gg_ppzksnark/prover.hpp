@@ -26,9 +26,13 @@
 #ifndef CRYPTO3_ZK_R1CS_GG_PPZKSNARK_BASIC_PROVER_HPP
 #define CRYPTO3_ZK_R1CS_GG_PPZKSNARK_BASIC_PROVER_HPP
 
+#include <array>
+
 #ifdef MULTICORE
 #include <omp.h>
 #endif
+
+#include <boost/range/join.hpp>
 
 #include <nil/crypto3/algebra/multiexp/multiexp.hpp>
 #include <nil/crypto3/algebra/multiexp/policies.hpp>
@@ -74,63 +78,43 @@ namespace nil {
                                                      const primary_input_type &primary_input,
                                                      const auxiliary_input_type &auxiliary_input) {
 
-                        const qap_witness<scalar_field_type> qap_wit =
-                            reductions::r1cs_to_qap<scalar_field_type>::witness_map(
-                                proving_key.constraint_system, primary_input, auxiliary_input,
-                                scalar_field_type::value_type::zero(), scalar_field_type::value_type::zero(),
-                                scalar_field_type::value_type::zero());
-
-                        /* We are dividing degree 2(d-1) polynomial by degree d polynomial
-                           and not adding a PGHR-style ZK-patch, so our H is degree d-2 */
-                        // BOOST_ASSERT(!qap_wit.coefficients_for_H[qap_wit.degree - 2].is_zero());
-                        BOOST_ASSERT(qap_wit.coefficients_for_H[qap_wit.degree - 1].is_zero());
-                        BOOST_ASSERT(qap_wit.coefficients_for_H[qap_wit.degree].is_zero());
+                        const std::size_t chunks = 1;
+                        // Release H before building the mixed-addition scratch buffers.
+                        const auto evaluation_Ht = [&] {
+                            const auto &zero = scalar_field_type::value_type::zero();
+                            const auto h = reductions::r1cs_to_qap<scalar_field_type>::witness_map_h(
+                                proving_key.constraint_system, primary_input, auxiliary_input, zero, zero, zero);
+                            // Dividing a degree 2(d-1) polynomial by a degree d polynomial gives degree d-2.
+                            const std::size_t degree = h.size() - 1;
+                            BOOST_ASSERT(h[degree - 1].is_zero());
+                            BOOST_ASSERT(h[degree].is_zero());
+                            return algebra::multiexp<algebra::policies::multiexp_method_BDLO12>(
+                                proving_key.H_query.begin(), proving_key.H_query.begin() + (degree - 1), h.begin(),
+                                h.end() - 2, chunks);
+                        }();
 
                         /* Choose two random field elements for prover zero-knowledge. */
                         const typename scalar_field_type::value_type r = algebra::random_element<scalar_field_type>();
                         const typename scalar_field_type::value_type s = algebra::random_element<scalar_field_type>();
 
-                        const std::size_t chunks = 1;
-
-                        // TODO: sort out indexing
-                        std::vector<typename scalar_field_type::value_type> const_padded_assignment(
-                            1, scalar_field_type::value_type::one());
-                        const_padded_assignment.insert(const_padded_assignment.end(),
-                                                       qap_wit.coefficients_for_ABCs.begin(),
-                                                       qap_wit.coefficients_for_ABCs.end());
+                        // Preserve wire zero and the sparse B indices without copying either input.
+                        const std::array constant {scalar_field_type::value_type::one()};
+                        const auto assignment = boost::join(primary_input, auxiliary_input);
+                        const auto padded = boost::join(constant, assignment);
 
                         typename g1_type::value_type evaluation_At =
                             algebra::multiexp_with_mixed_addition<algebra::policies::multiexp_method_BDLO12>(
-                                proving_key.A_query.begin(),
-                                proving_key.A_query.begin() + qap_wit.num_variables + 1,
-                                const_padded_assignment.begin(),
-                                const_padded_assignment.begin() + qap_wit.num_variables + 1,
-                                chunks);
+                                proving_key.A_query.begin(), proving_key.A_query.begin() + padded.size(),
+                                padded.begin(), padded.end(), chunks);
 
                         typename commitments::knowledge_commitment<g2_type, g1_type>::value_type evaluation_Bt =
                             commitments::kc_multiexp_with_mixed_addition<algebra::policies::multiexp_method_BDLO12>(
-                                proving_key.B_query,
-                                0,
-                                qap_wit.num_variables + 1,
-                                const_padded_assignment.begin(),
-                                const_padded_assignment.begin() + qap_wit.num_variables + 1,
-                                chunks);
-
-                        typename g1_type::value_type evaluation_Ht =
-                            algebra::multiexp<algebra::policies::multiexp_method_BDLO12>(
-                                proving_key.H_query.begin(),
-                                proving_key.H_query.begin() + (qap_wit.degree - 1),
-                                qap_wit.coefficients_for_H.begin(),
-                                qap_wit.coefficients_for_H.begin() + (qap_wit.degree - 1),
-                                chunks);
+                                proving_key.B_query, 0, padded.size(), padded.begin(), padded.end(), chunks);
 
                         typename g1_type::value_type evaluation_Lt =
                             algebra::multiexp_with_mixed_addition<algebra::policies::multiexp_method_BDLO12>(
-                                proving_key.L_query.begin(),
-                                proving_key.L_query.end(),
-                                const_padded_assignment.begin() + qap_wit.num_inputs + 1,
-                                const_padded_assignment.begin() + qap_wit.num_variables + 1,
-                                chunks);
+                                proving_key.L_query.begin(), proving_key.L_query.end(), auxiliary_input.begin(),
+                                auxiliary_input.end(), chunks);
 
                         /* A = alpha + sum_i(a_i*A_i(t)) + r*delta */
                         typename g1_type::value_type g1_A =

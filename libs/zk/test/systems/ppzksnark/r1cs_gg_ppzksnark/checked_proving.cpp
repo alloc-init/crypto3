@@ -72,3 +72,26 @@ BOOST_AUTO_TEST_CASE(groth16_checks_the_assignment_before_proving) {
     pk.constraint_system.constraints.back().c.terms.front().index = std::numeric_limits<std::size_t>::max();
     BOOST_CHECK_THROW(proof_system::prove(pk, {8}, {2, 4}), std::out_of_range);
 }
+
+BOOST_AUTO_TEST_CASE(proving_borrows_inputs_and_preserves_sparse_constant_terms) {
+    using curve_type = nil::crypto3::algebra::curves::bls12_381;
+    using proof_system = nil::crypto3::zk::snark::r1cs_gg_ppzksnark<curve_type>;
+    using variable = nil::crypto3::math::linear_variable<curve_type::scalar_field_type>;
+    using scalar = curve_type::scalar_field_type::value_type;
+    proof_system::constraint_system_type circuit;
+    circuit.primary_input_size = 1;
+    circuit.auxiliary_input_size = 2;
+    // The B query has a constant term and skips the public input at wire one.
+    circuit.add_constraint({variable(2), scalar(1) + variable(3), variable(1)});
+    circuit.add_constraint({scalar(1) + variable(2), variable(0), variable(3)});
+    circuit.add_constraint({variable(0), variable(0), variable(0)});
+    circuit.add_constraint({variable(3), variable(2), scalar(12)});
+    const auto [pk, vk] = proof_system::generate(circuit);
+    const proof_system::primary_input_type primary {15};
+    const proof_system::auxiliary_input_type auxiliary {3, 4};
+    const auto proof = proof_system::prove(pk, primary, auxiliary);
+    BOOST_CHECK(proof_system::verify(vk, primary, proof));
+    BOOST_CHECK_THROW(proof_system::prove(pk, {14}, auxiliary), std::invalid_argument);
+    BOOST_CHECK(primary == proof_system::primary_input_type {15});
+    BOOST_CHECK(auxiliary == (proof_system::auxiliary_input_type {3, 4}));
+}
