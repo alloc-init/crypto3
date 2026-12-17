@@ -27,6 +27,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <ranges>
 #include <vector>
 
 namespace nil {
@@ -75,6 +77,46 @@ namespace nil {
                                          std::size_t iterations,
                                          std::size_t derived_key_octets) {
             return PasswordBasedKeyDerivationFunction::derive(password, salt, iterations, derived_key_octets);
+        }
+
+        /*!
+         * @brief Extract and expand input keying material with a salt and context-specific information.
+         *
+         * @tparam KeyDerivationFunction HKDF policy, for example kdf::hkdf<hashes::sha2<256>>.
+         * @ingroup kdf_algorithms
+         */
+        template<typename KeyDerivationFunction, std::forward_iterator InputKeyIterator,
+                 std::forward_iterator SaltIterator, std::forward_iterator InfoIterator, typename OutputIterator>
+        OutputIterator derive(InputKeyIterator ikm_first,
+                              InputKeyIterator ikm_last,
+                              SaltIterator salt_first,
+                              SaltIterator salt_last,
+                              InfoIterator info_first,
+                              InfoIterator info_last,
+                              std::size_t derived_key_octets,
+                              OutputIterator out) {
+            return KeyDerivationFunction::derive(std::ranges::subrange(ikm_first, ikm_last),
+                                                 std::ranges::subrange(salt_first, salt_last),
+                                                 std::ranges::subrange(info_first, info_last), derived_key_octets, out);
+        }
+
+        template<typename KeyDerivationFunction, typename InputKeyRange, typename SaltRange,
+                 std::ranges::forward_range InfoRange, typename OutputIterator>
+        OutputIterator derive(const InputKeyRange &ikm,
+                              const SaltRange &salt,
+                              const InfoRange &info,
+                              std::size_t derived_key_octets,
+                              OutputIterator out) {
+            return KeyDerivationFunction::derive(ikm, salt, info, derived_key_octets, out);
+        }
+
+        template<typename KeyDerivationFunction, typename InputKeyRange, typename SaltRange,
+                 std::ranges::forward_range InfoRange>
+        std::vector<std::uint8_t> derive(const InputKeyRange &ikm,
+                                         const SaltRange &salt,
+                                         const InfoRange &info,
+                                         std::size_t derived_key_octets) {
+            return KeyDerivationFunction::derive(ikm, salt, info, derived_key_octets);
         }
     }    // namespace crypto3
 }    // namespace nil

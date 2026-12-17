@@ -24,6 +24,7 @@ macro(define_kdf_test name)
 endmacro()
 
 set(TESTS_NAMES
+        "hkdf"
         "pbkdf2"
 )
 
