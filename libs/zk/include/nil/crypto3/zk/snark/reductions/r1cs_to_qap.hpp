@@ -48,6 +48,8 @@
 #ifndef CRYPTO3_ZK_R1CS_TO_QAP_BASIC_POLICY_HPP
 #define CRYPTO3_ZK_R1CS_TO_QAP_BASIC_POLICY_HPP
 
+#include <stdexcept>
+
 #include <nil/crypto3/math/coset.hpp>
 #include <nil/crypto3/math/algorithms/make_evaluation_domain.hpp>
 
@@ -189,6 +191,10 @@ namespace nil {
                         /**
                          * Witness map for the R1CS-to-QAP reduction.
                          *
+                         * Check the assignment before building the evaluation domain. Incorrect input lengths
+                         * or an unsatisfied row throw std::invalid_argument. A wire outside the assignment
+                         * throws std::out_of_range.
+                         *
                          * The witness map takes zero knowledge into account when d1,d2,d3 are random.
                          *
                          * More precisely, compute the coefficients
@@ -223,8 +229,9 @@ namespace nil {
                                         const typename FieldType::value_type &d1,
                                         const typename FieldType::value_type &d2,
                                         const typename FieldType::value_type &d3) {
-                            /* sanity check */
-                            assert(cs.is_satisfied(primary_input, auxiliary_input));
+                            if (!cs.is_satisfied(primary_input, auxiliary_input)) {
+                                throw std::invalid_argument("Invalid or unsatisfied R1CS assignment");
+                            }
 
                             const std::shared_ptr<math::evaluation_domain<FieldType>> domain =
                                 math::make_evaluation_domain<FieldType>(cs.num_constraints() + cs.num_inputs() + 1);

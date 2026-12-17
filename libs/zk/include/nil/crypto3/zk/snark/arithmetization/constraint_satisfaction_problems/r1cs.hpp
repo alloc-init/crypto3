@@ -36,6 +36,8 @@
 
 #include <cstdlib>
 #include <limits>
+#include <span>
+#include <stdexcept>
 #include <vector>
 
 #include <nil/crypto3/math/linear_variable.hpp>
@@ -61,6 +63,7 @@ namespace nil {
                 template<typename FieldType, typename variable_type = nil::crypto3::math::linear_variable<FieldType>>
                 struct r1cs_constraint {
                     typedef FieldType field_type;
+                    typedef typename variable_type::value_type field_value_type;
 
                     nil::crypto3::math::linear_combination<variable_type> a, b, c;
 
@@ -89,16 +92,42 @@ namespace nil {
                     bool operator==(const r1cs_constraint<FieldType> &other) const {
                         return (this->a == other.a && this->b == other.b && this->c == other.c);
                     }
+
+                    /**
+                     * Evaluate this row without concatenating the inputs. Linear combinations handle
+                     * the implicit constant x_0, so assignment slot zero is the first nonconstant wire.
+                     * A wire outside the supplied assignment throws std::out_of_range.
+                     */
+                    bool is_satisfied(std::span<const field_value_type> primary_input,
+                                      std::span<const field_value_type>
+                                          auxiliary_input) const {
+                        struct assignment_view {
+                            using value_type = field_value_type;
+                            std::span<const value_type> primary;
+                            std::span<const value_type> auxiliary;
+
+                            const value_type &operator[](std::size_t index) const {
+                                if (index < primary.size()) {
+                                    return primary[index];
+                                }
+                                index -= primary.size();
+                                if (index >= auxiliary.size()) {
+                                    throw std::out_of_range("R1CS wire outside assignment");
+                                }
+                                return auxiliary[index];
+                            }
+                        };
+                        const assignment_view assignment {primary_input, auxiliary_input};
+                        return a.evaluate(assignment) * b.evaluate(assignment) == c.evaluate(assignment);
+                    }
                 };
 
                 /************************* R1CS variable assignment **************************/
 
                 /**
                  * A R1CS variable assignment is a vector of <FieldType> elements that represents
-                 * a candidate solution to a R1CS constraint system (see below).
+                 * a candidate solution to a R1CS constraint system. It omits the implicit constant x_0.
                  */
-
-                /* TODO: specify that it does *NOT* include the constant 1 */
                 template<typename FieldType>
                 using r1cs_primary_input = std::vector<typename FieldType::value_type>;
 
@@ -165,28 +194,18 @@ namespace nil {
                         return true;
                     }
 
+                    /** Return false for a length mismatch or an unsatisfied row. */
                     bool is_satisfied(const r1cs_primary_input<FieldType> &primary_input,
                                       const r1cs_auxiliary_input<FieldType> &auxiliary_input) const {
-                        assert(primary_input.size() == num_inputs());
-                        assert(primary_input.size() + auxiliary_input.size() == num_variables());
-
-                        r1cs_variable_assignment<FieldType> full_variable_assignment = primary_input;
-                        full_variable_assignment.insert(
-                            full_variable_assignment.end(), auxiliary_input.begin(), auxiliary_input.end());
-
-                        for (std::size_t c = 0; c < constraints.size(); ++c) {
-                            const typename FieldType::value_type ares =
-                                constraints[c].a.evaluate(full_variable_assignment);
-                            const typename FieldType::value_type bres =
-                                constraints[c].b.evaluate(full_variable_assignment);
-                            const typename FieldType::value_type cres =
-                                constraints[c].c.evaluate(full_variable_assignment);
-
-                            if (ares * bres != cres) {
+                        if (primary_input.size() != primary_input_size ||
+                            auxiliary_input.size() != auxiliary_input_size) {
+                            return false;
+                        }
+                        for (const auto &constraint : constraints) {
+                            if (!constraint.is_satisfied(primary_input, auxiliary_input)) {
                                 return false;
                             }
                         }
-
                         return true;
                     }
 

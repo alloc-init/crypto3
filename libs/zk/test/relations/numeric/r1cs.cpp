@@ -29,7 +29,10 @@
 #include <array>
 #include <cstddef>
 #include <limits>
+#include <span>
+#include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include <nil/crypto3/algebra/fields/alt_bn128/scalar_field.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/constraint_satisfaction_problems/r1cs.hpp>
@@ -52,6 +55,39 @@ BOOST_AUTO_TEST_CASE(accepts_constant_only_system) {
     cs.add_constraint({variable_type(0), variable_type(0), variable_type(0)});
     BOOST_CHECK(cs.is_valid());
     BOOST_CHECK(cs.is_satisfied({}, {}));
+}
+
+BOOST_AUTO_TEST_CASE(evaluates_a_row_over_separate_input_spans) {
+    // (2 + 3*x_1 + x_3) * x_2 = x_4
+    combination_type a(value_type(2));
+    a.add_term(variable_type(1), value_type(3));
+    a.add_term(variable_type(3));
+    const constraint_type row {a, variable_type(2), variable_type(4)};
+
+    std::array<value_type, 3> inputs {0, 3, 4};
+    std::array<value_type, 3> witness {5, 64, 0};
+    const auto primary = std::span(inputs).subspan(1);
+    const auto auxiliary = std::span(witness).first(2);
+    BOOST_REQUIRE(row.is_satisfied(primary, auxiliary));
+    inputs[1] = 4;
+    BOOST_CHECK(!row.is_satisfied(primary, auxiliary));
+    inputs[1] = 3;
+    witness[0] = 6;
+    BOOST_CHECK(!row.is_satisfied(primary, auxiliary));
+    BOOST_CHECK_THROW(row.is_satisfied(primary, auxiliary.first(1)), std::out_of_range);
+}
+
+BOOST_AUTO_TEST_CASE(checks_both_input_lengths_even_without_rows) {
+    system_type cs;
+    cs.primary_input_size = 1;
+    cs.auxiliary_input_size = 1;
+    BOOST_CHECK(cs.is_satisfied({3}, {4}));
+    BOOST_CHECK(!cs.is_satisfied({}, {4}));
+    BOOST_CHECK(!cs.is_satisfied({3, 0}, {4}));
+    BOOST_CHECK(!cs.is_satisfied({3}, {}));
+    BOOST_CHECK(!cs.is_satisfied({3}, {4, 0}));
+    BOOST_CHECK(!cs.is_satisfied({3, 4}, {}));
+    BOOST_CHECK(!cs.is_satisfied({}, {3, 4}));
 }
 
 BOOST_AUTO_TEST_CASE(accepts_last_variable_in_each_combination) {
@@ -91,6 +127,8 @@ BOOST_AUTO_TEST_CASE(rejects_out_of_range_terms_in_each_combination) {
     system_type cs;
     cs.primary_input_size = 1;
     cs.auxiliary_input_size = 2;
+    const std::vector<value_type> primary {1};
+    const std::vector<value_type> auxiliary {2, 3};
 
     const std::array<combination_type constraint_type::*, 3> combinations = {&constraint_type::a, &constraint_type::b,
                                                                              &constraint_type::c};
@@ -100,10 +138,15 @@ BOOST_AUTO_TEST_CASE(rejects_out_of_range_terms_in_each_combination) {
             auto &combination = cs.constraints.front().*combinations[i];
             combination.add_term(variable_type(4));
             BOOST_CHECK(!cs.is_valid());
+            BOOST_CHECK_THROW(cs.constraints.front().is_satisfied(primary, auxiliary), std::out_of_range);
 
             // An invalid index is still invalid when its coefficient is zero.
             combination.terms.front().coeff = value_type::zero();
             BOOST_CHECK(!cs.is_valid());
+            BOOST_CHECK_THROW(cs.is_satisfied(primary, auxiliary), std::out_of_range);
+
+            combination.terms.front().index = std::numeric_limits<std::size_t>::max();
+            BOOST_CHECK_THROW(cs.is_satisfied(primary, auxiliary), std::out_of_range);
         }
     }
 }
@@ -143,6 +186,7 @@ BOOST_AUTO_TEST_CASE(rejects_dimension_overflow) {
             cs.auxiliary_input_size = auxiliary_size;
             // Reject overflow even without rows, without allocating an assignment.
             BOOST_CHECK(!cs.is_valid());
+            BOOST_CHECK(!cs.is_satisfied({}, {}));
         }
     }
 }
