@@ -30,6 +30,7 @@ endmacro()
 set(TESTS_NAMES
         "ecdsa"
         "mlkem_primitives"
+        "mlkem768_keygen"
         "bls"
         "secret_sharing"
         "eddsa"
