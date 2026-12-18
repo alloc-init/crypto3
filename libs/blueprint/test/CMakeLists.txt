@@ -66,6 +66,7 @@ foreach(TEST_FILE IN ITEMS
         private_input
         component_batch
         r1cs/circuit_builder
+        r1cs/keccak
         r1cs/arithmetic
         r1cs/word
 )
