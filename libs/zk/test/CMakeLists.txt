@@ -65,6 +65,7 @@ set(TESTS_NAMES
         "routing_algorithms/test_routing_algorithms"
 
         "relations/numeric/bit_comparison"
+        "relations/numeric/r1cs_packing"
         "relations/numeric/bqs"
         "relations/numeric/bqs_fp"
         "relations/numeric/bqs_fp2"
