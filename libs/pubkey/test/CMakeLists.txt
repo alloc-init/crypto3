@@ -34,6 +34,7 @@ set(TESTS_NAMES
         "secret_sharing"
         "eddsa"
         "mlkem768_encaps"
+        "mlkem768_decaps"
         "schnorr")
 
 foreach(TEST_NAME ${TESTS_NAMES})

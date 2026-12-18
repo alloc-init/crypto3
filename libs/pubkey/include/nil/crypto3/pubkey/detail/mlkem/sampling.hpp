@@ -67,19 +67,20 @@ namespace nil::crypto3::pubkey::detail::mlkem {
         }
     };
 
-    // FIPS 203, Section 4.1. G and PRF each fit in one input and one output
-    // rate block. The generic padders copy input into vectors. Use the same
-    // Crypto3 sponges with fixed storage so all secret blocks can be erased.
+    // FIPS 203, Section 4.1. G, PRF and J fit in one output rate block.
+    // The generic padders copy input into vectors. Use the same Crypto3
+    // sponges with fixed storage so all secret blocks can be erased.
     template<typename Hash, std::uint8_t domain, std::size_t tail_size>
-        requires(tail_size == 1 || tail_size == seed_bytes)
-    void hash_one_block(seed_view seed, std::span<const std::uint8_t, tail_size> tail,
+        requires(tail_size != std::dynamic_extent)
+    void hash_with_seed(seed_view seed, std::span<const std::uint8_t, tail_size> tail,
                         std::span<std::uint8_t, Hash::digest_bits / 8> output) {
         using sponge_type = typename Hash::construction::type;
         using endian_type = typename sponge_type::endian_type;
-        static_assert(seed_bytes + tail_size < Hash::block_bits / 8);
+        constexpr std::size_t rate = Hash::block_bits / 8;
+        constexpr std::size_t blocks = (seed_bytes + tail_size) / rate + 1;
         static_assert(Hash::digest_bits <= Hash::block_bits && Hash::digest_bits % Hash::word_bits == 0);
 
-        std::array<std::uint8_t, Hash::block_bits / 8> padded {};
+        std::array<std::uint8_t, blocks * rate> padded {};
         wipe_on_exit clear_padded(padded);
         std::copy(seed.begin(), seed.end(), padded.begin());
         std::copy(tail.begin(), tail.end(), padded.begin() + seed_bytes);
@@ -88,10 +89,13 @@ namespace nil::crypto3::pubkey::detail::mlkem {
 
         typename Hash::block_type block;
         wipe_on_exit clear_block(block);
-        ::nil::crypto3::detail::pack_to<endian_type, 8, Hash::word_bits>(padded.begin(), padded.end(), block.begin());
         sponge_type sponge;
         wipe_on_exit clear_sponge(sponge);
-        sponge.absorb(block);
+        for (std::size_t i = 0; i < blocks; ++i) {
+            const auto begin = padded.begin() + i * rate;
+            ::nil::crypto3::detail::pack_to<endian_type, 8, Hash::word_bits>(begin, begin + rate, block.begin());
+            sponge.absorb(block);
+        }
         const auto first = sponge.state().begin();
         ::nil::crypto3::detail::pack_from<endian_type, Hash::word_bits, 8>(
             first, first + Hash::digest_bits / Hash::word_bits, output.begin());
@@ -102,11 +106,11 @@ namespace nil::crypto3::pubkey::detail::mlkem {
     }
 
     inline void hash_g(seed_view seed, std::uint8_t rank, std::span<std::uint8_t, 2 * seed_bytes> output) {
-        hash_one_block<hashes::sha3<512>, 0x06>(seed, std::span<const std::uint8_t, 1> {&rank, 1}, output);
+        hash_with_seed<hashes::sha3<512>, 0x06>(seed, std::span<const std::uint8_t, 1> {&rank, 1}, output);
     }
 
     inline void hash_g(seed_view message, seed_view key_hash, std::span<std::uint8_t, 2 * seed_bytes> output) {
-        hash_one_block<hashes::sha3<512>, 0x06>(message, key_hash, output);
+        hash_with_seed<hashes::sha3<512>, 0x06>(message, key_hash, output);
     }
 
     // Algorithm 7. Rejection sampling depends only on the public matrix seed
@@ -135,7 +139,7 @@ namespace nil::crypto3::pubkey::detail::mlkem {
     inline void sample_noise(polynomial &f, seed_view seed, std::uint8_t nonce) {
         std::array<std::uint8_t, 128> bytes;
         wipe_on_exit clear_bytes(bytes);
-        hash_one_block<hashes::shake<256, 1024>, 0x1f>(seed, std::span<const std::uint8_t, 1> {&nonce, 1}, bytes);
+        hash_with_seed<hashes::shake<256, 1024>, 0x1f>(seed, std::span<const std::uint8_t, 1> {&nonce, 1}, bytes);
         for (std::size_t i = 0; i < n; ++i) {
             const auto bits = std::uint32_t {bytes[i / 2]} >> (4 * (i % 2));
             const auto a = (bits & 1) + ((bits >> 1) & 1);
