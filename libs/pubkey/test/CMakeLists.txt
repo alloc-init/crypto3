@@ -29,6 +29,7 @@ endmacro()
 
 set(TESTS_NAMES
         "ecdsa"
+        "mlkem_primitives"
         "bls"
         "secret_sharing"
         "eddsa"
