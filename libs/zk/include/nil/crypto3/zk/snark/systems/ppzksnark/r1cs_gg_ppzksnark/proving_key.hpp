@@ -58,6 +58,7 @@ namespace nil {
 
                     r1cs_gg_ppzksnark_proving_key() { };
                     r1cs_gg_ppzksnark_proving_key &operator=(const r1cs_gg_ppzksnark_proving_key &other) = default;
+                    r1cs_gg_ppzksnark_proving_key &operator=(r1cs_gg_ppzksnark_proving_key &&other) = default;
                     r1cs_gg_ppzksnark_proving_key(const r1cs_gg_ppzksnark_proving_key &other) = default;
                     r1cs_gg_ppzksnark_proving_key(r1cs_gg_ppzksnark_proving_key &&other) = default;
 

@@ -27,6 +27,7 @@
 #define CRYPTO3_ZK_R1CS_GG_PPZKSNARK_IPP2_GENERATOR_HPP
 
 #include <stdexcept>
+#include <utility>
 
 #include <nil/crypto3/zk/snark/systems/ppzksnark/r1cs_gg_ppzksnark/generator.hpp>
 #include <nil/crypto3/zk/snark/systems/ppzksnark/r1cs_gg_ppzksnark/ipp2/srs.hpp>
@@ -55,7 +56,7 @@ namespace nil {
                     template<typename DistributionType =
                                  boost::random::uniform_int_distribution<typename scalar_field_type::integral_type>,
                              typename GeneratorType = boost::random::random_device>
-                    static inline keypair_type process(const constraint_system_type &constraint_system) {
+                    static inline keypair_type process(constraint_system_type constraint_system) {
                         auto [alpha_g1,
                               beta_g1,
                               beta_g2,
@@ -66,11 +67,12 @@ namespace nil {
                               B_query,
                               H_query,
                               L_query,
-                              r1cs_copy,
+                              optimized_system,
                               alpha_g1_beta_g2,
                               gamma_ABC_g1,
                               gamma_g1] =
-                            basic_generator::template basic_process<DistributionType, GeneratorType>(constraint_system);
+                            basic_generator::template basic_process<DistributionType, GeneratorType>(
+                                std::move(constraint_system));
 
                         verification_key_type vk(alpha_g1, beta_g2, gamma_g2, delta_g2, gamma_ABC_g1);
 
@@ -83,7 +85,7 @@ namespace nil {
                                             std::move(B_query),
                                             std::move(H_query),
                                             std::move(L_query),
-                                            std::move(r1cs_copy));
+                                            std::move(optimized_system));
 
                         return {std::move(pk), std::move(vk)};
                     }

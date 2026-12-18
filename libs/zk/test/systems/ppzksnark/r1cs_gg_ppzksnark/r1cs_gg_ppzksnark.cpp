@@ -35,6 +35,7 @@
 #include <cassert>
 #include <cstdio>
 #include <stdexcept>
+#include <utility>
 
 #include <nil/crypto3/algebra/curves/bls12.hpp>
 #include <nil/crypto3/algebra/curves/params/multiexp/bls12.hpp>
@@ -50,6 +51,7 @@
 #include <nil/crypto3/algebra/pairing/mnt4.hpp>
 #include <nil/crypto3/algebra/pairing/mnt6.hpp>
 #include <nil/crypto3/algebra/algorithms/pair.hpp>
+#include <nil/crypto3/zk/algorithms/generate.hpp>
 
 #include "../r1cs_examples.hpp"
 #include "run_r1cs_gg_ppzksnark.hpp"
@@ -78,6 +80,18 @@ namespace {
         circuit.auxiliary_input_size = 1;
         circuit.add_constraint({var(2), var(2), var(1)});
         return circuit;
+    }
+
+    template<typename Scheme>
+    void check_matrix_transfer() {
+        auto circuit = square_circuit();
+        const auto *rows = circuit.constraints.data();
+        const auto *terms = rows->a.terms.data();
+        const auto keys = nil::crypto3::zk::generate<Scheme>(std::move(circuit));
+        const auto &stored = keys.first.constraint_system.constraints;
+        BOOST_REQUIRE_EQUAL(stored.size(), 1);
+        BOOST_REQUIRE(stored.data() == rows);
+        BOOST_CHECK(stored.front().a.terms.data() == terms);
     }
 
     // Match random_element's inclusive range so each engine call supplies one complete scalar.
@@ -142,6 +156,52 @@ BOOST_AUTO_TEST_CASE(aggregation_and_encrypted_input_setup_use_fresh_randomness)
     const auto srs = aggregate::generate(2);
     BOOST_CHECK(srs.second.g_alpha != srs.second.g_beta);
     BOOST_CHECK(srs.second.g_alpha != aggregate::generate(2).second.g_alpha);
+}
+
+BOOST_AUTO_TEST_CASE(generate_transfers_matrix_storage_in_all_modes) {
+    check_matrix_transfer<scheme>();
+    check_matrix_transfer<aggregate>();
+    check_matrix_transfer<encrypted>();
+}
+
+BOOST_AUTO_TEST_CASE(setup_reuses_owned_rows_and_preserves_borrowed_rows_when_swapping_ab) {
+    using var = nil::crypto3::math::linear_variable<field>;
+    const var output(1), x(2), square(3);
+    nil::crypto3::math::linear_combination<var> sum(x);
+    sum.add_term(square);
+    scheme::constraint_system_type circuit;
+    circuit.primary_input_size = 1;
+    circuit.auxiliary_input_size = 2;
+    circuit.add_constraint({x, x, square});
+    circuit.add_constraint({x, sum, output});
+    BOOST_REQUIRE(circuit.is_valid());
+    BOOST_REQUIRE(circuit.is_satisfied({36}, {3, 9}));
+
+    const auto original = circuit;
+    const auto *rows = circuit.constraints.data();
+    const auto *a = rows[1].a.terms.data();
+    const auto *b = rows[1].b.terms.data();
+    const auto *c = rows[1].c.terms.data();
+    scripted_generator::samples = {2, 3, 5, 7, 11, 13, 17};
+    const auto borrowed = generator::process<scheme::keypair_type, distribution, scripted_generator>(circuit);
+    BOOST_REQUIRE(circuit == original);
+    BOOST_CHECK(circuit.constraints.data() == rows);
+    BOOST_CHECK(borrowed.first.constraint_system.constraints.data() != rows);
+
+    // B touches both private variables. Setup swaps A and B before building the QAP.
+    scheme::keypair_type owned;
+    owned = generator::process<scheme::keypair_type, distribution, scripted_generator>(std::move(circuit));
+    BOOST_CHECK(owned == borrowed);
+    const auto &stored = owned.first.constraint_system.constraints;
+    BOOST_REQUIRE_EQUAL(stored.size(), 2);
+    BOOST_REQUIRE(stored.data() == rows);
+    BOOST_CHECK(stored[1].a.terms.data() == b);
+    BOOST_CHECK(stored[1].b.terms.data() == a);
+    BOOST_CHECK(stored[1].c.terms.data() == c);
+
+    const auto proof = scheme::prove(owned.first, {36}, {3, 9});
+    BOOST_CHECK(scheme::verify(owned.second, {36}, proof));
+    BOOST_CHECK(!scheme::verify(owned.second, {37}, proof));
 }
 
 BOOST_AUTO_TEST_CASE(custom_setup_consumes_one_sequence_across_all_draws) {

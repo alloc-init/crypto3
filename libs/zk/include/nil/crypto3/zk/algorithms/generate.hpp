@@ -28,6 +28,7 @@
 #define CRYPTO3_ZK_SNARK_ALGORITHMS_GENERATE_HPP
 
 #include <cstddef>
+#include <utility>
 
 namespace nil {
     namespace crypto3 {
@@ -36,6 +37,11 @@ namespace nil {
             KeyPairType generate(const typename ProofSystemType::constraint_system_type &constraint_system) {
 
                 return ProofSystemType::generate(constraint_system);
+            }
+
+            template<typename ProofSystemType, typename KeyPairType = typename ProofSystemType::keypair_type>
+            KeyPairType generate(typename ProofSystemType::constraint_system_type &&constraint_system) {
+                return ProofSystemType::generate(std::move(constraint_system));
             }
 
             template<typename ProofSystemType,
