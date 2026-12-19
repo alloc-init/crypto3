@@ -72,6 +72,7 @@ set(TESTS_NAMES
         "relations/numeric/bqs_extension_field"
         "relations/numeric/bqs_pairing"
         "relations/numeric/r1cs"
+        "relations/numeric/r1cs_sha256"
         "relations/numeric/r1cs_to_modified_sap"
         "relations/numeric/private_scalar_buffers"
         "relations/numeric/qap"
