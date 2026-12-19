@@ -40,11 +40,13 @@ namespace nil {
 
             using namespace nil::crypto3::algebra;
 
-            template<typename FieldType, typename ValueType>
-            class evaluation_domain;
-
-            template<typename FieldType, typename ValueType = typename FieldType::value_type>
-            class step_radix2_domain : public evaluation_domain<FieldType, ValueType> {
+            template<typename FieldType,
+                     typename ValueType = typename FieldType::value_type,
+                     typename Allocator = std::allocator<ValueType>>
+            class step_radix2_domain : public evaluation_domain<FieldType, ValueType, Allocator> {
+                using base_type = evaluation_domain<FieldType, ValueType, Allocator>;
+                using typename base_type::field_vector_type;
+                using typename base_type::value_vector_type;
                 typedef typename FieldType::value_type field_value_type;
                 typedef ValueType value_type;
                 typedef std::pair<std::vector<field_value_type>, std::vector<field_value_type>> cache_type;
@@ -64,7 +66,7 @@ namespace nil {
 
             public:
                 typedef FieldType field_type;
-                using evaluation_domain<FieldType, ValueType>::evaluate_all_lagrange_polynomials;
+                using base_type::evaluate_all_lagrange_polynomials;
 
                 const std::size_t big_m;
                 const std::size_t small_m;
@@ -73,8 +75,8 @@ namespace nil {
                 const field_value_type small_omega;
 
                 step_radix2_domain(const std::size_t m) :
-                    evaluation_domain<FieldType, ValueType>(m),
-                    big_m(1ul << (static_cast<std::size_t>(std::ceil(std::log2(m))) - 1)), small_m(m - big_m),
+                    base_type(m), big_m(1ul << (static_cast<std::size_t>(std::ceil(std::log2(m))) - 1)),
+                    small_m(m - big_m),
                     omega(unity_root<FieldType>(1ul << static_cast<std::size_t>(std::ceil(std::log2(m))))),
                     big_omega(omega.squared()), small_omega(unity_root<FieldType>(small_m)) {
                     if (m <= 1)
@@ -86,7 +88,7 @@ namespace nil {
                     create_fft_cache();
                 }
 
-                void fft(std::vector<value_type> &a) override {
+                void fft(value_vector_type &a) override {
                     if (a.size() != this->m) {
                         if (a.size() < this->m) {
                             a.resize(this->m, value_type());
@@ -95,8 +97,8 @@ namespace nil {
                         }
                     }
 
-                    std::vector<value_type> c(big_m, value_type::zero());
-                    std::vector<value_type> d(big_m, value_type::zero());
+                    value_vector_type c(big_m, value_type::zero());
+                    value_vector_type d(big_m, value_type::zero());
 
                     field_value_type omega_i = field_value_type::one();
                     for (std::size_t i = 0; i < big_m; ++i) {
@@ -105,7 +107,7 @@ namespace nil {
                         omega_i *= omega;
                     }
 
-                    std::vector<value_type> e(small_m, value_type::zero());
+                    value_vector_type e(small_m, value_type::zero());
                     const std::size_t compr = 1ul << (static_cast<std::size_t>(std::ceil(std::log2(big_m))) -
                                                       static_cast<std::size_t>(std::ceil(std::log2(small_m))));
                     for (std::size_t i = 0; i < small_m; ++i) {
@@ -125,12 +127,12 @@ namespace nil {
                         a[i + big_m] = e[i];
                     }
                 }
-                void inverse_fft(std::vector<value_type> &a) override {
+                void inverse_fft(value_vector_type &a) override {
                     if (a.size() != this->m)
                         throw std::invalid_argument("step_radix2: expected a.size() == this->m");
 
-                    std::vector<value_type> U0(a.begin(), a.begin() + big_m);
-                    std::vector<value_type> U1(a.begin() + big_m, a.end());
+                    value_vector_type U0(a.begin(), a.begin() + big_m);
+                    value_vector_type U1(a.begin() + big_m, a.end());
 
                     if (small_fft_cache == nullptr) {
                         create_fft_cache();
@@ -148,7 +150,7 @@ namespace nil {
                         U1[i] = U1[i] * U1_size_inv;
                     }
 
-                    std::vector<value_type> tmp = U0;
+                    value_vector_type tmp = U0;
                     field_value_type omega_i = field_value_type::one();
                     for (std::size_t i = 0; i < big_m; ++i) {
                         tmp[i] = tmp[i] * omega_i;
@@ -305,7 +307,7 @@ namespace nil {
                     return z;
                 }
 
-                void add_poly_z(const field_value_type &coeff, std::vector<field_value_type> &H) override {
+                void add_poly_z(const field_value_type &coeff, field_vector_type &H) override {
                     // if (H.size() != this->m + 1)
                     //    throw std::invalid_argument("step_radix2: expected H.size() == this->m+1");
 
@@ -316,7 +318,7 @@ namespace nil {
                     H[small_m] -= coeff;
                     H[0] += coeff * omega_to_small_m;
                 }
-                void divide_by_z_on_coset(std::vector<field_value_type> &P) override {
+                void divide_by_z_on_coset(field_vector_type &P) override {
                     // (c^{2^K}-1) * (c^{2^r} * w^{2^{r+1}*i) - w^{2^r})
                     const field_value_type coset = fields::arithmetic_params<FieldType>::multiplicative_generator;
 

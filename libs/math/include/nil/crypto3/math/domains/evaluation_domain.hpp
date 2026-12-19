@@ -26,6 +26,7 @@
 #ifndef CRYPTO3_MATH_EVALUATION_DOMAIN_HPP
 #define CRYPTO3_MATH_EVALUATION_DOMAIN_HPP
 
+#include <memory>
 #include <vector>
 
 #include <boost/multiprecision/integer.hpp>
@@ -36,9 +37,12 @@ namespace nil {
         namespace math {
 
             /**
-             * An evaluation domain.
+             * The allocator controls single-polynomial transform buffers and their scratch storage.
+             * Public domain data, including cached roots of unity, uses ordinary storage.
              */
-            template<typename FieldType, typename ValueType = typename FieldType::value_type>
+            template<typename FieldType,
+                     typename ValueType = typename FieldType::value_type,
+                     typename Allocator = std::allocator<ValueType>>
             class evaluation_domain {
 
                 typedef typename FieldType::value_type field_value_type;
@@ -46,6 +50,10 @@ namespace nil {
 
             public:
                 typedef FieldType field_type;
+                using value_vector_type = std::vector<value_type, Allocator>;
+                using field_vector_type =
+                    std::vector<field_value_type,
+                                typename std::allocator_traits<Allocator>::template rebind_alloc<field_value_type>>;
 
                 std::size_t m;
                 std::size_t log2_size;
@@ -79,7 +87,7 @@ namespace nil {
                 /**
                  * Compute the FFT, over the domain S, of the vector a.
                  */
-                virtual void fft(std::vector<value_type> &a) = 0;
+                virtual void fft(value_vector_type &a) = 0;
 
                 /**
                  * Compute the FFT, over the domain S, of the vector of vectors a.
@@ -89,7 +97,7 @@ namespace nil {
                 /**
                  * Compute the inverse FFT, over the domain S, of the vector a.
                  */
-                virtual void inverse_fft(std::vector<value_type> &a) = 0;
+                virtual void inverse_fft(value_vector_type &a) = 0;
 
                 /**
                  * Compute the inverse FFT, over the domain S, of the vector of vectors a.
@@ -148,12 +156,12 @@ namespace nil {
                 /**
                  * Add the coefficients of the vanishing polynomial of S to the coefficients of the polynomial H.
                  */
-                virtual void add_poly_z(const field_value_type &coeff, std::vector<field_value_type> &H) = 0;
+                virtual void add_poly_z(const field_value_type &coeff, field_vector_type &H) = 0;
 
                 /**
                  * Multiply by the evaluation, on a coset of S, of the inverse of the vanishing polynomial of S.
                  */
-                virtual void divide_by_z_on_coset(std::vector<field_value_type> &P) = 0;
+                virtual void divide_by_z_on_coset(field_vector_type &P) = 0;
 
                 bool operator==(const evaluation_domain &rhs) const {
                     return m == rhs.m && log2_size == rhs.log2_size;

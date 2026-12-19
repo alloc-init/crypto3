@@ -27,17 +27,53 @@
 #ifndef CRYPTO3_ALGEBRA_MULTIEXP_HPP
 #define CRYPTO3_ALGEBRA_MULTIEXP_HPP
 
+#include <functional>
+#include <iterator>
+#include <ranges>
+#include <span>
+#include <type_traits>
 #include <vector>
 
 #include <boost/multiprecision/number.hpp>
 #include <nil/crypto3/multiprecision/cpp_int_modular.hpp>
 
+#include <nil/crypto3/algebra/detail/cleansing_allocator.hpp>
 #include <nil/crypto3/algebra/multiexp/policies.hpp>
 #include <nil/crypto3/algebra/curves/params.hpp>
 
 namespace nil {
     namespace crypto3 {
         namespace algebra {
+            namespace detail {
+                // BDLO12 reads selected scalars repeatedly. Borrow stable references, keeping
+                // owned values for single-pass iterators, proxies and other methods.
+                template<typename MultiexpMethod, typename InputFieldIterator>
+                class mixed_addition_scalars {
+                    using value_type = typename std::iterator_traits<InputFieldIterator>::value_type;
+                    using reference = std::iter_reference_t<InputFieldIterator>;
+                    static constexpr bool borrow = std::is_same_v<MultiexpMethod, policies::multiexp_method_BDLO12> &&
+                                                   std::forward_iterator<InputFieldIterator> &&
+                                                   std::is_lvalue_reference_v<reference> &&
+                                                   std::is_same_v<std::remove_cvref_t<reference>, value_type>;
+                    using entry_type = std::conditional_t<borrow, std::reference_wrapper<const value_type>, value_type>;
+                    cleansing_vector<entry_type> entries;
+
+                public:
+                    void append(const value_type &scalar) {
+                        entries.emplace_back(scalar);
+                    }
+
+                    auto view() const {
+                        if constexpr (borrow) {
+                            return entries |
+                                   std::views::transform([](auto entry) -> const value_type & { return entry.get(); });
+                        } else {
+                            return std::span<const value_type>(entries);
+                        }
+                    }
+                };
+            }    // namespace detail
+
             template<typename MultiexpMethod, typename InputBaseIterator, typename InputFieldIterator>
             typename std::iterator_traits<InputBaseIterator>::value_type
                 multiexp(InputBaseIterator vec_start, InputBaseIterator vec_end, InputFieldIterator scalar_start,
@@ -86,7 +122,7 @@ namespace nil {
 
                 const field_value_type zero = field_value_type::zero();
                 const field_value_type one = field_value_type::one();
-                std::vector<field_value_type> p;
+                detail::mixed_addition_scalars<MultiexpMethod, InputFieldIterator> selected;
                 std::vector<base_value_type> g;
 
                 base_value_type acc = base_value_type::zero();
@@ -99,12 +135,13 @@ namespace nil {
                         acc = acc + (*vec_it);
 #endif
                     } else if (*scalar_it != zero) {
-                        p.emplace_back(*scalar_it);
+                        selected.append(*scalar_it);
                         g.emplace_back(*vec_it);
                     }
                 }
 
-                return acc + multiexp<method_type>(g.begin(), g.end(), p.begin(), p.end(), chunks_count);
+                const auto scalars = selected.view();
+                return acc + multiexp<method_type>(g.begin(), g.end(), scalars.begin(), scalars.end(), chunks_count);
             }
 
             /**

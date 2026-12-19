@@ -104,20 +104,17 @@ namespace nil {
                         g_A = g_A +
                               commitments::kc_multiexp_with_mixed_addition<algebra::policies::multiexp_method_BDLO12>(
                                   proving_key.A_query, 1, 1 + qap_wit.num_variables,
-                                  qap_wit.coefficients_for_ABCs.begin(),
-                                  qap_wit.coefficients_for_ABCs.begin() + qap_wit.num_variables + 1, chunks);
+                                  qap_wit.coefficients_for_ABCs.begin(), qap_wit.coefficients_for_ABCs.end(), chunks);
 
                         g_B = g_B +
                               commitments::kc_multiexp_with_mixed_addition<algebra::policies::multiexp_method_BDLO12>(
                                   proving_key.B_query, 1, 1 + qap_wit.num_variables,
-                                  qap_wit.coefficients_for_ABCs.begin(),
-                                  qap_wit.coefficients_for_ABCs.begin() + qap_wit.num_variables + 1, chunks);
+                                  qap_wit.coefficients_for_ABCs.begin(), qap_wit.coefficients_for_ABCs.end(), chunks);
 
                         g_C = g_C +
                               commitments::kc_multiexp_with_mixed_addition<algebra::policies::multiexp_method_BDLO12>(
                                   proving_key.C_query, 1, 1 + qap_wit.num_variables,
-                                  qap_wit.coefficients_for_ABCs.begin(),
-                                  qap_wit.coefficients_for_ABCs.begin() + qap_wit.num_variables + 1, chunks);
+                                  qap_wit.coefficients_for_ABCs.begin(), qap_wit.coefficients_for_ABCs.end(), chunks);
 
                         g_H = g_H + algebra::multiexp<algebra::policies::multiexp_method_BDLO12>(
                                         proving_key.H_query.begin(), proving_key.H_query.begin() + qap_wit.degree + 1,

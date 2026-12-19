@@ -42,9 +42,6 @@ namespace nil {
 
             using namespace nil::crypto3::algebra;
 
-            template<typename FieldType, typename ValueType>
-            class evaluation_domain;
-
             /**
              * An exact-size evaluation domain whose points are x_i = r^i for 0 <= i < m.
              *

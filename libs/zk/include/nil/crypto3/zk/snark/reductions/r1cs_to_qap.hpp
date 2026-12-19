@@ -48,7 +48,11 @@
 #ifndef CRYPTO3_ZK_R1CS_TO_QAP_BASIC_POLICY_HPP
 #define CRYPTO3_ZK_R1CS_TO_QAP_BASIC_POLICY_HPP
 
+#include <algorithm>
 #include <stdexcept>
+#include <utility>
+
+#include <boost/range/join.hpp>
 
 #include <nil/crypto3/math/coset.hpp>
 #include <nil/crypto3/math/algorithms/make_evaluation_domain.hpp>
@@ -229,24 +233,48 @@ namespace nil {
                                         const typename FieldType::value_type &d1,
                                         const typename FieldType::value_type &d2,
                                         const typename FieldType::value_type &d3) {
+                            auto h = witness_map_h(cs, primary_input, auxiliary_input, d1, d2, d3);
+                            const auto degree = h.size() - 1;
+                            const auto assignment = boost::join(primary_input, auxiliary_input);
+                            using coefficient_vector = typename qap_witness<FieldType>::coefficient_vector;
+                            return qap_witness<FieldType>(cs.num_variables(), degree, cs.num_inputs(), d1, d2, d3,
+                                                          coefficient_vector(assignment.begin(), assignment.end()),
+                                                          std::move(h));
+                        }
+
+                        /** Compute H directly when the prover can borrow both halves of the assignment. */
+                        static typename qap_witness<FieldType>::coefficient_vector
+                            witness_map_h(const r1cs_constraint_system<FieldType> &cs,
+                                          const r1cs_primary_input<FieldType> &primary_input,
+                                          const r1cs_auxiliary_input<FieldType> &auxiliary_input,
+                                          const typename FieldType::value_type &d1,
+                                          const typename FieldType::value_type &d2,
+                                          const typename FieldType::value_type &d3) {
                             if (!cs.is_satisfied(primary_input, auxiliary_input)) {
                                 throw std::invalid_argument("Invalid or unsatisfied R1CS assignment");
                             }
 
-                            const std::shared_ptr<math::evaluation_domain<FieldType>> domain =
-                                math::make_evaluation_domain<FieldType>(cs.num_constraints() + cs.num_inputs() + 1);
+                            using coefficient_vector = typename qap_witness<FieldType>::coefficient_vector;
+                            const auto domain =
+                                math::detail::make_radix2_domain<FieldType, typename FieldType::value_type,
+                                                                 typename coefficient_vector::allocator_type>(
+                                    cs.num_constraints() + cs.num_inputs() + 1);
+                            if (!domain) {
+                                // Sequence-domain interpolation uses radix-2 multiplication at an even
+                                // larger size, beyond this field's available roots of unity.
+                                throw std::invalid_argument("Unsupported R1CS-to-QAP transform size");
+                            }
 
-                            r1cs_variable_assignment<FieldType> full_variable_assignment = primary_input;
-                            full_variable_assignment.insert(full_variable_assignment.end(), auxiliary_input.begin(),
-                                                            auxiliary_input.end());
-
-                            std::vector<typename FieldType::value_type> aA(domain->m, FieldType::value_type::zero()),
-                                aB(domain->m, FieldType::value_type::zero());
+                            const auto full_variable_assignment = boost::join(primary_input, auxiliary_input);
+                            coefficient_vector aA;
+                            aA.reserve(domain->m + 1);
+                            aA.resize(domain->m, FieldType::value_type::zero());
+                            coefficient_vector aB(domain->m, FieldType::value_type::zero());
 
                             /* account for the additional constraints input_i * 0 = 0 */
                             for (std::size_t i = 0; i <= cs.num_inputs(); ++i) {
                                 aA[i + cs.num_constraints()] =
-                                    (i > 0 ? full_variable_assignment[i - 1] : FieldType::value_type::one());
+                                    (i > 0 ? primary_input[i - 1] : FieldType::value_type::one());
                             }
                             /* account for all other constraints */
                             for (std::size_t i = 0; i < cs.num_constraints(); ++i) {
@@ -258,17 +286,19 @@ namespace nil {
 
                             domain->inverse_fft(aB);
 
-                            std::vector<typename FieldType::value_type> coefficients_for_H(
-                                domain->m + 1, FieldType::value_type::zero());
+                            coefficient_vector coefficients_for_H;
+                            if (!d1.is_zero() || !d2.is_zero() || !d3.is_zero()) {
+                                coefficients_for_H.resize(domain->m + 1, FieldType::value_type::zero());
 #ifdef MULTICORE
 #pragma omp parallel for
 #endif
-                            /* add coefficients of the polynomial (d2*A + d1*B - d3) + d1*d2*Z */
-                            for (std::size_t i = 0; i < domain->m; ++i) {
-                                coefficients_for_H[i] = d2 * aA[i] + d1 * aB[i];
+                                /* add coefficients of the polynomial (d2*A + d1*B - d3) + d1*d2*Z */
+                                for (std::size_t i = 0; i < domain->m; ++i) {
+                                    coefficients_for_H[i] = d2 * aA[i] + d1 * aB[i];
+                                }
+                                coefficients_for_H[0] -= d3;
+                                domain->add_poly_z(d1 * d2, coefficients_for_H);
                             }
-                            coefficients_for_H[0] -= d3;
-                            domain->add_poly_z(d1 * d2, coefficients_for_H);
 
                             math::multiply_by_coset(
                                 aA,
@@ -282,7 +312,7 @@ namespace nil {
                                     fields::arithmetic_params<FieldType>::multiplicative_generator));
                             domain->fft(aB);
 
-                            std::vector<typename FieldType::value_type> &H_tmp = aA;
+                            auto &H_tmp = aA;
                             // can overwrite aA because it is not used later
 #ifdef MULTICORE
 #pragma omp parallel for
@@ -290,12 +320,12 @@ namespace nil {
                             for (std::size_t i = 0; i < domain->m; ++i) {
                                 H_tmp[i] = aA[i] * aB[i];
                             }
-                            std::vector<typename FieldType::value_type>().swap(aB);    // destroy aB
-
-                            std::vector<typename FieldType::value_type> aC(domain->m, FieldType::value_type::zero());
+                            // The product no longer needs B. Reuse its storage and zero the padding.
+                            auto &aC = aB;
                             for (std::size_t i = 0; i < cs.num_constraints(); ++i) {
-                                aC[i] += cs.constraints[i].c.evaluate(full_variable_assignment);
+                                aC[i] = cs.constraints[i].c.evaluate(full_variable_assignment);
                             }
+                            std::fill(aC.begin() + cs.num_constraints(), aC.end(), FieldType::value_type::zero());
 
                             domain->inverse_fft(aC);
 
@@ -320,6 +350,12 @@ namespace nil {
                                               typename FieldType::value_type(
                                                   fields::arithmetic_params<FieldType>::multiplicative_generator)
                                                   .inversed());
+
+                            if (coefficients_for_H.empty()) {
+                                // Groth16 needs no blinding patch. Return the transform buffer itself.
+                                aA.push_back(FieldType::value_type::zero());
+                                return aA;
+                            }
 #ifdef MULTICORE
 #pragma omp parallel for
 #endif
@@ -327,8 +363,7 @@ namespace nil {
                                 coefficients_for_H[i] += H_tmp[i];
                             }
 
-                            return qap_witness<FieldType>(cs.num_variables(), domain->m, cs.num_inputs(), d1, d2, d3,
-                                                          full_variable_assignment, std::move(coefficients_for_H));
+                            return coefficients_for_H;
                         }
                     };
                 }    // namespace reductions
