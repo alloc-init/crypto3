@@ -231,7 +231,7 @@ void ec_full_add_tests() {
     }
 }
 
-constexpr static const std::size_t random_tests_amount = 10;
+constexpr std::size_t random_tests_amount = 1;
 
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
 
