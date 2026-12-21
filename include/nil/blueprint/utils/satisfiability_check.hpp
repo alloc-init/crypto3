@@ -91,11 +91,6 @@ namespace nil {
                     used_copy_constraints.insert(i);
                 }
 
-                std::set<uint32_t> selector_rows;
-                for (std::uint32_t i = 0; i < assignments.rows_amount(); i++) {
-                    selector_rows.insert(i);
-                }
-
                 const auto &gates = bp.gates();
                 const auto &copy_constraints = bp.copy_constraints();
                 const auto &lookup_gates = bp.lookup_gates();
@@ -108,8 +103,12 @@ namespace nil {
 
                 const size_t selector_range_per_thread = std::max<size_t>(
                     100,
-                    selector_rows.size() / options_.thread_pool_size / options_.split_per_thread // not every batch takes the same time to process, so making it smaller
+                    assignments.rows_amount() / options_.thread_pool_size / options_.split_per_thread
                 );
+                const auto worker_count = [&](const Column &selector) {
+                    const auto batches = (selector.size() + selector_range_per_thread - 1) / selector_range_per_thread;
+                    return std::min(options_.thread_pool_size, batches);
+                };
 
                 if (verbose) BOOST_LOG_TRIVIAL(info) << "Satisfiability check. Check" << std::endl;
 
@@ -119,16 +118,7 @@ namespace nil {
                     &assignments,
                     this,
                     verbose
-                ] (std::size_t gate_idx, std::size_t start, std::size_t end) -> bool {
-                    Column selector;
-                    if (auto index = gates[gate_idx].selector_index;
-                            index <= crypto3::zk::snark::PLONK_MAX_SELECTOR_ID) {
-                        selector = assignments.selector(index);
-                    } else if (index == crypto3::zk::snark::PLONK_SPECIAL_SELECTOR_ALL_ROWS_SELECTED) {
-                        selector.resize(assignments.rows_amount(), 1);
-                    } else {
-                      assert(false);
-                    }
+                ] (std::size_t gate_idx, const Column &selector, std::size_t start, std::size_t end) -> bool {
                     end = std::min(end, selector.size());
                     for (auto row = start; row < end; row++) {
                         if (selector[row].is_zero()) continue;
@@ -172,7 +162,7 @@ namespace nil {
                     // To use the attrs we have to create threads manually
                     boost::asio::thread_pool gate_pool(0);
                     std::vector<boost::thread> workers;
-                    for (size_t i = 0; i < options_.thread_pool_size; ++i) {
+                    for (size_t i = 0; i < worker_count(selector); ++i) {
                         workers.emplace_back(worker_attrs, [&gate_pool] () {
                             gate_pool.attach();
                         });
@@ -184,8 +174,8 @@ namespace nil {
                     }
 
                     for (auto range_start = 0; range_start < selector.size(); range_start += selector_range_per_thread) {
-                        boost::asio::post(gate_pool, [=, &gate_check_fn, this] () {
-                            if (!gate_check_fn(i, range_start, range_start + selector_range_per_thread)) {
+                        boost::asio::post(gate_pool, [=, &gate_check_fn, &selector, this] () {
+                            if (!gate_check_fn(i, selector, range_start, range_start + selector_range_per_thread)) {
                                 check_state_.set_failed();
                             }
                         });
@@ -207,22 +197,23 @@ namespace nil {
                     BOOST_LOG_TRIVIAL(info) << "Gates checked. Check lookups" << std::endl;
                 }
 
+                // Build each dynamic table once, before concurrent read-only lookups.
+                for (const auto &gate : lookup_gates) {
+                    for (const auto &constraint : gate.constraints) {
+                        const auto &name = bp.get_reserved_indices_right().at(constraint.table_id);
+                        if (bp.get_reserved_dynamic_tables().contains(name) && !used_dynamic_tables_.contains(name)) {
+                            used_dynamic_tables_.emplace(name, load_dynamic_lookup(bp, assignments, constraint.table_id));
+                        }
+                    }
+                }
+
                 auto lookup_check_fn = [
                     &lookup_gates,
                     &assignments,
                     &bp,
                     verbose,
                     this
-                ](size_t gate_idx, size_t start, size_t end) -> bool {
-                    Column selector;
-                    auto index = lookup_gates[gate_idx].tag_index;
-                    if ( index <= crypto3::zk::snark::PLONK_MAX_SELECTOR_ID) {
-                        selector = assignments.selector(index);
-                    } else if (index == crypto3::zk::snark::PLONK_SPECIAL_SELECTOR_ALL_ROWS_SELECTED) {
-                        selector.resize(assignments.rows_amount(), 1);
-                    } else {
-                        assert(false);
-                    }
+                ](size_t gate_idx, const Column &selector, size_t start, size_t end) -> bool {
                     end = std::min(end, selector.size());
 
                     for (size_t row = start; row < end; ++row) {
@@ -240,8 +231,8 @@ namespace nil {
                                 bp.get_reserved_indices_right().at(lookup_gates[gate_idx].constraints[j].table_id);
 
                             try {
-                                if(bp.get_reserved_dynamic_tables().find(table_name) != bp.get_reserved_dynamic_tables().end() ) {
-                                    auto dynamic_table = fetch_dynamic_table(bp, assignments, table_name, lookup_gates[gate_idx].constraints[j].table_id);
+                                if (auto it = used_dynamic_tables_.find(table_name); it != used_dynamic_tables_.end()) {
+                                    const auto &dynamic_table = it->second;
                                     if (dynamic_table.find(input_values) == dynamic_table.end()) {
                                         BOOST_LOG_TRIVIAL(error) << "Input values";
                                         std::stringstream ss;
@@ -345,7 +336,7 @@ namespace nil {
                     // To use the attrs we have to create threads manually
                     boost::asio::thread_pool lookup_pool(0);
                     std::vector<boost::thread> workers;
-                    for (size_t i = 0; i < options_.thread_pool_size; ++i) {
+                    for (size_t i = 0; i < worker_count(selector); ++i) {
                         workers.emplace_back(worker_attrs, [&lookup_pool] () {
                             lookup_pool.attach();
                         });
@@ -357,8 +348,8 @@ namespace nil {
                     }
 
                     for (auto range_start = 0; range_start < selector.size(); range_start += selector_range_per_thread) {
-                        boost::asio::post(lookup_pool, [=, &lookup_check_fn, this] () {
-                            if (!lookup_check_fn(i, range_start, range_start + selector_range_per_thread)) {
+                        boost::asio::post(lookup_pool, [=, &lookup_check_fn, &selector, this] () {
+                            if (!lookup_check_fn(i, selector, range_start, range_start + selector_range_per_thread)) {
                                 check_state_.set_failed();
                             }
                         });
@@ -390,29 +381,6 @@ namespace nil {
 
                 return true;
             }
-
-            std::set<std::vector<typename FieldType::value_type>>
-            fetch_dynamic_table(
-                const circuit<crypto3::zk::snark::plonk_constraint_system<FieldType>> &bp,
-                const crypto3::zk::snark::plonk_assignment_table<FieldType> &assignments,
-                const std::string& table_name,
-                std::size_t table_id
-            ) {
-                auto ret = used_dynamic_tables_.find(table_name);
-                if (ret != used_dynamic_tables_.end()) {
-                    return ret->second;
-                }
-
-                {
-                    std::lock_guard<std::mutex> lock(used_dynamic_tables_mutex_);
-                    ret = used_dynamic_tables_.find(table_name);
-                    if (ret != used_dynamic_tables_.end()) {
-                        return ret->second;
-                    }
-                    used_dynamic_tables_[table_name] = load_dynamic_lookup(bp, assignments, table_id);
-                    return used_dynamic_tables_[table_name];
-                }
-            };
 
             std::set<std::vector<typename FieldType::value_type>>
             load_dynamic_lookup(
@@ -482,8 +450,8 @@ namespace nil {
             };
 
             struct check_state {
-                bool interrupted{false};
-                bool result{true};
+                std::atomic_bool interrupted{false};
+                std::atomic_bool result{true};
 
                 void set_failed() {
                     interrupted = true;
@@ -493,7 +461,6 @@ namespace nil {
 
         private:
             const satisfiability_check_options& options_;
-            std::mutex used_dynamic_tables_mutex_;
             std::map<std::string, std::set<std::vector<typename FieldType::value_type>>> used_dynamic_tables_;
             progress_printer progress_printer_;
             check_state check_state_;
