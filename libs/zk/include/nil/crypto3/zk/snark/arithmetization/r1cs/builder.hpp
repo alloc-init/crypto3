@@ -43,6 +43,9 @@
 
 namespace nil::crypto3::zk::snark {
 
+    template<typename FieldType, typename ConstraintSystem>
+    class r1cs_arithmetic;
+
     /**
      * Describe a circuit once and run it first to emit constraints and then to append the witness.
      * Wire 0 is one. Public inputs occupy the next indices, followed by existing auxiliary inputs.
@@ -488,6 +491,8 @@ namespace nil::crypto3::zk::snark {
         }
 
     private:
+        friend class r1cs_arithmetic<FieldType, ConstraintSystem>;
+
         ConstraintSystem *system_ = nullptr;
         std::span<const value_type> primary_;
         r1cs_primary_input<field_type> *writable_primary_ = nullptr;
