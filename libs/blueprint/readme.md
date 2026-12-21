@@ -42,3 +42,12 @@ cmake -S . -B build -DBUILD_TESTS=ON
 cmake --build build/libs/blueprint/test --parallel 4
 ctest --test-dir build -L '^crypto3-blueprint$' --parallel 4 --output-on-failure
 ```
+
+The zkEVM circuit and opcode tests are opt-in because they are expensive to
+compile and run. To build and run just those tests:
+
+```sh
+cmake -S . -B build -DBUILD_TESTS=ON -DBLUEPRINT_BUILD_ZKEVM_TESTS=ON
+cmake --build build/libs/blueprint/test/zkevm_bbf --parallel 4
+ctest --test-dir build -R '^blueprint_zkevm_bbf_' --parallel 4 --output-on-failure
+```

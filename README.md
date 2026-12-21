@@ -74,6 +74,7 @@ ctest --test-dir build --output-on-failure
 Useful CMake options include:
 
 - `BUILD_TESTS`: configure tests; defaults to `ON`
+- `BLUEPRINT_BUILD_ZKEVM_TESTS`: include Blueprint zkEVM tests when `BUILD_TESTS` is enabled; defaults to `OFF`
 - `BUILD_BENCH_TESTS`: configure performance benchmarks; defaults to `OFF`
 - `BUILD_DOCS`: configure Doxygen documentation support; defaults to `OFF`
 - `BUILD_EXAMPLES`: build component examples; defaults to `OFF`

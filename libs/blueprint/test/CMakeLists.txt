@@ -59,4 +59,7 @@ include(test_macro_definition.cmake)
 include(define_common_tests.cmake)
 include(define_non_native_with_proof_generation.cmake)
 
-add_subdirectory(zkevm_bbf)
+option(BLUEPRINT_BUILD_ZKEVM_TESTS "Build the Blueprint zkEVM circuit and opcode tests" OFF)
+if(BLUEPRINT_BUILD_ZKEVM_TESTS)
+    add_subdirectory(zkevm_bbf)
+endif()

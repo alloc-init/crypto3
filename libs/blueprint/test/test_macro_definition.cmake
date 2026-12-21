@@ -6,6 +6,7 @@ macro(define_custom_blueprint_test test prefix)
 
     set(TEST_RESULTS_DIR "${CMAKE_CURRENT_BINARY_DIR}/junit_results")
     set(TEST_LOGS_DIR "${TEST_RESULTS_DIR}/logs")
+    file(MAKE_DIRECTORY "${TEST_LOGS_DIR}")
     set(additional_args "--log_format=JUNIT"
             "--log_sink=${TEST_LOGS_DIR}/${full_test_name}.xml")
 
