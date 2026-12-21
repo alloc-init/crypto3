@@ -1024,7 +1024,7 @@ namespace nil {
                 virtual void sub(){
                     auto a = stack.back(); stack.pop_back();
                     auto b = stack.back(); stack.pop_back();
-                    zkevm_word_type result = a - b;
+                    zkevm_word_type result = subtract_words(a, b);
                     stack.push_back(result);
                     decrease_gas(3);
                     pc++;
