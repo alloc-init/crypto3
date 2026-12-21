@@ -947,20 +947,23 @@ namespace nil {
 
                 std::size_t row = start_row_index + 2;
 
-                for (std::size_t i = 1; i <= 15; ++i) {
-                    bp.add_copy_constraint({var(component.W(0), row + (i - 1)*6 + 0, false), instance_input.input_words[i]});
-                }
-                for (std::size_t i = 9; i <= 15; ++i) {
-                    bp.add_copy_constraint({var(component.W(7), row + (i - 9)*6 + 2, false), instance_input.input_words[i]});
-                }
-                for (std::size_t i = 0; i <= 15; ++i) {
-                    bp.add_copy_constraint({var(component.W(8), row + (i - 0)*6 + 2, false), instance_input.input_words[i]});
-                }
-                for (std::size_t i = 14; i <= 15; ++i) {
-                   bp.add_copy_constraint({var(component.W(0), row + (i - 14)*6 + 5, false), instance_input.input_words[i]});
-                }
-
                 row = row + 384;
+
+                // Connect the schedule to both its expansion and the compression rounds.
+                auto word = [&](std::size_t index) {
+                    return index < 16 ? instance_input.input_words[index]
+                        : var(component.W(5), start_row_index + 2 + (index - 16) * 6 + 3, false);
+                };
+                for (std::size_t round = 0; round < 80; ++round) {
+                    bp.add_copy_constraint({var(component.W(0), row + round * 9 + 4, false), word(round)});
+                }
+                for (std::size_t round = 0; round < 64; ++round) {
+                    const auto base = start_row_index + 2 + round * 6;
+                    bp.add_copy_constraint({var(component.W(0), base + 5, false), word(round + 14)});
+                    bp.add_copy_constraint({var(component.W(7), base + 2, false), word(round + 9)});
+                    bp.add_copy_constraint({var(component.W(0), base, false), word(round + 1)});
+                    bp.add_copy_constraint({var(component.W(8), base + 2, false), word(round)});
+                }
 
                 bp.add_copy_constraint(
                     {var(component.W(6), row + 2, false), var(component.W(5), start_row_index + 1, false)});
@@ -972,6 +975,8 @@ namespace nil {
                     {var(component.W(6), row + 5, false), var(component.W(2), start_row_index + 1, false)});
 
                 for (std::size_t i = row; i < row + 720 - 9; i = i + 9){
+                    bp.add_copy_constraint({var(component.W(0), i + 9, false), var(component.W(2), i + 4, false)});
+                    bp.add_copy_constraint({var(component.W(0), i + 17, false), var(component.W(7), i + 5, false)});
                     bp.add_copy_constraint({var(component.W(6), (i + 2) + 9, false), var(component.W(5), (i + 2), false)});
                     bp.add_copy_constraint({var(component.W(6), (i + 3) + 9, false), var(component.W(6), (i + 2), false)});
                     bp.add_copy_constraint({var(component.W(6), (i + 5) + 9, false), var(component.W(6), (i + 6), false)});
@@ -984,6 +989,12 @@ namespace nil {
                 bp.add_copy_constraint({var(component.W(8), row + 3, false), instance_input.input_state[7]});
 
                 row = row + 720;
+
+                for (std::size_t i = 0; i < 4; ++i) {
+                    const auto round = row - (i + 1) * 9;
+                    bp.add_copy_constraint({var(component.W(4 + i), row, false), var(component.W(7), round + 5, false)});
+                    bp.add_copy_constraint({var(component.W(4 + i), row + 2, false), var(component.W(2), round + 4, false)});
+                }
 
                 bp.add_copy_constraint({var(component.W(0), row, false), instance_input.input_state[0]});
                 bp.add_copy_constraint({var(component.W(1), row, false), instance_input.input_state[1]});
