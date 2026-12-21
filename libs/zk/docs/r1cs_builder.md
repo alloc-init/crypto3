@@ -154,11 +154,8 @@ second operand and the inverted borrow. Comparisons between two words use
 the outgoing borrow. Multiplication checks all product bits, including the
 high half when the caller keeps only the low half.
 
-For example, two independent checked 32-bit words fit in one limb each over the
-BLS12-381 scalar field. Adding them takes 34 constraints to check 33 bits
-and bind them to the sum. Multiplying them takes 66 constraints for the
-field product, the 64 bits and their binding. These counts exclude the
-initial input checks and any assertions on the output.
+See [R1CS constraint counts](r1cs_constraint_counts.md) for the cost of each
+operation on checked inputs and the totals for complete circuits.
 
 If a witness exceeds the requested width, `unpack_le` and `assert_range`
 throw `std::out_of_range`. Use a nonnegative integer for a constant
