@@ -29,7 +29,7 @@
 
 #include <string>
 
-#include <nil/crypto3/algebra/matrix/matrix.hpp>
+#include <nil/crypto3/math/matrix/matrix.hpp>
 #include <nil/crypto3/algebra/fields/pallas/base_field.hpp>
 #include <nil/crypto3/algebra/fields/vesta/base_field.hpp>
 

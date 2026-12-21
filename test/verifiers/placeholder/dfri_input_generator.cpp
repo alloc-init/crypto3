@@ -58,7 +58,7 @@
 #include <nil/crypto3/random/algebraic_engine.hpp>
 #include <nil/crypto3/algebra/random_element.hpp>
 
-#include <nil/crypto3/hash/poseidon.hpp>
+#include "../../pasta_poseidon.hpp"
 
 using namespace nil::crypto3;
 
@@ -301,8 +301,8 @@ BOOST_FIXTURE_TEST_CASE(lpc_basic_test, test_fixture) {
     typedef algebra::curves::pallas curve_type;
     typedef typename curve_type::base_field_type FieldType;
     typedef typename FieldType::value_type value_type;
-    typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> merkle_hash_type;
-    typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> transcript_hash_type;
+    typedef nil::blueprint::test::pasta_hash<FieldType> merkle_hash_type;
+    typedef nil::blueprint::test::pasta_hash<FieldType> transcript_hash_type;
     typedef typename containers::merkle_tree<merkle_hash_type, 2> merkle_tree_type;
     typedef typename math::polynomial_dfs<typename FieldType::value_type> poly_type;
 
@@ -422,8 +422,8 @@ BOOST_FIXTURE_TEST_CASE(lpc_basic_test, test_fixture) {
     //     typedef algebra::curves::pallas curve_type;
     //     typedef typename curve_type::base_field_type FieldType;
     //     typedef typename FieldType::value_type value_type;
-    //     typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> merkle_hash_type;
-    //     typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> transcript_hash_type;
+    //     typedef nil::blueprint::test::pasta_hash<FieldType> merkle_hash_type;
+    //     typedef nil::blueprint::test::pasta_hash<FieldType> transcript_hash_type;
 
     //     typedef typename containers::merkle_tree<merkle_hash_type, 2> merkle_tree_type;
 
@@ -529,8 +529,8 @@ BOOST_FIXTURE_TEST_CASE(lpc_basic_test, test_fixture) {
     //     typedef algebra::curves::pallas curve_type;
     //     typedef typename curve_type::base_field_type FieldType;
     //     typedef typename FieldType::value_type value_type;
-    //     typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> merkle_hash_type;
-    //     typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> transcript_hash_type;
+    //     typedef nil::blueprint::test::pasta_hash<FieldType> merkle_hash_type;
+    //     typedef nil::blueprint::test::pasta_hash<FieldType> transcript_hash_type;
 
     //     typedef typename containers::merkle_tree<merkle_hash_type, 2> merkle_tree_type;
 

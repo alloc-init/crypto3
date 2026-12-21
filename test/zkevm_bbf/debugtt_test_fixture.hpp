@@ -30,7 +30,6 @@
 #include <nil/crypto3/hash/keccak.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/plonk/params.hpp>
 
-#include <nil/crypto3/bench/scoped_profiler.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 
@@ -43,7 +42,7 @@
 #include <nil/crypto3/zk/snark/systems/plonk/placeholder/preprocessor.hpp>
 #include <nil/blueprint/bbf/circuit_builder.hpp>
 
-#include <nil/crypto3/math/polynomial/polymorphic_polynomial_dfs.hpp>
+#include <nil/crypto3/math/polynomial/types/polymorphic_polynomial_dfs.hpp>
 
 #include <nil/blueprint/utils/constraint_system_stat.hpp>
 #include <boost/algorithm/string.hpp>

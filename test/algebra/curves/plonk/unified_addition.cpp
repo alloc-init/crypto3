@@ -94,12 +94,12 @@ void test_unified_addition(std::vector<typename CurveType::base_field_type::valu
 
 template<typename CurveType>
 void test_unified_addition_with_zeroes() {
-    nil::crypto3::random::algebraic_engine<typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>> generate_random_point;
+    nil::crypto3::random::algebraic_engine<typename CurveType::template g1_type<>> generate_random_point;
     boost::random::mt19937 seed_seq;
     generate_random_point.seed(seed_seq);
 
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type zero_circuits = {0u, 0u};
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P = generate_random_point();
+    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P = generate_random_point().to_affine();
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type Q = -P;
 
     std::vector<typename CurveType::base_field_type::value_type> public_input;
@@ -122,11 +122,11 @@ void test_unified_addition_with_zeroes() {
 
 template<typename CurveType>
 void test_unified_addition_doubling() {
-    nil::crypto3::random::algebraic_engine<typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>> generate_random_point;
+    nil::crypto3::random::algebraic_engine<typename CurveType::template g1_type<>> generate_random_point;
     boost::random::mt19937 seed_seq;
     generate_random_point.seed(seed_seq);
 
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P = generate_random_point();
+    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P = generate_random_point().to_affine();
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type Q(P);
 
     std::vector<typename CurveType::base_field_type::value_type> public_input;
@@ -140,20 +140,20 @@ void test_unified_addition_doubling() {
 
 template<typename CurveType, std::size_t RandomTestsAmount>
 void test_unified_addition_random_data() {
-    nil::crypto3::random::algebraic_engine<typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>> generate_random_point;
+    nil::crypto3::random::algebraic_engine<typename CurveType::template g1_type<>> generate_random_point;
     boost::random::mt19937 seed_seq;
     generate_random_point.seed(seed_seq);
 
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P = generate_random_point();
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type Q = generate_random_point();
+    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P = generate_random_point().to_affine();
+    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type Q = generate_random_point().to_affine();
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type zero = {0u, 0u};
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type expected_res;
 
     std::vector<typename CurveType::base_field_type::value_type> public_input;
 
     for (std::size_t i = 0; i < RandomTestsAmount; i++){
-        P = generate_random_point();
-        Q = generate_random_point();
+        P = generate_random_point().to_affine();
+        Q = generate_random_point().to_affine();
 
         if (Q.X == zero.X && Q.Y == zero.Y) {
             expected_res = P;

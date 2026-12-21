@@ -30,7 +30,7 @@
 #include <nil/crypto3/algebra/fields/alt_bn128/scalar_field.hpp>
 #include <nil/crypto3/algebra/fields/pallas/base_field.hpp>
 #include <nil/crypto3/algebra/fields/vesta/base_field.hpp>
-#include <nil/crypto3/algebra/matrix/matrix.hpp>
+#include <nil/crypto3/math/matrix/matrix.hpp>
 
 namespace nil {
     namespace blueprint {
