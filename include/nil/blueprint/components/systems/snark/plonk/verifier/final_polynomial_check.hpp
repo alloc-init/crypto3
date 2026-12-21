@@ -69,23 +69,19 @@ namespace nil {
                 std::size_t lambda;
 
                 std::size_t rows_amount;
-                static const std::size_t gates_amount = 0;
+                static constexpr std::size_t gates_amount = 1;
+                static constexpr std::size_t chunk_size = 8;
 
                 class gate_manifest_type : public component_gate_manifest {
                 public:
-                    gate_manifest_type(std::size_t witness_amount, std::size_t power, std::size_t lambda) {
-                        if( power < 8 ) num_gates = 1; else num_gates = 2;
-                    }
                     std::uint32_t gates_amount() const override {
-                        return num_gates;
+                        return final_polynomial_check::gates_amount;
                     }
-                    std::size_t num_gates;
                 };
 
                 static gate_manifest get_gate_manifest(
                         std::size_t witness_amount, std::size_t _power, std::size_t _lambda) {
-                    static gate_manifest manifest = gate_manifest_type(witness_amount, _power, _lambda);
-                    return manifest;
+                    return gate_manifest_type{};
                 }
 
                 static manifest_type get_manifest(std::size_t power, std::size_t labmda) {
@@ -99,17 +95,9 @@ namespace nil {
                     std::size_t power,
                     std::size_t lambda
                 ) {
-                    std::size_t rows_amount = 0;
-                    std::size_t poly_chunks = std::ceil(float(power) / 8);
-                    std::size_t points_per_row = 0;
-
-                    if( power < 8){
-                        points_per_row = (witness_amount - power - 1) / 3;
-                    } else {
-                        points_per_row = (witness_amount - 8) / 5;
-                    }
-                    rows_amount = std::ceil(float(lambda) / points_per_row) * poly_chunks;
-                    return rows_amount;
+                    const auto points = power < chunk_size ? (witness_amount - power - 1) / 3
+                                                           : (witness_amount - chunk_size) / 5;
+                    return ((lambda + points - 1) / points) * (power / chunk_size + 1);
                 }
 
                 struct input_type {
@@ -140,6 +128,73 @@ namespace nil {
                         return {};
                     }
                 };
+
+                // Each row shares eight coefficients across a batch of points.
+                // Each point uses five cells: x, incoming P(x), P(-x), outgoing P(x), P(-x).
+                template<typename Assignment>
+                void evaluate_chunks(Assignment &assignment, const input_type &input, std::size_t start,
+                                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> *bp) const {
+                    using value_type = typename BlueprintFieldType::value_type;
+                    const auto points = (this->witness_amount() - chunk_size) / 5;
+                    const auto chunks = power / chunk_size + 1;
+                    const auto padding = chunks * chunk_size - input.coefficients.size();
+                    const var zero(this->C(0), start, false, var::column_type::constant);
+                    if (bp) {
+                        assignment.constant(this->C(0), start) = 0;
+                        std::vector<constraint_type> constraints;
+                        for (std::size_t i = 0; i < points; ++i) {
+                            const auto col = chunk_size + 5 * i;
+                            var x(this->W(col), 0);
+                            constraint_type plus = var(this->W(col + 1), 0);
+                            constraint_type minus = var(this->W(col + 2), 0);
+                            for (std::size_t j = 0; j < chunk_size; ++j) {
+                                var coefficient(this->W(j), 0);
+                                plus = coefficient + plus * x;
+                                minus = coefficient - minus * x;
+                            }
+                            constraints.push_back(plus - var(this->W(col + 3), 0));
+                            constraints.push_back(minus - var(this->W(col + 4), 0));
+                        }
+                        assignment.enable_selector(bp->add_gate(constraints), start, start + rows_amount - 1);
+                    }
+
+                    for (std::size_t r = 0; r < rows_amount; ++r) {
+                        const auto row = start + r;
+                        const auto chunk = r % chunks;
+                        auto cell = [&](std::size_t col) { return var(this->W(col), row, false); };
+                        auto bind = [&](std::size_t col, const var &source) {
+                            if (bp) {
+                                bp->add_copy_constraint({cell(col), source});
+                            } else {
+                                assignment.witness(this->W(col), row) = var_value(assignment, source);
+                            }
+                        };
+                        for (std::size_t j = 0; j < chunk_size; ++j) {
+                            const auto k = chunk * chunk_size + j;
+                            bind(j, k < padding ? zero : input.coefficients[k - padding]);
+                        }
+                        for (std::size_t i = 0; i < points; ++i) {
+                            const auto point = std::min(r / chunks * points + i, lambda - 1);
+                            const auto col = chunk_size + 5 * i;
+                            bind(col, input.points[point]);
+                            for (std::size_t sign = 0; sign < 2; ++sign) {
+                                const auto in = col + 1 + sign;
+                                const auto out = col + 3 + sign;
+                                bind(in, chunk == 0 ? zero : var(this->W(out), row - 1, false));
+                                if (chunk + 1 == chunks) {
+                                    bind(out, input.values[2 * point + sign]);
+                                } else if (!bp) {
+                                    const auto x = var_value(assignment, cell(col));
+                                    value_type acc = var_value(assignment, cell(in));
+                                    for (std::size_t j = 0; j < chunk_size; ++j) {
+                                        acc = acc * (sign ? -x : x) + var_value(assignment, cell(j));
+                                    }
+                                    assignment.witness(this->W(out), row) = acc;
+                                }
+                            }
+                        }
+                    }
+                }
 
                 template<typename ContainerType>
                 final_polynomial_check(ContainerType witness, std::size_t power_, std::size_t lambda_) :
@@ -195,17 +250,15 @@ namespace nil {
 
                 std::size_t power = component.power;
                 std::size_t lambda = component.lambda;
-                std::size_t poly_chunks = std::ceil(float(power) / 8);
-                std::size_t points_per_row = power < 8 ? (component.witness_amount() - power - 1) / 3: (component.witness_amount() - 8) / 5;
-                std::size_t rows_amount = std::ceil(float(lambda) / points_per_row) * poly_chunks;
-                var zero_var = var(component.C(0), start_row_index, false, var::column_type::constant);
+                std::size_t rows_amount = component.rows_amount;
                 std::size_t row = start_row_index;
                 std::size_t point = 0;
 
                 if( power < 8){
+                    const auto points_per_row = (component.witness_amount() - power - 1) / 3;
                     for(std::size_t r = 0; r < rows_amount; r++){
                         for( std::size_t i = 0; i < power + 1; i++ ){
-                            assignment.witness(component.W(i), row) = var_value(assignment, instance_input.coefficients[power - i]);
+                            assignment.witness(component.W(i), row) = var_value(assignment, instance_input.coefficients[i]);
                         }
                         for( std::size_t i = 0; i < points_per_row; i++){
                             if( point >= lambda ) point = lambda - 1;
@@ -217,6 +270,7 @@ namespace nil {
                         row++;
                     }
                 } else {
+                    component.evaluate_chunks(assignment, instance_input, start_row_index, nullptr);
                 }
                 return typename component_type::result_type(component, start_row_index);
             }
@@ -248,21 +302,19 @@ namespace nil {
 
                 std::size_t power = component.power;
                 std::size_t lambda = component.lambda;
-                std::size_t poly_chunks = std::ceil(float(power) / 8);
-                std::size_t points_per_row = power < 8 ? (component.witness_amount() - power - 1) / 3: (component.witness_amount() - 8) / 5;
-                std::size_t rows_amount = std::ceil(float(lambda) / points_per_row) * poly_chunks;
-                var zero_var = var(component.C(0), start_row_index, false, var::column_type::constant);
+                std::size_t rows_amount = component.rows_amount;
                 std::size_t row = start_row_index;
                 std::size_t point = 0;
 
                 if( power < 8){
+                    const auto points_per_row = (component.witness_amount() - power - 1) / 3;
                     std::vector<constraint_type> constraints;
 
                     std::vector<var> coefficients; coefficients.resize(power + 1);
                     for( std::size_t i = 0; i < power + 1; i++ ){
                         coefficients[i] = var( component.W(i), 0);
                         for( std::size_t r = 0; r < rows_amount; r++ ){
-                            bp.add_copy_constraint({var(component.W(i), start_row_index +r, false), instance_input.coefficients[power-i]});
+                            bp.add_copy_constraint({var(component.W(i), start_row_index +r, false), instance_input.coefficients[i]});
                         }
                     }
                     for( std::size_t i = 0; i < points_per_row; i++){
@@ -272,8 +324,8 @@ namespace nil {
                         constraint_type y0_constr = coefficients[0];
                         constraint_type y1_constr = coefficients[0];
                         for( std::size_t j = 1; j < power + 1; j++ ){
-                            y0_constr = coefficients[j] - y0_constr * xs;
-                            y1_constr = coefficients[j] + y1_constr * xs;
+                            y0_constr = coefficients[j] + y0_constr * xs;
+                            y1_constr = coefficients[j] - y1_constr * xs;
                         }
                         y0_constr = y0 - y0_constr;
                         y1_constr = y1 - y1_constr;
@@ -297,7 +349,7 @@ namespace nil {
                         assignment.enable_selector(selector_id, start_row_index + i);
                     }
                 } else {
-                   BOOST_ASSERT("Not implemented");
+                    component.evaluate_chunks(assignment, instance_input, start_row_index, &bp);
                 }
                 return typename component_type::result_type(component, start_row_index);
             }

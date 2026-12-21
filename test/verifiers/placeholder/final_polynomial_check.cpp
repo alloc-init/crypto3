@@ -89,17 +89,15 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
 
     auto result_check = [](AssignmentType &assignment, typename component_type::result_type &real_res) {};
 
-    if (expected_to_pass) {
-        crypto3::test_component<component_type, BlueprintFieldType, hash_type, TestLambda>(
-            component_instance, desc, public_input, result_check, instance_input,
-            nil::blueprint::connectedness_check_type::type::STRONG,
+    auto [table, circuit, assignment] = crypto3::prepare_component<
+        component_type, BlueprintFieldType, hash_type, TestLambda, std::vector<value_type>,
+        decltype(result_check), false>(
+            component_instance, desc, public_input, result_check,
+            crypto3::plonk_test_default_assigner<component_type, BlueprintFieldType>(),
+            instance_input, expected_to_pass, blueprint::connectedness_check_type::type::STRONG,
             Power, Lambda);
-    } else {
-        crypto3::test_component_to_fail<component_type, BlueprintFieldType, hash_type, TestLambda>(
-            component_instance, desc, public_input, result_check, instance_input,
-            nil::blueprint::connectedness_check_type::type::STRONG,
-            Power, Lambda);
-    }
+    BOOST_CHECK_EQUAL(blueprint::satisfiability_checker<BlueprintFieldType>::is_satisfied(
+                          circuit, assignment, {.thread_pool_size = 1}), expected_to_pass);
 }
 
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
@@ -153,6 +151,7 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_final_polynomial_check_component_random_tes
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
 
     boost::random::mt19937 gen(1444);
+    test_random_polynomials<field_type, 15, 3, 2>(gen);
     test_random_polynomials<field_type, 150, 59, 30>(gen);
 }
 

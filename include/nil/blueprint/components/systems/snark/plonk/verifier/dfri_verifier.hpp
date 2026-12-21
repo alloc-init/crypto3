@@ -600,12 +600,13 @@ namespace nil {
                         instance_input.merkle_tree_positions[i][log2(fri_params.domain_size) - 1 - fri_params.r], y0,
                         y1};
                     auto swap_result = assignment.template add_input_to_batch<swap_component_type>(swap_input, 0);
-                    final_polynomial_evals.push_back(swap_result.output[0]);
                     final_polynomial_evals.push_back(swap_result.output[1]);
+                    final_polynomial_evals.push_back(swap_result.output[0]);
                 }
 
                 typename final_polynomial_component_type::input_type final_polynomial_input = {
-                    instance_input.final_polynomial, xf, final_polynomial_evals};
+                    {instance_input.final_polynomial.rbegin(), instance_input.final_polynomial.rend()},
+                    xf, final_polynomial_evals};
                 generate_assignments(final_polynomial_instance, assignment, final_polynomial_input, row);
                 row += final_polynomial_instance.rows_amount;
 
@@ -841,12 +842,13 @@ namespace nil {
                         instance_input.merkle_tree_positions[i][log2(fri_params.domain_size) - 1 - fri_params.r], y0,
                         y1};
                     auto swap_result = assignment.template add_input_to_batch<swap_component_type>(swap_input, 1);
-                    final_polynomial_evals.push_back(swap_result.output[0]);
                     final_polynomial_evals.push_back(swap_result.output[1]);
+                    final_polynomial_evals.push_back(swap_result.output[0]);
                 }
 
                 typename final_polynomial_component_type::input_type final_polynomial_input = {
-                    instance_input.final_polynomial, xf, final_polynomial_evals};
+                    {instance_input.final_polynomial.rbegin(), instance_input.final_polynomial.rend()},
+                    xf, final_polynomial_evals};
                 generate_circuit(final_polynomial_instance, bp, assignment, final_polynomial_input, row);
                 row += final_polynomial_instance.rows_amount;
 
