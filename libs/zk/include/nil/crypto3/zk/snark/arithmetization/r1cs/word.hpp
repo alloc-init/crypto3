@@ -305,26 +305,22 @@ namespace nil::crypto3::zk::snark {
             if (words.empty()) {
                 return r1cs_word(builder);
             }
-            bool all_constant = true;
+            if (words.size() == 1) {
+                return from_bits(builder, words.front().bits_);
+            }
+            std::vector<bit_span> inputs;
+            inputs.reserve(words.size());
             for (const auto &word : words) {
                 builder.validate_bits(word.bits_);
-                all_constant = all_constant && std::ranges::all_of(word.bits_, &bit_type::is_constant);
+                inputs.emplace_back(word.bits_);
             }
-
-            // The exact sum of k addends fits Width + ceil(log2(k)) bits. Requiring this
-            // width to be strictly less than bit_length(p) rules out reduction modulo p.
             const std::size_t extra = std::bit_width(words.size() - 1);
-            if (!all_constant && extra > 0 && Width + extra < arithmetic_type::field_bits) {
-                arithmetic_type arithmetic(builder);
-                std::vector<math::linear_term<typename builder_type::variable_type>> terms;
-                for (const auto &word : words) {
-                    const auto packed = arithmetic.pack_le(word.bits_);
-                    terms.insert(terms.end(), packed.begin(), packed.end());
-                }
-                const auto full = arithmetic.unpack_le(combination_type {terms}, Width + extra);
+            if (words.size() == 2 || extra + 1 < arithmetic_type::field_bits) {
+                const auto full = arithmetic_type(builder).sum(inputs);
                 return low_word(builder, full, saturate);
             }
 
+            // If the carry alone would leave no room for a single bit, add in pairs.
             auto result = from_bits(builder, words.front().bits_);
             for (const auto &word : words.subspan(1)) {
                 result = saturate ? result.saturating_add(word) : result.wrapping_add(word);

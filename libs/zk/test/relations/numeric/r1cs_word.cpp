@@ -87,7 +87,9 @@ namespace {
             if constexpr (Width + 1 < r1cs_arithmetic<field>::field_bits) {
                 BOOST_CHECK_EQUAL(b.num_variables() - start, Width + 1);
             }
-            return std::pair {low, word::saturating_add_many(b, words)};
+            const std::array five {a, c, a, c, a};
+            return std::array {low, word::saturating_add_many(b, words), word::add_many(b, five),
+                               word::saturating_add_many(b, five)};
         };
         system_type cs;
         cs.primary_input_size = 2;
@@ -97,10 +99,14 @@ namespace {
         const assignment primary {x, y};
         assignment auxiliary;
         builder witness(primary, auxiliary);
-        const auto [low, high] = circuit(witness);
+        const auto [low, high, wrapped, saturated] = circuit(witness);
         const auto mask = (1U << Width) - 1;
         BOOST_CHECK_EQUAL(read(witness, low), (x + y) & mask);
         BOOST_CHECK_EQUAL(read(witness, high), std::min(x + y, mask));
+        // Five maximum 30-bit inputs carry four into the next limb and exceed 2^32.
+        const std::uint64_t total = 3ULL * x + 2ULL * y;
+        BOOST_CHECK_EQUAL(read(witness, wrapped), total & mask);
+        BOOST_CHECK_EQUAL(read(witness, saturated), std::min<std::uint64_t>(total, mask));
         BOOST_REQUIRE(cs.is_satisfied(primary, auxiliary));
         auxiliary.back() += value::one();
         BOOST_CHECK(!cs.is_satisfied(primary, auxiliary));
@@ -109,11 +115,61 @@ namespace {
 
 BOOST_AUTO_TEST_SUITE(r1cs_word_test_suite)
 
+BOOST_AUTO_TEST_CASE(packed_32_bit_words_bind_one_public_output_with_expected_row_counts) {
+    using word = r1cs_uint32<large_field>;
+    using large_builder = r1cs_builder<large_field>;
+    using scalar = large_builder::value_type;
+    using wire = large_builder::variable_type;
+    constexpr auto max = std::numeric_limits<std::uint32_t>::max();
+
+    // Each private input costs 33 rows to decompose. The public output binding costs one.
+    const auto check = [&](std::string_view name, std::size_t rows, std::uint32_t expected, auto operation,
+                           std::size_t count = 2) {
+        const auto circuit = [&](large_builder &b) {
+            std::vector<word> inputs;
+            for (std::size_t i = 0; i < count; ++i) {
+                inputs.push_back(word::from_field(b, wire {2 + i}));
+            }
+            b.assert_equal(operation(b, inputs), wire {1});
+        };
+        r1cs_constraint_system<large_field> cs;
+        cs.primary_input_size = 1;
+        cs.auxiliary_input_size = count;
+        large_builder constraints(cs);
+        circuit(constraints);
+        BOOST_TEST_CONTEXT(name) {
+            BOOST_REQUIRE(cs.is_valid());
+            BOOST_CHECK_EQUAL(cs.num_constraints(), rows);
+            const std::vector<scalar> primary {expected};
+            std::vector<scalar> auxiliary(count, max);
+            large_builder witness(primary, auxiliary);
+            circuit(witness);
+            BOOST_REQUIRE(cs.is_satisfied(primary, auxiliary));
+            BOOST_CHECK(!cs.is_satisfied({scalar {expected} + scalar::one()}, auxiliary));
+            auxiliary.front() -= scalar::one();
+            BOOST_CHECK(!cs.is_satisfied(primary, auxiliary));
+        }
+    };
+
+    const auto sum = [](auto &b, const auto &x) { return word::add_many(b, x).pack_le(); };
+    check("add", 101, max - 1, [](auto &, const auto &x) { return (x[0] + x[1]).pack_le(); });
+    check("add_many", 101, max - 1, sum);
+    check("subtract", 101, 0, [](auto &, const auto &x) { return (x[0] - x[1]).pack_le(); });
+    check("less_than", 101, 0, [](auto &, const auto &x) { return x[0].less_than(x[1]).expression(); });
+    check("less_equal", 101, 1, [](auto &, const auto &x) { return x[0].less_equal(x[1]).expression(); });
+    check("multiply", 133, 1, [](auto &, const auto &x) { return (x[0] * x[1]).pack_le(); });
+    check("saturating_add", 133, max, [](auto &, const auto &x) { return x[0].saturating_add(x[1]).pack_le(); });
+    check("saturating_add_many", 133, max,
+          [](auto &b, const auto &x) { return word::saturating_add_many(b, x).pack_le(); });
+    check("five operands", 202, max - 4, sum, 5);
+}
+
 BOOST_AUTO_TEST_CASE(exhaustive_three_bit_arithmetic_and_predicates) {
     using word = r1cs_word<3, field>;
     const auto circuit = [](builder &b) {
         const auto a = word::from_field(b, variable {1});
         const auto c = word::from_field(b, variable {2});
+        const auto five = word::constant(b, 5);
         const auto less = a.less_than(c);
         const std::array predicates {less, a.less_equal(c), a.is_equal(c)};
         const std::array outputs {~a,
@@ -123,6 +179,9 @@ BOOST_AUTO_TEST_CASE(exhaustive_three_bit_arithmetic_and_predicates) {
                                   a + c,
                                   a - c,
                                   a * c,
+                                  five + a,
+                                  a - five,
+                                  a * five,
                                   a.saturating_add(c),
                                   a.saturating_subtract(c),
                                   a.saturating_multiply(c),
@@ -152,6 +211,9 @@ BOOST_AUTO_TEST_CASE(exhaustive_three_bit_arithmetic_and_predicates) {
                                        (x + y) & 7,
                                        (x - y) & 7,
                                        (x * y) & 7,
+                                       (5 + x) & 7,
+                                       (x - 5) & 7,
+                                       (x * 5) & 7,
                                        std::min(x + y, 7U),
                                        x < y ? 0U : x - y,
                                        std::min(x * y, 7U),
@@ -198,19 +260,63 @@ BOOST_AUTO_TEST_CASE(shifts_and_rotations_only_permute_or_zero_checked_bits) {
     BOOST_CHECK_EQUAL(cs.auxiliary_input_size, 0U);
 }
 
+BOOST_AUTO_TEST_CASE(checked_word_identities_need_no_additional_gates) {
+    system_type cs;
+    cs.primary_input_size = 1;
+    builder b(cs);
+    const auto x = byte::from_field(b, variable {1});
+    const auto zero = byte::constant(b, 0);
+    const auto one = byte::constant(b, 1);
+    const auto rows = cs.num_constraints();
+    const auto wires = b.num_variables();
+    BOOST_CHECK((x + zero).bits() == x.bits());
+    BOOST_CHECK((x - zero).bits() == x.bits());
+    BOOST_CHECK((x * zero).bits() == zero.bits());
+    BOOST_CHECK((x * one).bits() == x.bits());
+    BOOST_CHECK((x - x).bits() == zero.bits());
+    BOOST_CHECK(x.less_than(x) == bit {});
+    r1cs_arithmetic ops(b);
+    BOOST_CHECK(ops.less_than(x.bits(), 128) == x.bits().back().negated());
+    BOOST_CHECK(ops.less_equal(x.bits(), 127) == x.bits().back().negated());
+    const auto high = byte::constant(b, 128);
+    auto flipped = x.bits();
+    flipped.back() = flipped.back().negated();
+    BOOST_CHECK(x.less_than(high) == flipped.back());
+    BOOST_CHECK(x.less_equal(byte::constant(b, 127)) == flipped.back());
+    BOOST_CHECK((x + high).bits() == flipped);
+    BOOST_CHECK((x - high).bits() == flipped);
+    BOOST_CHECK((x + x).bits() == (x << 1).bits());
+    BOOST_CHECK_EQUAL(cs.num_constraints(), rows);
+    BOOST_CHECK_EQUAL(b.num_variables(), wires);
+}
+
 BOOST_AUTO_TEST_CASE(constants_and_empty_sums_need_no_gates) {
+    const auto circuit = [](builder &b) {
+        const auto max = byte::constant(b, 255);
+        const auto two = byte::constant(b, 2);
+        BOOST_CHECK(max.less_than(two) == bit {});
+        BOOST_CHECK(two.less_equal(max) == bit::constant(true));
+        return std::array {max.wrapping_add(two),
+                           two.wrapping_subtract(max),
+                           max.wrapping_multiply(two),
+                           byte::add_many(b, {}),
+                           byte::saturating_add_many(b, {}),
+                           byte::add_many(b, {max}),
+                           byte::add_many(b, {max, two, two}),
+                           byte::saturating_add_many(b, {max, two, two})};
+    };
+    system_type cs;
+    builder constraints(cs);
+    circuit(constraints);
+    BOOST_CHECK_EQUAL(cs.num_constraints(), 0U);
+    BOOST_CHECK_EQUAL(cs.num_variables(), 0U);
     assignment auxiliary;
     builder b({}, auxiliary);
-    const auto max = byte::constant(b, 255);
-    const auto two = byte::constant(b, 2);
-    BOOST_CHECK_EQUAL(read(b, max.wrapping_add(two)), 1U);
-    BOOST_CHECK_EQUAL(read(b, two.wrapping_subtract(max)), 3U);
-    BOOST_CHECK_EQUAL(read(b, max.wrapping_multiply(two)), 254U);
-    BOOST_CHECK_EQUAL(read(b, byte::add_many(b, {})), 0U);
-    BOOST_CHECK_EQUAL(read(b, byte::saturating_add_many(b, {})), 0U);
-    BOOST_CHECK_EQUAL(read(b, byte::add_many(b, {max})), 255U);
-    BOOST_CHECK_EQUAL(read(b, byte::add_many(b, {max, two, two})), 3U);
-    BOOST_CHECK_EQUAL(read(b, byte::saturating_add_many(b, {max, two, two})), 255U);
+    const auto results = circuit(b);
+    const std::array expected {1U, 3U, 254U, 0U, 0U, 255U, 3U, 255U};
+    for (std::size_t i = 0; i < results.size(); ++i) {
+        BOOST_CHECK_EQUAL(read(b, results[i]), expected[i]);
+    }
     const auto limit = std::numeric_limits<std::uint64_t>::max();
     BOOST_CHECK_EQUAL(read(b, r1cs_uint64<field>::constant(b, limit)), limit);
     const boost::multiprecision::cpp_int one {1};

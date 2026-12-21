@@ -26,6 +26,8 @@
 #ifndef CRYPTO3_ZK_R1CS_ARITHMETIC_HPP
 #define CRYPTO3_ZK_R1CS_ARITHMETIC_HPP
 
+#include <algorithm>
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <span>
@@ -43,7 +45,7 @@ namespace nil::crypto3::zk::snark {
     /**
      * Unsigned, little-endian operations on a live R1CS builder. Bit vectors must be nonempty
      * and belong to this circuit pass. Binary integer operations require equal widths. They
-     * work bit by bit, so their widths can exceed the field width. Scalar packing, decomposition
+     * use bounded limbs, so their widths can exceed the field width. Scalar packing, decomposition
      * and range checks instead accept widths from 1 through the bit length of the prime modulus.
      *
      * @code
@@ -132,13 +134,12 @@ namespace nil::crypto3::zk::snark {
         }
 
         bit_type less_than(bit_span a, bit_span b) {
-            check_pair(a, b);
-            return compare(a, [&](std::size_t i) { return b[i]; }, false);
+            return subtract(a, b).borrow;
         }
 
         bit_type less_equal(bit_span a, bit_span b) {
-            check_pair(a, b);
-            return compare(a, [&](std::size_t i) { return b[i]; }, true);
+            // a <= b iff a - b - 1 borrows, including when b is the maximum word.
+            return subtract(a, b, bit_type::constant(true)).borrow;
         }
 
         template<detail::r1cs_bound Integer>
@@ -181,26 +182,20 @@ namespace nil::crypto3::zk::snark {
         addition_result add(bit_span a, bit_span b, bit_type carry_in = {}) {
             check_pair(a, b);
             builder_.check_owner(carry_in);
-            addition_result result {bits_type(a.size()), carry_in};
-            for (std::size_t i = 0; i < a.size(); ++i) {
-                const auto [bit, carry] = full_adder(a[i], b[i], result.carry);
-                result.bits[i] = bit;
-                result.carry = carry;
-            }
-            return result;
+            const std::array inputs {a, b};
+            auto result = sum(inputs, carry_in);
+            const auto carry = result.back();
+            result.pop_back();
+            return {std::move(result), carry};
         }
 
         /** a - b - borrow_in = bits - 2^n * borrow. */
         subtraction_result subtract(bit_span a, bit_span b, bit_type borrow_in = {}) {
-            check_pair(a, b);
-            builder_.check_owner(borrow_in);
-            subtraction_result result {bits_type(a.size()), borrow_in};
-            for (std::size_t i = 0; i < a.size(); ++i) {
-                const auto [bit, carry] = full_adder(a[i], b[i].negated(), result.borrow.negated());
-                result.bits[i] = bit;
-                result.borrow = carry.negated();
-            }
-            return result;
+            // a + ~b + !borrow_in = 2^n + a - b - borrow_in.
+            bits_type complement(b.size());
+            std::ranges::transform(b, complement.begin(), &bit_type::negated);
+            auto result = add(a, complement, borrow_in.negated());
+            return {std::move(result.bits), result.carry.negated()};
         }
 
         /** Return all 2n product bits, with the high n bits containing the overflow of an n-bit result. */
@@ -210,15 +205,31 @@ namespace nil::crypto3::zk::snark {
                 throw std::length_error("R1CS product too wide");
             }
             bits_type result(2 * a.size());
-            for (std::size_t i = 0; i < b.size(); ++i) {
-                bit_type carry;
-                for (std::size_t j = 0; j < a.size(); ++j) {
-                    const auto partial = builder_.and_bits(a[j], b[i]);
-                    const auto [bit, next] = full_adder(result[i + j], partial, carry);
-                    result[i + j] = bit;
-                    carry = next;
+            // A literal zero or power of two needs only rewiring.
+            for (const auto &[factor, other] : {std::pair {a, b}, std::pair {b, a}}) {
+                const auto one = std::ranges::find_if(factor, [](const auto &bit) { return bit != bit_type {}; });
+                if (one == factor.end()) {
+                    return result;
                 }
-                result[i + a.size()] = carry;
+                if (one->is_constant() &&
+                    std::all_of(one + 1, factor.end(), [](const auto &bit) { return bit == bit_type {}; })) {
+                    std::ranges::copy(other, result.begin() + (one - factor.begin()));
+                    return result;
+                }
+            }
+
+            constexpr auto limb = std::max<std::size_t>(1, (field_bits - 1) / 2);
+            for (std::size_t i = 0; i < a.size(); i += limb) {
+                const auto left = a.subspan(i, std::min(limb, a.size() - i));
+                bits_type carry;
+                for (std::size_t j = 0; j < b.size(); j += limb) {
+                    const auto right = b.subspan(j, std::min(limb, b.size() - j));
+                    const auto digit = bit_span(result).subspan(i + j, right.size());
+                    const auto part = multiply_limb(left, right, digit, carry);
+                    std::copy_n(part.begin(), right.size(), result.begin() + i + j);
+                    carry.assign(part.begin() + right.size(), part.end());
+                }
+                std::ranges::copy(carry, result.begin() + i + b.size());
             }
             return result;
         }
@@ -262,6 +273,10 @@ namespace nil::crypto3::zk::snark {
         }
 
     private:
+        template<std::size_t Width, typename Field, typename System>
+            requires(Width > 0)
+        friend class r1cs_word;
+
         using constraint_type = typename builder_type::constraint_type;
         builder_type &builder_;
 
@@ -293,9 +308,10 @@ namespace nil::crypto3::zk::snark {
             }
         }
 
+        using terms_type = std::vector<math::linear_term<variable_type>>;
+
         // Merge repeated wires once, retaining complemented terms as affine expressions.
-        static combination_type combine(bit_span bits, bool binary_weights) {
-            std::vector<math::linear_term<variable_type>> terms;
+        static void append_terms(terms_type &terms, bit_span bits, bool binary_weights) {
             auto weight = value_type::one();
             for (const auto &bit : bits) {
                 for (const auto &term : bit.expression()) {
@@ -305,6 +321,11 @@ namespace nil::crypto3::zk::snark {
                     weight += weight;
                 }
             }
+        }
+
+        static combination_type combine(bit_span bits, bool binary_weights) {
+            terms_type terms;
+            append_terms(terms, bits, binary_weights);
             return combination_type {terms};
         }
 
@@ -328,18 +349,6 @@ namespace nil::crypto3::zk::snark {
                 });
         }
 
-        template<typename RightBit>
-        bit_type compare(bit_span a, RightBit right_bit, bool inclusive) {
-            // The most significant differing bit decides. Equality preserves the initial predicate.
-            auto result = bit_type::constant(inclusive);
-            for (std::size_t i = 0; i < a.size(); ++i) {
-                const auto rhs = right_bit(i);
-                const auto different = builder_.xor_bits(a[i], rhs);
-                result = builder_.select(different, rhs, result);
-            }
-            return result;
-        }
-
         template<typename Integer>
         bit_type compare_bound(bit_span a, const Integer &input, bool inclusive) {
             validate(a);
@@ -348,15 +357,109 @@ namespace nil::crypto3::zk::snark {
             if (bound != 0 && boost::multiprecision::msb(bound) >= a.size()) {
                 return bit_type::constant(true);
             }
-            return compare(
-                a, [&](std::size_t i) { return bit_type::constant(boost::multiprecision::bit_test(bound, i)); },
-                inclusive);
+            // With a literal bound each borrow simplifies to one AND or OR.
+            // No difference bits are needed, and constant prefixes fold for free.
+            auto borrow = bit_type::constant(inclusive);
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                const auto low = a[i].negated();
+                borrow = boost::multiprecision::bit_test(bound, i) ? builder_.or_bits(low, borrow) :
+                                                                     builder_.and_bits(low, borrow);
+            }
+            return borrow;
         }
 
-        std::pair<bit_type, bit_type> full_adder(bit_type a, bit_type b, bit_type carry) {
+        // The caller bounds the integer by 2^width - 1 < p. Fold constants in both passes.
+        bits_type split_limb(combination_type x, std::size_t width) {
+            if (x.terms.empty()) {
+                return bits_type(width);
+            }
+            if (x.terms.size() == 1 && x.terms.front().index == 0) {
+                const auto value = x.terms.front().coeff.to_integral();
+                bits_type bits(width);
+                for (std::size_t i = 0; i < width; ++i) {
+                    bits[i] = bit_type::constant(boost::multiprecision::bit_test(value, i));
+                }
+                return bits;
+            }
+            return unpack_le(std::move(x), width);
+        }
+
+        // A single-bit limb needs no decomposition. This base case also works
+        // over fields of order two and three, which cannot encode a two-bit sum.
+        bits_type add_bits(bit_type a, bit_type b, bit_type carry) {
             const auto different = builder_.xor_bits(a, b);
+            if (carry.is_constant()) {
+                return carry == bit_type {} ? bits_type {different, builder_.and_bits(a, b)} :
+                                              bits_type {different.negated(), builder_.or_bits(a, b)};
+            }
             const auto low = builder_.xor_bits(different, carry);
             return {low, builder_.select(different, carry, a)};
+        }
+
+        // Rewire low bits while the carry can be determined from wire identities.
+        // Among three bits, an equal pair becomes the carry and leaves the third
+        // bit as the sum. A complementary pair adds one to the third bit.
+        static std::size_t fold_sum_prefix(bit_span a, bit_span b, bits_type &result) {
+            std::size_t i = 0;
+            for (; i < a.size(); ++i) {
+                const auto carry = result[i];
+                if (a[i] == b[i]) {
+                    result[i + 1] = a[i];
+                } else if (a[i] == carry || b[i] == carry) {
+                    result[i] = a[i] == carry ? b[i] : a[i];
+                    result[i + 1] = carry;
+                } else if (a[i] == b[i].negated()) {
+                    result[i] = carry.negated();
+                    result[i + 1] = carry;
+                } else if (a[i] == carry.negated() || b[i] == carry.negated()) {
+                    result[i + 1] = a[i] == carry.negated() ? b[i] : a[i];
+                    result[i] = result[i + 1].negated();
+                } else {
+                    break;
+                }
+            }
+            return i;
+        }
+
+        // All inputs have already been checked. For k addends the incoming carry is
+        // at most k-1, so a limb of m bits has total <= k * 2^m - 1.
+        bits_type sum(std::span<const bit_span> inputs, bit_type carry_in = {}) {
+            const auto width = inputs.front().size();
+            const std::size_t extra = std::bit_width(inputs.size() - 1);
+            bits_type result(width + extra);
+            result.front() = carry_in;
+            const auto first = inputs.size() == 2 ? fold_sum_prefix(inputs[0], inputs[1], result) : 0;
+            const auto limb = std::max<std::size_t>(1, field_bits - 1 - extra);
+            for (std::size_t i = first; i < width; i += limb) {
+                const auto count = std::min(limb, width - i);
+                // The high bits of each window are the carry into the next one.
+                if (count == 1 && inputs.size() == 2) {
+                    const auto part = add_bits(inputs[0][i], inputs[1][i], result[i]);
+                    std::ranges::copy(part, result.begin() + i);
+                    continue;
+                }
+                terms_type terms;
+                append_terms(terms, bit_span(result).subspan(i, extra), true);
+                for (auto input : inputs) {
+                    append_terms(terms, input.subspan(i, count), true);
+                }
+                const auto part = split_limb(combination_type {terms}, count + extra);
+                std::ranges::copy(part, result.begin() + i);
+            }
+            return result;
+        }
+
+        bits_type multiply_limb(bit_span a, bit_span b, bit_span digit, bit_span carry) {
+            if (a.size() == 1 && b.size() == 1) {
+                const auto product = builder_.and_bits(a.front(), b.front());
+                return add_bits(product, digit.front(), carry.empty() ? bit_type {} : carry.front());
+            }
+            // For m- and n-bit factors the maximum is
+            // (2^m-1)(2^n-1) + (2^n-1) + (2^m-1) = 2^(m+n)-1, even for a short last limb.
+            const std::array left {combine(a, true)}, right {combine(b, true)};
+            auto total = builder_.inner_product(left, right);
+            total = total + combine(digit, true) + combine(carry, true);
+            return split_limb(std::move(total), a.size() + b.size());
         }
     };
 

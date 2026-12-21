@@ -250,29 +250,51 @@ BOOST_AUTO_TEST_CASE(unsigned_words_can_exceed_the_field_width) {
         r1cs_arithmetic op(b);
         const auto a = input_bits(b, 1, 32);
         const auto c = input_bits(b, 33, 32);
+        const auto carry = b.bit(65);
         const auto product = op.multiply(a, c);
-        const auto sum = op.add(a, c);
-        const auto diff = op.subtract(a, c, bit::constant(true));
+        const auto sum = op.add(a, c, carry);
+        const auto diff = op.subtract(a, c, carry.negated());
         const auto at_most = op.less_equal(product, std::numeric_limits<std::uint64_t>::max());
-        return std::tuple {product, sum, diff, at_most};
+        return std::tuple {product, sum, diff, at_most, op.less_than(a, c), op.less_equal(a, c)};
     };
     system_type cs;
-    cs.primary_input_size = 64;
+    cs.primary_input_size = 65;
     builder constraints(cs);
     circuit(constraints);
     BOOST_REQUIRE(cs.is_valid());
-    const assignment primary(64, value::one());
-    assignment auxiliary;
-    builder witness(primary, auxiliary);
-    const auto [product, sum, diff, fits] = circuit(witness);
-    BOOST_REQUIRE(cs.is_satisfied(primary, auxiliary));
-    BOOST_REQUIRE_EQUAL(product.size(), 64U);
-    BOOST_CHECK_EQUAL(read_le(witness, product), 0xfffffffe00000001ULL);
-    BOOST_CHECK_EQUAL(read_le(witness, sum.bits), 0xfffffffeU);
-    BOOST_CHECK(witness.value(sum.carry));
-    BOOST_CHECK_EQUAL(read_le(witness, diff.bits), 0xffffffffU);
-    BOOST_CHECK(witness.value(diff.borrow));
-    BOOST_CHECK(witness.value(fits));
+    const auto check = [&](std::uint64_t x, std::uint64_t y, bool carry) {
+        assignment primary;
+        for (auto word : {x, y}) {
+            for (unsigned i = 0; i < 32; ++i) {
+                primary.emplace_back((word >> i) & 1);
+            }
+        }
+        primary.emplace_back(carry);
+        assignment auxiliary;
+        builder witness(primary, auxiliary);
+        const auto [product, sum, diff, fits, lt, le] = circuit(witness);
+        BOOST_REQUIRE(cs.is_satisfied(primary, auxiliary));
+        BOOST_REQUIRE_EQUAL(product.size(), 64U);
+        BOOST_CHECK_EQUAL(read_le(witness, product), x * y);
+        const auto total = x + y + carry;
+        const auto subtrahend = y + !carry;
+        BOOST_CHECK_EQUAL(read_le(witness, sum.bits), static_cast<std::uint32_t>(total));
+        BOOST_CHECK_EQUAL(witness.value(sum.carry), total > std::numeric_limits<std::uint32_t>::max());
+        BOOST_CHECK_EQUAL(read_le(witness, diff.bits), static_cast<std::uint32_t>(x - subtrahend));
+        BOOST_CHECK_EQUAL(witness.value(diff.borrow), x < subtrahend);
+        BOOST_CHECK(witness.value(fits));
+        BOOST_CHECK_EQUAL(witness.value(lt), x < y);
+        BOOST_CHECK_EQUAL(witness.value(le), x <= y);
+        if (x == y) {
+            check_tampering(cs, primary, auxiliary);
+        }
+    };
+    // BabyBear leaves partial high limbs after 29-bit additions and 15-bit products.
+    check(0xffffffffU, 0xffffffffU, false);
+    check(0x1fffffffU, 0, true);
+    check(0x20000000U, 0, false);
+    check(0, 0xffffffffU, false);
+    check(0x40008001U, 0x80004003U, true);
 }
 
 BOOST_AUTO_TEST_CASE(strict_and_inclusive_assertions) {

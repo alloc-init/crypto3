@@ -143,9 +143,22 @@ have the same nonzero width.
 Packing and unpacking accept widths from one through the bit length of the
 field modulus `p`. At full width, the circuit also checks that the bits
 encode a value strictly below `p`. Without that check, both zero and `p` could
-encode the same field element. Word arithmetic also works on wider inputs
-because the words remain sequences of bits. For a product that exceeds the
-field width, keep its bits or pack smaller chunks.
+encode the same field element. For a product that exceeds the field width,
+keep its bits or pack smaller chunks.
+
+Arithmetic works on words wider than the field. The builder divides each
+word into limbs small enough that each packed result, including the carry,
+fits below `p`. Single-bit operations use Boolean gates directly. Addition
+and `add_many` share the same implementation. Subtraction adds the complemented
+second operand and the inverted borrow. Comparisons between two words use
+the outgoing borrow. Multiplication checks all product bits, including the
+high half when the caller keeps only the low half.
+
+For example, two independent checked 32-bit words fit in one limb each over the
+BLS12-381 scalar field. Adding them takes 34 constraints to check 33 bits
+and bind them to the sum. Multiplying them takes 66 constraints for the
+field product, the 64 bits and their binding. These counts exclude the
+initial input checks and any assertions on the output.
 
 If a witness exceeds the requested width, `unpack_le` and `assert_range`
 throw `std::out_of_range`. Use a nonnegative integer for a constant
