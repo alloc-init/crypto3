@@ -1285,6 +1285,13 @@ namespace nil {
                 }
                 row = row + 240;
 
+                // Each compression round consumes the corresponding message schedule word.
+                for (std::size_t round = 0; round < 64; ++round) {
+                    const auto word = round < 16 ? instance_input.input_words[round]
+                        : var(component.W(0), start_row_index + 2 + (round - 16) * 5 + 2, false);
+                    bp.add_copy_constraint({var(component.W(3), row + round * 8 + 3, false), word});
+                }
+
                 for (std::size_t round = 1; round < 64; round++) {
                     bp.add_copy_constraint({var(component.W(0), row + round * 8 + 0, false),
                                             var(component.W(4), row + (round - 1) * 8 + 3, false)});    // e = e_new
@@ -1307,6 +1314,8 @@ namespace nil {
 
                 row = row + 512;
 
+                bp.add_copy_constraint({var(component.W(2), row - 3, false), var(component.W(4), row, false)});
+                bp.add_copy_constraint({var(component.W(4), row - 5, false), var(component.W(4), row + 2, false)});
                 bp.add_copy_constraint({var(component.W(0), row - 1, false), var(component.W(5), row, false)});
                 bp.add_copy_constraint({var(component.W(0), row - 9, false), var(component.W(6), row, false)});
                 bp.add_copy_constraint({var(component.W(0), row - 17, false), var(component.W(7), row, false)});
