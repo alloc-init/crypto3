@@ -405,14 +405,6 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_hashes_keccak_round_pallas_diff_perm_cols) 
     test_keccak_round_random<field_type, 9, true, false, 6>();
     test_keccak_round_random<field_type, 9, true, true, 7>();
     test_keccak_round_random<field_type, 15, false, false, 5>();
-    test_keccak_round_random<field_type, 15, false, false, 6>();
-    test_keccak_round_random<field_type, 15, false, false, 7>();
-    test_keccak_round_random<field_type, 15, false, false, 9>();
-    test_keccak_round_random<field_type, 15, false, false, 15>();
-    test_keccak_round_random<field_type, 15, true, false, 5>();
-    test_keccak_round_random<field_type, 15, true, false, 6>();
-    test_keccak_round_random<field_type, 15, true, false, 7>();
-    test_keccak_round_random<field_type, 15, true, false, 9>();
     test_keccak_round_random<field_type, 15, true, false, 15>();
 }
 

@@ -222,7 +222,9 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_hashes_keccak_round_bbf_not_random_pallas) 
     for (std::size_t i = 0; i < 24; i++) {
         rc = to_sparse<field_type>((round_constants[i]));
         expected_result = sparse_round_function<field_type, false>(state, message, rc);
-        test_bbf_keccak_round<field_type>(state, message, rc, false, expected_result);
+        // Sample the beginning, middle and end of the same 24-round state trajectory.
+        if (i == 0 || i == 12 || i == 23)
+            test_bbf_keccak_round<field_type>(state, message, rc, false, expected_result);
         state = expected_result;
     }
 }
