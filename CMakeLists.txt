@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.22 FATAL_ERROR)
+project(blueprint LANGUAGES C CXX)
 
 set(CMAKE_PREFIX_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake/modules/share/modules/cmake")
 find_package(CM)
@@ -12,7 +13,7 @@ cm_project(blueprint WORKSPACE_NAME ${CMAKE_WORKSPACE_NAME} LANGUAGES C CXX)
 
 cm_setup_version(VERSION 0.1.0 PREFIX ${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME})
 
-find_package(Boost REQUIRED COMPONENTS
+find_package(Boost CONFIG REQUIRED COMPONENTS
         container random filesystem log log_setup program_options thread unit_test_framework timer)
 
 add_subdirectory(crypto3)

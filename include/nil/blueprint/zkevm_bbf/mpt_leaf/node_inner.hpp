@@ -52,7 +52,7 @@ namespace nil::blueprint::bbf {
         using generic_component<FieldType, stage>::lookup;
 
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_header = node_header<FieldType, stage>;
+        using node_header = bbf::node_header<FieldType, stage>;
 
         node_header* header;
         query_type q_type;
@@ -175,9 +175,9 @@ namespace nil::blueprint::bbf {
         using generic_component<FieldType, stage>::lookup;
 
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_header_string = node_header_string<FieldType, stage>;
-        using node_inner = node_inner<FieldType, stage>;
-        using optimized_selector = optimized_selector<FieldType, stage>;
+        using node_header_string = bbf::node_header_string<FieldType, stage>;
+        using node_inner = bbf::node_inner<FieldType, stage>;
+        using optimized_selector = bbf::optimized_selector<FieldType, stage>;
 
         node_inner_string(
             context_type &context_object,
@@ -456,8 +456,8 @@ namespace nil::blueprint::bbf {
         using generic_component<FieldType, stage>::lookup;
 
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_inner_string = node_inner_string<FieldType, stage>;
-        using optimized_selector = optimized_selector<FieldType, stage>;
+        using node_inner_string = bbf::node_inner_string<FieldType, stage>;
+        using optimized_selector = bbf::optimized_selector<FieldType, stage>;
 
         std::size_t original_key_size;
         std::size_t trie_key_size = 32; // later change this for transaction/receipt trie
@@ -702,9 +702,9 @@ namespace nil::blueprint::bbf {
         using generic_component<FieldType, stage>::lookup;
 
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_header_array = node_header_array<FieldType, stage>;
-        using node_inner = node_inner<FieldType, stage>;
-        using node_inner_string = node_inner_string<FieldType, stage>;
+        using node_header_array = bbf::node_header_array<FieldType, stage>;
+        using node_inner = bbf::node_inner<FieldType, stage>;
+        using node_inner_string = bbf::node_inner_string<FieldType, stage>;
 
         std::vector<node_inner*> inners;
         std::vector<TYPE> selectors;
@@ -943,10 +943,10 @@ namespace nil::blueprint::bbf {
 
     public:
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_inner = node_inner<FieldType, stage>;
-        using node_inner_string = node_inner_string<FieldType, stage>;
-        using node_header_string = node_header_string<FieldType, stage>;
-        using node_inner_array = node_inner_array<FieldType, stage>;
+        using node_inner = bbf::node_inner<FieldType, stage>;
+        using node_inner_string = bbf::node_inner_string<FieldType, stage>;
+        using node_header_string = bbf::node_header_string<FieldType, stage>;
+        using node_inner_array = bbf::node_inner_array<FieldType, stage>;
 
         node_inner* inner;
         mpt_type trie_type;

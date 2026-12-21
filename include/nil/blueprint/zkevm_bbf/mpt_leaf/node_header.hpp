@@ -365,7 +365,7 @@ namespace nil::blueprint::bbf {
         using typename generic_component<FieldType, stage>::context_type;
       public:
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_header = node_header<FieldType, stage>;
+        using node_header = bbf::node_header<FieldType, stage>;
 
         node_header_array(
             context_type &context_object
@@ -402,7 +402,7 @@ namespace nil::blueprint::bbf {
 
         public:
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_header =node_header<FieldType, stage>;
+        using node_header = bbf::node_header<FieldType, stage>;
 
         node_header_string(
             context_type &context_object

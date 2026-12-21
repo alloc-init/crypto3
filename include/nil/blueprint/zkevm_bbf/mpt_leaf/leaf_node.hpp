@@ -53,14 +53,14 @@ namespace nil::blueprint::bbf {
     public:
         using typename generic_component<FieldType, stage>::table_params;
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_inner = node_inner<FieldType, stage>;
-        using node_header = node_header<FieldType, stage>;
+        using node_inner = bbf::node_inner<FieldType, stage>;
+        using node_header = bbf::node_header<FieldType, stage>;
 
-        using node_inner_array = node_inner_array<FieldType, stage>;
-        using node_header_array = node_header_array<FieldType, stage>;
-        using node_inner_key = node_inner_key<FieldType, stage>;
+        using node_inner_array = bbf::node_inner_array<FieldType, stage>;
+        using node_header_array = bbf::node_header_array<FieldType, stage>;
+        using node_inner_key = bbf::node_inner_key<FieldType, stage>;
 
-        using node_inner_container = node_inner_container<FieldType, stage>;
+        using node_inner_container = bbf::node_inner_container<FieldType, stage>;
 
         node_inner_key* key;
         node_inner_container* value;

@@ -67,7 +67,7 @@ namespace nil::blueprint::bbf {
       public:
         using typename generic_component<FieldType, stage>::table_params;
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_inner_string = node_inner_string<FieldType, stage>;
+        using node_inner_string = bbf::node_inner_string<FieldType, stage>;
 
         struct input_type {
             std::vector<mpt_query> queries;
