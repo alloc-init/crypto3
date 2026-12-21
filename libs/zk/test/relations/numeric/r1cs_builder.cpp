@@ -1,0 +1,299 @@
+//---------------------------------------------------------------------------//
+// Copyright (c) 2026 Alloc Init Labs Inc.
+// Copyright (c) 2026 [[alloc]init]
+//
+// MIT License
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+//---------------------------------------------------------------------------//
+
+#define BOOST_TEST_MODULE r1cs_builder_test
+
+#include <nil/crypto3/zk/snark/arithmetization/r1cs/builder.hpp>
+
+#include <array>
+#include <cstddef>
+#include <limits>
+#include <span>
+#include <stdexcept>
+#include <type_traits>
+#include <vector>
+
+#include <boost/test/unit_test.hpp>
+
+#include <nil/crypto3/algebra/fields/bls12/scalar_field.hpp>
+
+namespace {
+    using field_type = nil::crypto3::algebra::fields::bls12_scalar_field<381>;
+    using builder = nil::crypto3::zk::snark::r1cs_builder<field_type>;
+    using system_type = nil::crypto3::zk::snark::r1cs_constraint_system<field_type>;
+    using row_type = builder::constraint_type;
+    using variable = builder::variable_type;
+    using combination = builder::combination_type;
+    using value = builder::value_type;
+
+    using assignment = std::vector<value>;
+    static_assert(!std::is_constructible_v<builder, assignment, assignment &>);
+    static_assert(!std::is_constructible_v<builder, std::array<value, 2>, assignment &>);
+    static_assert(std::is_constructible_v<builder, const assignment &, assignment &>);
+    static_assert(std::is_constructible_v<builder, std::array<value, 2> &, assignment &>);
+    static_assert(std::is_constructible_v<builder, std::span<const value>, assignment &>);
+
+    template<typename Builder>
+    constexpr bool binds_temporary_primary = requires(assignment &aux) { Builder({{0, 1}}, aux); } ||
+                                             requires(assignment &aux) { Builder({assignment {0, 1}}, aux); };
+    static_assert(!binds_temporary_primary<builder>);
+
+    struct row_sink {
+        const std::vector<row_type> &expected;
+        std::size_t primary_input_size = 2;
+        std::size_t auxiliary_input_size = 0;
+        std::size_t rows = 0;
+
+        void add_constraint(const row_type &row) {
+            BOOST_REQUIRE_LT(rows, expected.size());
+            BOOST_CHECK(row.a.terms == expected[rows].a.terms);
+            BOOST_CHECK(row.b.terms == expected[rows].b.terms);
+            BOOST_CHECK(row.c.terms == expected[rows].c.terms);
+            ++rows;
+        }
+    };
+}    // namespace
+
+BOOST_AUTO_TEST_SUITE(r1cs_builder_test_suite)
+
+BOOST_AUTO_TEST_CASE(one_circuit_computes_arithmetic_and_emits_ordered_terms) {
+    unsigned assignments = 0, rows = 0;
+    const variable x {1}, y {2}, z {3};
+    const auto circuit = [&](builder &b) {
+        const auto product = b.multiply(x + y, x + z);
+        const auto square = b.allocate([&] {
+            ++assignments;
+            return b.value(product) * b.value(product);
+        });
+        b.enforce([&] {
+            ++rows;
+            return row_type {product, product, square};
+        });
+        b.assert_equal(x + x, x * value {2});
+        return square;
+    };
+
+    system_type cs;
+    cs.primary_input_size = 2;
+    cs.auxiliary_input_size = 1;
+    builder constraints(cs);
+    const auto output = circuit(constraints);
+    BOOST_CHECK_EQUAL(output.index, 5U);
+    BOOST_CHECK_EQUAL(assignments, 0U);
+    BOOST_CHECK_EQUAL(rows, 1U);
+    BOOST_REQUIRE_EQUAL(cs.num_constraints(), 3U);
+    BOOST_CHECK(cs.is_valid());
+    BOOST_CHECK(cs.constraints[0].a.terms == (combination {x} + combination {y}).terms);
+    BOOST_CHECK(cs.constraints[2].a.terms == (combination {x * value {2}}).terms);
+
+    const std::vector<value> inputs {2, 3};
+    std::vector<value> auxiliary {7};
+    builder witness(inputs, auxiliary);
+    BOOST_CHECK(circuit(witness) == output);
+    BOOST_CHECK_EQUAL(assignments, 1U);
+    BOOST_CHECK_EQUAL(rows, 1U);
+    BOOST_CHECK(witness.value(variable {0}) == value::one());
+    BOOST_CHECK(auxiliary == (std::vector<value> {7, 45, 2025}));
+    BOOST_CHECK(cs.is_satisfied(inputs, auxiliary));
+    auxiliary.back() += value::one();
+    BOOST_CHECK(!cs.is_satisfied(inputs, auxiliary));
+}
+
+BOOST_AUTO_TEST_CASE(positive_and_complemented_bits_have_identical_streamed_and_stored_rows) {
+    const auto circuit = [](auto &b) {
+        const auto zero = b.fixed_bit(false);
+        const auto x = b.bit(1);
+        const auto y = b.bit(2);
+        const auto positive = b.xor_gate(x, decltype(x)::constant(true));
+        const auto inverted = b.xor_bits(x.negated(), y);
+        const auto product = b.and_bits(x.negated(), y);
+        const auto output = b.materialize(inverted);
+        const auto choice = b.select(x, y, zero);
+        return std::array {b.materialize(positive), b.materialize(product), output, b.materialize(choice)};
+    };
+
+    const variable one {0}, x {1}, y {2}, zero {3};
+    const combination a {x}, b {y}, c {one};
+    const std::vector<row_type> expected {{zero, one, value::zero()},
+                                          {x, x, x},
+                                          {y, y, y},
+                                          {x * value {2}, one, a + c - combination {variable {4}}},
+                                          {x * value {2}, y, a + b - combination {variable {5}}},
+                                          {c - a, y, variable {6}},
+                                          {c - combination {variable {5}}, one, variable {7}},
+                                          {x, b - combination {zero}, combination {variable {8}} - combination {zero}}};
+    row_sink sink {expected};
+    nil::crypto3::zk::snark::r1cs_builder<field_type, row_sink> stream(sink);
+    const auto output = circuit(stream);
+    BOOST_CHECK(output == (std::array<variable, 4> {4, 6, 7, 8}));
+    BOOST_CHECK_EQUAL(sink.rows, expected.size());
+    BOOST_CHECK_EQUAL(sink.auxiliary_input_size, 6U);
+
+    system_type cs;
+    cs.primary_input_size = 2;
+    builder constraints(cs);
+    BOOST_CHECK(circuit(constraints) == output);
+    BOOST_CHECK(cs.constraints == expected);
+    BOOST_CHECK(cs.is_valid());
+    const std::vector<value> inputs {0, 1};
+    std::vector<value> auxiliary;
+    builder witness(inputs, auxiliary);
+    BOOST_CHECK(circuit(witness) == output);
+    BOOST_CHECK(auxiliary == (std::vector<value> {0, 1, 1, 1, 0, 0}));
+    BOOST_CHECK(cs.is_satisfied(inputs, auxiliary));
+}
+
+BOOST_AUTO_TEST_CASE(boolean_truth_table_and_witness_tampering) {
+    const auto circuit = [](builder &b) {
+        const auto a = b.bit(1);
+        const auto x = b.bit(2);
+        const auto y = b.bit(3);
+        const auto both = b.and_bits(x.negated(), y);
+        const auto same = b.xor_bits(x, y.negated());
+        const auto out = b.select(a.negated(), both, same);
+        const auto check = b.allocate_bit([&] { return b.value(out); });
+        b.assert_equal(check.expression(), out.expression());
+        return b.materialize(out);
+    };
+    system_type cs;
+    cs.primary_input_size = 1;
+    cs.auxiliary_input_size = 2;
+    builder constraints(cs);
+    const auto output = circuit(constraints);
+    BOOST_CHECK(cs.is_valid());
+    for (unsigned mask = 0; mask < 8; ++mask) {
+        const bool a = mask & 1, x = mask & 2, y = mask & 4;
+        const std::vector<value> inputs {a};
+        std::vector<value> auxiliary {x, y};
+        builder witness(inputs, auxiliary);
+        BOOST_REQUIRE(circuit(witness) == output);
+        BOOST_CHECK(witness.value(output) == value {a ? x == y : (!x && y)});
+        BOOST_REQUIRE(cs.is_satisfied(inputs, auxiliary));
+        for (std::size_t i = 2; i < auxiliary.size(); ++i) {
+            auxiliary[i] = value::one() - auxiliary[i];
+            BOOST_CHECK(!cs.is_satisfied(inputs, auxiliary));
+            auxiliary[i] = value::one() - auxiliary[i];
+        }
+        BOOST_CHECK(!cs.is_satisfied({2}, auxiliary));
+    }
+}
+
+BOOST_AUTO_TEST_CASE(folds_only_by_wire_identity_and_literals) {
+    system_type cs;
+    cs.primary_input_size = 1;
+    builder b(cs);
+    const auto x = b.bit(1);
+    const auto one = builder::bit_type::constant(true);
+    const auto zero = builder::bit_type {};
+    BOOST_CHECK(b.xor_bits(x, x) == zero);
+    BOOST_CHECK(b.xor_bits(x, x.negated()) == one);
+    BOOST_CHECK(b.xor_bits(x, one) == x.negated());
+    BOOST_CHECK(b.xor_bits(zero, x) == x);
+    BOOST_CHECK(b.and_bits(one, x) == x);
+    BOOST_CHECK(b.and_bits(x, zero) == zero);
+    BOOST_CHECK(b.and_bits(x, x.negated()) == zero);
+    BOOST_CHECK(b.and_bits(x, x) == x);
+    BOOST_CHECK(b.select(one, x, zero) == x);
+    BOOST_CHECK(b.select(zero, x, one) == one);
+    BOOST_CHECK(b.select(x, one, one) == one);
+    BOOST_CHECK_EQUAL(b.materialize(one).index, 0U);
+    BOOST_CHECK_EQUAL(cs.num_constraints(), 1U);
+    BOOST_CHECK_EQUAL(cs.auxiliary_input_size, 0U);
+    const auto second = b.bit(1);
+    BOOST_CHECK(second == x);
+    BOOST_CHECK_EQUAL(cs.num_constraints(), 2U);
+}
+
+BOOST_AUTO_TEST_CASE(rejects_malformed_inputs_before_appending) {
+    system_type cs;
+    cs.primary_input_size = 1;
+    builder b(cs);
+    const variable x {1}, missing {2};
+    BOOST_CHECK_THROW(b.value(x), std::logic_error);
+    BOOST_CHECK_THROW(b.bit(missing), std::invalid_argument);
+    BOOST_CHECK_THROW(b.enforce(x, missing, x), std::invalid_argument);
+    BOOST_CHECK_THROW(b.multiply(x, missing - combination {missing}), std::invalid_argument);
+    system_type other;
+    other.primary_input_size = 1;
+    builder elsewhere(other);
+    const auto foreign = elsewhere.bit(1);
+    BOOST_CHECK_THROW(b.xor_bits(foreign, foreign), std::invalid_argument);
+    BOOST_CHECK_THROW(b.materialize(foreign), std::invalid_argument);
+    BOOST_CHECK_EQUAL(cs.num_constraints(), 0U);
+    BOOST_CHECK_EQUAL(cs.auxiliary_input_size, 0U);
+
+    std::vector<value> auxiliary {2, 1};
+    builder witness({}, auxiliary);
+    BOOST_CHECK_THROW(witness.validate_bit_input(1), std::invalid_argument);
+    BOOST_CHECK_THROW(witness.bit(1), std::invalid_argument);
+    BOOST_CHECK_THROW(witness.value(variable {3}), std::invalid_argument);
+    const auto overlap = std::span<const value>(auxiliary).subspan(1);
+    BOOST_CHECK_THROW((builder {overlap, auxiliary}), std::invalid_argument);
+    BOOST_CHECK(auxiliary == (std::vector<value> {2, 1}));
+    const auto stale = witness.bit(2);
+    auxiliary.pop_back();
+    BOOST_CHECK_THROW(witness.xor_bits(stale, stale), std::invalid_argument);
+    BOOST_CHECK_THROW(witness.materialize(stale), std::invalid_argument);
+
+    cs.primary_input_size = std::numeric_limits<std::size_t>::max() - 1;
+    BOOST_CHECK_THROW(b.fixed_bit(false), std::length_error);
+    cs.auxiliary_input_size = 1;
+    BOOST_CHECK_THROW((builder {cs}), std::length_error);
+    BOOST_CHECK_EQUAL(cs.num_constraints(), 0U);
+}
+
+BOOST_AUTO_TEST_CASE(witness_bits_cannot_skip_boolean_constraints_on_a_shared_sink) {
+    struct sink {
+        assignment witness {1};
+        std::size_t primary_input_size = 0, auxiliary_input_size = 1, rows = 0;
+
+        void add_constraint(const row_type &) {
+            ++rows;
+        }
+    } shared;
+    using stream_builder = nil::crypto3::zk::snark::r1cs_builder<field_type, sink>;
+    stream_builder constraints(shared), witness({}, shared.witness);
+    const auto assigned = witness.bit(1);
+    BOOST_CHECK_THROW(constraints.materialize(assigned), std::invalid_argument);
+    BOOST_CHECK_EQUAL(shared.rows, 0U);
+    const auto constrained = constraints.bit(1);
+    BOOST_CHECK(assigned != constrained);
+    BOOST_CHECK_THROW(witness.materialize(constrained), std::invalid_argument);
+    BOOST_CHECK_EQUAL(shared.rows, 1U);
+}
+
+BOOST_AUTO_TEST_CASE(interleaved_builders_follow_the_current_assignment_size) {
+    system_type cs;
+    builder first(cs), second(cs);
+    const auto x = first.fixed_bit(true);
+    const auto y = second.fixed_bit(false);
+    BOOST_CHECK_EQUAL(first.materialize(x).index, 1U);
+    BOOST_CHECK_EQUAL(second.materialize(y).index, 2U);
+    BOOST_CHECK_EQUAL(first.materialize(first.xor_bits(x, y)).index, 3U);
+    BOOST_CHECK(cs.is_valid());
+    BOOST_CHECK(cs.is_satisfied({}, {1, 0, 1}));
+}
+
+BOOST_AUTO_TEST_SUITE_END()
