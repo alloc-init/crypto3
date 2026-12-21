@@ -219,6 +219,9 @@ namespace nil {
             GENERATE_HAS_MEMBER_FUNCTION(generate)
             GENERATE_HAS_MEMBER_CONST_FUNCTION(check)
 
+#undef GENERATE_HAS_MEMBER_TYPE
+#undef GENERATE_HAS_MEMBER
+
             template<typename T>
             struct is_iterator {
                 static char test(...);

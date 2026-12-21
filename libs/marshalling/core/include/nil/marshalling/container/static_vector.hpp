@@ -33,6 +33,7 @@
 #include <initializer_list>
 
 #include <nil/marshalling/assert_type.hpp>
+#include <nil/marshalling/processing/aligned_union.hpp>
 
 namespace nil {
     namespace marshalling {
@@ -53,7 +54,7 @@ namespace nil {
                     using reverse_iterator = std::reverse_iterator<iterator>;
                     using const_reverse_iterator = std::reverse_iterator<const_iterator>;
 
-                    using cell_type = typename std::aligned_storage<sizeof(T), std::alignment_of<T>::value>::type;
+                    using cell_type = typename processing::aligned_union<T>::type;
 
                     static_assert(sizeof(cell_type) == sizeof(T), "type T must be padded");
 
@@ -473,7 +474,7 @@ namespace nil {
 
                 template<typename T, std::size_t TSize>
                 struct static_vector_storage_base {
-                    using element_type = typename std::aligned_storage<sizeof(T), std::alignment_of<T>::value>::type;
+                    using element_type = typename processing::aligned_union<T>::type;
 
                     using storage_type = std::array<element_type, TSize>;
                     storage_type data_;

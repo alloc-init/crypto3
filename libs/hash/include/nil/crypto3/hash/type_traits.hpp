@@ -98,7 +98,7 @@
 #define BOOST_CXX14_CONSTEXPR_IF_DETECTION constexpr
 #endif
 
-#define GENERATE_HAS_MEMBER_TYPE(Type)                                                                                 \
+#define CRYPTO3_HASH_GENERATE_HAS_MEMBER_TYPE(Type)                                                                    \
     template<class T, typename Enable = void>                                                                          \
     class HasMemberType_##Type {                                                                                       \
     public:                                                                                                            \
@@ -128,7 +128,7 @@
     template<class T>                                                                                                  \
     struct has_##Type : public std::integral_constant<bool, HasMemberType_##Type<T>::RESULT> { };
 
-#define GENERATE_HAS_MEMBER(member)                                                                                  \
+#define CRYPTO3_HASH_GENERATE_HAS_MEMBER(member)                                                                     \
     template<class T, typename Enable = void>                                                                        \
     class HasMember_##member {                                                                                       \
     public:                                                                                                          \
@@ -263,19 +263,22 @@
 namespace nil {
     namespace crypto3 {
         namespace hashes {
-            GENERATE_HAS_MEMBER(word_bits)
+            CRYPTO3_HASH_GENERATE_HAS_MEMBER(word_bits)
 
-            GENERATE_HAS_MEMBER(block_bits)
+            CRYPTO3_HASH_GENERATE_HAS_MEMBER(block_bits)
 
-            GENERATE_HAS_MEMBER(state_bits)
+            CRYPTO3_HASH_GENERATE_HAS_MEMBER(state_bits)
 
-            GENERATE_HAS_MEMBER_TYPE(digest_type)
+            CRYPTO3_HASH_GENERATE_HAS_MEMBER_TYPE(digest_type)
 
-            GENERATE_HAS_MEMBER_TYPE(word_type)
+            CRYPTO3_HASH_GENERATE_HAS_MEMBER_TYPE(word_type)
 
-            GENERATE_HAS_MEMBER_TYPE(block_type)
+            CRYPTO3_HASH_GENERATE_HAS_MEMBER_TYPE(block_type)
 
-            GENERATE_HAS_MEMBER_TYPE(state_type)
+            CRYPTO3_HASH_GENERATE_HAS_MEMBER_TYPE(state_type)
+
+#undef CRYPTO3_HASH_GENERATE_HAS_MEMBER
+#undef CRYPTO3_HASH_GENERATE_HAS_MEMBER_TYPE
 
             GENERATE_HAS_MEMBER_RETURN_FUNCTION(absorb, digest_type);
 

@@ -146,20 +146,10 @@ BOOST_AUTO_TEST_SUITE(lpc_performance_test_suite)
         typedef zk::commitments::list_polynomial_commitment_params<merkle_hash_type, transcript_hash_type, m> lpc_params_type;
         typedef zk::commitments::list_polynomial_commitment<FieldType, lpc_params_type> lpc_type;
 
-        constexpr static const std::size_t d_extended = d;
-        std::size_t extended_log = boost::static_log2<d_extended>::value;
-        std::vector<std::shared_ptr<math::evaluation_domain<FieldType>>> D =
-                math::calculate_domain_set<FieldType>(extended_log, r);
-
         typename fri_type::params_type fri_params(
-                d - 1,
-                D,
-                generate_random_step_list(r, 1),
-                r,
-                lambda
-        );
+                generate_random_step_list(r, 1), boost::static_log2<d>::value, lambda, 0);
 
-        using lpc_scheme_type = nil::crypto3::zk::commitments::lpc_commitment_scheme<lpc_type, math::polynomial<typename FieldType::value_type>>;
+        using lpc_scheme_type = nil::crypto3::zk::commitments::lpc_commitment_scheme<lpc_type>;
         lpc_scheme_type lpc_scheme_prover(fri_params);
         lpc_scheme_type lpc_scheme_verifier(fri_params);
 
@@ -181,9 +171,9 @@ BOOST_AUTO_TEST_SUITE(lpc_performance_test_suite)
         res.reserve(height);
 
         for (int i = 0; i < height; i++) {
-            math::polynomial<typename FieldType::value_type> poly(fri_params.max_degree + 1);
+            lpc_scheme_type::polynomial_type poly(fri_params.max_degree, fri_params.max_degree + 1);
             for (int j = 0; j < fri_params.max_degree + 1; j++) {
-                poly[i] = typename FieldType::value_type(polynomial_element_gen());
+                poly[j] = typename FieldType::value_type(polynomial_element_gen());
             }
 
             std::map<std::size_t, typename lpc_scheme_type::commitment_type> commitments;
@@ -237,20 +227,10 @@ BOOST_AUTO_TEST_SUITE(lpc_performance_test_suite)
         typedef zk::commitments::list_polynomial_commitment_params<merkle_hash_type, transcript_hash_type, m> lpc_params_type;
         typedef zk::commitments::list_polynomial_commitment<FieldType, lpc_params_type> lpc_type;
 
-        constexpr static const std::size_t d_extended = d;
-        std::size_t extended_log = boost::static_log2<d_extended>::value;
-        std::vector<std::shared_ptr<math::evaluation_domain<FieldType>>> D =
-                math::calculate_domain_set<FieldType>(extended_log, r);
-
         typename fri_type::params_type fri_params(
-                d - 1,
-                D,
-                generate_random_step_list(r, 3),
-                r,
-                lambda
-        );
+                generate_random_step_list(r, 3), boost::static_log2<d>::value, lambda, 0);
 
-        using lpc_scheme_type = nil::crypto3::zk::commitments::lpc_commitment_scheme<lpc_type, math::polynomial<typename FieldType::value_type>>;
+        using lpc_scheme_type = nil::crypto3::zk::commitments::lpc_commitment_scheme<lpc_type>;
         lpc_scheme_type lpc_scheme_prover(fri_params);
         lpc_scheme_type lpc_scheme_verifier(fri_params);
 
@@ -272,9 +252,9 @@ BOOST_AUTO_TEST_SUITE(lpc_performance_test_suite)
         res.reserve(height);
 
         for (int i = 0; i < height; i++) {
-            math::polynomial<typename FieldType::value_type> poly(fri_params.max_degree + 1);
+            lpc_scheme_type::polynomial_type poly(fri_params.max_degree, fri_params.max_degree + 1);
             for (int j = 0; j < fri_params.max_degree + 1; j++) {
-                poly[i] = typename FieldType::value_type(polynomial_element_gen());
+                poly[j] = typename FieldType::value_type(polynomial_element_gen());
             }
 
             std::map<std::size_t, typename lpc_scheme_type::commitment_type> commitments;
@@ -327,20 +307,10 @@ BOOST_AUTO_TEST_SUITE(lpc_performance_test_suite)
         typedef zk::commitments::list_polynomial_commitment_params<merkle_hash_type, transcript_hash_type, m> lpc_params_type;
         typedef zk::commitments::list_polynomial_commitment<FieldType, lpc_params_type> lpc_type;
 
-        constexpr static const std::size_t d_extended = d;
-        std::size_t extended_log = boost::static_log2<d_extended>::value;
-        std::vector<std::shared_ptr<math::evaluation_domain<FieldType>>> D =
-                math::calculate_domain_set<FieldType>(extended_log, r);
-
         typename fri_type::params_type fri_params(
-                d - 1,
-                D,
-                generate_random_step_list(r, 5),
-                r,
-                lambda
-        );
+                generate_random_step_list(r, 5), boost::static_log2<d>::value, lambda, 0);
 
-        using lpc_scheme_type = nil::crypto3::zk::commitments::lpc_commitment_scheme<lpc_type, math::polynomial<typename FieldType::value_type>>;
+        using lpc_scheme_type = nil::crypto3::zk::commitments::lpc_commitment_scheme<lpc_type>;
         lpc_scheme_type lpc_scheme_prover(fri_params);
         lpc_scheme_type lpc_scheme_verifier(fri_params);
 
@@ -362,9 +332,9 @@ BOOST_AUTO_TEST_SUITE(lpc_performance_test_suite)
         res.reserve(height);
 
         for (int i = 0; i < height; i++) {
-            math::polynomial<typename FieldType::value_type> poly(fri_params.max_degree + 1);
+            lpc_scheme_type::polynomial_type poly(fri_params.max_degree, fri_params.max_degree + 1);
             for (int j = 0; j < fri_params.max_degree + 1; j++) {
-                poly[i] = typename FieldType::value_type(polynomial_element_gen());
+                poly[j] = typename FieldType::value_type(polynomial_element_gen());
             }
 
             std::map<std::size_t, typename lpc_scheme_type::commitment_type> commitments;

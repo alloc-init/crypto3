@@ -52,7 +52,7 @@ else()
     target_architecture(CMAKE_TARGET_ARCHITECTURE)
 endif()
 
-find_package(Boost REQUIRED COMPONENTS
+find_package(Boost CONFIG REQUIRED COMPONENTS
         container random filesystem log log_setup program_options thread unit_test_framework timer)
 
 function(add_tests)
