@@ -39,7 +39,7 @@
 using namespace nil::crypto3;
 using namespace nil::blueprint;
 
-template <typename BlueprintFieldType, std::size_t max_blocks = 10>
+template <typename BlueprintFieldType>
 void test_keccaks(
     std::vector<std::tuple<
         std::vector<uint8_t>,
@@ -47,9 +47,14 @@ void test_keccaks(
     >> input,
     nil::crypto3::test_tools::random_test_initializer<BlueprintFieldType> &rnd
 ){
-    std::cout << "Test keccak with " << input.size() << " messages, max_blocks = " << max_blocks << std::endl;
+    std::size_t blocks = 0;
+    for (const auto &message : input) {
+        // Keccak-256 always appends padding, even at a 136-byte rate boundary.
+        blocks += std::get<0>(message).size() / 136 + 1;
+    }
+    std::cout << "Test keccak with " << input.size() << " messages, max_blocks = " << blocks << std::endl;
 
-    auto B = bbf::circuit_builder<BlueprintFieldType, bbf::keccak_dynamic, std::size_t>(max_blocks);
+    auto B = bbf::circuit_builder<BlueprintFieldType, bbf::keccak_dynamic, std::size_t>(blocks);
     auto [at, A, desc] = B.assign({
         rnd.alg_random_engines.template get_alg_engine<BlueprintFieldType>()(),
         input
@@ -78,12 +83,12 @@ BOOST_AUTO_TEST_SUITE(bn254_test_suite)
 
 BOOST_AUTO_TEST_CASE(keccak_1_short_message) {
     nil::crypto3::test_tools::random_test_initializer<field_type> rnd;
-    test_keccaks<field_type, 2>({{{0},calculate_hash<field_type>({0})}}, rnd);
+    test_keccaks<field_type>({{{0},calculate_hash<field_type>({0})}}, rnd);
 }
 
 BOOST_AUTO_TEST_CASE(keccak_2_short_messages) {
     nil::crypto3::test_tools::random_test_initializer<field_type> rnd;
-    test_keccaks<field_type, 10>({{{0, 0},calculate_hash<field_type>({0, 0})}, {{1,2,3,4,5}, calculate_hash<field_type>({1,2,3,4,5})}}, rnd);
+    test_keccaks<field_type>({{{0, 0},calculate_hash<field_type>({0, 0})}, {{1,2,3,4,5}, calculate_hash<field_type>({1,2,3,4,5})}}, rnd);
 }
 BOOST_AUTO_TEST_CASE(keccak_1_N_message) {
     nil::crypto3::test_tools::random_test_initializer<field_type> rnd;
