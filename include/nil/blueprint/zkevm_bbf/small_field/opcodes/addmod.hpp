@@ -241,7 +241,7 @@ class zkevm_addmod_bbf : public generic_component<FieldType, stage> {
             zkevm_word_type r = (N >= 2) ? (s % (extended_type)N) : 0;
             
             // At this point, a + b = q * N + r, so r is our result
-            zkevm_word_type v = r - N;   
+            zkevm_word_type v = subtract_words(r, N);
             // To prove that r < N, we'll show that N + v = r + 2^256 (i.e. there is always a carry)
 
             // 16-bit chunks

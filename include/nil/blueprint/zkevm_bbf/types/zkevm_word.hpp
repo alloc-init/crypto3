@@ -39,7 +39,12 @@ namespace nil {
             if (x.is_zero()) {
                 return x;
             }
-            return ~x;
+            return ~(x - 1);
+        }
+
+        // EVM words wrap modulo 2^256; the unsigned backend requires ordered operands.
+        constexpr zkevm_word_type subtract_words(const zkevm_word_type &a, const zkevm_word_type &b) {
+            return a >= b ? a - b : negate_word(b - a);
         }
 
         inline static constexpr zkevm_word_type neg_one = negate_word(zkevm_word_type(1));
