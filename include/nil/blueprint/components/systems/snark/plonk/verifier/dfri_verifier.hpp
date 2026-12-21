@@ -49,7 +49,7 @@
 #include <nil/blueprint/components/systems/snark/plonk/flexible/linear_check.hpp>
 #include <nil/blueprint/components/systems/snark/plonk/flexible/poseidon.hpp>
 #include <nil/blueprint/components/systems/snark/plonk/flexible/swap.hpp>
-#include <nil/blueprint/components/systems/snark/plonk/flexible/constant_pow.hpp>
+#include <nil/blueprint/components/systems/snark/plonk/placeholder/fri_cosets.hpp>
 #include <nil/blueprint/components/systems/snark/plonk/flexible/colinear_checks.hpp>
 #include <nil/blueprint/components/systems/snark/plonk/flexible/x_index.hpp>
 #include <nil/blueprint/components/systems/snark/plonk/flexible/negate.hpp>
@@ -69,7 +69,7 @@ namespace nil {
                 using poseidon_component_type = plonk_flexible_poseidon<BlueprintFieldType>;
                 using swap_component_type = plonk_flexible_swap<BlueprintFieldType>;
                 using colinear_checks_component_type = plonk_flexible_colinear_checks<BlueprintFieldType>;
-                using constant_pow_component_type = plonk_flexible_constant_pow<BlueprintFieldType>;
+                using cosets_component_type = plonk_fri_cosets<BlueprintFieldType>;
                 using x_index_component_type = plonk_flexible_x_index<BlueprintFieldType>;
                 using negate_component_type = plonk_flexible_negate<BlueprintFieldType>;
                 using dfri_linear_check_component_type = plonk_dfri_linear_check<BlueprintFieldType>;
@@ -78,6 +78,11 @@ namespace nil {
                 std::size_t rows_amount;    // calculator, please
 
                 using fri_params_type = detail::dfri_component_params<field_type>;
+
+                static std::size_t coset_width(std::size_t witnesses, const fri_params_type &params) {
+                    // The coset component packs one nine-column block per index bit.
+                    return 9 * std::min<std::size_t>(witnesses / 9, std::log2(params.domain_size));
+                }
 
                 //              TODO: add constants from fixed batches. // TODO: think about them later
                 //              It just costs a number of copy constraints and constant columns
@@ -122,11 +127,9 @@ namespace nil {
                         }
 
                         num_gates = poseidon_component_type::get_gate_manifest(witness_amount).get_gates_amount();
-                        num_gates += constant_pow_component_type::get_gate_manifest(
-                                         witness_amount, (field_type::modulus - 1) / fri_params.domain_size)
-                                         .get_gates_amount();
-                        num_gates += constant_pow_component_type::get_gate_manifest(witness_amount, (1 << fri_params.r))
-                                         .get_gates_amount();
+                        num_gates += cosets_component_type::get_gate_manifest(
+                            coset_width(witness_amount, fri_params), std::log2(fri_params.domain_size),
+                            fri_params.omega).get_gates_amount();
                         num_gates +=
                             x_index_component_type::get_gate_manifest(witness_amount, log2(fri_params.domain_size) - 1)
                                 .get_gates_amount();
@@ -183,8 +186,6 @@ namespace nil {
                     const std::map<std::pair<std::size_t, std::size_t>, std::vector<std::size_t>> &_eval_map) {
                     std::size_t rows_amount = 0;
                     std::size_t poseidon_rows_amount = 0;
-                    std::size_t constant_pow_rows_amount = 0;
-                    std::size_t constant_pow2_rows_amount = 0;
                     std::size_t colinear_checks_rows_amount = 0;
                     std::size_t dfri_linear_check_rows_amount = 0;
                     std::size_t x_index_rows_amount = 0;
@@ -195,10 +196,8 @@ namespace nil {
                     }
 
                     std::size_t poseidon_rows = poseidon_component_type::get_rows_amount(witness_amount);
-                    std::size_t constant_pow_rows = constant_pow_component_type::get_rows_amount(
-                        witness_amount, (BlueprintFieldType::modulus - 1) / _fri_params.domain_size);
-                    std::size_t constant_pow2_rows =
-                        constant_pow_component_type::get_rows_amount(witness_amount, 1 << _fri_params.r);
+                    const auto coset_rows = _fri_params.lambda * cosets_component_type::get_rows_amount(
+                        coset_width(witness_amount, _fri_params), std::log2(_fri_params.domain_size), _fri_params.omega);
                     std::size_t x_index_rows =
                         x_index_component_type::get_rows_amount(witness_amount, log2(_fri_params.domain_size) - 1);
                     std::size_t colinear_checks_rows =
@@ -228,12 +227,7 @@ namespace nil {
                         poseidon_rows_amount += poseidon_rows;
                     }
 
-                    for (std::size_t i = 0; i < _fri_params.lambda; i++) {
-                        rows_amount += constant_pow_rows;
-                        rows_amount += constant_pow2_rows;
-                        constant_pow_rows_amount += constant_pow_rows;
-                        constant_pow2_rows_amount += constant_pow2_rows;
-                    }
+                    rows_amount += coset_rows;
                     for (std::size_t i = 0; i < _fri_params.lambda; i++) {
                         rows_amount += x_index_rows;
                         x_index_rows_amount += x_index_rows;
@@ -276,8 +270,7 @@ namespace nil {
                     std::cout << "\tposeidon rows         = " << poseidon_rows_amount << std::endl;
                     std::cout << "\tfinal_polynomial_rows = " << final_polynomial_rows
                               << std::endl;    // Called only once
-                    std::cout << "\tconstant_pow_rows     = " << constant_pow_rows_amount << std::endl;
-                    std::cout << "\tconstant_pow2_rows    = " << constant_pow2_rows_amount << std::endl;
+                    std::cout << "\tcoset rows            = " << coset_rows << std::endl;
                     std::cout << "\tx_index_rows          = " << x_index_rows_amount << std::endl;
                     std::cout << "\tcolinear_checks_rows  = " << colinear_checks_rows_amount << std::endl;
                     std::cout << "\tnegate rows           = " << negate_rows << std::endl;
@@ -287,8 +280,7 @@ namespace nil {
 
                 // Subcomponents list
                 poseidon_component_type poseidon_instance;
-                constant_pow_component_type constant_pow_instance;
-                constant_pow_component_type constant_pow2_instance;
+                cosets_component_type cosets_instance;
                 x_index_component_type x_index_instance;
                 colinear_checks_component_type colinear_checks_instance;
                 final_polynomial_component_type final_polynomial_instance;
@@ -335,8 +327,9 @@ namespace nil {
                     const std::map<std::pair<std::size_t, std::size_t>, std::vector<std::size_t>> &_eval_map) :
                     component_type(witnesses, constants, public_inputs, get_manifest()), fri_params(_fri_params),
                     poseidon_instance(witnesses, constants, public_inputs),
-                    constant_pow_instance(witnesses, constants, public_inputs,(BlueprintFieldType::modulus - 1) / fri_params.domain_size),
-                    constant_pow2_instance(witnesses, constants, public_inputs, 1 << fri_params.r),
+                    cosets_instance(std::vector<std::uint32_t>(witnesses.begin(),
+                        witnesses.begin() + coset_width(witnesses.size(), fri_params)),
+                        constants, public_inputs, std::log2(fri_params.domain_size), fri_params.omega),
                     x_index_instance(witnesses, constants, public_inputs, log2(fri_params.domain_size) - 1, fri_params.omega),
                     colinear_checks_instance(witnesses, constants, public_inputs, fri_params.r),
                     final_polynomial_instance(witnesses, constants, public_inputs, std::pow(2, std::log2(fri_params.max_degree + 1) - fri_params.r + 1) - 3, fri_params.lambda),
@@ -363,7 +356,6 @@ namespace nil {
                 const std::uint32_t start_row_index) {
                 using component_type = plonk_dfri_verifier<BlueprintFieldType>;
                 using poseidon_component_type = typename component_type::poseidon_component_type;
-                using constant_pow_component_type = typename component_type::constant_pow_component_type;
                 using x_index_component_type = typename component_type::x_index_component_type;
                 using colinear_checks_component_type = typename component_type::colinear_checks_component_type;
                 using dfri_linear_check_component_type = typename component_type::dfri_linear_check_component_type;
@@ -378,15 +370,13 @@ namespace nil {
 
                 // Just for testing. Add row computation for each subcomponent.
                 std::size_t poseidon_rows = 0;
-                std::size_t constant_pow_rows = 0;
                 std::size_t swap_rows = 0;
 
                 typename component_type::challenges_struct c;
                 typename poseidon_component_type::input_type poseidon_input;
                 typename poseidon_component_type::result_type poseidon_output;
                 const auto &poseidon_instance = component.poseidon_instance;
-                const auto &constant_pow_instance = component.constant_pow_instance;
-                const auto &constant_pow2_instance = component.constant_pow2_instance;
+                const auto &cosets = component.cosets_instance;
                 const auto &x_index_instance = component.x_index_instance;
                 const auto &colinear_checks_instance = component.colinear_checks_instance;
                 const auto &dfri_linear_check_instance = component.dfri_linear_check_instance;
@@ -436,19 +426,11 @@ namespace nil {
                 std::vector<var> xs;
                 std::vector<var> xf;
                 for (std::size_t i = 0; i < fri_params.lambda; i++) {
-                    typename constant_pow_component_type::input_type constant_pow_input = {c.fri_xs[i]};
-                    typename constant_pow_component_type::result_type constant_pow_output =
-                        generate_assignments(constant_pow_instance, assignment, constant_pow_input, row);
-                    xs.push_back(constant_pow_output.y);
-                    row += constant_pow_instance.rows_amount;
-                    constant_pow_rows += constant_pow_instance.rows_amount;
-
-                    constant_pow_input = {xs[i]};
-                    constant_pow_output =
-                        generate_assignments(constant_pow2_instance, assignment, constant_pow_input, row);
-                    xf.push_back(constant_pow_output.y);
-                    row += constant_pow2_instance.rows_amount;
-                    constant_pow_rows += constant_pow2_instance.rows_amount;
+                    // Crypto3 indexes the domain by the low bits of the transcript challenge.
+                    const auto result = generate_assignments(cosets, assignment, {c.fri_xs[i]}, row);
+                    xs.push_back(result.output[0][0]);
+                    xf.push_back(result.output.at(fri_params.r)[0]);
+                    row += cosets.rows_amount;
                 }
 
                 // check correspondence between x, x_index and merkle path
@@ -641,7 +623,6 @@ namespace nil {
                 const std::size_t start_row_index) {
                 using component_type = plonk_dfri_verifier<BlueprintFieldType>;
                 using poseidon_component_type = typename component_type::poseidon_component_type;
-                using constant_pow_component_type = typename component_type::constant_pow_component_type;
                 using x_index_component_type = typename component_type::x_index_component_type;
                 using colinear_checks_component_type = typename component_type::colinear_checks_component_type;
                 using dfri_linear_check_component_type = typename component_type::dfri_linear_check_component_type;
@@ -660,8 +641,7 @@ namespace nil {
                 std::size_t poseidon_rows = 0;
 
                 const auto &poseidon_instance = component.poseidon_instance;
-                const auto &constant_pow_instance = component.constant_pow_instance;
-                const auto &constant_pow2_instance = component.constant_pow2_instance;
+                const auto &cosets = component.cosets_instance;
                 const auto &x_index_instance = component.x_index_instance;
                 const auto &colinear_checks_instance = component.colinear_checks_instance;
                 const auto &dfri_linear_check_instance = component.dfri_linear_check_instance;
@@ -712,17 +692,10 @@ namespace nil {
                 std::vector<var> xs;
                 std::vector<var> xf;
                 for (std::size_t i = 0; i < fri_params.lambda; i++) {
-                    typename constant_pow_component_type::input_type constant_pow_input = {c.fri_xs[i]};
-                    typename constant_pow_component_type::result_type constant_pow_output =
-                        generate_circuit(constant_pow_instance, bp, assignment, constant_pow_input, row);
-                    xs.push_back(constant_pow_output.y);
-                    row += constant_pow_instance.rows_amount;
-
-                    constant_pow_input = {xs[i]};
-                    constant_pow_output =
-                        generate_circuit(constant_pow2_instance, bp, assignment, constant_pow_input, row);
-                    xf.push_back(constant_pow_output.y);
-                    row += constant_pow2_instance.rows_amount;
+                    const auto result = generate_circuit(cosets, bp, assignment, {c.fri_xs[i]}, row);
+                    xs.push_back(result.output[0][0]);
+                    xf.push_back(result.output.at(fri_params.r)[0]);
+                    row += cosets.rows_amount;
                 }
 
                 std::vector<var> x_indices;
