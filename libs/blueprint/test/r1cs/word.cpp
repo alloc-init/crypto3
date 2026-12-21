@@ -25,7 +25,7 @@
 
 #define BOOST_TEST_MODULE r1cs_word_test
 
-#include <nil/crypto3/zk/snark/arithmetization/r1cs/word.hpp>
+#include <nil/blueprint/r1cs/word.hpp>
 
 #include <algorithm>
 #include <array>
@@ -46,27 +46,29 @@
 #include <nil/crypto3/algebra/fields/bls12/scalar_field.hpp>
 
 namespace {
-    using namespace nil::crypto3::zk::snark;
+    namespace r1cs = nil::blueprint::r1cs;
+    using nil::crypto3::zk::snark::r1cs_constraint_system;
+
     using field = nil::crypto3::algebra::fields::babybear_base_field;
     using large_field = nil::crypto3::algebra::fields::bls12_scalar_field<381>;
-    using builder = r1cs_builder<field>;
+    using builder = r1cs::circuit_builder<field>;
     using variable = builder::variable_type;
     using value = builder::value_type;
     using bit = builder::bit_type;
     using system_type = r1cs_constraint_system<field>;
     using assignment = std::vector<value>;
-    using byte = r1cs_uint8<field>;
+    using byte = r1cs::uint8<field>;
 
     template<std::size_t Width>
-    concept valid_width = requires { typename r1cs_word<Width, field>; };
+    concept valid_width = requires { typename r1cs::word<Width, field>; };
 
     static_assert(!valid_width<0>);
-    static_assert(byte::width == 8 && r1cs_uint16<field>::width == 16);
-    static_assert(r1cs_uint32<field>::width == 32 && r1cs_uint64<field>::width == 64);
+    static_assert(byte::width == 8 && r1cs::uint16<field>::width == 16);
+    static_assert(r1cs::uint32<field>::width == 32 && r1cs::uint64<field>::width == 64);
     static_assert(std::is_same_v<decltype(std::declval<byte>().bits()), byte::bits_type>);
 
     template<std::size_t Width>
-    std::uint64_t read(const builder &witness, const r1cs_word<Width, field> &x) {
+    std::uint64_t read(const builder &witness, const r1cs::word<Width, field> &x) {
         static_assert(Width <= 64);
         std::uint64_t result = 0;
         for (std::size_t i = 0; i < Width; ++i) {
@@ -77,14 +79,14 @@ namespace {
 
     template<std::size_t Width>
     void check_sums(unsigned x, unsigned y) {
-        using word = r1cs_word<Width, field>;
+        using word = r1cs::word<Width, field>;
         const auto circuit = [](builder &b) {
             const auto a = word::from_field(b, variable {1});
             const auto c = word::from_field(b, variable {2});
             const std::array words {a, c};
             const auto start = b.num_variables();
             const auto low = word::add_many(b, words);
-            if constexpr (Width + 1 < r1cs_arithmetic<field>::field_bits) {
+            if constexpr (Width + 1 < r1cs::arithmetic<field>::field_bits) {
                 BOOST_CHECK_EQUAL(b.num_variables() - start, Width + 1);
             }
             const std::array five {a, c, a, c, a};
@@ -116,8 +118,8 @@ namespace {
 BOOST_AUTO_TEST_SUITE(r1cs_word_test_suite)
 
 BOOST_AUTO_TEST_CASE(packed_32_bit_words_bind_one_public_output_with_expected_row_counts) {
-    using word = r1cs_uint32<large_field>;
-    using large_builder = r1cs_builder<large_field>;
+    using word = r1cs::uint32<large_field>;
+    using large_builder = r1cs::circuit_builder<large_field>;
     using scalar = large_builder::value_type;
     using wire = large_builder::variable_type;
     constexpr auto max = std::numeric_limits<std::uint32_t>::max();
@@ -165,7 +167,7 @@ BOOST_AUTO_TEST_CASE(packed_32_bit_words_bind_one_public_output_with_expected_ro
 }
 
 BOOST_AUTO_TEST_CASE(exhaustive_three_bit_arithmetic_and_predicates) {
-    using word = r1cs_word<3, field>;
+    using word = r1cs::word<3, field>;
     const auto circuit = [](builder &b) {
         const auto a = word::from_field(b, variable {1});
         const auto c = word::from_field(b, variable {2});
@@ -236,7 +238,7 @@ BOOST_AUTO_TEST_CASE(exhaustive_three_bit_arithmetic_and_predicates) {
 }
 
 BOOST_AUTO_TEST_CASE(shifts_and_rotations_only_permute_or_zero_checked_bits) {
-    using word = r1cs_word<5, field>;
+    using word = r1cs::word<5, field>;
     system_type cs;
     cs.primary_input_size = 2;
     builder b(cs);
@@ -275,7 +277,7 @@ BOOST_AUTO_TEST_CASE(checked_word_identities_need_no_additional_gates) {
     BOOST_CHECK((x * one).bits() == x.bits());
     BOOST_CHECK((x - x).bits() == zero.bits());
     BOOST_CHECK(x.less_than(x) == bit {});
-    r1cs_arithmetic ops(b);
+    r1cs::arithmetic ops(b);
     BOOST_CHECK(ops.less_than(x.bits(), 128) == x.bits().back().negated());
     BOOST_CHECK(ops.less_equal(x.bits(), 127) == x.bits().back().negated());
     const auto high = byte::constant(b, 128);
@@ -318,9 +320,9 @@ BOOST_AUTO_TEST_CASE(constants_and_empty_sums_need_no_gates) {
         BOOST_CHECK_EQUAL(read(b, results[i]), expected[i]);
     }
     const auto limit = std::numeric_limits<std::uint64_t>::max();
-    BOOST_CHECK_EQUAL(read(b, r1cs_uint64<field>::constant(b, limit)), limit);
+    BOOST_CHECK_EQUAL(read(b, r1cs::uint64<field>::constant(b, limit)), limit);
     const boost::multiprecision::cpp_int one {1};
-    using wide = r1cs_word<70, field>;
+    using wide = r1cs::word<70, field>;
     const auto top = wide::constant(b, one << 69);
     BOOST_CHECK(b.value(top.bits()[69]));
     BOOST_CHECK(b.value(top.rotl(1).bits()[0]));
@@ -339,7 +341,7 @@ BOOST_AUTO_TEST_CASE(multi_operand_sums_avoid_native_field_wraparound) {
 }
 
 BOOST_AUTO_TEST_CASE(canonical_word_conversions_and_zero_extension) {
-    using wide = r1cs_uint64<field>;
+    using wide = r1cs::uint64<field>;
     const variable x {1};
     system_type cs;
     cs.primary_input_size = 1;
@@ -355,15 +357,15 @@ BOOST_AUTO_TEST_CASE(canonical_word_conversions_and_zero_extension) {
     BOOST_CHECK_EQUAL(read(witness, result), 0x78000000U);
     BOOST_CHECK(cs.is_satisfied(primary, auxiliary));
     // A full-width word equal to the modulus would alias scalar zero without a canonicality check.
-    using full = r1cs_word<31, field>;
+    using full = r1cs::word<31, field>;
     full::constant(constraints, field::modulus).pack_le();
     BOOST_CHECK(witness.evaluate(full::constant(witness, field::modulus).pack_le()).is_zero());
     BOOST_CHECK(!cs.is_satisfied(primary, auxiliary));
 }
 
 BOOST_AUTO_TEST_CASE(mixing_words_preserves_the_local_scope_and_matches_native_rotations) {
-    using word = r1cs_uint32<large_field>;
-    using large_builder = r1cs_builder<large_field>;
+    using word = r1cs::uint32<large_field>;
+    using large_builder = r1cs::circuit_builder<large_field>;
     using wire = large_builder::variable_type;
     const auto circuit = [](large_builder &b) {
         const auto x = word::from_field(b.scoped("mix"), wire {1});

@@ -23,9 +23,9 @@
 // SOFTWARE.
 //---------------------------------------------------------------------------//
 
-#define BOOST_TEST_MODULE r1cs_builder_test
+#define BOOST_TEST_MODULE r1cs_circuit_builder_test
 
-#include <nil/crypto3/zk/snark/arithmetization/r1cs/builder.hpp>
+#include <nil/blueprint/r1cs/circuit_builder.hpp>
 
 #include <array>
 #include <cstddef>
@@ -43,9 +43,12 @@
 #include <nil/crypto3/algebra/fields/bls12/scalar_field.hpp>
 
 namespace {
+    namespace r1cs = nil::blueprint::r1cs;
+    using nil::crypto3::zk::snark::r1cs_constraint_system;
+
     using field_type = nil::crypto3::algebra::fields::bls12_scalar_field<381>;
-    using builder = nil::crypto3::zk::snark::r1cs_builder<field_type>;
-    using system_type = nil::crypto3::zk::snark::r1cs_constraint_system<field_type>;
+    using builder = r1cs::circuit_builder<field_type>;
+    using system_type = r1cs_constraint_system<field_type>;
     using row_type = builder::constraint_type;
     using variable = builder::variable_type;
     using combination = builder::combination_type;
@@ -79,7 +82,7 @@ namespace {
     };
 }    // namespace
 
-BOOST_AUTO_TEST_SUITE(r1cs_builder_test_suite)
+BOOST_AUTO_TEST_SUITE(r1cs_circuit_builder_test_suite)
 
 BOOST_AUTO_TEST_CASE(one_circuit_computes_arithmetic_and_emits_ordered_terms) {
     unsigned assignments = 0, rows = 0;
@@ -148,7 +151,7 @@ BOOST_AUTO_TEST_CASE(positive_and_complemented_bits_have_identical_streamed_and_
                                           {c - combination {variable {5}}, one, variable {7}},
                                           {x, b - combination {zero}, combination {variable {8}} - combination {zero}}};
     row_sink sink {expected};
-    nil::crypto3::zk::snark::r1cs_builder<field_type, row_sink> stream(sink);
+    r1cs::circuit_builder<field_type, row_sink> stream(sink);
     const auto output = circuit(stream);
     BOOST_CHECK(output == (std::array<variable, 4> {4, 6, 7, 8}));
     BOOST_CHECK_EQUAL(sink.rows, expected.size());
@@ -316,7 +319,7 @@ BOOST_AUTO_TEST_CASE(witness_bits_cannot_skip_boolean_constraints_on_a_shared_si
             ++rows;
         }
     } shared;
-    using stream_builder = nil::crypto3::zk::snark::r1cs_builder<field_type, sink>;
+    using stream_builder = r1cs::circuit_builder<field_type, sink>;
     stream_builder constraints(shared), witness({}, shared.witness);
     const auto assigned = witness.bit(1);
     BOOST_CHECK_THROW(constraints.materialize(assigned), std::invalid_argument);
@@ -363,7 +366,7 @@ BOOST_AUTO_TEST_CASE(public_allocation_preserves_existing_inputs_and_observes_gr
     BOOST_CHECK_EQUAL(cs.auxiliary_input_size, 1U);
     BOOST_CHECK(cs.is_valid());
     row_sink sink {cs.constraints, 1};
-    nil::crypto3::zk::snark::r1cs_builder<field_type, row_sink> streaming(sink);
+    r1cs::circuit_builder<field_type, row_sink> streaming(sink);
     BOOST_CHECK(circuit(streaming) == out);
     BOOST_CHECK_EQUAL(sink.primary_input_size, cs.primary_input_size);
     BOOST_CHECK_EQUAL(sink.rows, cs.num_constraints());
@@ -592,7 +595,7 @@ BOOST_AUTO_TEST_CASE(square_and_multiply_uses_checked_little_endian_bits_or_inte
     BOOST_CHECK_EQUAL(cs.num_constraints(), 5U + 3U + 7U);
     BOOST_REQUIRE(cs.is_valid());
     row_sink sink {cs.constraints, 4};
-    nil::crypto3::zk::snark::r1cs_builder<field_type, row_sink> stream(sink);
+    r1cs::circuit_builder<field_type, row_sink> stream(sink);
     BOOST_CHECK(circuit(stream) == output);
     BOOST_CHECK_EQUAL(sink.rows, cs.num_constraints());
     for (unsigned base : {0U, 1U, 3U}) {
@@ -696,7 +699,7 @@ BOOST_AUTO_TEST_CASE(diagnostic_names_survive_nested_scopes_and_do_not_change_ro
         BOOST_CHECK(row == cs.constraints.at(count++));
         names.emplace_back(path);
     };
-    nil::crypto3::zk::snark::r1cs_builder<field_type, row_sink> stream(sink, observer);
+    r1cs::circuit_builder<field_type, row_sink> stream(sink, observer);
     circuit(stream);
     BOOST_CHECK_EQUAL(sink.rows, cs.num_constraints());
     BOOST_CHECK(names == (std::vector<std::string> {"transaction/fees/input", "transaction/fees/selected",

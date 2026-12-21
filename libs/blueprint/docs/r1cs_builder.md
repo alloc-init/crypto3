@@ -1,13 +1,14 @@
-# Building R1CS circuits {#zk_r1cs_builder}
+# Building R1CS circuits {#blueprint_r1cs_builder}
 
-Use `r1cs_builder` to describe a circuit once. The first pass emits constraints.
-The second assigns values to the same wires in the same order. Link the
-header-only target `crypto3::zk` and include
-[`builder.hpp`](../include/nil/crypto3/zk/snark/arithmetization/r1cs/builder.hpp)
+Use `nil::blueprint::r1cs::circuit_builder` to describe a circuit once. The
+first pass emits constraints into a Crypto3 R1CS constraint system. The
+second assigns values to the same wires in the same order. Link the
+header-only target `crypto3::blueprint` and include
+[`circuit_builder.hpp`](../include/nil/blueprint/r1cs/circuit_builder.hpp)
 for field and Boolean operations. The optional
-[`arithmetic.hpp`](../include/nil/crypto3/zk/snark/arithmetization/r1cs/arithmetic.hpp)
+[`arithmetic.hpp`](../include/nil/blueprint/r1cs/arithmetic.hpp)
 header includes the builder and adds unsigned arithmetic. Use
-[`word.hpp`](../include/nil/crypto3/zk/snark/arithmetization/r1cs/word.hpp)
+[`word.hpp`](../include/nil/blueprint/r1cs/word.hpp)
 for fixed-width unsigned types.
 
 ## Check an eight-bit sum
@@ -18,11 +19,12 @@ The same circuit rejects a claim that 255 and 1 give 0.
 
 ```cpp
 #include <nil/crypto3/algebra/fields/bls12/scalar_field.hpp>
-#include <nil/crypto3/zk/snark/arithmetization/r1cs/arithmetic.hpp>
+#include <nil/blueprint/r1cs/arithmetic.hpp>
 
+namespace r1cs = nil::blueprint::r1cs;
 namespace snark = nil::crypto3::zk::snark;
 using field = nil::crypto3::algebra::fields::bls12_scalar_field<381>;
-using builder = snark::r1cs_builder<field>;
+using builder = r1cs::circuit_builder<field>;
 using value = field::value_type;
 
 void sum_bytes(builder &b, value total, value left, value right) {
@@ -30,7 +32,7 @@ void sum_bytes(builder &b, value total, value left, value right) {
     const auto x = b.allocate([&] { return left; });
     const auto y = b.allocate([&] { return right; });
 
-    snark::r1cs_arithmetic ops(b);
+    r1cs::arithmetic ops(b);
     const auto left_bits = ops.unpack_le(x, 8);
     const auto right_bits = ops.unpack_le(y, 8);
     const auto sum = ops.add(left_bits, right_bits);
@@ -124,7 +126,7 @@ exponent, including the empty bit sequence, gives one even for a zero base.
 
 ## Unsigned arithmetic
 
-Use `r1cs_arithmetic ops(b)` with a builder that outlives `ops`. The first
+Use `r1cs::arithmetic ops(b)` with a builder that outlives `ops`. The first
 bit of a word has weight one. The operands of a two-word operation must
 have the same nonzero width.
 
@@ -170,14 +172,15 @@ so the circuit also constrains the index to be less than three.
 
 ## Fixed-width unsigned words
 
-Include `word.hpp` to use `r1cs_uint8`, `r1cs_uint16`, `r1cs_uint32` or `r1cs_uint64`.
-For another width use `r1cs_word<Width, Field>`. The following function
+Include `word.hpp` to use `r1cs::uint8`, `r1cs::uint16`, `r1cs::uint32` or
+`r1cs::uint64`.
+For another width use `r1cs::word<Width, Field>`. The following function
 constrains its two input wires to 32 bits and returns a field expression for
 their mixed value. The final addition wraps modulo `2^32`.
 
 ```cpp
 builder::combination_type mix(builder &b, builder::variable_type x, builder::variable_type y) {
-    using word = snark::r1cs_uint32<field>;
+    using word = r1cs::uint32<field>;
     const auto left = word::from_field(b, x);
     const auto right = word::from_field(b, y);
     const auto folded = left.rotr(7) ^ (left >> 3);
@@ -229,5 +232,5 @@ sum_bytes(child, 0, 0, 0);
 
 Here `names.back()` is `invoice/total`. The observer borrows both arguments
 for the duration of the call. Names do not enter the matrix. To stream rows,
-use `r1cs_builder<field, Sink>` with a sink that exposes `primary_input_size`,
+use `r1cs::circuit_builder<field, Sink>` with a sink that exposes `primary_input_size`,
 `auxiliary_input_size`, and `add_constraint(row)`.

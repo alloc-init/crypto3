@@ -25,7 +25,7 @@
 
 #define BOOST_TEST_MODULE r1cs_arithmetic_test
 
-#include <nil/crypto3/zk/snark/arithmetization/r1cs/arithmetic.hpp>
+#include <nil/blueprint/r1cs/arithmetic.hpp>
 
 #include <array>
 #include <cstddef>
@@ -44,10 +44,12 @@
 #include <nil/crypto3/algebra/fields/bls12/scalar_field.hpp>
 
 namespace {
-    using namespace nil::crypto3::zk::snark;
+    namespace r1cs = nil::blueprint::r1cs;
+    using nil::crypto3::zk::snark::r1cs_constraint_system;
+
     using small_field = nil::crypto3::algebra::fields::babybear_base_field;
     using large_field = nil::crypto3::algebra::fields::bls12_scalar_field<381>;
-    using builder = r1cs_builder<small_field>;
+    using builder = r1cs::circuit_builder<small_field>;
     using system_type = r1cs_constraint_system<small_field>;
     using value = builder::value_type;
     using variable = builder::variable_type;
@@ -56,7 +58,7 @@ namespace {
     using assignment = std::vector<value>;
 
     template<typename Bound>
-    concept accepted_bound = requires(r1cs_arithmetic<small_field> &op, const bits &a, const Bound &bound) {
+    concept accepted_bound = requires(r1cs::arithmetic<small_field> &op, const bits &a, const Bound &bound) {
         op.less_than(a, bound);
         op.assert_less_equal(a, bound);
     };
@@ -79,22 +81,22 @@ namespace {
 
     template<typename Field>
     void check_canonical() {
-        using field_builder = r1cs_builder<Field>;
+        using field_builder = r1cs::circuit_builder<Field>;
         using wire = typename field_builder::variable_type;
         using scalar = typename field_builder::value_type;
         using integer = typename Field::integral_type;
-        constexpr auto width = r1cs_arithmetic<Field>::field_bits;
+        constexpr auto width = r1cs::arithmetic<Field>::field_bits;
         r1cs_constraint_system<Field> cs;
         cs.primary_input_size = 1;
         field_builder constraints(cs);
-        r1cs_arithmetic decompose(constraints);
+        r1cs::arithmetic decompose(constraints);
         decompose.unpack_le(wire {1}, width);
         BOOST_REQUIRE(cs.is_valid());
 
         // Build the very same rows from supplied bits so that even a forged x+p has correctly
         // computed comparison witnesses. The field equation alone accepts this noncanonical value.
         const auto pack = [&](field_builder &b) {
-            r1cs_arithmetic op(b);
+            r1cs::arithmetic op(b);
             const auto digits = input_bits(b, 2, width);
             const auto sum = op.pack_le(digits);
             b.assert_equal(sum, wire {1});
@@ -112,7 +114,7 @@ namespace {
             const std::vector<scalar> primary {v};
             std::vector<scalar> auxiliary;
             field_builder witness(primary, auxiliary);
-            r1cs_arithmetic op(witness);
+            r1cs::arithmetic op(witness);
             const auto digits = op.unpack_le(wire {1}, width);
             BOOST_CHECK(cs.is_satisfied(primary, auxiliary));
             const auto canonical = v.to_integral();
@@ -156,15 +158,15 @@ namespace {
 BOOST_AUTO_TEST_SUITE(r1cs_arithmetic_test_suite)
 
 BOOST_AUTO_TEST_CASE(full_width_decompositions_require_canonical_field_representatives) {
-    static_assert(r1cs_arithmetic<small_field>::field_bits == 31);
-    static_assert(r1cs_arithmetic<large_field>::field_bits == 255);
+    static_assert(r1cs::arithmetic<small_field>::field_bits == 31);
+    static_assert(r1cs::arithmetic<large_field>::field_bits == 255);
     check_canonical<small_field>();
     check_canonical<large_field>();
 }
 
 BOOST_AUTO_TEST_CASE(ranges_and_repeated_complemented_bits) {
     const auto circuit = [](builder &b) {
-        r1cs_arithmetic op(b);
+        r1cs::arithmetic op(b);
         const auto x = b.bit(1);
         const std::array digits {x, x.negated(), x, bit::constant(true)};
         b.assert_equal(op.pack_le(digits), variable {2});
@@ -186,7 +188,7 @@ BOOST_AUTO_TEST_CASE(ranges_and_repeated_complemented_bits) {
     const assignment primary {16};
     assignment auxiliary;
     builder witness(primary, auxiliary);
-    r1cs_arithmetic op(witness);
+    r1cs::arithmetic op(witness);
     BOOST_CHECK_THROW(op.assert_range(variable {1}, 4), std::out_of_range);
     BOOST_CHECK(auxiliary.empty());
 }
@@ -195,7 +197,7 @@ BOOST_AUTO_TEST_CASE(exhaustive_carry_borrow_product_and_comparison) {
     for (std::size_t width : {1U, 4U}) {
         const unsigned limit = 1U << width;
         const auto circuit = [width](builder &b) {
-            r1cs_arithmetic op(b);
+            r1cs::arithmetic op(b);
             const auto a = op.unpack_le(variable {1}, width);
             const auto c = op.unpack_le(variable {2}, width);
             const auto input = b.bit(3);
@@ -247,7 +249,7 @@ BOOST_AUTO_TEST_CASE(exhaustive_carry_borrow_product_and_comparison) {
 
 BOOST_AUTO_TEST_CASE(unsigned_words_can_exceed_the_field_width) {
     const auto circuit = [](builder &b) {
-        r1cs_arithmetic op(b);
+        r1cs::arithmetic op(b);
         const auto a = input_bits(b, 1, 32);
         const auto c = input_bits(b, 33, 32);
         const auto carry = b.bit(65);
@@ -300,7 +302,7 @@ BOOST_AUTO_TEST_CASE(unsigned_words_can_exceed_the_field_width) {
 BOOST_AUTO_TEST_CASE(strict_and_inclusive_assertions) {
     const auto check = [](auto predicate, auto expected) {
         const auto circuit = [&](builder &b) {
-            r1cs_arithmetic op(b);
+            r1cs::arithmetic op(b);
             const auto a = op.unpack_le(variable {1}, 3);
             const auto c = op.unpack_le(variable {2}, 3);
             predicate(op, a, c);
@@ -344,7 +346,7 @@ BOOST_AUTO_TEST_CASE(integer_bounds_are_stable_when_the_builder_updates_the_coun
             system_type cs;
             cs.auxiliary_input_size = bound;
             builder b(cs);
-            r1cs_arithmetic op(b);
+            r1cs::arithmetic op(b);
             const auto a = input_bits(b, 1, 5);
             compare(op, a, alias ? cs.auxiliary_input_size : bound);
             return cs;
@@ -361,7 +363,7 @@ BOOST_AUTO_TEST_CASE(conditional_swap_and_non_power_of_two_lookup) {
     const std::array<value, 5> table {7, 3, 9, 0, 4};
     const auto circuit = [&](builder &b) {
         auto child = b.scoped("table");
-        r1cs_arithmetic op(child);
+        r1cs::arithmetic op(child);
         const auto index = op.unpack_le(variable {1}, 3);
         const auto item = op.lookup(index, table);
         const auto [left, right] = op.conditional_swap(index.front().negated(), item, variable {2});
@@ -390,7 +392,7 @@ BOOST_AUTO_TEST_CASE(lookup_copies_constants_before_growing_the_assignment) {
     const assignment primary {1, 0};
     assignment auxiliary {11, 17, 23};
     builder witness(primary, auxiliary);
-    r1cs_arithmetic op(witness);
+    r1cs::arithmetic op(witness);
     const auto index = input_bits(witness, 1, 2);
     const auto first = op.lookup({}, std::span<const value>(auxiliary).first(1));
     BOOST_CHECK(witness.evaluate(first) == value {11});
@@ -403,7 +405,7 @@ BOOST_AUTO_TEST_CASE(rejects_invalid_widths_bounds_wires_and_foreign_bits_before
     cs.primary_input_size = 1;
     other.primary_input_size = 1;
     builder b(cs), elsewhere(other);
-    r1cs_arithmetic op(b);
+    r1cs::arithmetic op(b);
     const bit foreign = elsewhere.bit(1);
     const bits one {bit::constant(true)}, two {bit {}, bit {}}, bad {bit {}, foreign};
     const variable missing {2};

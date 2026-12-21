@@ -23,8 +23,8 @@
 // SOFTWARE.
 //---------------------------------------------------------------------------//
 
-#ifndef CRYPTO3_ZK_R1CS_ARITHMETIC_HPP
-#define CRYPTO3_ZK_R1CS_ARITHMETIC_HPP
+#ifndef CRYPTO3_BLUEPRINT_R1CS_ARITHMETIC_HPP
+#define CRYPTO3_BLUEPRINT_R1CS_ARITHMETIC_HPP
 
 #include <algorithm>
 #include <array>
@@ -38,9 +38,9 @@
 #include <boost/multiprecision/integer.hpp>
 
 #include <nil/crypto3/zk/snark/arithmetization/bit_comparison.hpp>
-#include <nil/crypto3/zk/snark/arithmetization/r1cs/builder.hpp>
+#include <nil/blueprint/r1cs/circuit_builder.hpp>
 
-namespace nil::crypto3::zk::snark {
+namespace nil::blueprint::r1cs {
 
     /**
      * Unsigned, little-endian operations on a live R1CS builder. Bit vectors must be nonempty
@@ -50,23 +50,23 @@ namespace nil::crypto3::zk::snark {
      *
      * @code
      * auto child = builder.scoped("amount");
-     * r1cs_arithmetic arithmetic(child);
-     * auto x = arithmetic.unpack_le(left, 64);
-     * auto y = arithmetic.unpack_le(right, 64);
-     * auto sum = arithmetic.add(x, y);
+     * nil::blueprint::r1cs::arithmetic ops(child);
+     * auto x = ops.unpack_le(left, 64);
+     * auto y = ops.unpack_le(right, 64);
+     * auto sum = ops.add(x, y);
      * child.assert_zero(sum.carry.expression(), "no overflow");
-     * arithmetic.assert_less_equal(sum.bits, limit);
-     * child.assert_equal(arithmetic.pack_le(sum.bits), output);
+     * ops.assert_less_equal(sum.bits, limit);
+     * child.assert_equal(ops.pack_le(sum.bits), output);
      * @endcode
      *
      * Bounds are native or multiprecision integers other than bool. Invalid widths and
      * negative bounds throw std::invalid_argument. Comparisons
      * return checked bits. Assertions constrain the result and the caller checks satisfaction.
      */
-    template<typename FieldType, typename ConstraintSystem = r1cs_constraint_system<FieldType>>
-    class r1cs_arithmetic {
+    template<typename FieldType, typename ConstraintSystem = crypto3::zk::snark::r1cs_constraint_system<FieldType>>
+    class arithmetic {
     public:
-        using builder_type = r1cs_builder<FieldType, ConstraintSystem>;
+        using builder_type = circuit_builder<FieldType, ConstraintSystem>;
         using field_type = FieldType;
         using value_type = typename field_type::value_type;
         using variable_type = typename builder_type::variable_type;
@@ -88,7 +88,7 @@ namespace nil::crypto3::zk::snark {
             bit_type borrow;
         };
 
-        explicit r1cs_arithmetic(r1cs_builder<FieldType, ConstraintSystem> &builder) : builder_(builder) {
+        explicit arithmetic(circuit_builder<FieldType, ConstraintSystem> &builder) : builder_(builder) {
         }
 
         /** Return sum_i 2^i * bits[i]. For a full-width input also constrain the integer to be < p. */
@@ -142,12 +142,12 @@ namespace nil::crypto3::zk::snark {
             return subtract(a, b, bit_type::constant(true)).borrow;
         }
 
-        template<detail::r1cs_bound Integer>
+        template<detail::integer_bound Integer>
         bit_type less_than(bit_span a, const Integer &bound) {
             return compare_bound(a, bound, false);
         }
 
-        template<detail::r1cs_bound Integer>
+        template<detail::integer_bound Integer>
         bit_type less_equal(bit_span a, const Integer &bound) {
             return compare_bound(a, bound, true);
         }
@@ -156,10 +156,10 @@ namespace nil::crypto3::zk::snark {
             builder_.assert_equal(less_than(a, b).expression(), variable_type {0});
         }
 
-        template<detail::r1cs_bound Integer>
+        template<detail::integer_bound Integer>
         void assert_less_than(bit_span bits, const Integer &input) {
             validate(bits);
-            const auto bound = detail::r1cs_integer(input);
+            const auto bound = detail::evaluate_integer(input);
             check_bound(bound);
             if (bound == 0) {
                 builder_.assert_zero(variable_type {0});
@@ -172,7 +172,7 @@ namespace nil::crypto3::zk::snark {
             builder_.assert_equal(less_equal(a, b).expression(), variable_type {0});
         }
 
-        template<detail::r1cs_bound Integer>
+        template<detail::integer_bound Integer>
         void assert_less_equal(bit_span bits, const Integer &bound) {
             // Comparing directly also works when bound+1 would overflow the host integer.
             builder_.assert_equal(less_equal(bits, bound).expression(), variable_type {0});
@@ -275,7 +275,7 @@ namespace nil::crypto3::zk::snark {
     private:
         template<std::size_t Width, typename Field, typename System>
             requires(Width > 0)
-        friend class r1cs_word;
+        friend class word;
 
         using constraint_type = typename builder_type::constraint_type;
         builder_type &builder_;
@@ -308,7 +308,7 @@ namespace nil::crypto3::zk::snark {
             }
         }
 
-        using terms_type = std::vector<math::linear_term<variable_type>>;
+        using terms_type = std::vector<crypto3::math::linear_term<variable_type>>;
 
         // Merge repeated wires once, retaining complemented terms as affine expressions.
         static void append_terms(terms_type &terms, bit_span bits, bool binary_weights) {
@@ -338,7 +338,7 @@ namespace nil::crypto3::zk::snark {
         template<typename Integer>
         void constrain_below(bit_span bits, const Integer &bound) {
             auto prefix = bit_type::constant(true);
-            for_each_bit_comparison(
+            crypto3::zk::snark::for_each_bit_comparison(
                 bound, bits.size(), field_type::modulus, [&](std::size_t i) { prefix = bits[i]; },
                 [&](std::size_t i) { prefix = builder_.and_bits(prefix, bits[i]); },
                 [&](std::size_t first, std::size_t end) {
@@ -352,7 +352,7 @@ namespace nil::crypto3::zk::snark {
         template<typename Integer>
         bit_type compare_bound(bit_span a, const Integer &input, bool inclusive) {
             validate(a);
-            const auto bound = detail::r1cs_integer(input);
+            const auto bound = detail::evaluate_integer(input);
             check_bound(bound);
             if (bound != 0 && boost::multiprecision::msb(bound) >= a.size()) {
                 return bit_type::constant(true);
@@ -463,6 +463,6 @@ namespace nil::crypto3::zk::snark {
         }
     };
 
-}    // namespace nil::crypto3::zk::snark
+}    // namespace nil::blueprint::r1cs
 
-#endif    // CRYPTO3_ZK_R1CS_ARITHMETIC_HPP
+#endif    // CRYPTO3_BLUEPRINT_R1CS_ARITHMETIC_HPP

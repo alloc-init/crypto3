@@ -23,8 +23,8 @@
 // SOFTWARE.
 //---------------------------------------------------------------------------//
 
-#ifndef CRYPTO3_ZK_R1CS_BUILDER_HPP
-#define CRYPTO3_ZK_R1CS_BUILDER_HPP
+#ifndef CRYPTO3_BLUEPRINT_R1CS_CIRCUIT_BUILDER_HPP
+#define CRYPTO3_BLUEPRINT_R1CS_CIRCUIT_BUILDER_HPP
 
 #include <array>
 #include <concepts>
@@ -45,11 +45,11 @@
 
 #include <nil/crypto3/zk/snark/arithmetization/constraint_satisfaction_problems/r1cs.hpp>
 
-namespace nil::crypto3::zk::snark {
+namespace nil::blueprint::r1cs {
 
     namespace detail {
         template<typename Integer>
-        concept r1cs_bound = !std::same_as<std::remove_cvref_t<Integer>, bool> && requires(const Integer &bound) {
+        concept integer_bound = !std::same_as<std::remove_cvref_t<Integer>, bool> && requires(const Integer &bound) {
             boost::multiprecision::msb(bound);
             boost::multiprecision::lsb(bound);
             boost::multiprecision::bit_test(bound, 0);
@@ -61,8 +61,8 @@ namespace nil::crypto3::zk::snark {
 
         // A caller may pass a live size counter. Evaluate even lazy integer expressions once,
         // before allocations can change the integer used to generate this circuit.
-        template<r1cs_bound Integer>
-        auto r1cs_integer(const Integer &input) {
+        template<integer_bound Integer>
+        auto evaluate_integer(const Integer &input) {
             if constexpr (boost::multiprecision::is_number_expression<Integer>::value) {
                 return typename Integer::result_type(input);
             } else {
@@ -72,7 +72,7 @@ namespace nil::crypto3::zk::snark {
     }    // namespace detail
 
     template<typename FieldType, typename ConstraintSystem>
-    class r1cs_arithmetic;
+    class arithmetic;
 
     /**
      * Describe a circuit once and run it first to emit constraints and then to append the witness.
@@ -81,7 +81,7 @@ namespace nil::crypto3::zk::snark {
      * wires or emit rows in separate statements, since C++ does not order function arguments.
      *
      * @code
-     * using builder = r1cs_builder<Field>;
+     * using builder = nil::blueprint::r1cs::circuit_builder<Field>;
      * auto circuit = [](auto &b) {
      *     auto x = b.allocate_public([] { return Field::value_type::one(); });
      *     auto y = b.allocate_public([] { return Field::value_type::zero(); });
@@ -89,11 +89,11 @@ namespace nil::crypto3::zk::snark {
      *     auto c = b.bit(y);
      *     return b.materialize(b.xor_bits(a, c));
      * };
-     * r1cs_constraint_system<Field> system;
+     * nil::crypto3::zk::snark::r1cs_constraint_system<Field> system;
      * builder constraints(system);
      * auto output = circuit(constraints);
-     * r1cs_primary_input<Field> primary;
-     * r1cs_auxiliary_input<Field> auxiliary;
+     * nil::crypto3::zk::snark::r1cs_primary_input<Field> primary;
+     * nil::crypto3::zk::snark::r1cs_auxiliary_input<Field> auxiliary;
      * auto witness = builder::with_public_inputs(primary, auxiliary);
      * auto same_output = circuit(witness);
      * @endcode
@@ -103,8 +103,8 @@ namespace nil::crypto3::zk::snark {
      * the system or assignments invalidates all associated bits. A streaming system need only expose
      * primary_input_size, auxiliary_input_size and add_constraint(row). The builder never retains rows.
      */
-    template<typename FieldType, typename ConstraintSystem = r1cs_constraint_system<FieldType>>
-    class r1cs_builder {
+    template<typename FieldType, typename ConstraintSystem = crypto3::zk::snark::r1cs_constraint_system<FieldType>>
+    class circuit_builder {
         struct bit_origin {
             const void *storage = nullptr;
             const void *primary = nullptr;
@@ -116,22 +116,22 @@ namespace nil::crypto3::zk::snark {
     public:
         using field_type = FieldType;
         using value_type = typename field_type::value_type;
-        using variable_type = math::linear_variable<field_type>;
-        using combination_type = math::linear_combination<variable_type>;
-        using constraint_type = r1cs_constraint<field_type>;
+        using variable_type = crypto3::math::linear_variable<field_type>;
+        using combination_type = crypto3::math::linear_combination<variable_type>;
+        using constraint_type = crypto3::zk::snark::r1cs_constraint<field_type>;
         using byte_type = std::array<variable_type, 8>;
         using observer_type = std::function<void(std::string_view, const constraint_type &)>;
 
         /** A constrained Boolean wire or its complement. Default construction gives constant false. */
         class bit_type {
-            friend class r1cs_builder;
+            friend class circuit_builder;
             variable_type wire_ {0};
             bit_origin owner_;
             // A streaming system and its first member can share an address across passes.
             bool witness_ = false;
             bool complemented_ = true;
 
-            bit_type(variable_type wire, const r1cs_builder &builder) :
+            bit_type(variable_type wire, const circuit_builder &builder) :
                 wire_(wire), owner_(wire.index == 0 ? bit_origin {} : builder.owner()),
                 witness_(wire.index != 0 && builder.auxiliary_), complemented_(false) {
             }
@@ -170,7 +170,7 @@ namespace nil::crypto3::zk::snark {
          * emission, including for a streaming system. Both arguments are borrowed for the call.
          * The observer must not mutate the system or generate further rows.
          */
-        explicit r1cs_builder(ConstraintSystem &system, observer_type observer = {}) : system_(&system) {
+        explicit circuit_builder(ConstraintSystem &system, observer_type observer = {}) : system_(&system) {
             (void)num_variables();
             if (observer) {
                 observer_ = std::make_shared<observer_type>(std::move(observer));
@@ -183,7 +183,7 @@ namespace nil::crypto3::zk::snark {
          */
         template<typename Primary = std::span<const value_type, 0>>
             requires std::ranges::borrowed_range<Primary> && std::convertible_to<Primary, std::span<const value_type>>
-        r1cs_builder(Primary &&primary, r1cs_auxiliary_input<field_type> &auxiliary) :
+        circuit_builder(Primary &&primary, crypto3::zk::snark::r1cs_auxiliary_input<field_type> &auxiliary) :
             primary_(primary), auxiliary_(&auxiliary) {
             const auto less = std::less<> {};
             if (!primary_.empty() && !auxiliary.empty() && less(primary_.data(), auxiliary.data() + auxiliary.size()) &&
@@ -198,12 +198,12 @@ namespace nil::crypto3::zk::snark {
          * Child scopes and previously issued bits follow the same vector across reallocations.
          * Fixed and writable builders use distinct bit handles, even over the same input storage.
          */
-        static r1cs_builder with_public_inputs(r1cs_primary_input<field_type> &primary,
-                                               r1cs_auxiliary_input<field_type> &auxiliary) {
+        static circuit_builder with_public_inputs(crypto3::zk::snark::r1cs_primary_input<field_type> &primary,
+                                                  crypto3::zk::snark::r1cs_auxiliary_input<field_type> &auxiliary) {
             if (&primary == &auxiliary) {
                 throw std::invalid_argument("Overlapping R1CS assignments");
             }
-            r1cs_builder builder({}, auxiliary);
+            circuit_builder builder({}, auxiliary);
             builder.writable_primary_ = &primary;
             (void)builder.num_variables();
             return builder;
@@ -214,12 +214,14 @@ namespace nil::crypto3::zk::snark {
          * remains unchanged, even on exceptions. Names never enter the constraint matrix.
          *
          * @code
-         * builder b(system, [](std::string_view path, const auto &row) { log_row(path, row); });
+         * nil::blueprint::r1cs::circuit_builder<Field> b(system, [](std::string_view path, const auto &row) {
+         *     log_row(path, row);
+         * });
          * auto fees = b.scoped("transaction").scoped("fees");
          * fees.assert_zero(difference, "balance"); // transaction/fees/balance
          * @endcode
          */
-        [[nodiscard]] r1cs_builder scoped(std::string_view name) const {
+        [[nodiscard]] circuit_builder scoped(std::string_view name) const {
             auto result = *this;
             if (observer_ && !name.empty()) {
                 result.prefix_ = qualified_name(name);
@@ -262,7 +264,7 @@ namespace nil::crypto3::zk::snark {
             }
             struct assignment_view {
                 using value_type = typename field_type::value_type;
-                const r1cs_builder &builder;
+                const circuit_builder &builder;
                 value_type operator[](std::size_t index) const {
                     return builder.value(variable_type {index + 1});
                 }
@@ -378,7 +380,7 @@ namespace nil::crypto3::zk::snark {
                     }
                 }
             }
-            std::vector<math::linear_term<variable_type>> terms;
+            std::vector<crypto3::math::linear_term<variable_type>> terms;
             const auto scalar = [](const auto &x) { return x.terms.size() == 1 && x.terms.front().index == 0; };
             for (std::size_t i = 0; i < a.size(); ++i) {
                 if (a[i].terms.empty() || b[i].terms.empty()) {
@@ -398,9 +400,9 @@ namespace nil::crypto3::zk::snark {
         }
 
         /** Raise a field expression to a public nonnegative integer power. The zeroth power is always one. */
-        template<detail::r1cs_bound Integer>
+        template<detail::integer_bound Integer>
         combination_type pow(combination_type base, const Integer &input, std::string_view name = {}) {
-            const auto exponent = detail::r1cs_integer(input);
+            const auto exponent = detail::evaluate_integer(input);
             if (exponent < 0) {
                 throw std::invalid_argument("Negative R1CS exponent");
             }
@@ -641,12 +643,12 @@ namespace nil::crypto3::zk::snark {
         }
 
     private:
-        friend class r1cs_arithmetic<FieldType, ConstraintSystem>;
+        friend class arithmetic<FieldType, ConstraintSystem>;
 
         ConstraintSystem *system_ = nullptr;
         std::span<const value_type> primary_;
-        r1cs_primary_input<field_type> *writable_primary_ = nullptr;
-        r1cs_auxiliary_input<field_type> *auxiliary_ = nullptr;
+        crypto3::zk::snark::r1cs_primary_input<field_type> *writable_primary_ = nullptr;
+        crypto3::zk::snark::r1cs_auxiliary_input<field_type> *auxiliary_ = nullptr;
         std::shared_ptr<observer_type> observer_;
         std::string prefix_;
 
@@ -770,6 +772,6 @@ namespace nil::crypto3::zk::snark {
         }
     };
 
-}    // namespace nil::crypto3::zk::snark
+}    // namespace nil::blueprint::r1cs
 
-#endif    // CRYPTO3_ZK_R1CS_BUILDER_HPP
+#endif    // CRYPTO3_BLUEPRINT_R1CS_CIRCUIT_BUILDER_HPP

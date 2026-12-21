@@ -1,8 +1,9 @@
-# R1CS constraint counts {#zk_r1cs_constraint_counts}
+# R1CS constraint counts {#blueprint_r1cs_constraint_counts}
 
 One row is one equation `A * B = C` emitted by the [R1CS builder](r1cs_builder.md).
 Linear assertions count too. These tables use the BLS12-381 scalar field unless
-another field is named.
+another field is named. The examples use `r1cs` as a shorthand for
+`nil::blueprint::r1cs`.
 
 - **Added rows** measure a call on existing wires. Bit and word arguments have
   already been checked. Assume distinct, independent wires unless a literal or
@@ -17,7 +18,7 @@ the equations the builder emits.
 
 ## Field operations and assertions
 
-| `r1cs_builder` operation | Added rows |
+| `r1cs::circuit_builder` operation | Added rows |
 | --- | ---: |
 | `allocate_public`, `allocate`, building a linear combination | 0 |
 | `enforce` (either overload), `assert_equal`, `assert_zero` | 1 |
@@ -73,8 +74,8 @@ costs zero for a literal guard or identical branches.
 
 The rules below give added rows for independent inputs of width `n` from
 2 through 127 bits, where a full product fits in one field element. They apply to
-both `r1cs_arithmetic` and `r1cs_word`. The four columns cover `r1cs_uint8`,
-`r1cs_uint16`, `r1cs_uint32` and `r1cs_uint64`.
+both `r1cs::arithmetic` and `r1cs::word`. The four columns cover `r1cs::uint8`,
+`r1cs::uint16`, `r1cs::uint32` and `r1cs::uint64`.
 
 | Operation | Rule | 8 bits | 16 bits | 32 bits | 64 bits |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -112,7 +113,7 @@ multiplication by a literal power of two only rearrange bits or supply constants
   bound `c + 1`. `assert_less_equal` adds one row to that predicate.
 - `assert_less_than(bits, c)` checks a positive bound directly. Its cost on
   independent bits is the `product_count` returned by
-  [`for_each_bit_comparison`](../include/nil/crypto3/zk/snark/arithmetization/bit_comparison.hpp).
+  [`for_each_bit_comparison`](../../zk/include/nil/crypto3/zk/snark/arithmetization/bit_comparison.hpp).
   At 32 bits, `x < 1000` costs 28 rows as a predicate and 7 as a direct
   assertion. A strict assertion against zero emits one unsatisfiable row.
 - `conditional_swap` costs two rows, one field selection per output.
@@ -176,24 +177,25 @@ the two initial input checks.
 ## Check a count
 
 Read `num_constraints()` before and after the operation in the constraint
-pass. This example prints `66 133`. The [word tests](../test/relations/numeric/r1cs_word.cpp)
+pass. This example prints `66 133`. The [word tests](../test/r1cs/word.cpp)
 also check the public result against a witness.
 
 ```cpp
 #include <iostream>
 #include <nil/crypto3/algebra/fields/bls12/scalar_field.hpp>
-#include <nil/crypto3/zk/snark/arithmetization/r1cs/word.hpp>
+#include <nil/blueprint/r1cs/word.hpp>
 
 int main() {
+    namespace r1cs = nil::blueprint::r1cs;
     namespace snark = nil::crypto3::zk::snark;
     using field = nil::crypto3::algebra::fields::bls12_scalar_field<381>;
-    using word = snark::r1cs_uint32<field>;
+    using word = r1cs::uint32<field>;
     using wire = word::builder_type::variable_type;
 
     snark::r1cs_constraint_system<field> system;
     system.primary_input_size = 1;
     system.auxiliary_input_size = 2;
-    snark::r1cs_builder<field> builder(system);
+    r1cs::circuit_builder<field> builder(system);
     const auto x = word::from_field(builder, wire {2});
     const auto y = word::from_field(builder, wire {3});
     const auto before = system.num_constraints();
