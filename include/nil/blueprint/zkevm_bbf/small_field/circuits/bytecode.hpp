@@ -205,13 +205,15 @@ namespace nil::blueprint::bbf::zkevm_small_field{
             std::size_t is_last_byte_index = 0;
             std::size_t index_index = bytecode_lookup_area[1];
             std::size_t bytecode_id_index = bytecode_lookup_area[4];
-            std::size_t value_rlc_index = bytecode_lookup_area[5];
+            const std::size_t auxiliary_start = BytecodeTable::get_witness_amount() +
+                std::max(KeccakTable::get_witness_amount(), BytecodeHashTable::get_witness_amount());
+            const std::size_t value_rlc_index = auxiliary_start + 2;
             std::size_t last_column = 0;
             for( std::size_t i = 0; i < max_bytecode_size; i++ ){
-                current_column = BytecodeTable::get_witness_amount() + std::max(KeccakTable::get_witness_amount(), BytecodeHashTable::get_witness_amount());
+                current_column = auxiliary_start;
                 allocate(length_left[i], current_column++, i);
                 allocate(metadata_count[i], current_column++, i);
-                value_rlc_index = current_column; allocate(value_rlc[i], current_column++, i);
+                allocate(value_rlc[i], current_column++, i);
                 allocate(push_size[i], current_column++, i);
                 allocate(rlc_challenge[i], current_column++, i);
                 allocate(is_header[i], current_column++, i);
