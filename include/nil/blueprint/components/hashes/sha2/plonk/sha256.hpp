@@ -472,9 +472,13 @@ namespace nil {
                 typename sha256_process_type::input_type sha256_process_input_2 = {
                     first_block_state.output_state, input_words2_vars};
 
-                generate_circuit(sha256_process_instance, bp, assignment, sha256_process_input_2, row);
+                const auto second_block_state =
+                    generate_circuit(sha256_process_instance, bp, assignment, sha256_process_input_2, row);
 
                 row = row + sha256_process_instance.rows_amount;
+                for (std::size_t i = 0; i < second_block_state.output_state.size(); ++i) {
+                    bp.add_copy_constraint({second_block_state.output_state[i], var(component.W(i), row, false)});
+                }
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
                 assignment.enable_selector(selector_index, row);
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
