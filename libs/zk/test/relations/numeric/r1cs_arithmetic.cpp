@@ -316,6 +316,25 @@ BOOST_AUTO_TEST_CASE(strict_and_inclusive_assertions) {
     }
 }
 
+BOOST_AUTO_TEST_CASE(integer_bounds_are_stable_when_the_builder_updates_the_counter) {
+    const auto check = [](std::size_t bound, auto compare) {
+        const auto circuit = [&](bool alias) {
+            system_type cs;
+            cs.auxiliary_input_size = bound;
+            builder b(cs);
+            r1cs_arithmetic op(b);
+            const auto a = input_bits(b, 1, 5);
+            compare(op, a, alias ? cs.auxiliary_input_size : bound);
+            return cs;
+        };
+        BOOST_CHECK(circuit(true) == circuit(false));
+    };
+    check(5, [](auto &op, auto &a, auto &n) { op.less_than(a, n); });
+    check(6, [](auto &op, auto &a, auto &n) { op.less_equal(a, n); });
+    check(13, [](auto &op, auto &a, auto &n) { op.assert_less_than(a, n); });
+    check(6, [](auto &op, auto &a, auto &n) { op.assert_less_equal(a, n); });
+}
+
 BOOST_AUTO_TEST_CASE(conditional_swap_and_non_power_of_two_lookup) {
     const std::array<value, 5> table {7, 3, 9, 0, 4};
     const auto circuit = [&](builder &b) {

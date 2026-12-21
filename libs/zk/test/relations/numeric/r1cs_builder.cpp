@@ -37,6 +37,7 @@
 #include <type_traits>
 #include <vector>
 
+#include <boost/multiprecision/cpp_int.hpp>
 #include <boost/test/unit_test.hpp>
 
 #include <nil/crypto3/algebra/fields/bls12/scalar_field.hpp>
@@ -217,6 +218,14 @@ BOOST_AUTO_TEST_CASE(folds_only_by_wire_identity_and_literals) {
     BOOST_CHECK(b.and_bits(x, zero) == zero);
     BOOST_CHECK(b.and_bits(x, x.negated()) == zero);
     BOOST_CHECK(b.and_bits(x, x) == x);
+    BOOST_CHECK(b.and_bits({}, {}) == zero);
+    BOOST_CHECK(b.xor_bits({}, {}) == zero);
+    BOOST_CHECK(b.or_bits(x, x.negated()) == one);
+    BOOST_CHECK(b.nand_bits(one, x) == x.negated());
+    BOOST_CHECK(b.and_all({}) == one);
+    BOOST_CHECK(b.or_all({}) == zero);
+    BOOST_CHECK(b.xor_all({}) == zero);
+    BOOST_CHECK(b.nand_all({}) == zero);
     BOOST_CHECK(b.select(one, x, zero) == x);
     BOOST_CHECK(b.select(zero, x, one) == one);
     BOOST_CHECK(b.select(x, one, one) == one);
@@ -226,6 +235,38 @@ BOOST_AUTO_TEST_CASE(folds_only_by_wire_identity_and_literals) {
     const auto second = b.bit(1);
     BOOST_CHECK(second == x);
     BOOST_CHECK_EQUAL(cs.num_constraints(), 2U);
+}
+
+BOOST_AUTO_TEST_CASE(boolean_reductions_with_complemented_inputs) {
+    const auto circuit = [](builder &b) {
+        const std::array bits {b.bit(1), b.bit(2).negated(), b.bit(3)};
+        return std::array {b.and_all(bits),
+                           b.or_all(bits),
+                           b.xor_all(bits),
+                           b.nand_all(bits),
+                           b.or_bits(bits[0], bits[1]),
+                           b.nand_bits(bits[0], bits[1])};
+    };
+    system_type cs;
+    cs.primary_input_size = 3;
+    builder constraints(cs);
+    circuit(constraints);
+    BOOST_REQUIRE(cs.is_valid());
+    BOOST_CHECK_EQUAL(cs.auxiliary_input_size, 10U);
+    for (unsigned mask = 0; mask < 8; ++mask) {
+        const bool a = mask & 1, b = mask & 2, c = mask & 4;
+        const assignment primary {a, !b, c};
+        assignment auxiliary;
+        builder witness(primary, auxiliary);
+        const auto result = circuit(witness);
+        const std::array expected {a && b && c, a || b || c, (a != b) != c, !(a && b && c), a || b, !(a && b)};
+        for (std::size_t i = 0; i < expected.size(); ++i) {
+            BOOST_CHECK_EQUAL(witness.value(result[i]), expected[i]);
+        }
+        BOOST_CHECK(cs.is_satisfied(primary, auxiliary));
+        auxiliary.back() += value::one();
+        BOOST_CHECK(!cs.is_satisfied(primary, auxiliary));
+    }
 }
 
 BOOST_AUTO_TEST_CASE(rejects_malformed_inputs_before_appending) {
@@ -485,6 +526,152 @@ BOOST_AUTO_TEST_CASE(field_operations_reject_unallocated_inputs_before_emission)
     BOOST_CHECK_THROW(b.evaluate(x), std::logic_error);
     BOOST_CHECK_EQUAL(cs.auxiliary_input_size, 0U);
     BOOST_CHECK_EQUAL(cs.num_constraints(), 0U);
+}
+
+BOOST_AUTO_TEST_CASE(guarded_assertions_constrain_disabled_hints_and_active_relations) {
+    const variable x {2}, y {3};
+    const auto circuit = [&](builder &b) {
+        const auto guard = b.bit(1);
+        b.assert_equal_if(guard.negated(), x + x, y);
+        b.assert_not_equal_if(guard, x + x, y);
+        return std::array {b.is_equal(x + x, y), b.is_not_equal(x + x, y)};
+    };
+    system_type cs;
+    cs.primary_input_size = 3;
+    builder constraints(cs);
+    constraints.assert_not_equal_if({}, x, x);
+    constraints.assert_equal_if({}, x, y);
+    BOOST_CHECK_EQUAL(cs.num_constraints(), 0U);
+    circuit(constraints);
+    BOOST_REQUIRE(cs.is_valid());
+    for (bool enabled : {false, true}) {
+        for (bool different : {false, true}) {
+            const assignment primary {enabled, 3, different ? 5 : 6};
+            assignment auxiliary;
+            builder witness(primary, auxiliary);
+            if (enabled && !different) {
+                BOOST_CHECK_THROW(circuit(witness), std::domain_error);
+                BOOST_CHECK(auxiliary.empty());
+                BOOST_CHECK(!cs.is_satisfied(primary, {0, 0, 1, 0, 1}));
+                continue;
+            }
+            const auto bits = circuit(witness);
+            BOOST_CHECK_EQUAL(witness.value(bits[0]), !different);
+            BOOST_CHECK_EQUAL(witness.value(bits[1]), different);
+            BOOST_CHECK_EQUAL(cs.is_satisfied(primary, auxiliary), enabled == different);
+            if (enabled == different) {
+                for (auto &wire : auxiliary) {
+                    wire += value::one();
+                    BOOST_CHECK(!cs.is_satisfied(primary, auxiliary));
+                    wire -= value::one();
+                }
+            }
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(square_and_multiply_uses_checked_little_endian_bits_or_integer_constants) {
+    const variable x {1};
+    const auto circuit = [&](auto &b) {
+        const boost::multiprecision::cpp_int n = 8;
+        const auto power = b.pow(x, n + 5, "constant");
+        const typename std::remove_reference_t<decltype(b)>::bit_type exponent[] = {b.bit(2), b.bit(3).negated(),
+                                                                                    b.bit(4)};
+        return std::array {power, b.pow(x, exponent, "variable")};
+    };
+    system_type cs;
+    cs.primary_input_size = 4;
+    builder constraints(cs);
+    builder::bit_type constant[] = {{}, {}};
+    BOOST_CHECK(constraints.pow(x, 1) == combination {x});
+    BOOST_CHECK(constraints.pow(x, 0) == combination {value::one()});
+    BOOST_CHECK(constraints.pow(x, {}) == combination {value::one()});
+    BOOST_CHECK(constraints.pow(x, constant) == combination {value::one()});
+    BOOST_CHECK_EQUAL(cs.num_constraints(), 0U);
+    const auto output = circuit(constraints);
+    BOOST_CHECK_EQUAL(cs.num_constraints(), 5U + 3U + 7U);
+    BOOST_REQUIRE(cs.is_valid());
+    row_sink sink {cs.constraints, 4};
+    nil::crypto3::zk::snark::r1cs_builder<field_type, row_sink> stream(sink);
+    BOOST_CHECK(circuit(stream) == output);
+    BOOST_CHECK_EQUAL(sink.rows, cs.num_constraints());
+    for (unsigned base : {0U, 1U, 3U}) {
+        for (unsigned exponent = 0; exponent < 8; ++exponent) {
+            const assignment primary {base, exponent & 1, !(exponent & 2), exponent >> 2};
+            assignment auxiliary;
+            builder witness(primary, auxiliary);
+            BOOST_REQUIRE(circuit(witness) == output);
+            BOOST_CHECK(witness.evaluate(output[0]) == value {base}.pow(13));
+            BOOST_CHECK(witness.evaluate(output[1]) == value {base}.pow(exponent));
+            BOOST_REQUIRE(cs.is_satisfied(primary, auxiliary));
+            auxiliary.back() += value::one();
+            BOOST_CHECK(!cs.is_satisfied(primary, auxiliary));
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(constant_exponents_are_read_before_the_first_product) {
+    const variable x {1};
+    system_type cs;
+    cs.auxiliary_input_size = 5;
+    builder constraints(cs);
+    const auto result = constraints.pow(x, cs.auxiliary_input_size);
+    BOOST_CHECK_EQUAL(cs.num_constraints(), 3U);
+    assignment auxiliary {2, 0, 0, 0, 0};
+    builder witness({}, auxiliary);
+    BOOST_REQUIRE(witness.pow(x, auxiliary.size()) == result);
+    BOOST_CHECK(witness.evaluate(result) == value {32});
+    BOOST_CHECK(cs.is_satisfied({}, auxiliary));
+}
+
+BOOST_AUTO_TEST_CASE(inner_product_folds_scalars_and_accumulates_repeated_terms) {
+    const variable x {1}, y {2};
+    const combination left[] = {x + y, value {2}, y + y, {}};
+    const combination right[] = {x + x, x + y, value {3}, x};
+    system_type cs;
+    cs.primary_input_size = 2;
+    builder constraints(cs);
+    const auto output = constraints.inner_product(left, right);
+    BOOST_CHECK_EQUAL(cs.num_constraints(), 1U);
+    BOOST_CHECK(output.is_valid(cs.num_variables() + 1));
+    BOOST_CHECK(cs.is_valid());
+    const assignment primary {2, 3};
+    assignment auxiliary;
+    builder witness(primary, auxiliary);
+    BOOST_CHECK(witness.inner_product(left, right).terms == output.terms);
+    BOOST_CHECK(witness.evaluate(output) == value {48});
+    BOOST_CHECK(witness.evaluate(witness.inner_product({}, {})).is_zero());
+    BOOST_CHECK(cs.is_satisfied(primary, auxiliary));
+    auxiliary.front() += value::one();
+    BOOST_CHECK(!cs.is_satisfied(primary, auxiliary));
+}
+
+BOOST_AUTO_TEST_CASE(new_operations_preflight_every_input_before_allocation_or_folding) {
+    system_type cs, other;
+    cs.primary_input_size = other.primary_input_size = 2;
+    builder b(cs), foreign(other);
+    const auto outsider = foreign.bit(1);
+    const std::array bits {b.bit(1), b.bit(2), outsider};
+    const variable x {1}, missing {3};
+    const combination left[] = {x, value::zero()};
+    const combination right[] = {x, missing};
+    BOOST_CHECK_THROW(b.and_all(bits), std::invalid_argument);
+    BOOST_CHECK_THROW(b.or_all(bits), std::invalid_argument);
+    BOOST_CHECK_THROW(b.nand_all(bits), std::invalid_argument);
+    BOOST_CHECK_THROW(b.xor_all(bits), std::invalid_argument);
+    BOOST_CHECK_THROW(b.assert_equal_if(outsider, x, x), std::invalid_argument);
+    BOOST_CHECK_THROW(b.assert_not_equal_if(outsider, x, x), std::invalid_argument);
+    BOOST_CHECK_THROW(b.assert_equal_if({}, x, missing), std::invalid_argument);
+    BOOST_CHECK_THROW(b.assert_not_equal_if({}, x, missing), std::invalid_argument);
+    BOOST_CHECK_THROW(b.is_equal(missing, missing), std::invalid_argument);
+    BOOST_CHECK_THROW(b.is_not_equal(x, missing), std::invalid_argument);
+    BOOST_CHECK_THROW(b.pow(x, bits), std::invalid_argument);
+    BOOST_CHECK_THROW(b.pow(x, -1), std::invalid_argument);
+    BOOST_CHECK_THROW(b.pow(missing, 0), std::invalid_argument);
+    BOOST_CHECK_THROW(b.inner_product(left, {}), std::invalid_argument);
+    BOOST_CHECK_THROW(b.inner_product(left, right), std::invalid_argument);
+    BOOST_CHECK_EQUAL(cs.auxiliary_input_size, 0U);
+    BOOST_CHECK_EQUAL(cs.num_constraints(), 2U);
 }
 
 BOOST_AUTO_TEST_CASE(diagnostic_names_survive_nested_scopes_and_do_not_change_rows) {

@@ -37,11 +37,39 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
+#include <vector>
+
+#include <boost/multiprecision/integer.hpp>
 
 #include <nil/crypto3/zk/snark/arithmetization/constraint_satisfaction_problems/r1cs.hpp>
 
 namespace nil::crypto3::zk::snark {
+
+    namespace detail {
+        template<typename Integer>
+        concept r1cs_bound = !std::same_as<std::remove_cvref_t<Integer>, bool> && requires(const Integer &bound) {
+            boost::multiprecision::msb(bound);
+            boost::multiprecision::lsb(bound);
+            boost::multiprecision::bit_test(bound, 0);
+            // Modular residues can expose bit operations without representing integer bounds.
+            requires std::numeric_limits<std::remove_cvref_t<Integer>>::is_integer ||
+                         (boost::multiprecision::is_number_expression<std::remove_cvref_t<Integer>>::value &&
+                          std::numeric_limits<typename std::remove_cvref_t<Integer>::result_type>::is_integer);
+        };
+
+        // A caller may pass a live size counter. Evaluate even lazy integer expressions once,
+        // before allocations can change the integer used to generate this circuit.
+        template<r1cs_bound Integer>
+        auto r1cs_integer(const Integer &input) {
+            if constexpr (boost::multiprecision::is_number_expression<Integer>::value) {
+                return typename Integer::result_type(input);
+            } else {
+                return input;
+            }
+        }
+    }    // namespace detail
 
     template<typename FieldType, typename ConstraintSystem>
     class r1cs_arithmetic;
@@ -134,6 +162,8 @@ namespace nil::crypto3::zk::snark {
                                        combination_type {wire_};
             }
         };
+
+        using bit_span = std::span<const bit_type>;
 
         /**
          * An optional diagnostic observer receives the qualified name and row immediately before
@@ -300,6 +330,26 @@ namespace nil::crypto3::zk::snark {
             assert_equal(x, value_type::zero(), name);
         }
 
+        /** Require a == b when guard is true. As with assert_equal(), check satisfaction separately. */
+        void assert_equal_if(bit_type guard, const combination_type &a, const combination_type &b,
+                             std::string_view name = {}) const {
+            check_owner(guard);
+            const auto delta = difference(a, b);
+            if (system_ && guard != bit_type {}) {
+                emit({guard.expression(), delta, value_type::zero()}, name);
+            }
+        }
+
+        /** Require a != b when guard is true. A failed active assertion throws std::domain_error in the witness. */
+        void assert_not_equal_if(bit_type guard, const combination_type &a, const combination_type &b,
+                                 std::string_view name = {}) {
+            check_owner(guard);
+            const auto delta = difference(a, b);
+            if (guard != bit_type {}) {
+                (void)inverse_if(guard, delta, name);
+            }
+        }
+
         /** Allocate and constrain a field product of arbitrary linear combinations. */
         variable_type multiply(combination_type a, combination_type b, std::string_view name = {}) {
             normalize(a);
@@ -309,6 +359,61 @@ namespace nil::crypto3::zk::snark {
                 emit({a, b, out}, name);
             }
             return out;
+        }
+
+        /**
+         * Sum pairwise products of equally sized lists. Multiplication by a circuit constant
+         * stays linear. An empty product list gives the zero expression.
+         */
+        combination_type inner_product(std::span<const combination_type> a, std::span<const combination_type> b,
+                                       std::string_view name = {}) {
+            if (a.size() != b.size()) {
+                throw std::invalid_argument("Unequal R1CS inner product lengths");
+            }
+            // A later operand must not refer to a wire allocated for an earlier product.
+            for (auto inputs : {a, b}) {
+                for (const auto &input : inputs) {
+                    for (const auto &term : input) {
+                        check_wire(variable_type {term.index});
+                    }
+                }
+            }
+            std::vector<math::linear_term<variable_type>> terms;
+            const auto scalar = [](const auto &x) { return x.terms.size() == 1 && x.terms.front().index == 0; };
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                if (a[i].terms.empty() || b[i].terms.empty()) {
+                    continue;
+                }
+                if (scalar(a[i]) || scalar(b[i])) {
+                    const bool left = scalar(a[i]);
+                    const auto &coeff = (left ? a[i] : b[i]).terms.front().coeff;
+                    for (const auto &term : left ? b[i] : a[i]) {
+                        terms.emplace_back(term * coeff);
+                    }
+                } else {
+                    terms.emplace_back(multiply(a[i], b[i], name));
+                }
+            }
+            return combination_type {terms};
+        }
+
+        /** Raise a field expression to a public nonnegative integer power. The zeroth power is always one. */
+        template<detail::r1cs_bound Integer>
+        combination_type pow(combination_type base, const Integer &input, std::string_view name = {}) {
+            const auto exponent = detail::r1cs_integer(input);
+            if (exponent < 0) {
+                throw std::invalid_argument("Negative R1CS exponent");
+            }
+            const auto width = exponent == 0 ? 0 : std::size_t(boost::multiprecision::msb(exponent)) + 1;
+            return power(
+                std::move(base), width,
+                [&](std::size_t i) { return bit_type::constant(boost::multiprecision::bit_test(exponent, i)); }, name);
+        }
+
+        /** Raise a field expression to a checked little-endian exponent. Empty bits denote zero. */
+        combination_type pow(combination_type base, bit_span exponent, std::string_view name = {}) {
+            validate_bits(exponent);
+            return power(std::move(base), exponent.size(), [&](std::size_t i) { return exponent[i]; }, name);
         }
 
         /** Select between arbitrary field expressions with a checked Boolean condition. */
@@ -343,20 +448,18 @@ namespace nil::crypto3::zk::snark {
             return z;
         }
 
+        bit_type is_equal(const combination_type &a, const combination_type &b, std::string_view name = {}) {
+            return is_zero(difference(a, b), name);
+        }
+
+        bit_type is_not_equal(const combination_type &a, const combination_type &b, std::string_view name = {}) {
+            return is_equal(a, b, name).negated();
+        }
+
         /** Require x to have an inverse. A zero witness throws before appending a value. */
         variable_type inverse(combination_type x, std::string_view name = {}) {
             normalize(x);
-            const auto out = allocate([&] {
-                const auto input = evaluate(x);
-                if (input.is_zero()) {
-                    throw std::domain_error("Cannot invert zero in R1CS");
-                }
-                return input.inversed();
-            });
-            if (system_) {
-                emit({x, out, variable_type {0}}, name);
-            }
-            return out;
+            return inverse_if(bit_type::constant(true), x, name);
         }
 
         /** Allocate an inverse to certify x != 0. A zero witness throws std::domain_error. */
@@ -380,6 +483,13 @@ namespace nil::crypto3::zk::snark {
                 if (v != value_type::zero() && v != value_type::one()) {
                     throw std::invalid_argument("Non-Boolean R1CS input");
                 }
+            }
+        }
+
+        /** Check that every bit belongs to this live circuit pass, including inputs that may fold away. */
+        void validate_bits(bit_span bits) const {
+            for (const auto &bit : bits) {
+                check_owner(bit);
             }
         }
 
@@ -472,6 +582,46 @@ namespace nil::crypto3::zk::snark {
             return out;
         }
 
+        bit_type or_bits(bit_type a, bit_type b, std::string_view name = {}) {
+            return and_bits(a.negated(), b.negated(), name).negated();
+        }
+
+        bit_type nand_bits(bit_type a, bit_type b, std::string_view name = {}) {
+            return and_bits(a, b, name).negated();
+        }
+
+        /** Reduce a sequence of checked bits. Empty AND is true. Empty OR, XOR and NAND are false. */
+        bit_type and_all(bit_span bits, std::string_view name = {}) {
+            validate_bits(bits);
+            auto result = bit_type::constant(true);
+            for (auto bit : bits) {
+                result = and_bits(result, bit, name);
+            }
+            return result;
+        }
+
+        bit_type or_all(bit_span bits, std::string_view name = {}) {
+            validate_bits(bits);
+            bit_type result;
+            for (auto bit : bits) {
+                result = or_bits(result, bit, name);
+            }
+            return result;
+        }
+
+        bit_type xor_all(bit_span bits, std::string_view name = {}) {
+            validate_bits(bits);
+            bit_type result;
+            for (auto bit : bits) {
+                result = xor_bits(result, bit, name);
+            }
+            return result;
+        }
+
+        bit_type nand_all(bit_span bits, std::string_view name = {}) {
+            return and_all(bits, name).negated();
+        }
+
         bit_type select(bit_type choice, bit_type yes, bit_type no, std::string_view name = {}) {
             check_owner(choice);
             check_owner(yes);
@@ -550,6 +700,57 @@ namespace nil::crypto3::zk::snark {
                 throw std::invalid_argument("R1CS bit belongs to a different circuit");
             }
             check_wire(input.wire_);
+        }
+
+        combination_type difference(combination_type a, combination_type b) const {
+            normalize(a);
+            normalize(b);
+            return a - b;
+        }
+
+        variable_type inverse_if(bit_type guard, const combination_type &x, std::string_view name) {
+            const auto out = allocate([&] {
+                if (!value(guard)) {
+                    return value_type::zero();
+                }
+                const auto input = evaluate(x);
+                if (input.is_zero()) {
+                    throw std::domain_error("Cannot invert zero in R1CS");
+                }
+                return input.inversed();
+            });
+            if (system_) {
+                emit({x, out, guard.expression()}, name);
+                if (!guard.is_constant()) {
+                    // A disabled assertion fixes its inverse hint to zero even when x is zero.
+                    emit({guard.negated().expression(), out, value_type::zero()}, name);
+                }
+            }
+            return out;
+        }
+
+        template<typename ExponentBit>
+        combination_type power(combination_type base, std::size_t width, ExponentBit bit_at, std::string_view name) {
+            normalize(base);
+            while (width && bit_at(width - 1) == bit_type {}) {
+                --width;
+            }
+            const combination_type one {variable_type {0}};
+            if (width == 0) {
+                return one;
+            }
+            // Scan from the most significant bit, skipping gates only for circuit constants.
+            const auto leading = bit_at(--width);
+            auto result = leading.is_constant() ? base : combination_type {select(leading, base, one, name)};
+            while (width) {
+                const auto bit = bit_at(--width);
+                result = multiply(result, result, name);
+                if (bit != bit_type {}) {
+                    const combination_type product {multiply(result, base, name)};
+                    result = bit.is_constant() ? product : combination_type {select(bit, product, result, name)};
+                }
+            }
+            return result;
         }
 
         template<typename Assignment>

@@ -27,12 +27,9 @@
 #define CRYPTO3_ZK_R1CS_ARITHMETIC_HPP
 
 #include <bit>
-#include <concepts>
 #include <cstddef>
-#include <limits>
 #include <span>
 #include <stdexcept>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -42,19 +39,6 @@
 #include <nil/crypto3/zk/snark/arithmetization/r1cs/builder.hpp>
 
 namespace nil::crypto3::zk::snark {
-
-    namespace detail {
-        template<typename Integer>
-        concept r1cs_bound = !std::same_as<std::remove_cvref_t<Integer>, bool> && requires(const Integer &bound) {
-            boost::multiprecision::msb(bound);
-            boost::multiprecision::lsb(bound);
-            boost::multiprecision::bit_test(bound, 0);
-            // Modular residues can expose bit operations without representing integer bounds.
-            requires std::numeric_limits<std::remove_cvref_t<Integer>>::is_integer ||
-                         (boost::multiprecision::is_number_expression<std::remove_cvref_t<Integer>>::value &&
-                          std::numeric_limits<typename std::remove_cvref_t<Integer>::result_type>::is_integer);
-        };
-    }    // namespace detail
 
     /**
      * Unsigned, little-endian operations on a live R1CS builder. Bit vectors must be nonempty
@@ -172,8 +156,9 @@ namespace nil::crypto3::zk::snark {
         }
 
         template<detail::r1cs_bound Integer>
-        void assert_less_than(bit_span bits, const Integer &bound) {
+        void assert_less_than(bit_span bits, const Integer &input) {
             validate(bits);
+            const auto bound = detail::r1cs_integer(input);
             check_bound(bound);
             if (bound == 0) {
                 builder_.assert_zero(variable_type {0});
@@ -290,9 +275,7 @@ namespace nil::crypto3::zk::snark {
             if (bits.empty()) {
                 throw std::invalid_argument("Empty R1CS integer");
             }
-            for (const auto &bit : bits) {
-                builder_.check_owner(bit);
-            }
+            builder_.validate_bits(bits);
         }
 
         void check_pair(bit_span a, bit_span b) const {
@@ -358,8 +341,9 @@ namespace nil::crypto3::zk::snark {
         }
 
         template<typename Integer>
-        bit_type compare_bound(bit_span a, const Integer &bound, bool inclusive) {
+        bit_type compare_bound(bit_span a, const Integer &input, bool inclusive) {
             validate(a);
+            const auto bound = detail::r1cs_integer(input);
             check_bound(bound);
             if (bound != 0 && boost::multiprecision::msb(bound) >= a.size()) {
                 return bit_type::constant(true);
