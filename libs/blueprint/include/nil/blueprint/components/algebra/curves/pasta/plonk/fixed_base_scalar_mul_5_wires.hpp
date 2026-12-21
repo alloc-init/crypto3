@@ -43,14 +43,12 @@ namespace nil {
                 template<typename ArithmetizationType, typename CurveType, std::size_t... WireIndexes>
                 class element_g1_fixed_base_scalar_mul;
 
-                template<typename BlueprintFieldType, typename CurveType,
-                         std::size_t W0, std::size_t W1, std::size_t W2, std::size_t W3, std::size_t W4>
-                class element_g1_fixed_base_scalar_mul<
-                    snark::plonk_constraint_system<BlueprintFieldType>, CurveType, W0, W1, W2,
-                    W3, W4> {
+                template<typename BlueprintFieldType, typename CurveType, std::size_t W0, std::size_t W1,
+                         std::size_t W2, std::size_t W3, std::size_t W4>
+                class element_g1_fixed_base_scalar_mul<snark::plonk_constraint_system<BlueprintFieldType>, CurveType,
+                                                       W0, W1, W2, W3, W4> {
 
-                    typedef snark::plonk_constraint_system<BlueprintFieldType>
-                        ArithmetizationType;
+                    typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                 public:
                     constexpr static const std::size_t rows_amount = 85;
@@ -241,8 +239,8 @@ namespace nil {
                 };
 
             }    // namespace components
-        }        // namespace blueprint
-    }            // namespace crypto3
+        }    // namespace blueprint
+    }    // namespace crypto3
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_CURVE_ELEMENT_FIXED_BASE_SCALAR_MUL_COMPONENT_5_WIRES_HPP

@@ -46,16 +46,15 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType>
-void test_field_range(const std::vector<typename BlueprintFieldType::value_type> &public_input,
-                      bool expected_to_pass){
+template<typename BlueprintFieldType>
+void test_field_range(const std::vector<typename BlueprintFieldType::value_type> &public_input, bool expected_to_pass) {
 
     constexpr std::size_t WitnessColumns = 9;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 1;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
@@ -63,8 +62,9 @@ void test_field_range(const std::vector<typename BlueprintFieldType::value_type>
 
     using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
-    using component_type = blueprint::components::range<ArithmetizationType,
-        typename crypto3::algebra::fields::curve25519_base_field, blueprint::basic_non_native_policy<BlueprintFieldType>>;
+    using component_type =
+        blueprint::components::range<ArithmetizationType, typename crypto3::algebra::fields::curve25519_base_field,
+                                     blueprint::basic_non_native_policy<BlueprintFieldType>>;
 
     std::array<var, 4> input_var = {
         var(0, 0, false, var::column_type::public_input), var(0, 1, false, var::column_type::public_input),
@@ -72,25 +72,25 @@ void test_field_range(const std::vector<typename BlueprintFieldType::value_type>
 
     typename component_type::input_type instance_input = {input_var};
 
-    auto result_check = [public_input](AssignmentType &assignment,
-        typename component_type::result_type &real_res) {
-            #ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
-            std::cout << "________________________________________________________________________\ninput: " << std::hex << std::endl;
-            for (int i = 0; i < 4; i++){
-                std::cout << public_input[3 - i] << " ";
-            }
-            std::cout << std::endl;
-            #endif
+    auto result_check = [public_input](AssignmentType &assignment, typename component_type::result_type &real_res) {
+#ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
+        std::cout << "________________________________________________________________________\ninput: " << std::hex
+                  << std::endl;
+        for (int i = 0; i < 4; i++) {
+            std::cout << public_input[3 - i] << " ";
+        }
+        std::cout << std::endl;
+#endif
     };
 
-    component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8},{},{});
+    component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8}, {}, {});
 
     if (expected_to_pass) {
         crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
-        component_instance, desc, public_input, result_check, instance_input);
+            component_instance, desc, public_input, result_check, instance_input);
     } else {
         crypto3::test_component_to_fail<component_type, BlueprintFieldType, hash_type, Lambda>(
-        component_instance, desc, public_input, result_check, instance_input);
+            component_instance, desc, public_input, result_check, instance_input);
     }
 }
 
@@ -105,37 +105,38 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_range_test0) {
 
     test_field_range<typename crypto3::algebra::curves::pallas::base_field_type>(
         create_public_input_1_value<field_type, non_native_field_type>(
-            chop_non_native<field_type, non_native_field_type>(1)
-        ), true);
+            chop_non_native<field_type, non_native_field_type>(1)),
+        true);
     test_field_range<typename crypto3::algebra::curves::pallas::base_field_type>(
         create_public_input_1_value<field_type, non_native_field_type>(
-            chop_non_native<field_type, non_native_field_type>(0)
-        ), true);
+            chop_non_native<field_type, non_native_field_type>(0)),
+        true);
     test_field_range<typename crypto3::algebra::curves::pallas::base_field_type>(
         create_public_input_1_value<field_type, non_native_field_type>(
-            chop_non_native<field_type, non_native_field_type>(-1)
-        ), true);
+            chop_non_native<field_type, non_native_field_type>(-1)),
+        true);
 
     nil::crypto3::random::algebraic_engine<non_native_field_type> rand;
     boost::random::mt19937 seed_seq;
     rand.seed(seed_seq);
 
     for (std::size_t i = 0; i < 10; i++) {
-        test_field_range<field_type>(
-            create_public_input_1_value<field_type, non_native_field_type>(
-                chop_non_native<field_type, non_native_field_type>(rand())
-            ), true);
+        test_field_range<field_type>(create_public_input_1_value<field_type, non_native_field_type>(
+                                         chop_non_native<field_type, non_native_field_type>(rand())),
+                                     true);
     }
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_non_native_range_test_must_fail) {
-    test_field_range<typename crypto3::algebra::curves::pallas::base_field_type>( //ed25519 modulus
-        {0x3ffffffffffffffed_cppui_modular255, 0x3ffffffffffffffff_cppui_modular255, 0x3ffffffffffffffff_cppui_modular255, 0x1ffffffffffffff_cppui_modular255}, false
-    );
+    test_field_range<typename crypto3::algebra::curves::pallas::base_field_type>(    // ed25519 modulus
+        {0x3ffffffffffffffed_cppui_modular255, 0x3ffffffffffffffff_cppui_modular255,
+         0x3ffffffffffffffff_cppui_modular255, 0x1ffffffffffffff_cppui_modular255},
+        false);
 
     test_field_range<typename crypto3::algebra::curves::pallas::base_field_type>(
-        {0x3ffffffffffffffff_cppui_modular255, 0x3ffffffffffffffff_cppui_modular255, 0x3ffffffffffffffff_cppui_modular255, 0x1ffffffffffffff_cppui_modular255}, false
-    );
+        {0x3ffffffffffffffff_cppui_modular255, 0x3ffffffffffffffff_cppui_modular255,
+         0x3ffffffffffffffff_cppui_modular255, 0x1ffffffffffffff_cppui_modular255},
+        false);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

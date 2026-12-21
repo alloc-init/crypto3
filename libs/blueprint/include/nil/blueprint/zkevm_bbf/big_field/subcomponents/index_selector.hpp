@@ -24,7 +24,6 @@
 
 namespace nil {
     namespace blueprint {
-        namespace bbf {
-        }
-    }
-}
+        namespace bbf { }
+    }    // namespace blueprint
+}    // namespace nil

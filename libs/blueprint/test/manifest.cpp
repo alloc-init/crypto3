@@ -37,8 +37,8 @@ using namespace nil::blueprint;
 
 BOOST_AUTO_TEST_SUITE(blueprint_manifest_test_suite)
 
-void test_manifest_range_intersect(std::int32_t start_1, std::int32_t end_1, std::uint32_t step_1,
-                                   std::int32_t start_2, std::int32_t end_2, std::uint32_t step_2) {
+void test_manifest_range_intersect(std::int32_t start_1, std::int32_t end_1, std::uint32_t step_1, std::int32_t start_2,
+                                   std::int32_t end_2, std::uint32_t step_2) {
     std::shared_ptr<manifest_param> param_1 = std::make_shared<manifest_range_param>(start_1, end_1, step_1);
     std::shared_ptr<manifest_param> param_2 = std::make_shared<manifest_range_param>(start_2, end_2, step_2);
     std::shared_ptr<manifest_param> result = param_1->intersect(param_2);
@@ -101,10 +101,12 @@ BOOST_AUTO_TEST_CASE(test_manifest_range_intersection) {
 }
 
 void test_operator(std::shared_ptr<manifest_param> param_1,
-                   std::shared_ptr<manifest_param> param_2,
-                   std::shared_ptr<manifest_param> expected_result,
+                   std::shared_ptr<manifest_param>
+                       param_2,
+                   std::shared_ptr<manifest_param>
+                       expected_result,
                    const std::function<std::shared_ptr<manifest_param>(std::shared_ptr<manifest_param>,
-                                                                       std::shared_ptr<manifest_param>)> &oper) {
+                                                                       std::shared_ptr<manifest_param>)>& oper) {
     std::shared_ptr<manifest_param> result = oper(param_1, param_2);
     std::shared_ptr<manifest_param> result_2 = oper(param_2, param_1);
     BOOST_ASSERT(get_manifest_param_type(result) == get_manifest_param_type(expected_result));
@@ -136,8 +138,7 @@ void test_operator(std::shared_ptr<manifest_param> param_1,
 }
 
 BOOST_AUTO_TEST_CASE(test_manifest_param_intersection) {
-    auto intersection_tester = [](std::shared_ptr<manifest_param> param_1,
-                                        std::shared_ptr<manifest_param> param_2) {
+    auto intersection_tester = [](std::shared_ptr<manifest_param> param_1, std::shared_ptr<manifest_param> param_2) {
         return param_1->intersect(param_2);
     };
     std::shared_ptr<manifest_param> param_1 = std::make_shared<manifest_single_value_param>(5);
@@ -153,20 +154,17 @@ BOOST_AUTO_TEST_CASE(test_manifest_param_intersection) {
     std::shared_ptr<manifest_param> result_3 = std::make_shared<manifest_single_value_param>(5);
     test_operator(param_1, param_4, result_3, intersection_tester);
 
-    std::shared_ptr<manifest_param> param_5 = std::make_shared<manifest_set_param>(
-        std::set<std::uint32_t>{0, 2, 5, 120});
+    std::shared_ptr<manifest_param> param_5 =
+        std::make_shared<manifest_set_param>(std::set<std::uint32_t> {0, 2, 5, 120});
     std::shared_ptr<manifest_param> result_4 = std::make_shared<manifest_single_value_param>(5);
     test_operator(param_1, param_5, result_4, intersection_tester);
 
-    std::shared_ptr<manifest_param> result_5 = std::make_shared<manifest_set_param>(
-        std::set<std::uint32_t>{0, 2, 5}
-    );
+    std::shared_ptr<manifest_param> result_5 = std::make_shared<manifest_set_param>(std::set<std::uint32_t> {0, 2, 5});
     test_operator(param_5, param_4, result_5, intersection_tester);
 }
 
 BOOST_AUTO_TEST_CASE(test_manifest_param_merge_with) {
-    auto merge_tester = [](std::shared_ptr<manifest_param> param_1,
-                                     std::shared_ptr<manifest_param> param_2) {
+    auto merge_tester = [](std::shared_ptr<manifest_param> param_1, std::shared_ptr<manifest_param> param_2) {
         return param_1->merge_with(param_2);
     };
 
@@ -183,16 +181,15 @@ BOOST_AUTO_TEST_CASE(test_manifest_param_merge_with) {
 
     std::shared_ptr<manifest_param> param_4 = std::make_shared<manifest_range_param>(10, 20, 2);
     test_operator(param_4, param_3, param_4, merge_tester);
-    std::shared_ptr<manifest_param> param_5 = std::make_shared<manifest_set_param>(
-        std::set<std::uint32_t>{0, 1, 2, 3, 4, 5, 91, 11});
-    std::shared_ptr<manifest_param> result_3 = std::make_shared<manifest_set_param>(
-        std::set<std::uint32_t>{11, 12, 14, 16, 18, 91});
+    std::shared_ptr<manifest_param> param_5 =
+        std::make_shared<manifest_set_param>(std::set<std::uint32_t> {0, 1, 2, 3, 4, 5, 91, 11});
+    std::shared_ptr<manifest_param> result_3 =
+        std::make_shared<manifest_set_param>(std::set<std::uint32_t> {11, 12, 14, 16, 18, 91});
     test_operator(param_5, param_4, result_3, merge_tester);
 
     std::shared_ptr<manifest_param> param_6 = std::make_shared<manifest_range_param>(9, 28, 3);
-    std::shared_ptr<manifest_param> result_4 = std::make_shared<manifest_set_param>(std::set<std::uint32_t>{
-        10, 12, 14, 16, 18, 15, 18, 21, 24, 27
-    });
+    std::shared_ptr<manifest_param> result_4 =
+        std::make_shared<manifest_set_param>(std::set<std::uint32_t> {10, 12, 14, 16, 18, 15, 18, 21, 24, 27});
     test_operator(param_6, param_4, result_4, merge_tester);
 }
 
@@ -228,8 +225,8 @@ BOOST_AUTO_TEST_CASE(test_manifest_iteration) {
 }
 
 template<typename TestType1, typename TestType2 = TestType1>
-void test_table_operation(const std::map<std::pair<TestType1, TestType2>, TestType1> &test_table,
-                          const std::function<TestType1(const TestType1&, const TestType2&)> &operation) {
+void test_table_operation(const std::map<std::pair<TestType1, TestType2>, TestType1>& test_table,
+                          const std::function<TestType1(const TestType1&, const TestType2&)>& operation) {
     for (auto test_case : test_table) {
         auto [type_1, type_2] = test_case.first;
         auto expected_result = test_case.second;
@@ -243,11 +240,8 @@ void test_table_operation(const std::map<std::pair<TestType1, TestType2>, TestTy
 }
 
 BOOST_AUTO_TEST_CASE(test_manifest_constant_type_intersection) {
-    compiler_manifest
-        has_constant(0, true),
-        has_no_constant(0, false);
-    std::map<std::pair<manifest_constant_type, compiler_manifest>, manifest_constant_type>
-            intersection_test_table = {
+    compiler_manifest has_constant(0, true), has_no_constant(0, false);
+    std::map<std::pair<manifest_constant_type, compiler_manifest>, manifest_constant_type> intersection_test_table = {
         {{manifest_constant_type::type::UNSAT, has_constant}, manifest_constant_type::type::UNSAT},
         {{manifest_constant_type::type::UNSAT, has_no_constant}, manifest_constant_type::type::UNSAT},
         {{manifest_constant_type::type::NONE, has_constant}, manifest_constant_type::type::NONE},
@@ -255,28 +249,32 @@ BOOST_AUTO_TEST_CASE(test_manifest_constant_type_intersection) {
         {{manifest_constant_type::type::REQUIRED, has_constant}, manifest_constant_type::type::REQUIRED},
         {{manifest_constant_type::type::REQUIRED, has_no_constant}, manifest_constant_type::type::UNSAT},
     };
-    std::function<manifest_constant_type(const manifest_constant_type&, const compiler_manifest&)> test_intersect
-        = [](const manifest_constant_type &type_1, const compiler_manifest &type_2) {
-            return type_1.intersect(type_2);
-    };
+    std::function<manifest_constant_type(const manifest_constant_type&, const compiler_manifest&)> test_intersect =
+        [](const manifest_constant_type& type_1, const compiler_manifest& type_2) { return type_1.intersect(type_2); };
 
     test_table_operation(intersection_test_table, test_intersect);
 }
 
 BOOST_AUTO_TEST_CASE(test_manifest_constant_type_merge_with) {
-    std::map<std::pair<manifest_constant_type, manifest_constant_type>, manifest_constant_type>
-            merge_with_test_table = {
-        {{manifest_constant_type::type::UNSAT, manifest_constant_type::type::UNSAT}, manifest_constant_type::type::UNSAT},
-        {{manifest_constant_type::type::UNSAT, manifest_constant_type::type::NONE}, manifest_constant_type::type::UNSAT},
-        {{manifest_constant_type::type::UNSAT, manifest_constant_type::type::REQUIRED}, manifest_constant_type::type::UNSAT},
-        {{manifest_constant_type::type::NONE, manifest_constant_type::type::NONE}, manifest_constant_type::type::NONE},
-        {{manifest_constant_type::type::NONE, manifest_constant_type::type::REQUIRED}, manifest_constant_type::type::REQUIRED},
-        {{manifest_constant_type::type::REQUIRED, manifest_constant_type::type::REQUIRED}, manifest_constant_type::type::REQUIRED},
-    };
-    std::function<manifest_constant_type(const manifest_constant_type&, const manifest_constant_type&)> test_merge_with
-        = [](const manifest_constant_type &type_1, const manifest_constant_type &type_2) {
+    std::map<std::pair<manifest_constant_type, manifest_constant_type>, manifest_constant_type> merge_with_test_table =
+        {
+            {{manifest_constant_type::type::UNSAT, manifest_constant_type::type::UNSAT},
+             manifest_constant_type::type::UNSAT},
+            {{manifest_constant_type::type::UNSAT, manifest_constant_type::type::NONE},
+             manifest_constant_type::type::UNSAT},
+            {{manifest_constant_type::type::UNSAT, manifest_constant_type::type::REQUIRED},
+             manifest_constant_type::type::UNSAT},
+            {{manifest_constant_type::type::NONE, manifest_constant_type::type::NONE},
+             manifest_constant_type::type::NONE},
+            {{manifest_constant_type::type::NONE, manifest_constant_type::type::REQUIRED},
+             manifest_constant_type::type::REQUIRED},
+            {{manifest_constant_type::type::REQUIRED, manifest_constant_type::type::REQUIRED},
+             manifest_constant_type::type::REQUIRED},
+        };
+    std::function<manifest_constant_type(const manifest_constant_type&, const manifest_constant_type&)>
+        test_merge_with = [](const manifest_constant_type& type_1, const manifest_constant_type& type_2) {
             return type_1.merge_with(type_2);
-    };
+        };
 
     test_table_operation(merge_with_test_table, test_merge_with);
 }
@@ -289,24 +287,23 @@ bool check_param_equality(const std::shared_ptr<manifest_param>& param_1,
     manifest_param::type type = get_manifest_param_type(param_1);
     switch (type) {
         case manifest_param::type::UNSAT:
-            return dynamic_cast<manifest_unsat_param*>(param_1.get())->operator==(
-                   *dynamic_cast<manifest_unsat_param*>(param_2.get()));
+            return dynamic_cast<manifest_unsat_param*>(param_1.get())
+                ->operator==(*dynamic_cast<manifest_unsat_param*>(param_2.get()));
         case manifest_param::type::SINGLE_VALUE:
-            return dynamic_cast<manifest_single_value_param*>(param_1.get())->operator==(
-                   *dynamic_cast<manifest_single_value_param*>(param_2.get()));
+            return dynamic_cast<manifest_single_value_param*>(param_1.get())
+                ->operator==(*dynamic_cast<manifest_single_value_param*>(param_2.get()));
         case manifest_param::type::RANGE:
-            return dynamic_cast<manifest_range_param*>(param_1.get())->operator==(
-                   *dynamic_cast<manifest_range_param*>(param_2.get()));
+            return dynamic_cast<manifest_range_param*>(param_1.get())
+                ->operator==(*dynamic_cast<manifest_range_param*>(param_2.get()));
         case manifest_param::type::SET:
-            return dynamic_cast<manifest_set_param*>(param_1.get())->operator==(
-                   *dynamic_cast<manifest_set_param*>(param_2.get()));
+            return dynamic_cast<manifest_set_param*>(param_1.get())
+                ->operator==(*dynamic_cast<manifest_set_param*>(param_2.get()));
         default:
             return false;
     }
 }
 
-bool check_manifest_equality(const plonk_component_manifest& manifest_1,
-                             const plonk_component_manifest& manifest_2) {
+bool check_manifest_equality(const plonk_component_manifest& manifest_1, const plonk_component_manifest& manifest_2) {
     if (!check_param_equality(manifest_1.witness_amount, manifest_2.witness_amount)) {
         return false;
     }
@@ -318,41 +315,35 @@ bool check_manifest_equality(const plonk_component_manifest& manifest_1,
 
 BOOST_AUTO_TEST_CASE(test_manifest_intersect) {
     compiler_manifest comp_manifest_1(9, false);
-    plonk_component_manifest manifest_1(
-        std::make_shared<manifest_range_param>(3, 12, 3),
-        manifest_constant_type::type::NONE);
+    plonk_component_manifest manifest_1(std::make_shared<manifest_range_param>(3, 12, 3),
+                                        manifest_constant_type::type::NONE);
     plonk_component_manifest manifest_res_1 = comp_manifest_1.intersect(manifest_1);
-    plonk_component_manifest expected_res_1 = plonk_component_manifest(
-        std::make_shared<manifest_range_param>(3, 10, 3),
-        manifest_constant_type::type::NONE);
+    plonk_component_manifest expected_res_1 =
+        plonk_component_manifest(std::make_shared<manifest_range_param>(3, 10, 3), manifest_constant_type::type::NONE);
     BOOST_ASSERT(check_manifest_equality(manifest_res_1, expected_res_1));
 
-    plonk_component_manifest manifest_2(
-        std::make_shared<manifest_range_param>(3, 12, 3),
-        manifest_constant_type::type::NONE);
+    plonk_component_manifest manifest_2(std::make_shared<manifest_range_param>(3, 12, 3),
+                                        manifest_constant_type::type::NONE);
     plonk_component_manifest manifest_res_2 = comp_manifest_1.intersect(manifest_2);
-    plonk_component_manifest expected_res_2 = plonk_component_manifest(
-        std::make_shared<manifest_range_param>(3, 10, 3),
-        manifest_constant_type::type::NONE);
+    plonk_component_manifest expected_res_2 =
+        plonk_component_manifest(std::make_shared<manifest_range_param>(3, 10, 3), manifest_constant_type::type::NONE);
     BOOST_ASSERT(check_manifest_equality(manifest_res_2, expected_res_2));
 
-    plonk_component_manifest manifest_3(
-        std::make_shared<manifest_single_value_param>(5),
-        manifest_constant_type::type::REQUIRED);
+    plonk_component_manifest manifest_3(std::make_shared<manifest_single_value_param>(5),
+                                        manifest_constant_type::type::REQUIRED);
     plonk_component_manifest manifest_res_3 = comp_manifest_1.intersect(manifest_3);
-    plonk_component_manifest expected_res_3 = plonk_component_manifest(
-        std::make_shared<manifest_single_value_param>(5),
-        manifest_constant_type::type::UNSAT);
+    plonk_component_manifest expected_res_3 =
+        plonk_component_manifest(std::make_shared<manifest_single_value_param>(5), manifest_constant_type::type::UNSAT);
     BOOST_ASSERT(check_manifest_equality(manifest_res_3, expected_res_3));
 
     compiler_manifest comp_manifest_2(20, true);
     plonk_component_manifest manifest_4(
-        std::make_shared<manifest_set_param>(std::set<std::uint32_t>{1, 2, 3, 11, 21, 22}),
+        std::make_shared<manifest_set_param>(std::set<std::uint32_t> {1, 2, 3, 11, 21, 22}),
         manifest_constant_type::type::REQUIRED);
     plonk_component_manifest manifest_res_4 = comp_manifest_2.intersect(manifest_4);
-    plonk_component_manifest expected_res_4 = plonk_component_manifest(
-        std::make_shared<manifest_set_param>(std::set<std::uint32_t>{1, 2, 3, 11}),
-        manifest_constant_type::type::REQUIRED);
+    plonk_component_manifest expected_res_4 =
+        plonk_component_manifest(std::make_shared<manifest_set_param>(std::set<std::uint32_t> {1, 2, 3, 11}),
+                                 manifest_constant_type::type::REQUIRED);
     BOOST_ASSERT(check_manifest_equality(manifest_res_4, expected_res_4));
 }
 

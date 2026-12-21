@@ -106,8 +106,8 @@ namespace nil {
                 };
 
             }    // namespace snark
-        }        // namespace blueprint
-    }            // namespace crypto3
+        }    // namespace blueprint
+    }    // namespace crypto3
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_SNARK_SET_COMMITMENT_HPP

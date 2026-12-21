@@ -53,10 +53,11 @@ typename BlueprintFieldType::value_type to_sparse(typename BlueprintFieldType::v
     return value_type(result_integral);
 }
 template<typename BlueprintFieldType, bool xor_with_mes>
-std::array<typename BlueprintFieldType::value_type, 25> sparse_round_function(
-    std::array<typename BlueprintFieldType::value_type, 25> inner_state,
-    std::array<typename BlueprintFieldType::value_type, 17> padded_message_chunk,
-    typename BlueprintFieldType::value_type RC) {
+std::array<typename BlueprintFieldType::value_type, 25>
+    sparse_round_function(std::array<typename BlueprintFieldType::value_type, 25> inner_state,
+                          std::array<typename BlueprintFieldType::value_type, 17>
+                              padded_message_chunk,
+                          typename BlueprintFieldType::value_type RC) {
     using value_type = typename BlueprintFieldType::value_type;
     using integral_type = typename BlueprintFieldType::integral_type;
     bool last_round_call = false;
@@ -65,13 +66,11 @@ std::array<typename BlueprintFieldType::value_type, 25> sparse_round_function(
     integral_type RC_integral = integral_type(RC.to_integral());
     for (int x = 0; x < 5; ++x) {
         for (int y = 0; y < 5; ++y) {
-            inner_state_integral[x][y] =
-                integral_type(inner_state[x + 5 * y].to_integral());
+            inner_state_integral[x][y] = integral_type(inner_state[x + 5 * y].to_integral());
         }
     }
     for (int i = 0; i < 17; ++i) {
-        padded_message_chunk_integral[i] =
-            integral_type(padded_message_chunk[i].to_integral());
+        padded_message_chunk_integral[i] = integral_type(padded_message_chunk[i].to_integral());
     }
     auto rot = [](integral_type x, const int s) {
         return ((x << (3 * s)) | (x >> (192 - 3 * s))) & ((integral_type(1) << 192) - 1);
@@ -83,19 +82,15 @@ std::array<typename BlueprintFieldType::value_type, 25> sparse_round_function(
                     continue;
                 }
                 if (x + 5 * y < 17) {
-                    inner_state_integral[x][y] =
-                        inner_state_integral[x][y] ^ padded_message_chunk_integral[x + 5 * y];
+                    inner_state_integral[x][y] = inner_state_integral[x][y] ^ padded_message_chunk_integral[x + 5 * y];
                 }
             }
         }
         if (last_round_call) {
-            value_type last_round_const =
-                to_sparse<BlueprintFieldType>(value_type(0x8000000000000000));
-            integral_type last_round_const_integral =
-                integral_type(last_round_const.to_integral());
-            inner_state_integral[1][3] = inner_state_integral[1][3] ^
-                                         padded_message_chunk_integral[16] ^
-                                         last_round_const_integral;
+            value_type last_round_const = to_sparse<BlueprintFieldType>(value_type(0x8000000000000000));
+            integral_type last_round_const_integral = integral_type(last_round_const.to_integral());
+            inner_state_integral[1][3] =
+                inner_state_integral[1][3] ^ padded_message_chunk_integral[16] ^ last_round_const_integral;
         }
     }
     // theta
@@ -144,8 +139,8 @@ void test_bbf_keccak_round(const std::array<typename field_type::value_type, 25>
                            typename field_type::value_type RC, bool xor_with_mes,
                            const std::array<typename field_type::value_type, 25> &expected_res) {
 
-    typename bbf::keccak_round<field_type, bbf::GenerationStage::ASSIGNMENT>::input_type
-        input = {inner_state, message_chunks, RC};
+    typename bbf::keccak_round<field_type, bbf::GenerationStage::ASSIGNMENT>::input_type input = {inner_state,
+                                                                                                  message_chunks, RC};
     auto B = bbf::circuit_builder<field_type, bbf::keccak_round, bool>(xor_with_mes);
     auto [at, A, desc] = B.assign(input);
     BOOST_TEST(B.is_satisfied(at), "constraints are not satisfied");
@@ -174,10 +169,9 @@ void test_keccak_round_bbf_random() {
     }
     auto random_value = integral_type(dis(gen)) & mask;
     RC = to_sparse<BlueprintFieldType>(value_type(random_value));
-    auto expected_result = sparse_round_function<BlueprintFieldType, xor_with_mes>(
-        inner_state, padded_message_chunk, RC);
-    test_bbf_keccak_round<BlueprintFieldType>(inner_state, padded_message_chunk, RC, xor_with_mes,
-                                              expected_result);
+    auto expected_result =
+        sparse_round_function<BlueprintFieldType, xor_with_mes>(inner_state, padded_message_chunk, RC);
+    test_bbf_keccak_round<BlueprintFieldType>(inner_state, padded_message_chunk, RC, xor_with_mes, expected_result);
 }
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
 BOOST_AUTO_TEST_CASE(blueprint_plonk_hashes_keccak_round_bbf_random_pallas) {
@@ -190,8 +184,7 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_hashes_keccak_round_bbf_not_random_pallas) 
     using field_type = nil::crypto3::algebra::curves::pallas::base_field_type;
     using value_type = typename field_type::value_type;
     // round 0
-    std::array<value_type, 25> state = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    std::array<value_type, 25> state = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     std::array<value_type, 17> message = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     value_type rc;
     std::array<value_type, 25> expected_result;

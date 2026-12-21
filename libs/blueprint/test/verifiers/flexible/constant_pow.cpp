@@ -45,15 +45,14 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType, std::size_t WitnessColumns>
-void test_flexible_constant_pow(
-    const typename BlueprintFieldType::value_type x, const typename BlueprintFieldType::integral_type pow
-){
+template<typename BlueprintFieldType, std::size_t WitnessColumns>
+void test_flexible_constant_pow(const typename BlueprintFieldType::value_type x,
+                                const typename BlueprintFieldType::integral_type pow) {
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 20;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 40;
@@ -69,9 +68,8 @@ void test_flexible_constant_pow(
 
     std::vector<value_type> public_input = {x};
 
-    auto result_check = [&x, &pow](AssignmentType &assignment,
-	    typename component_type::result_type &real_res) {
-            BOOST_ASSERT(var_value(assignment, real_res.y) == x.pow(pow));
+    auto result_check = [&x, &pow](AssignmentType &assignment, typename component_type::result_type &real_res) {
+        BOOST_ASSERT(var_value(assignment, real_res.y) == x.pow(pow));
     };
 
     std::array<std::uint32_t, WitnessColumns> witnesses;
@@ -79,25 +77,26 @@ void test_flexible_constant_pow(
         witnesses[i] = i;
     }
 
-    component_type component_instance = component_type(witnesses, std::array<std::uint32_t, 1>{0},
-                                                       std::array<std::uint32_t, 1>{0}, pow);
-    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>
-        (component_instance, desc, public_input, result_check, instance_input,
-         nil::blueprint::connectedness_check_type::type::STRONG, pow);
+    component_type component_instance =
+        component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, pow);
+    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
+        component_instance, desc, public_input, result_check, instance_input,
+        nil::blueprint::connectedness_check_type::type::STRONG, pow);
 }
 
-template <typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
 void flexible_constant_pow_tests() {
     static boost::random::mt19937 seed_seq;
     static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
     boost::random::uniform_int_distribution<> t_dist(0, 1);
 
-//    test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(2, 3);
-//    test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(2, 5);
+    //    test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(2, 3);
+    //    test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(2, 5);
     test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(2, 20);
     for (std::size_t i = 0; i < RandomTestsAmount; i++) {
-        test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(generate_random(), (BlueprintFieldType::modulus - 1)/ 4294967296);
-//        test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(generate_random(), 3);
+        test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(generate_random(),
+                                                                      (BlueprintFieldType::modulus - 1) / 4294967296);
+        //        test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(generate_random(), 3);
     }
 }
 

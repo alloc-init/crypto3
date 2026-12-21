@@ -48,34 +48,34 @@
 
 using nil::blueprint::components::comparison_mode;
 
-template<typename BlueprintFieldType, std::size_t WitnessesAmount, std::uint32_t R,
-         comparison_mode Mode, bool CustomAssignments = false >
-auto test_comparison_unchecked(typename BlueprintFieldType::value_type x,
-                     typename BlueprintFieldType::value_type y,
-                     const std::map<std::pair<std::size_t, std::size_t>,
-                                    typename BlueprintFieldType::value_type> &patches = {}) {
+template<typename BlueprintFieldType, std::size_t WitnessesAmount, std::uint32_t R, comparison_mode Mode,
+         bool CustomAssignments = false>
+auto test_comparison_unchecked(
+    typename BlueprintFieldType::value_type x,
+    typename BlueprintFieldType::value_type y,
+    const std::map<std::pair<std::size_t, std::size_t>, typename BlueprintFieldType::value_type> &patches = {}) {
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 1;
     constexpr std::size_t SelectorColumns = 3;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessesAmount, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessesAmount, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = nil::crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
-    using AssignmentType = nil::blueprint::assignment<nil::crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
-	using hash_type = nil::crypto3::hashes::keccak_1600<256>;
+    using AssignmentType =
+        nil::blueprint::assignment<nil::crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
+    using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 1;
 
     using var = nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
     using value_type = typename BlueprintFieldType::value_type;
     using component_type = nil::blueprint::components::comparison_unchecked<ArithmetizationType>;
 
-    var x_var(0, 0, false, var::column_type::public_input),
-        y_var(0, 1, false, var::column_type::public_input);
+    var x_var(0, 0, false, var::column_type::public_input), y_var(0, 1, false, var::column_type::public_input);
 
     std::vector<typename BlueprintFieldType::value_type> public_input = {x, y};
 
     typename component_type::input_type instance_input = {x_var, y_var};
 
-    auto result_check = [](AssignmentType &assignment, typename component_type::result_type &real_res) {};
+    auto result_check = [](AssignmentType &assignment, typename component_type::result_type &real_res) { };
 
     value_type max_val = value_type(2).pow(R);
     bool expected_to_pass = x < max_val && y < max_val;
@@ -102,7 +102,7 @@ auto test_comparison_unchecked(typename BlueprintFieldType::value_type x,
     }
 
     component_type component_instance =
-        component_type(witnesses, std::array<std::uint32_t, 1>{0}, std::array<std::uint32_t, 1>{0}, R, Mode);
+        component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, R, Mode);
 
     if (!CustomAssignments) {
         if (expected_to_pass) {
@@ -110,27 +110,23 @@ auto test_comparison_unchecked(typename BlueprintFieldType::value_type x,
                 component_instance, desc, public_input, result_check, instance_input,
                 nil::blueprint::connectedness_check_type::type::STRONG, R, Mode);
         } else {
-            nil::crypto3::test_component_to_fail<component_type, BlueprintFieldType,
-                                                 hash_type, Lambda>(
-                                                    component_instance, desc, public_input, result_check, instance_input,
-                                                    nil::blueprint::connectedness_check_type::type::STRONG, R, Mode);
+            nil::crypto3::test_component_to_fail<component_type, BlueprintFieldType, hash_type, Lambda>(
+                component_instance, desc, public_input, result_check, instance_input,
+                nil::blueprint::connectedness_check_type::type::STRONG, R, Mode);
         }
     } else {
-        auto custom_assignment = nil::crypto3::generate_patched_assignments<
-             BlueprintFieldType, component_type>(patches);
+        auto custom_assignment =
+            nil::crypto3::generate_patched_assignments<BlueprintFieldType, component_type>(patches);
 
         if (expected_to_pass) {
-            nil::crypto3::test_component_custom_assignments<component_type, BlueprintFieldType,
-                    hash_type, Lambda>(
-                        component_instance, desc, public_input,
-                        result_check, custom_assignment, instance_input,
-                        nil::blueprint::connectedness_check_type::type::STRONG, R, Mode);
+            nil::crypto3::test_component_custom_assignments<component_type, BlueprintFieldType, hash_type, Lambda>(
+                component_instance, desc, public_input, result_check, custom_assignment, instance_input,
+                nil::blueprint::connectedness_check_type::type::STRONG, R, Mode);
         } else {
-            nil::crypto3::test_component_to_fail_custom_assignments<component_type, BlueprintFieldType,
-                    hash_type, Lambda>(
-                            component_instance, desc, public_input, result_check,
-                            custom_assignment, instance_input,
-                            nil::blueprint::connectedness_check_type::type::STRONG, R, Mode);
+            nil::crypto3::test_component_to_fail_custom_assignments<component_type, BlueprintFieldType, hash_type,
+                                                                    Lambda>(
+                component_instance, desc, public_input, result_check, custom_assignment, instance_input,
+                nil::blueprint::connectedness_check_type::type::STRONG, R, Mode);
         }
     }
 }
@@ -155,8 +151,8 @@ void test_comparison_unchecked_specific_inputs() {
     }
 }
 
-template<typename BlueprintFieldType, std::size_t WitnessesAmount, std::uint32_t R,
-         comparison_mode Mode, std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t WitnessesAmount, std::uint32_t R, comparison_mode Mode,
+         std::size_t RandomTestsAmount>
 void test_comparison_unchecked_random_inputs() {
     using value_type = typename BlueprintFieldType::value_type;
     using integral_type = typename BlueprintFieldType::integral_type;
@@ -166,20 +162,17 @@ void test_comparison_unchecked_random_inputs() {
     generate_random.seed(seed_seq);
 
     value_type max_val = value_type(2).pow(R);
-    for (std::size_t i = 0; i < RandomTestsAmount; i++){
-        value_type x = generate_random(),
-                   y = generate_random();
-        integral_type x_integral = integral_type(x.to_integral()) &
-                                   integral_type((max_val - 1).to_integral()),
-                      y_integral = integral_type(y.to_integral()) &
-                                   integral_type((max_val - 1).to_integral());
+    for (std::size_t i = 0; i < RandomTestsAmount; i++) {
+        value_type x = generate_random(), y = generate_random();
+        integral_type x_integral = integral_type(x.to_integral()) & integral_type((max_val - 1).to_integral()),
+                      y_integral = integral_type(y.to_integral()) & integral_type((max_val - 1).to_integral());
         x = value_type(x_integral);
         y = value_type(y_integral);
 
         test_comparison_unchecked<BlueprintFieldType, WitnessesAmount, R, Mode>(x, y);
         test_comparison_unchecked<BlueprintFieldType, WitnessesAmount, R, Mode>(y, x);
         test_comparison_unchecked<BlueprintFieldType, WitnessesAmount, R, Mode>(x, x);
-	}
+    }
 }
 
 constexpr static const std::size_t random_tests_amount = 10;

@@ -46,8 +46,9 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             class bool_scalar_multiplication<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                typename crypto3::algebra::curves::ed25519, basic_non_native_policy<BlueprintFieldType>>:
-                public plonk_component<BlueprintFieldType> {
+                                             typename crypto3::algebra::curves::ed25519,
+                                             basic_non_native_policy<BlueprintFieldType>>
+                : public plonk_component<BlueprintFieldType> {
 
                 using operating_field_type = typename crypto3::algebra::fields::curve25519_base_field;
                 using non_native_policy_type = basic_non_native_policy<BlueprintFieldType>;
@@ -71,11 +72,8 @@ namespace nil {
                 }
 
                 static manifest_type get_manifest() {
-                    static manifest_type manifest = manifest_type(
-                        std::shared_ptr<manifest_param>(
-                            new manifest_single_value_param(9)),
-                        false
-                    );
+                    static manifest_type manifest =
+                        manifest_type(std::shared_ptr<manifest_param>(new manifest_single_value_param(9)), false);
                     return manifest;
                 }
 
@@ -97,9 +95,7 @@ namespace nil {
                     var k;
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
-                        return {T.x[0], T.x[1], T.x[2], T.x[3],
-                                T.y[0], T.y[1], T.y[2], T.y[3],
-                                k};
+                        return {T.x[0], T.x[1], T.x[2], T.x[3], T.y[0], T.y[1], T.y[2], T.y[3], k};
                     }
                 };
 
@@ -112,15 +108,12 @@ namespace nil {
 
                     result_type(const bool_scalar_multiplication &component, std::uint32_t start_row_index) {
                         output.y = {
-                            var(component.W(5), start_row_index, false),
-                            var(component.W(6), start_row_index, false),
-                            var(component.W(7), start_row_index, false),
-                            var(component.W(8), start_row_index, false)};
-                        output.x = {
-                            var(component.W(5), start_row_index + 1, false),
-                            var(component.W(6), start_row_index + 1, false),
-                            var(component.W(7), start_row_index + 1, false),
-                            var(component.W(8), start_row_index + 1, false)};
+                            var(component.W(5), start_row_index, false), var(component.W(6), start_row_index, false),
+                            var(component.W(7), start_row_index, false), var(component.W(8), start_row_index, false)};
+                        output.x = {var(component.W(5), start_row_index + 1, false),
+                                    var(component.W(6), start_row_index + 1, false),
+                                    var(component.W(7), start_row_index + 1, false),
+                                    var(component.W(8), start_row_index + 1, false)};
                     }
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
@@ -129,50 +122,48 @@ namespace nil {
                     }
                 };
 
-                template <typename ContainerType>
-                explicit bool_scalar_multiplication(ContainerType witness):
-                    component_type(witness, {}, {}, get_manifest()){};
+                template<typename ContainerType>
+                explicit bool_scalar_multiplication(ContainerType witness) :
+                    component_type(witness, {}, {}, get_manifest()) {};
 
-                template <typename WitnessContainerType, typename ConstantContainerType,
-                    typename PublicInputContainerType>
+                template<typename WitnessContainerType, typename ConstantContainerType,
+                         typename PublicInputContainerType>
                 bool_scalar_multiplication(WitnessContainerType witness, ConstantContainerType constant,
-                        PublicInputContainerType public_input):
-                    component_type(witness, constant, public_input, get_manifest()){};
+                                           PublicInputContainerType public_input) :
+                    component_type(witness, constant, public_input, get_manifest()) {};
 
-                bool_scalar_multiplication(std::initializer_list<
-                        typename component_type::witness_container_type::value_type> witnesses,
-                               std::initializer_list<
-                        typename component_type::constant_container_type::value_type> constants,
-                               std::initializer_list<
-                        typename component_type::public_input_container_type::value_type> public_inputs):
-                    component_type(witnesses, constants, public_inputs, get_manifest()){};
-
+                bool_scalar_multiplication(
+                    std::initializer_list<typename component_type::witness_container_type::value_type>
+                        witnesses,
+                    std::initializer_list<typename component_type::constant_container_type::value_type>
+                        constants,
+                    std::initializer_list<typename component_type::public_input_container_type::value_type>
+                        public_inputs) : component_type(witnesses, constants, public_inputs, get_manifest()) { };
             };
 
             template<typename BlueprintFieldType>
             using plonk_bool_scalar_multiplication =
                 bool_scalar_multiplication<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                typename crypto3::algebra::curves::ed25519,
-                basic_non_native_policy<BlueprintFieldType>>;
+                                           typename crypto3::algebra::curves::ed25519,
+                                           basic_non_native_policy<BlueprintFieldType>>;
 
             template<typename BlueprintFieldType>
-            typename plonk_bool_scalar_multiplication<BlueprintFieldType>::result_type
-                generate_assignments(
-                    const plonk_bool_scalar_multiplication<BlueprintFieldType> &component,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_bool_scalar_multiplication<BlueprintFieldType>::input_type &instance_input,
-                    const std::uint32_t start_row_index) {
+            typename plonk_bool_scalar_multiplication<BlueprintFieldType>::result_type generate_assignments(
+                const plonk_bool_scalar_multiplication<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_bool_scalar_multiplication<BlueprintFieldType>::input_type &instance_input,
+                const std::uint32_t start_row_index) {
                 using Ed25519Type = typename crypto3::algebra::curves::ed25519;
 
                 std::size_t row = start_row_index;
-                typename BlueprintFieldType::value_type b =
-                    typename Ed25519Type::base_field_type::integral_type(
-                        var_value(assignment, instance_input.k).to_integral());
-                std::array<typename BlueprintFieldType::value_type, 4> T_x_array = {var_value(assignment, instance_input.T.x[0]),
-                var_value(assignment, instance_input.T.x[1]), var_value(assignment, instance_input.T.x[2]), var_value(assignment, instance_input.T.x[3])};
-                std::array<typename BlueprintFieldType::value_type, 4> T_y_array = {var_value(assignment, instance_input.T.y[0]),
-                var_value(assignment, instance_input.T.y[1]), var_value(assignment, instance_input.T.y[2]), var_value(assignment, instance_input.T.y[3])};
+                typename BlueprintFieldType::value_type b = typename Ed25519Type::base_field_type::integral_type(
+                    var_value(assignment, instance_input.k).to_integral());
+                std::array<typename BlueprintFieldType::value_type, 4> T_x_array = {
+                    var_value(assignment, instance_input.T.x[0]), var_value(assignment, instance_input.T.x[1]),
+                    var_value(assignment, instance_input.T.x[2]), var_value(assignment, instance_input.T.x[3])};
+                std::array<typename BlueprintFieldType::value_type, 4> T_y_array = {
+                    var_value(assignment, instance_input.T.y[0]), var_value(assignment, instance_input.T.y[1]),
+                    var_value(assignment, instance_input.T.y[2]), var_value(assignment, instance_input.T.y[3])};
 
                 assignment.witness(component.W(0), row) = T_y_array[0];
                 assignment.witness(component.W(1), row) = T_y_array[1];
@@ -194,56 +185,40 @@ namespace nil {
                 assignment.witness(component.W(7), row) = b * T_x_array[2];
                 assignment.witness(component.W(8), row) = b * T_x_array[3];
 
-                return typename plonk_bool_scalar_multiplication<BlueprintFieldType>::result_type
-                    (component, start_row_index);
+                return typename plonk_bool_scalar_multiplication<BlueprintFieldType>::result_type(component,
+                                                                                                  start_row_index);
             }
 
             template<typename BlueprintFieldType>
             std::size_t generate_gates(
                 const plonk_bool_scalar_multiplication<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_bool_scalar_multiplication<BlueprintFieldType>::input_type
-                    &instance_input) {
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_bool_scalar_multiplication<BlueprintFieldType>::input_type &instance_input) {
                 using var = typename plonk_bool_scalar_multiplication<BlueprintFieldType>::var;
 
-                auto constraint_9 =
-                    var(component.W(4), 0) * ( var(component.W(4), 0) - 1);
-                auto constraint_10 =
-                    var(component.W(4), 0) - var(component.W(4), +1);
-                auto constraint_1 =
-                    var(component.W(5), 0) - (var(component.W(0), 0) * var(component.W(4), 0) + (1 - var(component.W(4), 0)));
-                auto constraint_2 =
-                    var(component.W(6), 0) - var(component.W(1), 0) * var(component.W(4), 0);
-                auto constraint_3 =
-                    var(component.W(7), 0) - var(component.W(2), 0) * var(component.W(4), 0);
-                auto constraint_4 =
-                    var(component.W(8), 0) - var(component.W(3), 0) * var(component.W(4), 0);
-                auto constraint_5 =
-                    var(component.W(5), +1) - var(component.W(0), +1) * var(component.W(4), +1);
-                auto constraint_6 =
-                    var(component.W(6), +1) - var(component.W(1), +1) * var(component.W(4), +1);
-                auto constraint_7 =
-                    var(component.W(7), +1) - var(component.W(2), +1) * var(component.W(4), +1);
-                auto constraint_8 =
-                    var(component.W(8), +1) - var(component.W(3), +1) * var(component.W(4), +1);
+                auto constraint_9 = var(component.W(4), 0) * (var(component.W(4), 0) - 1);
+                auto constraint_10 = var(component.W(4), 0) - var(component.W(4), +1);
+                auto constraint_1 = var(component.W(5), 0) -
+                                    (var(component.W(0), 0) * var(component.W(4), 0) + (1 - var(component.W(4), 0)));
+                auto constraint_2 = var(component.W(6), 0) - var(component.W(1), 0) * var(component.W(4), 0);
+                auto constraint_3 = var(component.W(7), 0) - var(component.W(2), 0) * var(component.W(4), 0);
+                auto constraint_4 = var(component.W(8), 0) - var(component.W(3), 0) * var(component.W(4), 0);
+                auto constraint_5 = var(component.W(5), +1) - var(component.W(0), +1) * var(component.W(4), +1);
+                auto constraint_6 = var(component.W(6), +1) - var(component.W(1), +1) * var(component.W(4), +1);
+                auto constraint_7 = var(component.W(7), +1) - var(component.W(2), +1) * var(component.W(4), +1);
+                auto constraint_8 = var(component.W(8), +1) - var(component.W(3), +1) * var(component.W(4), +1);
 
-                return bp.add_gate(
-                    {constraint_9, constraint_10,
-                    constraint_1, constraint_2, constraint_3, constraint_4,
-                    constraint_5, constraint_6, constraint_7, constraint_8});
-
+                return bp.add_gate({constraint_9, constraint_10, constraint_1, constraint_2, constraint_3, constraint_4,
+                                    constraint_5, constraint_6, constraint_7, constraint_8});
             }
 
             template<typename BlueprintFieldType>
             void generate_copy_constraints(
                 const plonk_bool_scalar_multiplication<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_bool_scalar_multiplication<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_bool_scalar_multiplication<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
                 using var = typename plonk_bool_scalar_multiplication<BlueprintFieldType>::var;
 
@@ -262,14 +237,12 @@ namespace nil {
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_bool_scalar_multiplication<BlueprintFieldType>::result_type
-                generate_circuit(
-                    const plonk_bool_scalar_multiplication<BlueprintFieldType> &component,
-                    circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_bool_scalar_multiplication<BlueprintFieldType>::input_type &instance_input,
-                    const std::size_t start_row_index){
+            typename plonk_bool_scalar_multiplication<BlueprintFieldType>::result_type generate_circuit(
+                const plonk_bool_scalar_multiplication<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_bool_scalar_multiplication<BlueprintFieldType>::input_type &instance_input,
+                const std::size_t start_row_index) {
 
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
                 std::size_t row = start_row_index;
@@ -277,12 +250,12 @@ namespace nil {
 
                 generate_copy_constraints(component, bp, assignment, instance_input, row);
 
-                return typename plonk_bool_scalar_multiplication<BlueprintFieldType>::result_type
-                            (component, start_row_index);
+                return typename plonk_bool_scalar_multiplication<BlueprintFieldType>::result_type(component,
+                                                                                                  start_row_index);
             }
 
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_VARIABLE_BASE_MULTIPLICATION_EDWARD25519_HPP

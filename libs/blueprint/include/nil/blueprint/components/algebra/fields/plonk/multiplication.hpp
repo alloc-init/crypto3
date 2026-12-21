@@ -52,9 +52,8 @@ namespace nil {
             class multiplication;
 
             template<typename BlueprintFieldType, typename NonNativePolicyType>
-            class multiplication<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                                 BlueprintFieldType, NonNativePolicyType>
-                : public plonk_component<BlueprintFieldType> {
+            class multiplication<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType,
+                                 NonNativePolicyType> : public plonk_component<BlueprintFieldType> {
 
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
@@ -75,10 +74,8 @@ namespace nil {
                 }
 
                 static manifest_type get_manifest() {
-                    static manifest_type manifest = manifest_type(
-                        std::shared_ptr<manifest_param>(new manifest_single_value_param(3)),
-                        false
-                    );
+                    static manifest_type manifest =
+                        manifest_type(std::shared_ptr<manifest_param>(new manifest_single_value_param(3)), false);
                     return manifest;
                 }
 
@@ -129,7 +126,7 @@ namespace nil {
                                    constants,
                                std::initializer_list<typename component_type::public_input_container_type::value_type>
                                    public_inputs) :
-                    component_type(witnesses, constants, public_inputs, get_manifest()) {};
+                    component_type(witnesses, constants, public_inputs, get_manifest()) { };
 
                 static typename BlueprintFieldType::value_type calculate(typename BlueprintFieldType::value_type x,
                                                                          typename BlueprintFieldType::value_type y) {
@@ -139,18 +136,15 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             using plonk_multiplication =
-                multiplication<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                               BlueprintFieldType, basic_non_native_policy<BlueprintFieldType>>;
+                multiplication<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType,
+                               basic_non_native_policy<BlueprintFieldType>>;
 
             template<typename BlueprintFieldType>
-            typename plonk_multiplication<BlueprintFieldType>::result_type
-                generate_assignments(
-                    const plonk_multiplication<BlueprintFieldType> &component,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_multiplication<BlueprintFieldType>::input_type
-                        instance_input,
-                    const std::uint32_t start_row_index) {
+            typename plonk_multiplication<BlueprintFieldType>::result_type generate_assignments(
+                const plonk_multiplication<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_multiplication<BlueprintFieldType>::input_type instance_input,
+                const std::uint32_t start_row_index) {
 
                 const std::size_t j = start_row_index;
 
@@ -158,36 +152,29 @@ namespace nil {
                 assignment.witness(component.W(1), j) = var_value(assignment, instance_input.y);
                 assignment.witness(component.W(2), j) =
                     var_value(assignment, instance_input.x) * var_value(assignment, instance_input.y);
-                return typename plonk_multiplication<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_multiplication<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_multiplication<BlueprintFieldType>::result_type
-                generate_empty_assignments(
-                    const plonk_multiplication<BlueprintFieldType> &component,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_multiplication<BlueprintFieldType>::input_type
-                        instance_input,
-                    const std::uint32_t start_row_index) {
+            typename plonk_multiplication<BlueprintFieldType>::result_type generate_empty_assignments(
+                const plonk_multiplication<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_multiplication<BlueprintFieldType>::input_type instance_input,
+                const std::uint32_t start_row_index) {
 
                 using component_type = plonk_multiplication<BlueprintFieldType>;
                 const std::size_t j = start_row_index;
                 assignment.witness(component.W(2), j) = component_type::calculate(
                     var_value(assignment, instance_input.x), var_value(assignment, instance_input.y));
-                return typename plonk_multiplication<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_multiplication<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
             template<typename BlueprintFieldType>
-            std::size_t generate_gates(
-                const plonk_multiplication<BlueprintFieldType> &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_multiplication<BlueprintFieldType>::input_type
-                    &instance_input) {
+            std::size_t
+                generate_gates(const plonk_multiplication<BlueprintFieldType> &component,
+                               circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                               assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                               const typename plonk_multiplication<BlueprintFieldType>::input_type &instance_input) {
 
                 using var = typename plonk_multiplication<BlueprintFieldType>::var;
 
@@ -200,10 +187,8 @@ namespace nil {
             void generate_copy_constraints(
                 const plonk_multiplication<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_multiplication<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_multiplication<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
                 using var = typename plonk_multiplication<BlueprintFieldType>::var;
@@ -211,18 +196,18 @@ namespace nil {
                 const std::size_t j = start_row_index;
                 var component_x = var(component.W(0), static_cast<int>(j), false);
                 var component_y = var(component.W(1), static_cast<int>(j), false);
-                if( instance_input.x != component_x )  bp.add_copy_constraint({instance_input.x, component_x});
-                if( instance_input.y != component_y )  bp.add_copy_constraint({component_y, instance_input.y});
+                if (instance_input.x != component_x)
+                    bp.add_copy_constraint({instance_input.x, component_x});
+                if (instance_input.y != component_y)
+                    bp.add_copy_constraint({component_y, instance_input.y});
             }
 
             template<typename BlueprintFieldType>
             typename plonk_multiplication<BlueprintFieldType>::result_type generate_circuit(
                 const plonk_multiplication<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_multiplication<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_multiplication<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
@@ -231,11 +216,10 @@ namespace nil {
 
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
-                return typename plonk_multiplication<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_multiplication<BlueprintFieldType>::result_type(component, start_row_index);
             }
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_FIELD_MULTIPLICATION_HPP

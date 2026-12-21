@@ -46,8 +46,7 @@ namespace nil {
             class decomposition;
 
             template<typename BlueprintFieldType>
-            class decomposition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                                BlueprintFieldType>
+            class decomposition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>
                 : public plonk_component<BlueprintFieldType> {
 
             public:
@@ -69,11 +68,10 @@ namespace nil {
                 }
 
                 static manifest_type get_manifest() {
-                    static manifest_type manifest = manifest_type(
-                        std::shared_ptr<nil::blueprint::manifest_param>(
-                            new nil::blueprint::manifest_single_value_param(9)),
-                        false
-                    );
+                    static manifest_type manifest =
+                        manifest_type(std::shared_ptr<nil::blueprint::manifest_param>(
+                                          new nil::blueprint::manifest_single_value_param(9)),
+                                      false);
                     return manifest;
                 }
 
@@ -111,19 +109,15 @@ namespace nil {
                     }
 
                     result_type(const decomposition &component, std::uint32_t start_row_index, bool skip) {
-                        output = {var(component.W(0), start_row_index, false),
-                                  var(component.W(1), start_row_index, false),
-                                  var(component.W(2), start_row_index, false),
-                                  var(component.W(3), start_row_index, false),
-                                  var(component.W(4), start_row_index, false),
-                                  var(component.W(5), start_row_index, false),
-                                  var(component.W(6), start_row_index, false),
-                                  var(component.W(7), start_row_index, false)};
+                        output = {
+                            var(component.W(0), start_row_index, false), var(component.W(1), start_row_index, false),
+                            var(component.W(2), start_row_index, false), var(component.W(3), start_row_index, false),
+                            var(component.W(4), start_row_index, false), var(component.W(5), start_row_index, false),
+                            var(component.W(6), start_row_index, false), var(component.W(7), start_row_index, false)};
                     }
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
-                        return {output[0], output[1], output[2], output[3],
-                                output[4], output[5], output[6], output[7]};
+                        return {output[0], output[1], output[2], output[3], output[4], output[5], output[6], output[7]};
                     }
                 };
 
@@ -142,36 +136,29 @@ namespace nil {
                                   constants,
                               std::initializer_list<typename component_type::public_input_container_type::value_type>
                                   public_inputs) :
-                    component_type(witnesses, constants, public_inputs, get_manifest()) {};
+                    component_type(witnesses, constants, public_inputs, get_manifest()) { };
 
                 static std::array<typename BlueprintFieldType::value_type, 8>
-                        calculate(std::array<typename BlueprintFieldType::value_type, 2> data) {
+                    calculate(std::array<typename BlueprintFieldType::value_type, 2> data) {
                     std::array<typename BlueprintFieldType::integral_type, 16> range_chunks;
                     std::size_t shift = 0;
 
                     for (std::size_t i = 0; i < 8; i++) {
-                        range_chunks[i] = (typename BlueprintFieldType::integral_type(
-                                               data[0].to_integral()) >>
-                                           shift) &
+                        range_chunks[i] = (typename BlueprintFieldType::integral_type(data[0].to_integral()) >> shift) &
                                           ((65536) - 1);
-                        range_chunks[i + 8] = (typename BlueprintFieldType::integral_type(
-                                                   data[1].to_integral()) >>
-                                               shift) &
-                                              ((65536) - 1);
+                        range_chunks[i + 8] =
+                            (typename BlueprintFieldType::integral_type(data[1].to_integral()) >> shift) &
+                            ((65536) - 1);
                         shift += 16;
                     }
 
-                    std::array<typename BlueprintFieldType::integral_type, 8> integral_output =
-                                                {range_chunks[7] * (65536) + range_chunks[6],
-                                                range_chunks[5] * (65536) + range_chunks[4],
-                                                range_chunks[3] * (65536) + range_chunks[2],
-                                                range_chunks[1] * (65536) + range_chunks[0],
-                                                range_chunks[15] * (65536) + range_chunks[14],
-                                                range_chunks[13] * (65536) + range_chunks[12],
-                                                range_chunks[11] * (65536) + range_chunks[10],
-                                                range_chunks[9] * (65536) + range_chunks[8]};
+                    std::array<typename BlueprintFieldType::integral_type, 8> integral_output = {
+                        range_chunks[7] * (65536) + range_chunks[6],   range_chunks[5] * (65536) + range_chunks[4],
+                        range_chunks[3] * (65536) + range_chunks[2],   range_chunks[1] * (65536) + range_chunks[0],
+                        range_chunks[15] * (65536) + range_chunks[14], range_chunks[13] * (65536) + range_chunks[12],
+                        range_chunks[11] * (65536) + range_chunks[10], range_chunks[9] * (65536) + range_chunks[8]};
                     std::array<typename BlueprintFieldType::value_type, 8> output;
-                    for (std::size_t i = 0; i < output.size(); i++){
+                    for (std::size_t i = 0; i < output.size(); i++) {
                         output[i] = typename BlueprintFieldType::value_type(integral_output[i]);
                     }
                     return output;
@@ -180,18 +167,14 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             using plonk_native_decomposition =
-                decomposition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                              BlueprintFieldType>;
+                decomposition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>;
 
             template<typename BlueprintFieldType>
-            typename plonk_native_decomposition<BlueprintFieldType>::result_type
-                generate_assignments(
-                    const plonk_native_decomposition<BlueprintFieldType> &component,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_native_decomposition<BlueprintFieldType>::input_type
-                        instance_input,
-                    const std::uint32_t start_row_index) {
+            typename plonk_native_decomposition<BlueprintFieldType>::result_type generate_assignments(
+                const plonk_native_decomposition<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_native_decomposition<BlueprintFieldType>::input_type instance_input,
+                const std::uint32_t start_row_index) {
 
                 std::size_t row = start_row_index;
                 std::array<typename BlueprintFieldType::integral_type, 2> data = {
@@ -223,83 +206,73 @@ namespace nil {
                 assignment.witness(component.W(5), row + 1) = range_chunks[13] * (65536) + range_chunks[12];
                 assignment.witness(component.W(4), row + 1) = range_chunks[15] * (65536) + range_chunks[14];
 
-                return typename plonk_native_decomposition<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_native_decomposition<BlueprintFieldType>::result_type(component, start_row_index);
             }
             template<typename BlueprintFieldType>
-            typename plonk_native_decomposition<BlueprintFieldType>::result_type
-                generate_empty_assignments(
-                    const plonk_native_decomposition<BlueprintFieldType> &component,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_native_decomposition<BlueprintFieldType>::input_type
-                        instance_input,
-                    const std::uint32_t start_row_index) {
+            typename plonk_native_decomposition<BlueprintFieldType>::result_type generate_empty_assignments(
+                const plonk_native_decomposition<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_native_decomposition<BlueprintFieldType>::input_type instance_input,
+                const std::uint32_t start_row_index) {
 
                 using component_type = plonk_native_decomposition<BlueprintFieldType>;
 
                 std::size_t row = start_row_index;
                 std::array<typename BlueprintFieldType::value_type, 2> data = {
-                    var_value(assignment, instance_input.data[0]),
-                    var_value(assignment, instance_input.data[1])};
+                    var_value(assignment, instance_input.data[0]), var_value(assignment, instance_input.data[1])};
 
                 std::array<typename BlueprintFieldType::value_type, 8> output = component_type::calculate(data);
                 for (std::size_t i = 0; i < 8; i++) {
                     assignment.witness(component.W(i), row) = output[i];
                 }
 
-                return typename plonk_native_decomposition<BlueprintFieldType>::result_type(
-                    component, start_row_index, true);
+                return typename plonk_native_decomposition<BlueprintFieldType>::result_type(component, start_row_index,
+                                                                                            true);
             }
 
             template<typename BlueprintFieldType>
             std::size_t generate_gates(
                 const plonk_native_decomposition<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_native_decomposition<BlueprintFieldType>::input_type
-                    &instance_input) {
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_native_decomposition<BlueprintFieldType>::input_type &instance_input) {
 
                 using var = typename plonk_native_decomposition<BlueprintFieldType>::var;
 
-                auto constraint_1 =
-                    var(component.W(8), -1) - (var(component.W(3), 0) + var(component.W(2), 0) * 0x100000000_cppui_modular255 +
-                                               var(component.W(1), 0) * 0x10000000000000000_cppui_modular255 +
-                                               var(component.W(0), 0) * 0x1000000000000000000000000_cppui_modular255);
-                auto constraint_2 =
-                    var(component.W(8), 1) - (var(component.W(7), 0) + var(component.W(6), 0) * 0x100000000_cppui_modular255 +
-                                              var(component.W(5), 0) * 0x10000000000000000_cppui_modular255 +
-                                              var(component.W(4), 0) * 0x1000000000000000000000000_cppui_modular255);
-                auto constraint_3 = var(component.W(3), 0) -
-                                                      (var(component.W(0), -1) + var(component.W(1), -1) * (65536));
-                auto constraint_4 = var(component.W(2), 0) -
-                                                      (var(component.W(2), -1) + var(component.W(3), -1) * (65536));
-                auto constraint_5 = var(component.W(1), 0) -
-                                                      (var(component.W(4), -1) + var(component.W(5), -1) * (65536));
-                auto constraint_6 = var(component.W(0), 0) -
-                                                      (var(component.W(6), -1) + var(component.W(7), -1) * (65536));
-                auto constraint_7 = var(component.W(7), 0) -
-                                                      (var(component.W(0), +1) + var(component.W(1), +1) * (65536));
-                auto constraint_8 = var(component.W(6), 0) -
-                                                      (var(component.W(2), +1) + var(component.W(3), +1) * (65536));
-                auto constraint_9 = var(component.W(5), 0) -
-                                                      (var(component.W(4), +1) + var(component.W(5), +1) * (65536));
-                auto constraint_10 = var(component.W(4), 0) -
-                                                       (var(component.W(6), +1) + var(component.W(7), +1) * (65536));
-                return bp.add_gate(
-                            {constraint_1, constraint_2, constraint_3, constraint_4, constraint_5, constraint_6,
-                             constraint_7, constraint_8, constraint_9, constraint_10});
+                auto constraint_1 = var(component.W(8), -1) -
+                                    (var(component.W(3), 0) + var(component.W(2), 0) * 0x100000000_cppui_modular255 +
+                                     var(component.W(1), 0) * 0x10000000000000000_cppui_modular255 +
+                                     var(component.W(0), 0) * 0x1000000000000000000000000_cppui_modular255);
+                auto constraint_2 = var(component.W(8), 1) -
+                                    (var(component.W(7), 0) + var(component.W(6), 0) * 0x100000000_cppui_modular255 +
+                                     var(component.W(5), 0) * 0x10000000000000000_cppui_modular255 +
+                                     var(component.W(4), 0) * 0x1000000000000000000000000_cppui_modular255);
+                auto constraint_3 =
+                    var(component.W(3), 0) - (var(component.W(0), -1) + var(component.W(1), -1) * (65536));
+                auto constraint_4 =
+                    var(component.W(2), 0) - (var(component.W(2), -1) + var(component.W(3), -1) * (65536));
+                auto constraint_5 =
+                    var(component.W(1), 0) - (var(component.W(4), -1) + var(component.W(5), -1) * (65536));
+                auto constraint_6 =
+                    var(component.W(0), 0) - (var(component.W(6), -1) + var(component.W(7), -1) * (65536));
+                auto constraint_7 =
+                    var(component.W(7), 0) - (var(component.W(0), +1) + var(component.W(1), +1) * (65536));
+                auto constraint_8 =
+                    var(component.W(6), 0) - (var(component.W(2), +1) + var(component.W(3), +1) * (65536));
+                auto constraint_9 =
+                    var(component.W(5), 0) - (var(component.W(4), +1) + var(component.W(5), +1) * (65536));
+                auto constraint_10 =
+                    var(component.W(4), 0) - (var(component.W(6), +1) + var(component.W(7), +1) * (65536));
+                return bp.add_gate({constraint_1, constraint_2, constraint_3, constraint_4, constraint_5, constraint_6,
+                                    constraint_7, constraint_8, constraint_9, constraint_10});
             }
 
             template<typename BlueprintFieldType>
             void generate_copy_constraints(
                 const plonk_native_decomposition<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_native_decomposition<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_native_decomposition<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
                 using var = typename plonk_native_decomposition<BlueprintFieldType>::var;
@@ -311,15 +284,12 @@ namespace nil {
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_native_decomposition<BlueprintFieldType>::result_type
-                generate_circuit(
-                    const plonk_native_decomposition<BlueprintFieldType> &component,
-                    circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_native_decomposition<BlueprintFieldType>::input_type
-                        &instance_input,
-                    const std::size_t start_row_index) {
+            typename plonk_native_decomposition<BlueprintFieldType>::result_type generate_circuit(
+                const plonk_native_decomposition<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_native_decomposition<BlueprintFieldType>::input_type &instance_input,
+                const std::size_t start_row_index) {
 
                 std::size_t j = start_row_index + 1;
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
@@ -327,12 +297,11 @@ namespace nil {
                 assignment.enable_selector(selector_index, j);
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
-                return typename plonk_native_decomposition<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_native_decomposition<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_DECOMPOSITION_HPP

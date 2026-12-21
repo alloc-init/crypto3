@@ -47,20 +47,14 @@
 using namespace nil::crypto3;
 using namespace nil::blueprint::bbf;
 
-template <typename FieldType>
-void test_bbf_tester(std::array<typename FieldType::value_type,8> public_input) {
+template<typename FieldType>
+void test_bbf_tester(std::array<typename FieldType::value_type, 8> public_input) {
 
     typename bbf_tester<FieldType, GenerationStage::ASSIGNMENT>::input_type input = {
-        public_input[0],
-        public_input[1],
-        public_input[2],
-        public_input[3],
-        public_input[4],
-        public_input[5],
-        public_input[6],
-        public_input[7]};
+        public_input[0], public_input[1], public_input[2], public_input[3],
+        public_input[4], public_input[5], public_input[6], public_input[7]};
 
-    auto B = circuit_builder<FieldType,bbf_tester>();
+    auto B = circuit_builder<FieldType, bbf_tester>();
     auto [at, A, desc] = B.assign(input);
     BOOST_TEST(B.is_satisfied(at), "constraints are not satisfied");
 }
@@ -81,9 +75,9 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_bbf_tester_test) {
     integral_type base16 = integral_type(1) << 16;
 
     for (std::size_t i = 0; i < random_tests_amount; i++) {
-        auto random_input =
-            value_type(integral_type(generate_random().to_integral()) % base16);
-        test_bbf_tester<field_type>({random_input,1,random_input,random_input,random_input,random_input,random_input,random_input});
+        auto random_input = value_type(integral_type(generate_random().to_integral()) % base16);
+        test_bbf_tester<field_type>(
+            {random_input, 1, random_input, random_input, random_input, random_input, random_input, random_input});
     }
 }
 

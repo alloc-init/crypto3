@@ -33,16 +33,14 @@ using namespace nil::blueprint;
 BOOST_AUTO_TEST_SUITE(blueprint_bbf_row_selector_test)
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_bbf_row_selector_test) {
-	size_t max_rows = 10;
-	bbf::row_selector<> r(max_rows);
-	r.set_row(0);
-	r.set_row(2);
-	r.set_row(5);
-	std::vector<size_t> v(r.begin(), r.end());
-	std::vector<size_t> expected = {0, 2, 5};
-	BOOST_CHECK_EQUAL_COLLECTIONS(
-		v.begin(), v.end(), 
-		expected.begin(), expected.end());
+    size_t max_rows = 10;
+    bbf::row_selector<> r(max_rows);
+    r.set_row(0);
+    r.set_row(2);
+    r.set_row(5);
+    std::vector<size_t> v(r.begin(), r.end());
+    std::vector<size_t> expected = {0, 2, 5};
+    BOOST_CHECK_EQUAL_COLLECTIONS(v.begin(), v.end(), expected.begin(), expected.end());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

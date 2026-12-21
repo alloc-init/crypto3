@@ -83,10 +83,8 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
 
     typename component_type::input_type instance_input = {beta, gamma, si, ti};
 
-    auto result_check = [expected_res](AssignmentType &assignment,
-                                       typename component_type::result_type &real_res) {
-        std::cout << "F: 0x" << std::hex << var_value(assignment, real_res.output)
-                  << std::endl;
+    auto result_check = [expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
+        std::cout << "F: 0x" << std::hex << var_value(assignment, real_res.output) << std::endl;
         assert(var_value(assignment, real_res.output) == expected_res);
     };
 
@@ -174,14 +172,15 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_permutation_loop_test2) {
         0x1601b0e7bc9d588bfd28ebc94bc310654ab24669f26645d575cbfb1423cb0f90_cppui_modular255,
         0x3cd9714e6b5440733518b80c64a3aaa050516c848b3a09c456d2c99112f396c3_cppui_modular255,
         0x20e9e41aa6d693d979e31d4cd3426d1ba1138f59b18f3e354758343ba6e857d9_cppui_modular255,
-        0x3f48aa78bdb07bc9dea0e8b9c5050f653a3e883061fb3e7242975c11cfafa9bc_cppui_modular255, 0x0_cppui_modular255, 0x0_cppui_modular255,
-        0x0_cppui_modular255, 0x18582466937834d434ceff70fa27ea4a1486d5c835080ebc13cb1f7b5bbd4850_cppui_modular255,
+        0x3f48aa78bdb07bc9dea0e8b9c5050f653a3e883061fb3e7242975c11cfafa9bc_cppui_modular255, 0x0_cppui_modular255,
+        0x0_cppui_modular255, 0x0_cppui_modular255,
+        0x18582466937834d434ceff70fa27ea4a1486d5c835080ebc13cb1f7b5bbd4850_cppui_modular255,
         0x1979a1d3b8e9bfc29212140b1f38ea9120aa47febf6a0df823348102f783be15_cppui_modular255,
         0x7d60e5c26d15b2aa293d72a00194e20e533fc3f38aa259ac899b4e82b0b3a3b_cppui_modular255,
         0x3a3c06a35de362be982b6bd008c05efce84f297d4893cb61faee0e230e465502_cppui_modular255,
         0x51a74265a7a5c53a24d9d461403d93aba9c5151e77a4da184dab3c417f687f6_cppui_modular255,
-        0xae1137ab4cd9d26666d9dbc0ee2f21a1f1692730311f89f97a5f825992e0f26_cppui_modular255, 0x0_cppui_modular255, 0x0_cppui_modular255,
-        0x0_cppui_modular255};
+        0xae1137ab4cd9d26666d9dbc0ee2f21a1f1692730311f89f97a5f825992e0f26_cppui_modular255, 0x0_cppui_modular255,
+        0x0_cppui_modular255, 0x0_cppui_modular255};
 
     typename BlueprintFieldType::value_type expected_res =
         0x1fe0cedb4028c10c6fbb7984040bacd33a3644a3df6c157a7d253af03168ee8b_cppui_modular255;

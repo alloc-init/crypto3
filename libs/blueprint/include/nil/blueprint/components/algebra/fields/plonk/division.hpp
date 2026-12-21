@@ -51,9 +51,8 @@ namespace nil {
             class division;
 
             template<typename BlueprintFieldType, typename NonNativePolicyType>
-            class division<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                           BlueprintFieldType, NonNativePolicyType>
-                : public plonk_component<BlueprintFieldType> {
+            class division<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType,
+                           NonNativePolicyType> : public plonk_component<BlueprintFieldType> {
 
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
@@ -74,10 +73,8 @@ namespace nil {
                 }
 
                 static manifest_type get_manifest() {
-                    static manifest_type manifest = manifest_type(
-                        std::shared_ptr<manifest_param>(new manifest_single_value_param(4)),
-                        false
-                    );
+                    static manifest_type manifest =
+                        manifest_type(std::shared_ptr<manifest_param>(new manifest_single_value_param(4)), false);
                     return manifest;
                 }
 
@@ -126,25 +123,22 @@ namespace nil {
                          std::initializer_list<typename component_type::constant_container_type::value_type>
                              constants,
                          std::initializer_list<typename component_type::public_input_container_type::value_type>
-                             public_inputs) :
-                    component_type(witnesses, constants, public_inputs, get_manifest()) {};
+                             public_inputs) : component_type(witnesses, constants, public_inputs, get_manifest()) { };
 
                 static typename BlueprintFieldType::value_type calculate(typename BlueprintFieldType::value_type x,
-                                                                  typename BlueprintFieldType::value_type y) {
+                                                                         typename BlueprintFieldType::value_type y) {
                     return x / y;
                 }
             };
 
             template<typename BlueprintFieldType>
-            using plonk_division =
-                division<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                         BlueprintFieldType, basic_non_native_policy<BlueprintFieldType>>;
+            using plonk_division = division<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
+                                            BlueprintFieldType, basic_non_native_policy<BlueprintFieldType>>;
 
             template<typename BlueprintFieldType>
             typename plonk_division<BlueprintFieldType>::result_type generate_assignments(
                 const plonk_division<BlueprintFieldType> &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_division<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
 
@@ -156,15 +150,13 @@ namespace nil {
                     var_value(assignment, instance_input.x) / var_value(assignment, instance_input.y);
                 assignment.witness(component.W(3), j) = var_value(assignment, instance_input.y).inversed();
 
-                return typename plonk_division<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_division<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
             template<typename BlueprintFieldType>
             typename plonk_division<BlueprintFieldType>::result_type generate_empty_assignments(
                 const plonk_division<BlueprintFieldType> &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_division<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
 
@@ -173,17 +165,15 @@ namespace nil {
                 assignment.witness(component.W(2), j) = component_type::calculate(
                     var_value(assignment, instance_input.x), var_value(assignment, instance_input.y));
 
-                return typename plonk_division<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_division<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
             template<typename BlueprintFieldType>
-            std::size_t generate_gates(
-                const plonk_division<BlueprintFieldType> &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_division<BlueprintFieldType>::input_type &instance_input) {
+            std::size_t
+                generate_gates(const plonk_division<BlueprintFieldType> &component,
+                               circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                               assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                               const typename plonk_division<BlueprintFieldType>::input_type &instance_input) {
 
                 using var = typename plonk_division<BlueprintFieldType>::var;
 
@@ -197,8 +187,7 @@ namespace nil {
             void generate_copy_constraints(
                 const plonk_division<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_division<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
@@ -215,8 +204,7 @@ namespace nil {
             typename plonk_division<BlueprintFieldType>::result_type generate_circuit(
                 const plonk_division<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_division<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
@@ -226,11 +214,10 @@ namespace nil {
 
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
-                return typename plonk_division<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_division<BlueprintFieldType>::result_type(component, start_row_index);
             }
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_PLONK_FIELD_DIVISION_HPP

@@ -26,7 +26,7 @@
 #include <nil/crypto3/hash/type_traits.hpp>
 #include <nil/crypto3/hash/algorithm/hash.hpp>
 
-#include <nil/blueprint/components/hashes/keccak/util.hpp> //Move needed utils to bbf
+#include <nil/blueprint/components/hashes/keccak/util.hpp>    //Move needed utils to bbf
 #include <nil/blueprint/bbf/generic.hpp>
 
 #include <nil/blueprint/zkevm_bbf/types/zkevm_word.hpp>
@@ -34,7 +34,7 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-            enum class zkevm_state_field_type: std::uint8_t {
+            enum class zkevm_state_field_type : std::uint8_t {
                 storage = 0,
                 initialized = 1,
                 balance = 2,
@@ -45,6 +45,6 @@ namespace nil {
                 ext_seq_no = 7,
                 request_id = 8
             };
-        } // namespace bbf
-    } // namespace blueprint
-} // namespace nil
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil

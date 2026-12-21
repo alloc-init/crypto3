@@ -51,8 +51,8 @@ namespace nil {
                                               const detail::blueprint_linear_combination<FieldType> &is_right,
                                               const digest_variable<FieldType> &left,
                                               const digest_variable<FieldType> &right) :
-                        component<FieldType>(bp),
-                        digest_size(digest_size), input(input), is_right(is_right), left(left), right(right) {
+                        component<FieldType>(bp), digest_size(digest_size), input(input), is_right(is_right),
+                        left(left), right(right) {
                     }
 
                     void generate_gates() {
@@ -82,8 +82,8 @@ namespace nil {
                     }
                 };
             }    // namespace components
-        }        // namespace blueprint
-    }            // namespace crypto3
+        }    // namespace blueprint
+    }    // namespace crypto3
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_DIGEST_SELECTOR_COMPONENT_HPP

@@ -53,17 +53,15 @@
 #include "../../test_plonk_component.hpp"
 #include "../../detail/random_test_initializer.hpp"
 
-template <typename BlueprintFieldType, std::size_t max_blocks = 10>
+template<typename BlueprintFieldType, std::size_t max_blocks = 10>
 void test_keccaks(
-    std::vector<std::pair<
-        std::vector<uint8_t>,
-        std::pair<typename BlueprintFieldType::value_type, typename BlueprintFieldType::value_type>
-    >> input,
-    nil::crypto3::test_tools::random_test_initializer<BlueprintFieldType> &rnd
-){
+    std::vector<std::pair<std::vector<uint8_t>,
+                          std::pair<typename BlueprintFieldType::value_type, typename BlueprintFieldType::value_type>>>
+        input,
+    nil::crypto3::test_tools::random_test_initializer<BlueprintFieldType> &rnd) {
     std::cout << "Test keccak with " << input.size() << " messages" << std::endl;
 
-    constexpr std::size_t WitnessesAmount = 15; // May be changed in next version
+    constexpr std::size_t WitnessesAmount = 15;    // May be changed in next version
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 8;
     constexpr std::size_t SelectorColumns = 60;
@@ -84,7 +82,7 @@ void test_keccaks(
 
     std::size_t limit_permutation_columns = 15;
 
-    auto result_check = [](AssignmentType &assignment, typename component_type::result_type &real_res) {};
+    auto result_check = [](AssignmentType &assignment, typename component_type::result_type &real_res) { };
 
     if (!(WitnessesAmount == 15)) {
         BOOST_ASSERT_MSG(false, "Please add support for WitnessesAmount that you passed here!");
@@ -94,25 +92,27 @@ void test_keccaks(
         witnesses[i] = i;
     }
 
-    std::vector<typename BlueprintFieldType::value_type> public_input = {rnd.alg_random_engines.template get_alg_engine<BlueprintFieldType>()()};
+    std::vector<typename BlueprintFieldType::value_type> public_input = {
+        rnd.alg_random_engines.template get_alg_engine<BlueprintFieldType>()()};
 
     component_type component_instance =
-        component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, max_blocks, limit_permutation_columns);
+        component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, max_blocks,
+                       limit_permutation_columns);
 
     nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
         component_instance, desc, public_input, result_check, instance_input,
-        nil::blueprint::connectedness_check_type::type::NONE,
-        max_blocks, limit_permutation_columns);
+        nil::blueprint::connectedness_check_type::type::NONE, max_blocks, limit_permutation_columns);
 }
 
-template <typename BlueprintFieldType>
+template<typename BlueprintFieldType>
 std::pair<typename BlueprintFieldType::value_type, typename BlueprintFieldType::value_type>
-calculate_hash(std::vector<std::uint8_t> input){
+    calculate_hash(std::vector<std::uint8_t> input) {
     hashes::keccak_1600<256>::digest_type d = nil::crypto3::hash<nil::crypto3::hashes::keccak_1600<256>>(input);
     nil::crypto3::algebra::fields::field<256>::integral_type n(d);
-    nil::crypto3::algebra::fields::field<256>::integral_type mask = ((nil::crypto3::algebra::fields::field<256>::integral_type(1) << 128) - 1);
+    nil::crypto3::algebra::fields::field<256>::integral_type mask =
+        ((nil::crypto3::algebra::fields::field<256>::integral_type(1) << 128) - 1);
     std::pair<typename BlueprintFieldType::value_type, typename BlueprintFieldType::value_type> result;
-    result.first =  typename BlueprintFieldType::value_type(n >> 128);
+    result.first = typename BlueprintFieldType::value_type(n >> 128);
     result.second = typename BlueprintFieldType::value_type(n & mask);
 
     std::cout << "Message hash = " << std::hex << result.first << " " << result.second << std::dec << std::endl;
@@ -120,72 +120,75 @@ calculate_hash(std::vector<std::uint8_t> input){
 }
 
 BOOST_AUTO_TEST_SUITE(bn254_test_suite)
-    using field_type = nil::crypto3::algebra::curves::alt_bn128_254::base_field_type;
+using field_type = nil::crypto3::algebra::curves::alt_bn128_254::base_field_type;
 BOOST_AUTO_TEST_CASE(keccak_1_short_message) {
     nil::crypto3::test_tools::random_test_initializer<field_type> rnd;
-    test_keccaks<field_type>({{{0},calculate_hash<field_type>({0})}}, rnd);
+    test_keccaks<field_type>({{{0}, calculate_hash<field_type>({0})}}, rnd);
 }
 BOOST_AUTO_TEST_CASE(keccak_2_short_messages) {
     nil::crypto3::test_tools::random_test_initializer<field_type> rnd;
-    test_keccaks<field_type>({{{0, 0},calculate_hash<field_type>({0, 0})}, {{1,2,3,4,5}, calculate_hash<field_type>({1,2,3,4,5})}}, rnd);
+    test_keccaks<field_type>(
+        {{{0, 0}, calculate_hash<field_type>({0, 0})}, {{1, 2, 3, 4, 5}, calculate_hash<field_type>({1, 2, 3, 4, 5})}},
+        rnd);
 }
 BOOST_AUTO_TEST_CASE(keccak_1_N_message) {
     nil::crypto3::test_tools::random_test_initializer<field_type> rnd;
     std::size_t N = 5;
     for (std::size_t i = 0; i < std::size_t(boost::unit_test::framework::master_test_suite().argc - 1); i++) {
-        std:: cout << boost::unit_test::framework::master_test_suite().argv[i] << std::endl;
+        std::cout << boost::unit_test::framework::master_test_suite().argv[i] << std::endl;
         if (std::string(boost::unit_test::framework::master_test_suite().argv[i]) == "--n") {
             if (std::regex_match(boost::unit_test::framework::master_test_suite().argv[i + 1],
-                                std::regex(("((\\+|-)?[[:digit:]]+)(\\.(([[:digit:]]+)?))?")))) {
+                                 std::regex(("((\\+|-)?[[:digit:]]+)(\\.(([[:digit:]]+)?))?")))) {
                 N = atoi(boost::unit_test::framework::master_test_suite().argv[i + 1]);
                 break;
             }
         }
     }
     std::vector<std::uint8_t> msg(N);
-    for( std::size_t i = 0; i < N; i++ ){ msg[i] = (rnd.generic_random_engine()) % 256; }
-    test_keccaks<field_type>({{msg,calculate_hash<field_type>(msg)}}, rnd);
+    for (std::size_t i = 0; i < N; i++) {
+        msg[i] = (rnd.generic_random_engine()) % 256;
+    }
+    test_keccaks<field_type>({{msg, calculate_hash<field_type>(msg)}}, rnd);
 }
 BOOST_AUTO_TEST_CASE(keccak_1_N_zeroes) {
     nil::crypto3::test_tools::random_test_initializer<field_type> rnd;
     std::size_t N = 5;
     for (std::size_t i = 0; i < std::size_t(boost::unit_test::framework::master_test_suite().argc - 1); i++) {
-        std:: cout << boost::unit_test::framework::master_test_suite().argv[i] << std::endl;
+        std::cout << boost::unit_test::framework::master_test_suite().argv[i] << std::endl;
         if (std::string(boost::unit_test::framework::master_test_suite().argv[i]) == "--n") {
             if (std::regex_match(boost::unit_test::framework::master_test_suite().argv[i + 1],
-                                std::regex(("((\\+|-)?[[:digit:]]+)(\\.(([[:digit:]]+)?))?")))) {
+                                 std::regex(("((\\+|-)?[[:digit:]]+)(\\.(([[:digit:]]+)?))?")))) {
                 N = atoi(boost::unit_test::framework::master_test_suite().argv[i + 1]);
                 break;
             }
         }
     }
     std::vector<std::uint8_t> msg(N, 0x0);
-    test_keccaks<field_type>({{msg,calculate_hash<field_type>(msg)}}, rnd);
+    test_keccaks<field_type>({{msg, calculate_hash<field_type>(msg)}}, rnd);
 }
 BOOST_AUTO_TEST_CASE(keccak_1_long_message) {
     nil::crypto3::test_tools::random_test_initializer<field_type> rnd;
     std::vector<uint8_t> msg(500, 5);
-    test_keccaks<field_type>({{msg,calculate_hash<field_type>(msg)}}, rnd);
+    test_keccaks<field_type>({{msg, calculate_hash<field_type>(msg)}}, rnd);
 }
 BOOST_AUTO_TEST_CASE(keccak_2_long_messages) {
     nil::crypto3::test_tools::random_test_initializer<field_type> rnd;
     std::vector<uint8_t> msg1(136, 6);
     std::vector<uint8_t> msg2(277, 7);
-    test_keccaks<field_type>({{msg1,calculate_hash<field_type>(msg1)}, {msg2,calculate_hash<field_type>(msg2)}}, rnd);
+    test_keccaks<field_type>({{msg1, calculate_hash<field_type>(msg1)}, {msg2, calculate_hash<field_type>(msg2)}}, rnd);
 }
 
-BOOST_AUTO_TEST_CASE(keccak_test_hello_world){
+BOOST_AUTO_TEST_CASE(keccak_test_hello_world) {
     nil::crypto3::test_tools::random_test_initializer<field_type> rnd;
     std::vector<std::uint8_t> msg = {
-        0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x33,
-        0x33, 0x33, 0x33, 0x33, 0x33, 0x33, 0x33, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x55,
-        0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x77,
-        0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x99,
-        0x99, 0x99, 0x99, 0x99, 0x99, 0x99, 0x99, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xbb,
-        0xbb, 0xbb, 0xbb, 0xbb, 0xbb, 0xbb, 0xbb, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xdd,
-        0xdd, 0xdd, 0xdd, 0xdd, 0xdd, 0xdd, 0xdd, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xff,
-        0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0x68,
-        0x65, 0x6c, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x6c, 0x6f, 0x20, 0x77, 0x6f, 0x72, 0x6c};
+        0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x33, 0x33, 0x33,
+        0x33, 0x33, 0x33, 0x33, 0x33, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x55, 0x55, 0x55, 0x55, 0x55,
+        0x55, 0x55, 0x55, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77,
+        0x77, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x99, 0x99, 0x99, 0x99, 0x99, 0x99, 0x99, 0x99, 0xaa,
+        0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xbb, 0xbb, 0xbb, 0xbb, 0xbb, 0xbb, 0xbb, 0xbb, 0xcc, 0xcc, 0xcc,
+        0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xdd, 0xdd, 0xdd, 0xdd, 0xdd, 0xdd, 0xdd, 0xdd, 0xee, 0xee, 0xee, 0xee, 0xee,
+        0xee, 0xee, 0xee, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab,
+        0xab, 0x68, 0x65, 0x6c, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x6c, 0x6f, 0x20, 0x77, 0x6f, 0x72, 0x6c};
     test_keccaks<field_type>({{msg, calculate_hash<field_type>(msg)}}, rnd);
 }
 BOOST_AUTO_TEST_SUITE_END()

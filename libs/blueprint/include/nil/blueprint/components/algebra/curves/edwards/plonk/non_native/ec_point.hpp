@@ -39,14 +39,13 @@ namespace nil {
     namespace blueprint {
         namespace components {
 
-            template<typename ArithmetizationType, typename CurveType, typename Ed25519Type,
-                 std::size_t... WireIndexes>
+            template<typename ArithmetizationType, typename CurveType, typename Ed25519Type, std::size_t... WireIndexes>
             class ec_point;
 
             template<typename BlueprintFieldType,
 
                      typename CurveType,
-                      typename Ed25519Type,
+                     typename Ed25519Type,
                      std::size_t W0,
                      std::size_t W1,
                      std::size_t W2,
@@ -57,39 +56,78 @@ namespace nil {
                      std::size_t W7,
                      std::size_t W8>
             class ec_point<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                                                   CurveType,
-                                                    Ed25519Type,
-                                                   W0,
-                                                   W1,
-                                                   W2,
-                                                   W3,
-                                                   W4,
-                                                   W5,
-                                                   W6,
-                                                   W7,
-                                                   W8> {
+                           CurveType,
+                           Ed25519Type,
+                           W0,
+                           W1,
+                           W2,
+                           W3,
+                           W4,
+                           W5,
+                           W6,
+                           W7,
+                           W8> {
 
-                typedef snark::plonk_constraint_system<BlueprintFieldType,
-                    ArithmetizationParams> ArithmetizationType;
+                typedef snark::plonk_constraint_system<BlueprintFieldType, ArithmetizationParams> ArithmetizationType;
 
-                using variable_base_mult_component = variable_base_multiplication<ArithmetizationType, CurveType, Ed25519Type,
-                W0, W1, W2, W3, W4, W5, W6, W7, W8>;
-                using mult_component = non_native_field_element_multiplication<ArithmetizationType, CurveType, Ed25519Type,
-                W0, W1, W2, W3, W4, W5, W6, W7, W8>;
-                using add_component = non_native_field_element_addition<ArithmetizationType, CurveType, Ed25519Type,
-                W0, W1, W2, W3, W4, W5, W6, W7, W8>;
-                using sub_component = non_native_field_element_subtraction<ArithmetizationType, CurveType, Ed25519Type,
-                W0, W1, W2, W3, W4, W5, W6, W7, W8>;
-                using non_native_range_component = non_native_range<ArithmetizationType, CurveType,
-                W0, W1, W2, W3, W4, W5, W6, W7, W8>;
+                using variable_base_mult_component = variable_base_multiplication<ArithmetizationType,
+                                                                                  CurveType,
+                                                                                  Ed25519Type,
+                                                                                  W0,
+                                                                                  W1,
+                                                                                  W2,
+                                                                                  W3,
+                                                                                  W4,
+                                                                                  W5,
+                                                                                  W6,
+                                                                                  W7,
+                                                                                  W8>;
+                using mult_component = non_native_field_element_multiplication<ArithmetizationType,
+                                                                               CurveType,
+                                                                               Ed25519Type,
+                                                                               W0,
+                                                                               W1,
+                                                                               W2,
+                                                                               W3,
+                                                                               W4,
+                                                                               W5,
+                                                                               W6,
+                                                                               W7,
+                                                                               W8>;
+                using add_component = non_native_field_element_addition<ArithmetizationType,
+                                                                        CurveType,
+                                                                        Ed25519Type,
+                                                                        W0,
+                                                                        W1,
+                                                                        W2,
+                                                                        W3,
+                                                                        W4,
+                                                                        W5,
+                                                                        W6,
+                                                                        W7,
+                                                                        W8>;
+                using sub_component = non_native_field_element_subtraction<ArithmetizationType,
+                                                                           CurveType,
+                                                                           Ed25519Type,
+                                                                           W0,
+                                                                           W1,
+                                                                           W2,
+                                                                           W3,
+                                                                           W4,
+                                                                           W5,
+                                                                           W6,
+                                                                           W7,
+                                                                           W8>;
+                using non_native_range_component =
+                    non_native_range<ArithmetizationType, CurveType, W0, W1, W2, W3, W4, W5, W6, W7, W8>;
 
                 using var = snark::plonk_variable<typename BlueprintFieldType::value_type>;
                 constexpr static const std::size_t selector_seed = 0xfcd1;
 
             public:
-                constexpr static const std::size_t rows_amount = 2 * non_native_range_component::rows_amount
-                                                                + 5 * mult_component::rows_amount
-                                                                + 2 * add_component::rows_amount;
+                constexpr static const std::size_t rows_amount = 2 * non_native_range_component::rows_amount +
+                                                                 5 * mult_component::rows_amount +
+                                                                 2 * add_component::rows_amount;
 
                 constexpr static const std::size_t gates_amount = 0;
 
@@ -116,11 +154,19 @@ namespace nil {
                     typename Ed25519Type::scalar_field_type::integral_type base = 1;
                     typename Ed25519Type::scalar_field_type::integral_type mask = (base << 66) - 1;
 
-                    typename Ed25519Type::base_field_type::integral_type a_coef_val = typename Ed25519Type::base_field_type::integral_type(0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffec_cppui_modular255);
-                    std::array<typename Ed25519Type::base_field_type::integral_type, 4> a_coef = {a_coef_val & mask, (a_coef_val >>66) & mask, (a_coef_val >>132) & mask, (a_coef_val >>198) & mask};
+                    typename Ed25519Type::base_field_type::integral_type a_coef_val =
+                        typename Ed25519Type::base_field_type::integral_type(
+                            0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffec_cppui_modular255);
+                    std::array<typename Ed25519Type::base_field_type::integral_type, 4> a_coef = {
+                        a_coef_val & mask, (a_coef_val >> 66) & mask, (a_coef_val >> 132) & mask,
+                        (a_coef_val >> 198) & mask};
 
-                    typename Ed25519Type::base_field_type::integral_type d_coef_val = typename Ed25519Type::base_field_type::integral_type(0x52036cee2b6ffe738cc740797779e89800700a4d4141d8ab75eb4dca135978a3_cppui_modular255);
-                    std::array<typename Ed25519Type::base_field_type::integral_type, 4> d_coef = {d_coef_val & mask, (d_coef_val >>66) & mask, (d_coef_val >>132) & mask, (d_coef_val >>198) & mask};
+                    typename Ed25519Type::base_field_type::integral_type d_coef_val =
+                        typename Ed25519Type::base_field_type::integral_type(
+                            0x52036cee2b6ffe738cc740797779e89800700a4d4141d8ab75eb4dca135978a3_cppui_modular255);
+                    std::array<typename Ed25519Type::base_field_type::integral_type, 4> d_coef = {
+                        d_coef_val & mask, (d_coef_val >> 66) & mask, (d_coef_val >> 132) & mask,
+                        (d_coef_val >> 198) & mask};
 
                     for (int i = 0; i < 4; i++) {
                         assignment.constant(0)[component_start_row + i] = constant_one[i];
@@ -129,9 +175,9 @@ namespace nil {
                     }
 
                     std::array<var, 4> one_var = {var(0, component_start_row, false, var::column_type::constant),
-                                                var(0, component_start_row + 1, false, var::column_type::constant),
-                                                var(0, component_start_row + 2, false, var::column_type::constant),
-                                                var(0, component_start_row + 3, false, var::column_type::constant)};
+                                                  var(0, component_start_row + 1, false, var::column_type::constant),
+                                                  var(0, component_start_row + 2, false, var::column_type::constant),
+                                                  var(0, component_start_row + 3, false, var::column_type::constant)};
                     std::array<var, 4> a_var = {var(0, component_start_row + 4, false, var::column_type::constant),
                                                 var(0, component_start_row + 5, false, var::column_type::constant),
                                                 var(0, component_start_row + 6, false, var::column_type::constant),
@@ -147,9 +193,11 @@ namespace nil {
                     non_native_range_component::generate_assignments(assignment, {params.pnt.y}, row);
                     row += non_native_range_component::rows_amount;
 
-                    auto y_2 = mult_component::generate_assignments(assignment, {params.pnt.y, params.pnt.y}, row).output;
+                    auto y_2 =
+                        mult_component::generate_assignments(assignment, {params.pnt.y, params.pnt.y}, row).output;
                     row += mult_component::rows_amount;
-                    auto x_2 = mult_component::generate_assignments(assignment, {params.pnt.x, params.pnt.x}, row).output;
+                    auto x_2 =
+                        mult_component::generate_assignments(assignment, {params.pnt.x, params.pnt.x}, row).output;
                     row += mult_component::rows_amount;
 
                     auto t0 = mult_component::generate_assignments(assignment, {x_2, a_var}, row).output;
@@ -168,13 +216,13 @@ namespace nil {
                 static result_type generate_circuit(blueprint<ArithmetizationType> &bp,
                                                     blueprint_public_assignment_table<ArithmetizationType> &assignment,
                                                     const params_type &params,
-                                                    const std::size_t start_row_index){
+                                                    const std::size_t start_row_index) {
                     std::size_t row = start_row_index;
 
                     std::array<var, 4> one_var = {var(0, start_row_index, false, var::column_type::constant),
-                                                var(0, start_row_index + 1, false, var::column_type::constant),
-                                                var(0, start_row_index + 2, false, var::column_type::constant),
-                                                var(0, start_row_index + 3, false, var::column_type::constant)};
+                                                  var(0, start_row_index + 1, false, var::column_type::constant),
+                                                  var(0, start_row_index + 2, false, var::column_type::constant),
+                                                  var(0, start_row_index + 3, false, var::column_type::constant)};
                     std::array<var, 4> a_var = {var(0, start_row_index + 4, false, var::column_type::constant),
                                                 var(0, start_row_index + 5, false, var::column_type::constant),
                                                 var(0, start_row_index + 6, false, var::column_type::constant),
@@ -190,9 +238,11 @@ namespace nil {
                     non_native_range_component::generate_circuit(bp, assignment, {params.pnt.y}, row);
                     row += non_native_range_component::rows_amount;
 
-                    auto y_2 = mult_component::generate_circuit(bp, assignment, {params.pnt.y, params.pnt.y}, row).output;
+                    auto y_2 =
+                        mult_component::generate_circuit(bp, assignment, {params.pnt.y, params.pnt.y}, row).output;
                     row += mult_component::rows_amount;
-                    auto x_2 = mult_component::generate_circuit(bp, assignment, {params.pnt.x, params.pnt.x}, row).output;
+                    auto x_2 =
+                        mult_component::generate_circuit(bp, assignment, {params.pnt.x, params.pnt.x}, row).output;
                     row += mult_component::rows_amount;
 
                     auto t0 = mult_component::generate_circuit(bp, assignment, {x_2, a_var}, row).output;
@@ -212,20 +262,19 @@ namespace nil {
                 }
 
             private:
-
-                static void generate_gates(
-                    blueprint<ArithmetizationType> &bp,
-                    blueprint_public_assignment_table<ArithmetizationType> &public_assignment,
-                    const params_type &params,
-                    const std::size_t first_selector_index) {
-
+                static void generate_gates(blueprint<ArithmetizationType> &bp,
+                                           blueprint_public_assignment_table<ArithmetizationType> &public_assignment,
+                                           const params_type &params,
+                                           const std::size_t first_selector_index) {
                 }
 
-                static void generate_copy_constraints(blueprint<ArithmetizationType> &bp,
-                                                      blueprint_public_assignment_table<ArithmetizationType> &public_assignment,
-                                                      const params_type &params,
-                                                      std::size_t component_start_row) {
-                    std::size_t row = component_start_row + 2 * non_native_range_component::rows_amount + 3 * mult_component::rows_amount;
+                static void
+                    generate_copy_constraints(blueprint<ArithmetizationType> &bp,
+                                              blueprint_public_assignment_table<ArithmetizationType> &public_assignment,
+                                              const params_type &params,
+                                              std::size_t component_start_row) {
+                    std::size_t row = component_start_row + 2 * non_native_range_component::rows_amount +
+                                      3 * mult_component::rows_amount;
                     auto left = (typename add_component::result_type(component_start_row + 25)).output;
                     row += 2 * mult_component::rows_amount + add_component::rows_amount;
                     auto right = (typename add_component::result_type(component_start_row + 43)).output;
@@ -238,7 +287,7 @@ namespace nil {
             };
 
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_VARIABLE_BASE_MULTIPLICATION_EDWARD25519_HPP

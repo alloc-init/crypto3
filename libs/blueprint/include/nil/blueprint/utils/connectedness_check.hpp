@@ -50,8 +50,7 @@ namespace nil {
         namespace detail {
             template<typename BlueprintFieldType>
             std::size_t copy_var_address(
-                const std::size_t row_size,
-                const std::size_t start_row_index, const std::size_t rows_amount,
+                const std::size_t row_size, const std::size_t start_row_index, const std::size_t rows_amount,
                 const nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type> &variable) {
 
                 using var = nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -71,20 +70,19 @@ namespace nil {
             template<typename BlueprintFieldType>
             void export_connectedness_zones(
                 boost::disjoint_sets_with_storage<> zones,
-                const nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const std::vector<std::reference_wrapper<nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>>
-                    &input_variables,
-                const std::size_t start_row_index, std::size_t rows_amount,
-                std::ostream &os) {
+                const nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+                    &assignment,
+                const std::vector<std::reference_wrapper<
+                    nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &input_variables,
+                const std::size_t start_row_index, std::size_t rows_amount, std::ostream &os) {
 
                 using var = nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
                 const std::size_t row_size = assignment.witnesses_amount() + assignment.constants_amount();
                 const std::size_t end_row = start_row_index + rows_amount;
 
-                nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> output_assignment(
-                    assignment.witnesses_amount(), assignment.public_inputs_amount(),
-                    assignment.constants_amount(), assignment.selectors_amount()
-                );
+                nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+                    output_assignment(assignment.witnesses_amount(), assignment.public_inputs_amount(),
+                                      assignment.constants_amount(), assignment.selectors_amount());
 
                 // We do '+1' in all the assignments to separate the unassigned cells (0 by default)
                 // from the ones which actually got checked.
@@ -95,7 +93,8 @@ namespace nil {
                         output_assignment.witness(witness_column, row) =
                             zones.find_set(copy_var_address<BlueprintFieldType>(
                                 row_size, start_row_index, rows_amount,
-                                var(witness_column, row, false, var::column_type::witness))) + 1;
+                                var(witness_column, row, false, var::column_type::witness))) +
+                            1;
                     }
                 }
                 for (std::size_t constant_column = 0; constant_column < assignment.constants_amount();
@@ -107,13 +106,14 @@ namespace nil {
                         output_assignment.constant(constant_column, row) =
                             zones.find_set(copy_var_address<BlueprintFieldType>(
                                 row_size, start_row_index, rows_amount,
-                                var(constant_column, row, false, var::column_type::constant))) + 1;
+                                var(constant_column, row, false, var::column_type::constant))) +
+                            1;
                     }
                 }
                 for (auto &variable : input_variables) {
-                    const auto output_value =
-                        zones.find_set(copy_var_address<BlueprintFieldType>(
-                                       row_size, start_row_index, rows_amount, variable)) + 1;
+                    const auto output_value = zones.find_set(copy_var_address<BlueprintFieldType>(
+                                                  row_size, start_row_index, rows_amount, variable)) +
+                                              1;
                     const var &unwrapped_var = variable.get();
                     switch (unwrapped_var.type) {
                         case var::column_type::constant:
@@ -132,11 +132,9 @@ namespace nil {
                 }
                 // Copy selectors over from assignment
                 for (std::size_t selector = 0; selector < assignment.selectors_amount(); selector++) {
-                    std::size_t last_row =
-                        std::min<std::size_t>(end_row, assignment.selector_column_size(selector));
+                    std::size_t last_row = std::min<std::size_t>(end_row, assignment.selector_column_size(selector));
                     for (std::size_t row = start_row_index; row < last_row; row++) {
-                        output_assignment.selector(selector, row) =
-                            assignment.selector(selector, row);
+                        output_assignment.selector(selector, row) = assignment.selector(selector, row);
                     }
                 }
                 output_assignment.export_table(os);
@@ -144,12 +142,14 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             void mark_set(
-                const nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+                    &assignment,
                 boost::disjoint_sets_with_storage<> &zones,
                 const std::set<nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>
                     &variable_set,
-                const std::function<std::size_t(std::size_t, std::size_t,
-                    nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>)>
+                const std::function<
+                    std::size_t(std::size_t, std::size_t,
+                                nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>)>
                     &gate_var_address,
                 std::size_t selector_index,
                 std::size_t start_row_index,
@@ -161,7 +161,7 @@ namespace nil {
                     if (assignment.selector(selector_index, row) != BlueprintFieldType::value_type::zero()) {
                         for (const auto &variable : variable_set) {
                             zones.union_set(gate_var_address(start_row_index, row, variable),
-                                        gate_var_address(start_row_index, row, *variable_set.begin()));
+                                            gate_var_address(start_row_index, row, *variable_set.begin()));
                         }
                     }
                 }
@@ -169,13 +169,15 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             bool check_set(
-                const nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+                    &assignment,
                 boost::disjoint_sets_with_storage<> &zones,
                 const std::set<nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>
                     &variable_set,
                 const std::unordered_set<std::size_t> &expected_zones,
-                const std::function<std::size_t(std::size_t, std::size_t,
-                    nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>)>
+                const std::function<
+                    std::size_t(std::size_t, std::size_t,
+                                nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>)>
                     &gate_var_address,
                 std::size_t selector_index,
                 std::size_t start_row_index,
@@ -198,10 +200,11 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             boost::disjoint_sets_with_storage<> generate_connectedness_zones(
-                const nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+                    &assignment,
                 const nil::blueprint::circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                const std::vector<std::reference_wrapper<nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>>
-                    &input_variables,
+                const std::vector<std::reference_wrapper<
+                    nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &input_variables,
                 const std::size_t start_row_index, std::size_t rows_amount) {
 
                 using var = nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -228,8 +231,8 @@ namespace nil {
                     for (const auto &constraint : gate.constraints) {
                         visitor.visit(constraint);
                     }
-                    mark_set(assignment, zones, variable_set, gate_var_address, gate.selector_index,
-                             start_row_index, end_row_index);
+                    mark_set(assignment, zones, variable_set, gate_var_address, gate.selector_index, start_row_index,
+                             end_row_index);
                 }
                 for (auto &lookup_gate : bp.lookup_gates()) {
                     std::set<var> variable_set;
@@ -242,35 +245,28 @@ namespace nil {
                             visitor.visit(lookup_input);
                         }
                     }
-                    mark_set(assignment, zones, variable_set, gate_var_address, lookup_gate.tag_index,
-                             start_row_index, end_row_index);
+                    mark_set(assignment, zones, variable_set, gate_var_address, lookup_gate.tag_index, start_row_index,
+                             end_row_index);
                 }
                 for (auto &constraint : bp.copy_constraints()) {
                     zones.union_set(
-                        copy_var_address<BlueprintFieldType>(
-                            row_size, start_row_index, rows_amount, constraint.first),
-                        copy_var_address<BlueprintFieldType>(
-                            row_size, start_row_index, rows_amount, constraint.second));
+                        copy_var_address<BlueprintFieldType>(row_size, start_row_index, rows_amount, constraint.first),
+                        copy_var_address<BlueprintFieldType>(row_size, start_row_index, rows_amount,
+                                                             constraint.second));
                 }
                 return zones;
             }
         }    // namespace detail
 
-
         struct connectedness_check_type {
-            enum class type {
-                NONE,
-                WEAK,
-                STRONG
-            } t;
+            enum class type { NONE, WEAK, STRONG } t;
 
-            enum class island_type {
-                NONE,
-                ISLANDS
-            } it;
+            enum class island_type { NONE, ISLANDS } it;
 
-            connectedness_check_type(type t) : t(t), it(island_type::ISLANDS) {}
-            connectedness_check_type(type t, island_type it) : t(t), it(it) {}
+            connectedness_check_type(type t) : t(t), it(island_type::ISLANDS) {
+            }
+            connectedness_check_type(type t, island_type it) : t(t), it(it) {
+            }
         };
 
         // Checks if there are connected components which are separate from inputs/outputs
@@ -278,15 +274,14 @@ namespace nil {
         // If this fails, either the component is wrong or the check is busted.
         template<typename BlueprintFieldType>
         bool check_islands(
-            const nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+            const nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+                &assignment,
             const nil::blueprint::circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
             boost::disjoint_sets_with_storage<> &zones,
             const std::vector<std::reference_wrapper<
-                              nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>>
-                &input_variables,
+                nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &input_variables,
             const std::vector<std::reference_wrapper<
-                              nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>>
-                &output_variables,
+                nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &output_variables,
             std::size_t start_row_index, std::size_t rows_amount) {
 
             using var = nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -295,13 +290,11 @@ namespace nil {
             std::unordered_set<std::size_t> expected_zones;
             for (const auto &input_var : input_variables) {
                 expected_zones.insert(zones.find_set(
-                    detail::copy_var_address<BlueprintFieldType>(
-                        row_size, start_row_index, rows_amount, input_var)));
+                    detail::copy_var_address<BlueprintFieldType>(row_size, start_row_index, rows_amount, input_var)));
             }
             for (const auto &output_var : output_variables) {
                 expected_zones.insert(zones.find_set(
-                    detail::copy_var_address<BlueprintFieldType>(
-                        row_size, start_row_index, rows_amount, output_var)));
+                    detail::copy_var_address<BlueprintFieldType>(row_size, start_row_index, rows_amount, output_var)));
             }
             auto gate_var_address = [&row_size](std::size_t start_row_index, std::size_t row, const var &variable) {
                 if (variable.type == var::column_type::witness) {
@@ -322,7 +315,7 @@ namespace nil {
                     visitor.visit(constraint);
                 }
                 if (!detail::check_set(assignment, zones, variable_set, expected_zones, gate_var_address,
-                                      gate.selector_index, start_row_index, end_row_index)) {
+                                       gate.selector_index, start_row_index, end_row_index)) {
                     return false;
                 }
             }
@@ -338,17 +331,15 @@ namespace nil {
                     }
                 }
                 if (!detail::check_set(assignment, zones, variable_set, expected_zones, gate_var_address,
-                                      lookup_gate.tag_index, start_row_index, end_row_index)) {
+                                       lookup_gate.tag_index, start_row_index, end_row_index)) {
                     return false;
                 }
             }
             for (auto &constraint : bp.copy_constraints()) {
-                const auto first_address =
-                    detail::copy_var_address<BlueprintFieldType>(
-                        row_size, start_row_index, rows_amount, constraint.first);
-                const auto second_address =
-                    detail::copy_var_address<BlueprintFieldType>(
-                        row_size, start_row_index, rows_amount, constraint.second);
+                const auto first_address = detail::copy_var_address<BlueprintFieldType>(row_size, start_row_index,
+                                                                                        rows_amount, constraint.first);
+                const auto second_address = detail::copy_var_address<BlueprintFieldType>(
+                    row_size, start_row_index, rows_amount, constraint.second);
                 if (expected_zones.count(zones.find_set(first_address)) == 0 ||
                     expected_zones.count(zones.find_set(second_address)) == 0) {
                     return false;
@@ -366,25 +357,23 @@ namespace nil {
         bool check_strong_connectedness(
             boost::disjoint_sets_with_storage<> &zones,
             const std::vector<std::reference_wrapper<
-                              nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>>
-                &input_variables,
-            const std::vector<std::reference_wrapper<nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>>
-                &output_variables,
+                nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &input_variables,
+            const std::vector<std::reference_wrapper<
+                nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &output_variables,
             std::size_t row_size, std::size_t start_row_index, std::size_t rows_amount) {
 
             using detail::copy_var_address;
             std::size_t expected_zone = zones.find_set(
-                copy_var_address<BlueprintFieldType>(
-                    row_size, start_row_index, rows_amount, input_variables[0]));
+                copy_var_address<BlueprintFieldType>(row_size, start_row_index, rows_amount, input_variables[0]));
             for (auto &variable : input_variables) {
-                if (zones.find_set(copy_var_address<BlueprintFieldType>(
-                                        row_size, start_row_index, rows_amount, variable)) != expected_zone) {
+                if (zones.find_set(copy_var_address<BlueprintFieldType>(row_size, start_row_index, rows_amount,
+                                                                        variable)) != expected_zone) {
                     return false;
                 }
             }
             for (auto &variable : output_variables) {
-                if (zones.find_set(copy_var_address<BlueprintFieldType>(
-                                        row_size, start_row_index, rows_amount, variable)) != expected_zone) {
+                if (zones.find_set(copy_var_address<BlueprintFieldType>(row_size, start_row_index, rows_amount,
+                                                                        variable)) != expected_zone) {
                     return false;
                 }
             }
@@ -400,41 +389,32 @@ namespace nil {
         bool check_weak_connectedness(
             boost::disjoint_sets_with_storage<> &zones,
             const std::vector<std::reference_wrapper<
-                              nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>>
-                &input_variables,
+                nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &input_variables,
             const std::vector<std::reference_wrapper<
-                              nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>>
-                &output_variables,
+                nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &output_variables,
             std::size_t row_size, std::size_t start_row_index, std::size_t rows_amount) {
 
             using detail::copy_var_address;
-            std::set<std::size_t> expected_input_zones,
-                                  expected_output_zones;
+            std::set<std::size_t> expected_input_zones, expected_output_zones;
             // check that all outputs are connected to at least some input
             for (auto input_var : input_variables) {
-                expected_input_zones.insert(
-                    zones.find_set(
-                        copy_var_address<BlueprintFieldType>(
-                            row_size, start_row_index, rows_amount, input_var)));
+                expected_input_zones.insert(zones.find_set(
+                    copy_var_address<BlueprintFieldType>(row_size, start_row_index, rows_amount, input_var)));
             }
             for (auto &variable : output_variables) {
-                if (expected_input_zones.count(
-                        zones.find_set(copy_var_address<BlueprintFieldType>(
-                                       row_size, start_row_index, rows_amount, variable))) == 0) {
+                if (expected_input_zones.count(zones.find_set(
+                        copy_var_address<BlueprintFieldType>(row_size, start_row_index, rows_amount, variable))) == 0) {
                     return false;
                 }
             }
             // check that all inputs are connected to at least some output
             for (auto output_var : output_variables) {
-                expected_output_zones.insert(
-                    zones.find_set(
-                        copy_var_address<BlueprintFieldType>(
-                            row_size, start_row_index, rows_amount, output_var)));
+                expected_output_zones.insert(zones.find_set(
+                    copy_var_address<BlueprintFieldType>(row_size, start_row_index, rows_amount, output_var)));
             }
             for (auto &variable : input_variables) {
-                if (expected_output_zones.count(
-                        zones.find_set(copy_var_address<BlueprintFieldType>(
-                                       row_size, start_row_index, rows_amount, variable))) == 0) {
+                if (expected_output_zones.count(zones.find_set(
+                        copy_var_address<BlueprintFieldType>(row_size, start_row_index, rows_amount, variable))) == 0) {
                     return false;
                 }
             }
@@ -444,25 +424,23 @@ namespace nil {
 
         template<typename BlueprintFieldType>
         bool check_connectedness(
-            const nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+            const nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+                &assignment,
             const nil::blueprint::circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
             const std::vector<std::reference_wrapper<
-                              nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>>
-                &input_variables,
+                nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &input_variables,
             const std::vector<std::reference_wrapper<
-                              nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>>
-                &output_variables,
-            std::size_t start_row_index, std::size_t rows_amount,
-            connectedness_check_type type) {
+                nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &output_variables,
+            std::size_t start_row_index, std::size_t rows_amount, connectedness_check_type type) {
 
             if (type.t == connectedness_check_type::type::NONE) {
                 return true;
             }
             const std::size_t row_size = assignment.witnesses_amount() + assignment.constants_amount();
-            auto zones = detail::generate_connectedness_zones(assignment, bp, input_variables,
-                                                              start_row_index, rows_amount);
+            auto zones =
+                detail::generate_connectedness_zones(assignment, bp, input_variables, start_row_index, rows_amount);
             bool check_result;
-            switch(type.t) {
+            switch (type.t) {
                 case connectedness_check_type::type::NONE:
                     return true;
                 case connectedness_check_type::type::WEAK:
@@ -475,16 +453,17 @@ namespace nil {
                     break;
             }
 
-            switch(type.it) {
+            switch (type.it) {
                 case connectedness_check_type::island_type::NONE:
                     return check_result;
                 case connectedness_check_type::island_type::ISLANDS:
-                    return check_result && check_islands<BlueprintFieldType>(
-                        assignment, bp, zones, input_variables, output_variables, start_row_index, rows_amount);
+                    return check_result &&
+                           check_islands<BlueprintFieldType>(assignment, bp, zones, input_variables, output_variables,
+                                                             start_row_index, rows_amount);
             }
             return false;
         }
-    }   // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
-#endif // CRYPTO3_BLUEPRINT_UTILS_PLONK_CONNECTEDNESS_CHECK_HPP
+#endif    // CRYPTO3_BLUEPRINT_UTILS_PLONK_CONNECTEDNESS_CHECK_HPP

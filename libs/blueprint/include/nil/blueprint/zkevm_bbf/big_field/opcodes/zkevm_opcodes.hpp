@@ -97,9 +97,9 @@
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/logx.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/address.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field{
-    template <typename BlueprintFieldType>
-    std::map<zkevm_opcode, std::shared_ptr<opcode_abstract<BlueprintFieldType>>> get_opcode_implementations(){
+namespace nil::blueprint::bbf::zkevm_big_field {
+    template<typename BlueprintFieldType>
+    std::map<zkevm_opcode, std::shared_ptr<opcode_abstract<BlueprintFieldType>>> get_opcode_implementations() {
         std::map<zkevm_opcode, std::shared_ptr<opcode_abstract<BlueprintFieldType>>> opcodes;
         // add all the implemented opcodes here
 
@@ -260,11 +260,13 @@ namespace nil::blueprint::bbf::zkevm_big_field{
         opcodes[zkevm_opcode::err1] = std::make_shared<zkevm_err1_operation<BlueprintFieldType>>();
         opcodes[zkevm_opcode::padding] = std::make_shared<zkevm_padding_operation<BlueprintFieldType>>();
         opcodes[zkevm_opcode::start_block] = std::make_shared<zkevm_start_block_operation<BlueprintFieldType>>();
-        opcodes[zkevm_opcode::start_transaction] = std::make_shared<zkevm_start_transaction_operation<BlueprintFieldType>>();
+        opcodes[zkevm_opcode::start_transaction] =
+            std::make_shared<zkevm_start_transaction_operation<BlueprintFieldType>>();
         opcodes[zkevm_opcode::start_call] = std::make_shared<zkevm_start_call_operation<BlueprintFieldType>>();
         opcodes[zkevm_opcode::end_call] = std::make_shared<zkevm_end_call_operation<BlueprintFieldType>>();
-        opcodes[zkevm_opcode::end_transaction] = std::make_shared<zkevm_end_transaction_operation<BlueprintFieldType>>();
+        opcodes[zkevm_opcode::end_transaction] =
+            std::make_shared<zkevm_end_transaction_operation<BlueprintFieldType>>();
         opcodes[zkevm_opcode::end_block] = std::make_shared<zkevm_end_block_operation<BlueprintFieldType>>();
         return opcodes;
     }
-}
+}    // namespace nil::blueprint::bbf::zkevm_big_field

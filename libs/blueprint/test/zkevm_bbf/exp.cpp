@@ -50,29 +50,27 @@ using namespace nil::crypto3;
 using namespace nil::blueprint;
 using namespace nil::blueprint::bbf;
 
-class zkEVMExpTestFixture: public CircuitTestFixture {
+class zkEVMExpTestFixture : public CircuitTestFixture {
 public:
-    template <typename field_type>
-    void test_zkevm_exp(
-        const std::vector<std::pair<zkevm_word_type, zkevm_word_type>> &exps,
-        std::size_t max_exponentiations,
-        std::size_t max_exp_rows,
-        bool expected_result = true
-    ){
+    template<typename field_type>
+    void test_zkevm_exp(const std::vector<std::pair<zkevm_word_type, zkevm_word_type>> &exps,
+                        std::size_t max_exponentiations,
+                        std::size_t max_exp_rows,
+                        bool expected_result = true) {
         bool result = test_bbf_component<field_type, exponentiation>(
             "exp",
-            {} ,                   //  Public input
+            {},                    //  Public input
             exps,                  //  Assignment input
             max_exp_rows,          //  Maximum size of exp circuit
             max_exponentiations    //  Maximum rows in exponentiation dynamic lookup table
         );
-        BOOST_CHECK((!check_satisfiability && !generate_proof) || result == expected_result); // Max_rw, Max_mpt
+        BOOST_CHECK((!check_satisfiability && !generate_proof) || result == expected_result);    // Max_rw, Max_mpt
     }
 };
 
 BOOST_FIXTURE_TEST_SUITE(zkevm_bbf_exp, zkEVMExpTestFixture)
-    using field_type = nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
-BOOST_AUTO_TEST_CASE(one_exponent){
+using field_type = nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
+BOOST_AUTO_TEST_CASE(one_exponent) {
     std::vector<std::pair<zkevm_word_type, zkevm_word_type>> exp_input;
     exp_input.push_back({2, 2566798231683721});
     exp_input.push_back({3, 3});

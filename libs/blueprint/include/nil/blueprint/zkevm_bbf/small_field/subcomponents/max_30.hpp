@@ -39,7 +39,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         using generic_component<FieldType, stage>::constrain;
 
         using value_type = typename FieldType::value_type;
-      public:
+
+    public:
         using typename generic_component<FieldType, stage>::TYPE;
         using typename generic_component<FieldType, stage>::context_type;
 
@@ -53,12 +54,12 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         TYPE max;
         TYPE min;
         TYPE ge;
-      public:
+
+    public:
         // Needs three range checked chunks and three non-range checked chunks
-        max_30(context_type &context_object, TYPE a, TYPE b)
-            : generic_component<FieldType, stage>(context_object, false)
-        {
-            const std::size_t hi_chunk_bound = (1 << 14) - 1; // 16383
+        max_30(context_type &context_object, TYPE a, TYPE b) :
+            generic_component<FieldType, stage>(context_object, false) {
+            const std::size_t hi_chunk_bound = (1 << 14) - 1;    // 16383
 
             TYPE diff_hi;
             TYPE range_hi;
@@ -76,9 +77,9 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             allocate(diff_hi, 0, 0);
             allocate(diff_lo, 1, 0);
             allocate(range_hi, 2, 0);
-            allocate(gt, 3, 0);       // May be range checked, but not necessary
-            allocate(eq, 4, 0);       // May be range checked, but not necessary
-            allocate(diff_inv, 5, 0); // Non-range checked
+            allocate(gt, 3, 0);          // May be range checked, but not necessary
+            allocate(eq, 4, 0);          // May be range checked, but not necessary
+            allocate(diff_inv, 5, 0);    // Non-range checked
 
             constrain(diff_hi + range_hi - hi_chunk_bound);
             constrain(gt * (gt - 1));
@@ -95,5 +96,4 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             ge = gt + eq;
         };
     };
-}  // namespace nil::blueprint::bbf::zkevm_small_field
-
+}    // namespace nil::blueprint::bbf::zkevm_small_field

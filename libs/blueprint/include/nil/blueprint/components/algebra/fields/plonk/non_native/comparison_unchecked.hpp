@@ -63,30 +63,29 @@ namespace nil {
                 See comparison_flag if you want to access the result of the comparison instead.
             */
             template<typename BlueprintFieldType>
-            class comparison_unchecked<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> :
-                public plonk_component<BlueprintFieldType> {
+            class comparison_unchecked<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+                : public plonk_component<BlueprintFieldType> {
 
                 using value_type = typename BlueprintFieldType::value_type;
 
                 static bool needs_bonus_row_internal(std::size_t witness_amount, comparison_mode mode) {
                     return witness_amount <= 3 &&
-                           (mode == comparison_mode::LESS_THAN ||
-                            mode == comparison_mode::GREATER_THAN);
+                           (mode == comparison_mode::LESS_THAN || mode == comparison_mode::GREATER_THAN);
                 }
 
                 static std::size_t rows_amount_internal(std::size_t witness_amount, std::size_t bits_amount,
-                                                        comparison_mode mode)  {
-                    return range_check_component_type::get_rows_amount(witness_amount, bits_amount) +
-                           1 + needs_bonus_row_internal(witness_amount, mode);
+                                                        comparison_mode mode) {
+                    return range_check_component_type::get_rows_amount(witness_amount, bits_amount) + 1 +
+                           needs_bonus_row_internal(witness_amount, mode);
                 }
 
                 void check_params(std::size_t bits_amount, comparison_mode mode) const {
                     BLUEPRINT_RELEASE_ASSERT(bits_amount > 0 && bits_amount < BlueprintFieldType::modulus_bits - 1);
-                    BLUEPRINT_RELEASE_ASSERT(mode == comparison_mode::LESS_THAN ||
-                                             mode == comparison_mode::GREATER_THAN ||
-                                             mode == comparison_mode::LESS_EQUAL ||
-                                             mode == comparison_mode::GREATER_EQUAL);
+                    BLUEPRINT_RELEASE_ASSERT(
+                        mode == comparison_mode::LESS_THAN || mode == comparison_mode::GREATER_THAN ||
+                        mode == comparison_mode::LESS_EQUAL || mode == comparison_mode::GREATER_EQUAL);
                 }
+
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
@@ -102,42 +101,37 @@ namespace nil {
                     std::size_t witness_amount;
                     comparison_mode mode;
 
-                    gate_manifest_type(std::size_t witness_amount_, comparison_mode mode_)
-                        : witness_amount(std::min(witness_amount_, clamp)), mode(mode_) {}
+                    gate_manifest_type(std::size_t witness_amount_, comparison_mode mode_) :
+                        witness_amount(std::min(witness_amount_, clamp)), mode(mode_) {
+                    }
 
                     std::uint32_t gates_amount() const override {
                         return comparison_unchecked::gates_amount;
                     }
 
-                    bool operator<(const component_gate_manifest* other) const override {
-                        const gate_manifest_type* casted_other =
-                            dynamic_cast<const gate_manifest_type*>(other);
+                    bool operator<(const component_gate_manifest *other) const override {
+                        const gate_manifest_type *casted_other = dynamic_cast<const gate_manifest_type *>(other);
                         return (witness_amount < casted_other->witness_amount) ||
                                (witness_amount == casted_other->witness_amount && mode < casted_other->mode);
                     }
                 };
 
-                static gate_manifest get_gate_manifest(std::size_t witness_amount,
-                                                       std::size_t bits_amount,
+                static gate_manifest get_gate_manifest(std::size_t witness_amount, std::size_t bits_amount,
                                                        comparison_mode mode) {
                     gate_manifest manifest =
                         gate_manifest(gate_manifest_type(witness_amount, mode))
-                        .merge_with(
-                            range_check_component_type::get_gate_manifest(witness_amount, bits_amount));
+                            .merge_with(range_check_component_type::get_gate_manifest(witness_amount, bits_amount));
                     return manifest;
                 }
 
                 static manifest_type get_manifest(std::size_t bits_amount, comparison_mode mode) {
-                    manifest_type manifest = manifest_type(
-                        std::shared_ptr<manifest_param>(
-                            new manifest_range_param(3, 5)),
-                        false
-                    ).merge_with(range_check_component_type::get_manifest(bits_amount));
+                    manifest_type manifest =
+                        manifest_type(std::shared_ptr<manifest_param>(new manifest_range_param(3, 5)), false)
+                            .merge_with(range_check_component_type::get_manifest(bits_amount));
                     return manifest;
                 }
 
-                constexpr static std::size_t get_rows_amount(std::size_t witness_amount,
-                                                             std::size_t bits_amount,
+                constexpr static std::size_t get_rows_amount(std::size_t witness_amount, std::size_t bits_amount,
                                                              comparison_mode mode) {
                     return rows_amount_internal(witness_amount, bits_amount, mode);
                 }
@@ -166,25 +160,24 @@ namespace nil {
                 };
 
                 struct result_type {
-                    result_type(const comparison_unchecked &component, std::size_t start_row_index) {}
+                    result_type(const comparison_unchecked &component, std::size_t start_row_index) {
+                    }
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         return {};
                     }
                 };
 
-                template <typename WitnessContainerType, typename ConstantContainerType,
-                          typename PublicInputContainerType>
-                    comparison_unchecked(WitnessContainerType witness, ConstantContainerType constant,
-                                         PublicInputContainerType public_input,
-                                         std::size_t bits_amount_, comparison_mode mode_):
-                        component_type(witness, constant, public_input, get_manifest(bits_amount_, mode_)),
-                        bits_amount(bits_amount_),
-                        mode(mode_),
-                        range_check_subcomponent(witness, constant, public_input, bits_amount_
-                ) {
+                template<typename WitnessContainerType, typename ConstantContainerType,
+                         typename PublicInputContainerType>
+                comparison_unchecked(WitnessContainerType witness, ConstantContainerType constant,
+                                     PublicInputContainerType public_input, std::size_t bits_amount_,
+                                     comparison_mode mode_) :
+                    component_type(witness, constant, public_input, get_manifest(bits_amount_, mode_)),
+                    bits_amount(bits_amount_), mode(mode_),
+                    range_check_subcomponent(witness, constant, public_input, bits_amount_) {
                     check_params(bits_amount, mode);
-                 };
+                };
 
                 comparison_unchecked(
                     std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
@@ -192,13 +185,12 @@ namespace nil {
                     std::initializer_list<typename component_type::public_input_container_type::value_type>
                         public_inputs,
                     std::size_t bits_amount_, comparison_mode mode_) :
-                            component_type(witnesses, constants, public_inputs, get_manifest(bits_amount_, mode_)),
-                            bits_amount(bits_amount_),
-                            mode(mode_),
-                            range_check_subcomponent(witnesses, constants, public_inputs, bits_amount_) {
+                    component_type(witnesses, constants, public_inputs, get_manifest(bits_amount_, mode_)),
+                    bits_amount(bits_amount_), mode(mode_),
+                    range_check_subcomponent(witnesses, constants, public_inputs, bits_amount_) {
 
-                        check_params(bits_amount, mode);
-                    };
+                    check_params(bits_amount, mode);
+                };
             };
 
             template<typename BlueprintFieldType>
@@ -207,14 +199,10 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             std::size_t generate_gates(
-                const plonk_comparison_unchecked<BlueprintFieldType>
-                    &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_comparison_unchecked<BlueprintFieldType>::input_type
-                    &instance_input) {
+                const plonk_comparison_unchecked<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_comparison_unchecked<BlueprintFieldType>::input_type &instance_input) {
 
                 using var = typename plonk_comparison_unchecked<BlueprintFieldType>::var;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
@@ -246,22 +234,17 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             void generate_copy_constraints(
-                const plonk_comparison_unchecked<BlueprintFieldType>
-                    &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_comparison_unchecked<BlueprintFieldType>::input_type
-                    &instance_input,
+                const plonk_comparison_unchecked<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_comparison_unchecked<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
 
                 using var = typename plonk_comparison_unchecked<BlueprintFieldType>::var;
                 std::uint32_t row = start_row_index;
 
                 row += component.rows_amount - 1 - component.needs_bonus_row;
-                var x_var = var(component.W(0), row, false),
-                    y_var = var(component.W(1), row, false);
+                var x_var = var(component.W(0), row, false), y_var = var(component.W(1), row, false);
                 switch (component.mode) {
                     case comparison_mode::LESS_THAN:
                     case comparison_mode::LESS_EQUAL:
@@ -278,45 +261,34 @@ namespace nil {
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_comparison_unchecked<BlueprintFieldType>::result_type
-            generate_circuit(
-                const plonk_comparison_unchecked<BlueprintFieldType>
-                    &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_comparison_unchecked<BlueprintFieldType>::input_type
-                    &instance_input,
+            typename plonk_comparison_unchecked<BlueprintFieldType>::result_type generate_circuit(
+                const plonk_comparison_unchecked<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_comparison_unchecked<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
 
-
                 using var = typename plonk_comparison_unchecked<BlueprintFieldType>::var;
-                generate_circuit(component.range_check_subcomponent, bp, assignment,
-                                 {var(component.W(2), start_row_index + component.range_check_subcomponent.rows_amount, false)},
-                                 start_row_index);
+                generate_circuit(
+                    component.range_check_subcomponent, bp, assignment,
+                    {var(component.W(2), start_row_index + component.range_check_subcomponent.rows_amount, false)},
+                    start_row_index);
 
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
 
-                std::size_t final_first_row = start_row_index + component.rows_amount - 1 -
-                                              component.needs_bonus_row;
+                std::size_t final_first_row = start_row_index + component.rows_amount - 1 - component.needs_bonus_row;
                 assignment.enable_selector(selector_index, final_first_row);
 
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
-                return typename plonk_comparison_unchecked<BlueprintFieldType>::result_type(
-                        component, start_row_index);
+                return typename plonk_comparison_unchecked<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_comparison_unchecked<BlueprintFieldType>::result_type
-            generate_assignments(
-                const plonk_comparison_unchecked<BlueprintFieldType>
-                    &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_comparison_unchecked<BlueprintFieldType>::input_type
-                    &instance_input,
+            typename plonk_comparison_unchecked<BlueprintFieldType>::result_type generate_assignments(
+                const plonk_comparison_unchecked<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_comparison_unchecked<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
 
                 std::size_t row = start_row_index;
@@ -325,8 +297,7 @@ namespace nil {
                 using value_type = typename BlueprintFieldType::value_type;
                 using var = typename component_type::var;
 
-                value_type x = var_value(assignment, instance_input.x),
-                           y = var_value(assignment, instance_input.y);
+                value_type x = var_value(assignment, instance_input.x), y = var_value(assignment, instance_input.y);
                 switch (component.mode) {
                     case comparison_mode::LESS_THAN:
                     case comparison_mode::LESS_EQUAL:
@@ -346,8 +317,7 @@ namespace nil {
                 assignment.witness(component.W(1), row) = y;
                 assignment.witness(component.W(2), row) = diff;
                 // Note that we fill rows below the current value of row!
-                generate_assignments(component.range_check_subcomponent, assignment,
-                                     {var(component.W(2), row)},
+                generate_assignments(component.range_check_subcomponent, assignment, {var(component.W(2), row)},
                                      start_row_index);
 
                 switch (component.mode) {
@@ -373,7 +343,7 @@ namespace nil {
                 return typename component_type::result_type(component, start_row_index);
             }
         }    // namespace components
-    }        // namespace blueprint
-}   // namespace nil
+    }    // namespace blueprint
+}    // namespace nil
 
-#endif  // CRYPTO3_BLUEPRINT_COMPONENTS_ALGEBRA_FIELDS_PLONK_NON_NATIVE_COMPARISON_UNCHECKED_HPP
+#endif    // CRYPTO3_BLUEPRINT_COMPONENTS_ALGEBRA_FIELDS_PLONK_NON_NATIVE_COMPARISON_UNCHECKED_HPP

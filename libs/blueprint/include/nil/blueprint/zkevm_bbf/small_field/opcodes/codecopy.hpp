@@ -48,12 +48,11 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         using generic_component<FieldType, stage>::lookup;
         using generic_component<FieldType, stage>::lookup_table;
 
-      public:
+    public:
         using typename generic_component<FieldType, stage>::TYPE;
 
-        zkevm_codecopy_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state)
-            : generic_component<FieldType, stage>(context_object, false)
-        {
+        zkevm_codecopy_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state) :
+            generic_component<FieldType, stage>(context_object, false) {
             using Memory_Cost = typename zkevm_small_field::memory_cost<FieldType, stage>;
             using Memory_Range = typename zkevm_small_field::memory_range<FieldType, stage>;
             using Word_Size = typename zkevm_small_field::word_size<FieldType, stage>;
@@ -62,16 +61,16 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
             typename Memory_Range::input_type d_input;
             typename Memory_Range::input_type l_input;
-            TYPE     current_memory, current_gas;
-            TYPE     memory_after;
-            TYPE     bytecode_size;
+            TYPE current_memory, current_gas;
+            TYPE memory_after;
+            TYPE bytecode_size;
 
             std::vector<std::size_t> memory_range_area;
-            for(std::size_t i = 0; i < Memory_Range::range_checked_witness_amount; i++) {
+            for (std::size_t i = 0; i < Memory_Range::range_checked_witness_amount; i++) {
                 memory_range_area.push_back(i);
             }
-            for(std::size_t i = 0; i < Memory_Range::non_range_checked_witness_amount; i++) {
-                memory_range_area.push_back(i+32);
+            for (std::size_t i = 0; i < Memory_Range::non_range_checked_witness_amount; i++) {
+                memory_range_area.push_back(i + 32);
             }
 
             // 1. Process destination offset and length
@@ -108,17 +107,16 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             }
             allocate(bytecode_size, 17, 2);
 
-            TYPE is_overflow = d_range.is_overflow + l_range.is_overflow - d_range.is_overflow * l_range.is_overflow - d_range.is_overflow * is_length_zero;
+            TYPE is_overflow = d_range.is_overflow + l_range.is_overflow - d_range.is_overflow * l_range.is_overflow -
+                               d_range.is_overflow * is_length_zero;
             allocate(is_overflow, 47, 2);
 
             // 4. Process offset
             std::array<TYPE, 16> offset_chunks;
             if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                BOOST_LOG_TRIVIAL(trace)
-                    << "\td_overflow: " << d_range.is_overflow
-                    << ", l_overflow: " << l_range.is_overflow
-                    << ", is_length_zero: " << is_length_zero
-                    << ", overflow: " << is_overflow;
+                BOOST_LOG_TRIVIAL(trace) << "\td_overflow: " << d_range.is_overflow
+                                         << ", l_overflow: " << l_range.is_overflow
+                                         << ", is_length_zero: " << is_length_zero << ", overflow: " << is_overflow;
                 auto o_chunks = w_to_16(current_state.stack_top(1));
                 for (std::size_t i = 0; i < 16; i++) {
                     offset_chunks[i] = o_chunks[i];
@@ -130,12 +128,12 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
             // 5. Constrain is_offset_overflow
             TYPE offset_hi_chunks_sum;
-            for( std::size_t i = 0; i < 15; i++ ) {
+            for (std::size_t i = 0; i < 15; i++) {
                 offset_hi_chunks_sum += offset_chunks[i];
             }
             TYPE offset_hi_chunks_sum_inv;
             TYPE is_offset_overflow;
-            if constexpr( stage == GenerationStage::ASSIGNMENT ) {
+            if constexpr (stage == GenerationStage::ASSIGNMENT) {
                 offset_hi_chunks_sum_inv = offset_hi_chunks_sum == 0 ? 0 : offset_hi_chunks_sum.inversed();
                 is_offset_overflow = offset_hi_chunks_sum == 0 ? 0 : 1;
             }
@@ -144,13 +142,15 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
             constrain(is_offset_overflow * (is_offset_overflow - 1));
             constrain(offset_hi_chunks_sum * offset_hi_chunks_sum_inv - is_offset_overflow);
-            constrain((1-is_offset_overflow) * offset_hi_chunks_sum);
-            constrain((1-is_offset_overflow) * offset_hi_chunks_sum_inv);
+            constrain((1 - is_offset_overflow) * offset_hi_chunks_sum);
+            constrain((1 - is_offset_overflow) * offset_hi_chunks_sum_inv);
 
             // 6. Calculate maximum memory word index touched by this operation
             std::vector<std::size_t> word_size_area = {29, 30, 31};
             context_type new_memory_word_size_ct = context_object.subcontext(word_size_area, 0, 1);
-            Word_Size max_written_obj(new_memory_word_size_ct, (d_range.value + l_range.value) * (1 - is_length_zero - is_overflow + is_length_zero * is_overflow));
+            Word_Size max_written_obj(new_memory_word_size_ct,
+                                      (d_range.value + l_range.value) *
+                                          (1 - is_length_zero - is_overflow + is_length_zero * is_overflow));
             TYPE max_written = max_written_obj.size;
             if constexpr (stage == GenerationStage::ASSIGNMENT) {
                 BOOST_LOG_TRIVIAL(trace) << "\tmax_written word: " << std::hex << max_written << std::dec;
@@ -163,10 +163,10 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
             // 8. Calculate new memory size
             if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                current_memory = (current_state.memory_size() + 31)/32; // In words
+                current_memory = (current_state.memory_size() + 31) / 32;    // In words
             }
             allocate(current_memory, 47, 0);
-            std::vector<std::size_t> max_area = {25,26,27, 36, 37, 38};
+            std::vector<std::size_t> max_area = {25, 26, 27, 36, 37, 38};
             context_type new_memory_ct = context_object.subcontext(max_area, 0, 1);
             Max_30 new_memory_words_obj(new_memory_ct, current_memory, max_written);
             TYPE new_memory = new_memory_words_obj.max;
@@ -174,11 +174,9 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
             // 9. Compute current and new memory cost
             std::vector<std::size_t> memory_cost_area;
-            for(
-                std::size_t i = Memory_Range::range_checked_witness_amount;
-                i < Memory_Range::range_checked_witness_amount + Memory_Cost::range_checked_witness_amount();
-                i++
-            ) {
+            for (std::size_t i = Memory_Range::range_checked_witness_amount;
+                 i < Memory_Range::range_checked_witness_amount + Memory_Cost::range_checked_witness_amount();
+                 i++) {
                 memory_cost_area.push_back(i);
             }
             context_type cur_memory_cost_ct = context_object.subcontext(memory_cost_area, 0, 1);
@@ -204,14 +202,11 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             allocate(is_gas_error, 45, 2);
 
             if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                BOOST_LOG_TRIVIAL(trace)
-                    << "\tcurrent_gas: "<< current_gas
-                    << " current memory cost: " << current_memory_cost
-                    << " new memory cost: " << new_memory_cost
-                    << " pre-cost: " << pre_cost
-                    << " current_memory: " << current_memory
-                    << " new_memory: " << new_memory
-                    << " is_gas_error: " << is_gas_error;
+                BOOST_LOG_TRIVIAL(trace) << "\tcurrent_gas: " << current_gas
+                                         << " current memory cost: " << current_memory_cost
+                                         << " new memory cost: " << new_memory_cost << " pre-cost: " << pre_cost
+                                         << " current_memory: " << current_memory << " new_memory: " << new_memory
+                                         << " is_gas_error: " << is_gas_error;
             }
 
             // 12. Check offset+length ? bytecode_size
@@ -227,7 +222,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             TYPE need_copy_lookups = (1 - is_gas_error) * (1 - is_length_zero);
             allocate(need_copy_lookups, 42, 2);
 
-            // 15. Constrain need_bytecode_copy_lookup = need_copy_lookups * (1 - is_offset_overflow) * (offset < bytecode_size)
+            // 15. Constrain need_bytecode_copy_lookup = need_copy_lookups * (1 - is_offset_overflow) * (offset <
+            // bytecode_size)
             TYPE need_bytecode_copy_lookup_step1 = need_copy_lookups * (1 - is_offset_overflow);
             allocate(need_bytecode_copy_lookup_step1, 41, 2);
 
@@ -235,7 +231,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             allocate(need_bytecode_copy_lookup, 40, 2);
 
             // 16. Constrain is_offset_for_zero_lookup = is_offset_overflow || offset + length >= bytecode_size
-            TYPE is_offset_for_zero_lookup = is_offset_overflow + offset_last_cmp_obj.gt - is_offset_overflow * offset_last_cmp_obj.gt;
+            TYPE is_offset_for_zero_lookup =
+                is_offset_overflow + offset_last_cmp_obj.gt - is_offset_overflow * offset_last_cmp_obj.gt;
             allocate(is_offset_for_zero_lookup, 39, 2);
 
             // 17. Constrain need_zero_copy_lookup = need_copy_lookups * is_offset_for_zero_lookup
@@ -247,93 +244,87 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             allocate(bytecode_lookup_length, 43, 1);
 
             // 19. Constrain start for zero copy lookup
-            TYPE zero_lookup_start = need_zero_copy_lookup * (offset_first_cmp_obj.max); // TODO: Do we really need this?
+            TYPE zero_lookup_start =
+                need_zero_copy_lookup * (offset_first_cmp_obj.max);    // TODO: Do we really need this?
             allocate(zero_lookup_start, 44, 0);
 
             // 20. Constrain length for zero copy lookup
             TYPE zero_lookup_length = need_zero_copy_lookup * (length - bytecode_lookup_length);
             allocate(zero_lookup_length, 45, 0);
 
-            if constexpr( stage == GenerationStage::ASSIGNMENT){
+            if constexpr (stage == GenerationStage::ASSIGNMENT) {
                 BOOST_LOG_TRIVIAL(trace) << "\t"
-                    << "offset: " << offset
-                    << " length: " << length
-                    << " bytecode_size: " << bytecode_size
-                    << " is_offset_overflow: " << is_offset_overflow;
+                                         << "offset: " << offset << " length: " << length
+                                         << " bytecode_size: " << bytecode_size
+                                         << " is_offset_overflow: " << is_offset_overflow;
                 BOOST_LOG_TRIVIAL(trace) << "\t"
-                    << "need_bytecode_copy_lookup: " << need_bytecode_copy_lookup
-                    << " need_zero_copy_lookup: " << need_zero_copy_lookup
-                    << " zero_lookup_length: " << zero_lookup_length
-                    << " bytecode_lookup_length: " << bytecode_lookup_length;
+                                         << "need_bytecode_copy_lookup: " << need_bytecode_copy_lookup
+                                         << " need_zero_copy_lookup: " << need_zero_copy_lookup
+                                         << " zero_lookup_length: " << zero_lookup_length
+                                         << " bytecode_lookup_length: " << bytecode_lookup_length;
             }
 
             if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(2) - 1); // PC transition
-                constrain(is_overflow * (current_state.gas_next() + 1)); // Gas transition in oveflow case
-                constrain((1 - is_overflow) * (current_state.gas(2) - current_state.gas_next() - pre_cost)); // Gas transition without overflow
-                constrain(
-                    is_gas_error * (current_state.memory_size_next() - current_state.memory_size(2)) +
-                    (1 - is_gas_error) * (current_state.memory_size_next() - new_memory)
-                ); // Memory transition
-                constrain(current_state.stack_size(1) - current_state.stack_size_next() - 3);     // stack_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(2) - 3 - (1 - is_gas_error) * l_range.value); // rw_counter transition
+                constrain(current_state.pc_next() - current_state.pc(2) - 1);    // PC transition
+                constrain(is_overflow * (current_state.gas_next() + 1));         // Gas transition in oveflow case
+                constrain((1 - is_overflow) * (current_state.gas(2) - current_state.gas_next() -
+                                               pre_cost));    // Gas transition without overflow
+                constrain(is_gas_error * (current_state.memory_size_next() - current_state.memory_size(2)) +
+                          (1 - is_gas_error) * (current_state.memory_size_next() - new_memory));    // Memory transition
+                constrain(current_state.stack_size(1) - current_state.stack_size_next() -
+                          3);    // stack_size transition
+                constrain(current_state.rw_counter_next() - current_state.rw_counter(2) - 3 -
+                          (1 - is_gas_error) * l_range.value);    // rw_counter transition
 
                 // Stack lookup even if there is an overflow
                 using RwTable = rw_256_table<FieldType, stage>;
-                lookup(RwTable::stack_16_bit_lookup(
-                    current_state.call_id(0),
-                    current_state.stack_size(0) - 1,
-                    current_state.rw_counter(0),
-                    TYPE(0),  // is_write
-                    d_range.chunks
-                ), "zkevm_rw_256");
-                lookup(RwTable::stack_16_bit_lookup(
-                    current_state.call_id(2),
-                    current_state.stack_size(2) - 2,
-                    current_state.rw_counter(2) + 1,
-                    TYPE(0),  // is_write
-                    offset_chunks
-                ), "zkevm_rw_256");
-                lookup(RwTable::stack_16_bit_lookup(
-                    current_state.call_id(1),
-                    current_state.stack_size(1) - 3,
-                    current_state.rw_counter(1) + 2,
-                    TYPE(0),  // is_write
-                    l_range.chunks
-                ), "zkevm_rw_256");
+                lookup(RwTable::stack_16_bit_lookup(current_state.call_id(0),
+                                                    current_state.stack_size(0) - 1,
+                                                    current_state.rw_counter(0),
+                                                    TYPE(0),    // is_write
+                                                    d_range.chunks),
+                       "zkevm_rw_256");
+                lookup(RwTable::stack_16_bit_lookup(current_state.call_id(2),
+                                                    current_state.stack_size(2) - 2,
+                                                    current_state.rw_counter(2) + 1,
+                                                    TYPE(0),    // is_write
+                                                    offset_chunks),
+                       "zkevm_rw_256");
+                lookup(RwTable::stack_16_bit_lookup(current_state.call_id(1),
+                                                    current_state.stack_size(1) - 3,
+                                                    current_state.rw_counter(1) + 2,
+                                                    TYPE(0),    // is_write
+                                                    l_range.chunks),
+                       "zkevm_rw_256");
 
                 // Prove bytecode size
-                lookup({
-                    TYPE(1), // HEADER
-                    TYPE(0), // PC
-                    bytecode_size, // bytecode_size
-                    TYPE(0), // is_opcode
-                    current_state.bytecode_id(2)
-                }, "zkevm_bytecode");
+                lookup({TYPE(1),          // HEADER
+                        TYPE(0),          // PC
+                        bytecode_size,    // bytecode_size
+                        TYPE(0),          // is_opcode
+                        current_state.bytecode_id(2)},
+                       "zkevm_bytecode");
 
                 // Bytecode copy lookup
-                using CopyTable  = copy_table<FieldType, stage>;
-                auto bytecode_copy_lookup =  CopyTable::codecopy_lookup(
-                    current_state.bytecode_id(1),
-                    offset,
-                    current_state.call_id(1),
-                    d_range.value,
-                    current_state.rw_counter(1) + 3,
-                    bytecode_lookup_length
-                );
-                for( std::size_t i = 0; i < bytecode_copy_lookup.size(); i++) {
+                using CopyTable = copy_table<FieldType, stage>;
+                auto bytecode_copy_lookup = CopyTable::codecopy_lookup(current_state.bytecode_id(1),
+                                                                       offset,
+                                                                       current_state.call_id(1),
+                                                                       d_range.value,
+                                                                       current_state.rw_counter(1) + 3,
+                                                                       bytecode_lookup_length);
+                for (std::size_t i = 0; i < bytecode_copy_lookup.size(); i++) {
                     bytecode_copy_lookup[i] = need_bytecode_copy_lookup * bytecode_copy_lookup[i];
                 }
                 lookup(bytecode_copy_lookup, "zkevm_copy");
 
                 // Zero copy lookup
-                auto zero_copy_lookup =  CopyTable::zero_memory_lookup(
-                    current_state.call_id(1),
-                    d_range.value + bytecode_lookup_length,
-                    current_state.rw_counter(1) + 3 + bytecode_lookup_length,
-                    zero_lookup_length
-                );
-                for( std::size_t i = 0; i < zero_copy_lookup.size(); i++) {
+                auto zero_copy_lookup =
+                    CopyTable::zero_memory_lookup(current_state.call_id(1),
+                                                  d_range.value + bytecode_lookup_length,
+                                                  current_state.rw_counter(1) + 3 + bytecode_lookup_length,
+                                                  zero_lookup_length);
+                for (std::size_t i = 0; i < zero_copy_lookup.size(); i++) {
                     zero_copy_lookup[i] = need_zero_copy_lookup * zero_copy_lookup[i];
                 }
                 lookup(zero_copy_lookup, "zkevm_copy");
@@ -343,23 +334,19 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
     template<typename FieldType>
     class zkevm_codecopy_operation : public opcode_abstract<FieldType> {
-      public:
-        virtual std::size_t rows_amount() override { return 3; }
-        virtual void fill_context(
-            typename generic_component<
-                FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-            const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT>
-                &current_state) override {
-            zkevm_codecopy_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(
-                context, current_state);
+    public:
+        virtual std::size_t rows_amount() override {
+            return 3;
         }
-        virtual void fill_context(
-            typename generic_component<
-                FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-            const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS>
-                &current_state) override {
-            zkevm_codecopy_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(
-                context, current_state);
+        virtual void
+            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
+                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
+            zkevm_codecopy_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
+        }
+        virtual void
+            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
+                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
+            zkevm_codecopy_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
         }
     };
-}  // namespace nil::blueprint::bbf::zkevm_small_field
+}    // namespace nil::blueprint::bbf::zkevm_small_field

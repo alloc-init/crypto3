@@ -29,7 +29,7 @@
 
 #include <nil/blueprint/zkevm_bbf/small_field/opcodes/abstract_opcode.hpp>
 
-namespace nil::blueprint::bbf::zkevm_small_field{
+namespace nil::blueprint::bbf::zkevm_small_field {
     template<typename FieldType, GenerationStage stage>
     class zkevm_returndatacopy_bbf : generic_component<FieldType, stage> {
         using typename generic_component<FieldType, stage>::context_type;
@@ -39,13 +39,12 @@ namespace nil::blueprint::bbf::zkevm_small_field{
         using generic_component<FieldType, stage>::lookup;
         using generic_component<FieldType, stage>::lookup_table;
 
-        public:
+    public:
         using typename generic_component<FieldType, stage>::TYPE;
 
-        zkevm_returndatacopy_bbf(
-            context_type &context_object,
-            const opcode_input_type<FieldType, stage> &current_state)
-            : generic_component<FieldType, stage>(context_object, false) {
+        zkevm_returndatacopy_bbf(context_type &context_object,
+                                 const opcode_input_type<FieldType, stage> &current_state) :
+            generic_component<FieldType, stage>(context_object, false) {
             // ! Not implemented yet
             // using Word_Size = typename zkevm_big_field::word_size<FieldType, stage>;
             // using Memory_Cost = typename zkevm_big_field::memory_cost<FieldType, stage>;
@@ -180,23 +179,19 @@ namespace nil::blueprint::bbf::zkevm_small_field{
 
     template<typename FieldType>
     class zkevm_returndatacopy_operation : public opcode_abstract<FieldType> {
-        public:
-        virtual std::size_t rows_amount() override { return 2; }
-        virtual void fill_context(
-            typename generic_component<
-                FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-            const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT>
-                &current_state) override {
-            zkevm_returndatacopy_bbf<FieldType, GenerationStage::ASSIGNMENT>
-                bbf_obj(context, current_state);
+    public:
+        virtual std::size_t rows_amount() override {
+            return 2;
         }
-        virtual void fill_context(
-            typename generic_component<
-                FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-            const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS>
-                &current_state) override {
-            zkevm_returndatacopy_bbf<FieldType, GenerationStage::CONSTRAINTS>
-                bbf_obj(context, current_state);
+        virtual void
+            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
+                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
+            zkevm_returndatacopy_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
+        }
+        virtual void
+            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
+                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
+            zkevm_returndatacopy_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
         }
     };
-}
+}    // namespace nil::blueprint::bbf::zkevm_small_field

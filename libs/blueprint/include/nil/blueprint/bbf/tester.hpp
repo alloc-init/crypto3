@@ -42,7 +42,6 @@
 // #include <nil/blueprint/bbf/components/detail/carry_on_addition.hpp>
 #include <nil/blueprint/bbf/useless.hpp>
 
-
 namespace nil {
     namespace blueprint {
         namespace bbf {
@@ -56,66 +55,63 @@ namespace nil {
                 using generic_component<FieldType, stage>::lookup;
                 using generic_component<FieldType, stage>::lookup_table;
 
-                public:
-                    using typename generic_component<FieldType,stage>::TYPE;
-                    using typename generic_component<FieldType,stage>::table_params;
+            public:
+                using typename generic_component<FieldType, stage>::TYPE;
+                using typename generic_component<FieldType, stage>::table_params;
 
-                    struct input_type {
-                      TYPE X, Q;
-                      std::array<TYPE,3> CX;
-                      std::array<TYPE,3> CY;
-                    };
+                struct input_type {
+                    TYPE X, Q;
+                    std::array<TYPE, 3> CX;
+                    std::array<TYPE, 3> CY;
+                };
 
-                    TYPE input;
-                    TYPE res;
+                TYPE input;
+                TYPE res;
 
-                    static table_params get_minimal_requirements() {
-                        return {14,0,1,8191}; // W, PI, C, rows (so many rows, because carry_on_addition has a built-in range check
+                static table_params get_minimal_requirements() {
+                    return {
+                        14, 0, 1,
+                        8191};    // W, PI, C, rows (so many rows, because carry_on_addition has a built-in range check
+                }
+
+                static void allocate_public_inputs(context_type &ctx, input_type &input) {
+                    ctx.allocate(input.X, 0, 0, column_type::public_input);
+                    ctx.allocate(input.Q, 0, 1, column_type::public_input);
+
+                    for (std::size_t i = 0; i < 3; i++) {
+                        ctx.allocate(input.CX[i], 0, 2 + i, column_type::public_input);
+                        ctx.allocate(input.CY[i], 0, 5 + i, column_type::public_input);
                     }
+                }
 
-                    static void allocate_public_inputs(context_type &ctx,
-                                                       input_type &input) {
-                        ctx.allocate(input.X, 0, 0, column_type::public_input);
-                        ctx.allocate(input.Q, 0, 1, column_type::public_input);
+                bbf_tester(context_type &context_object, const input_type &input, bool make_links = true) :
+                    generic_component<FieldType, stage>(context_object) {
 
-                        for(std::size_t i = 0; i < 3; i++) {
-                            ctx.allocate(input.CX[i], 0 , 2 + i,
-                                         column_type::public_input);
-                            ctx.allocate(input.CY[i], 0, 5 + i,
-                                         column_type::public_input);
-                        }
-                    }
+                    using Is_Zero = is_zero<FieldType, stage>;
+                    // using Choice_Function = choice_function<FieldType, stage, 3>;
+                    // using Carry_On_Addition = carry_on_addition<FieldType, stage, 3, 16>;
+                    using Useless = useless<FieldType, stage>;
 
-                    bbf_tester(context_type &context_object,
-                               const input_type &input,
-                               bool make_links = true) :
-                        generic_component<FieldType,stage>(context_object) {
+                    TYPE const_test = 5;
+                    allocate(const_test, 0, 0, column_type::constant);
 
-                        using Is_Zero = is_zero<FieldType, stage>;
-                        // using Choice_Function = choice_function<FieldType, stage, 3>;
-                        // using Carry_On_Addition = carry_on_addition<FieldType, stage, 3, 16>;
-                        using Useless = useless<FieldType, stage>;
+                    Is_Zero(context_object, input.X, make_links);    // make_links delegated to subcomponent
 
-                        TYPE const_test = 5;
-                        allocate(const_test,0,0,column_type::constant);
+                    // std::vector<std::size_t> ct2_area = {2,3,4,5};
+                    // context_type ct2 = context_object.subcontext(ct2_area,0,4);
+                    // auto c2 = Choice_Function(ct2,Q,CX,CY, make_links); // make_links delegated to subcomponent
 
-                        Is_Zero(context_object, input.X, make_links); // make_links delegated to subcomponent
+                    // std::vector<std::size_t> ct3_area = {7,8,9,10,11};
+                    // context_type ct3 = context_object.subcontext(ct3_area,0,4);
+                    // auto c3 = Carry_On_Addition(ct3, CX, CY, make_links);
 
-                        // std::vector<std::size_t> ct2_area = {2,3,4,5};
-                        // context_type ct2 = context_object.subcontext(ct2_area,0,4);
-                        // auto c2 = Choice_Function(ct2,Q,CX,CY, make_links); // make_links delegated to subcomponent
-
-                        // std::vector<std::size_t> ct3_area = {7,8,9,10,11};
-                        // context_type ct3 = context_object.subcontext(ct3_area,0,4);
-                        // auto c3 = Carry_On_Addition(ct3, CX, CY, make_links);
-
-                        std::vector<std::size_t> ct4_area = {12,13};
-                        context_type ct4 = context_object.subcontext(ct4_area,1,4);
-                        auto c4 = Useless(ct4);
-                    }
+                    std::vector<std::size_t> ct4_area = {12, 13};
+                    context_type ct4 = context_object.subcontext(ct4_area, 1, 4);
+                    auto c4 = Useless(ct4);
+                }
             };
-        } // namespace bbf
-    } // namespace blueprint
-} // namespace nil
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil
 
-#endif // CRYPTO3_BLUEPRINT_PLONK_BBF_TESTER_COMPONENT_HPP
+#endif    // CRYPTO3_BLUEPRINT_PLONK_BBF_TESTER_COMPONENT_HPP

@@ -45,8 +45,8 @@ namespace nil {
             class flexible_multiplications;
 
             template<typename BlueprintFieldType>
-            class flexible_multiplications<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>
-                : public plonk_component<BlueprintFieldType> {
+            class flexible_multiplications<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
+                                           BlueprintFieldType> : public plonk_component<BlueprintFieldType> {
 
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
@@ -63,38 +63,32 @@ namespace nil {
                     }
                 };
 
-                static gate_manifest get_gate_manifest(
-                    std::size_t witness_amount,
-                    std::size_t n
-                ) {
+                static gate_manifest get_gate_manifest(std::size_t witness_amount, std::size_t n) {
                     gate_manifest manifest = gate_manifest(gate_manifest_type());
                     return manifest;
                 }
 
                 static manifest_type get_manifest() {
-                    static manifest_type manifest = manifest_type(
-                        std::shared_ptr<manifest_param>(new manifest_range_param(5, 100500, 5)),
-                        false
-                    );
+                    static manifest_type manifest =
+                        manifest_type(std::shared_ptr<manifest_param>(new manifest_range_param(5, 100500, 5)), false);
                     return manifest;
                 }
 
-                constexpr static std::size_t get_rows_amount(std::size_t witness_amount,
-                                                             std::size_t n) {
+                constexpr static std::size_t get_rows_amount(std::size_t witness_amount, std::size_t n) {
                     std::size_t cells = 3 * n;
-                    std::size_t one_row_cells = (witness_amount / 3)*3;
-                    return cells%one_row_cells == 0? cells/one_row_cells: cells/one_row_cells + 1;
+                    std::size_t one_row_cells = (witness_amount / 3) * 3;
+                    return cells % one_row_cells == 0 ? cells / one_row_cells : cells / one_row_cells + 1;
                 }
 
                 constexpr static const std::size_t gates_amount = 1;
                 const std::size_t rows_amount = get_rows_amount(this->witness_amount(), n);
 
                 struct input_type {
-	                std::vector<std::pair<var, var>> arr; // the array of pairs of elements
+                    std::vector<std::pair<var, var>> arr;    // the array of pairs of elements
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         std::vector<std::reference_wrapper<var>> result;
-                        for( std::size_t i = 0; i < arr.size(); i++ ){
+                        for (std::size_t i = 0; i < arr.size(); i++) {
                             result.push_back(arr[i].first);
                             result.push_back(arr[i].second);
                         }
@@ -103,7 +97,7 @@ namespace nil {
                 };
 
                 struct result_type {
-		            std::vector<var> output; // the array with possibly swapped elements
+                    std::vector<var> output;    // the array with possibly swapped elements
                     std::size_t n;
 
                     result_type(const flexible_multiplications &component, std::size_t start_row_index) {
@@ -114,12 +108,12 @@ namespace nil {
                         output.reserve(n);
                         std::size_t cur = 0;
                         for (std::size_t row = 0; row < rows_amount; row++) {
-                            if( cur >= n ) break;
-                            for(std::size_t block = 0; block < witness_amount / 3; block++, cur++ ){
-                                if( cur >= n ) break;
-                                output.emplace_back(
-                                    var(component.W(block * 3 + 2), start_row_index + row, false)
-                                );
+                            if (cur >= n)
+                                break;
+                            for (std::size_t block = 0; block < witness_amount / 3; block++, cur++) {
+                                if (cur >= n)
+                                    break;
+                                output.emplace_back(var(component.W(block * 3 + 2), start_row_index + row, false));
                             }
                         }
                     }
@@ -134,39 +128,34 @@ namespace nil {
 
                 template<typename ContainerType>
                 explicit flexible_multiplications(ContainerType witness, std::size_t _n) :
-                    component_type(witness, {}, {}, get_manifest()),
-                    n(_n) {};
+                    component_type(witness, {}, {}, get_manifest()), n(_n) {};
 
                 template<typename WitnessContainerType, typename ConstantContainerType,
                          typename PublicInputContainerType>
                 flexible_multiplications(WitnessContainerType witness, ConstantContainerType constant,
-                         PublicInputContainerType public_input, std::size_t _n) :
-                    component_type(witness, constant, public_input, get_manifest()),
-                    n(_n) {};
+                                         PublicInputContainerType public_input, std::size_t _n) :
+                    component_type(witness, constant, public_input, get_manifest()), n(_n) {};
 
                 flexible_multiplications(
-                    std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
+                    std::initializer_list<typename component_type::witness_container_type::value_type>
+                        witnesses,
                     std::initializer_list<typename component_type::constant_container_type::value_type>
                         constants,
                     std::initializer_list<typename component_type::public_input_container_type::value_type>
                         public_inputs,
-                    std::size_t _n) :
-                    component_type(witnesses, constants, public_inputs, get_manifest()),
-                    n(_n) {};
+                    std::size_t _n) : component_type(witnesses, constants, public_inputs, get_manifest()), n(_n) { };
             };
 
             template<typename BlueprintFieldType>
             using plonk_flexible_multiplications =
                 flexible_multiplications<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                               BlueprintFieldType>;
+                                         BlueprintFieldType>;
 
             template<typename BlueprintFieldType>
             typename plonk_flexible_multiplications<BlueprintFieldType>::result_type generate_assignments(
                 const plonk_flexible_multiplications<BlueprintFieldType> &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_flexible_multiplications<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_flexible_multiplications<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
 
                 using component_type = plonk_flexible_multiplications<BlueprintFieldType>;
@@ -179,35 +168,33 @@ namespace nil {
 
                 std::size_t cur = 0;
                 for (std::size_t row = 0; row < rows_amount; row++) {
-                    for (std::size_t block = 0; block < witness_amount/3; block++, cur++) {
+                    for (std::size_t block = 0; block < witness_amount / 3; block++, cur++) {
                         if (cur < n) {
                             value_type a_val = var_value(assignment, instance_input.arr[cur].first);
                             value_type b_val = var_value(assignment, instance_input.arr[cur].second);
-                            assignment.witness(component.W(block*3), start_row_index + row) = a_val;
-                            assignment.witness(component.W(block*3 + 1), start_row_index + row) = b_val;
-                            assignment.witness(component.W(block*3 + 2), start_row_index + row) = a_val * b_val;
+                            assignment.witness(component.W(block * 3), start_row_index + row) = a_val;
+                            assignment.witness(component.W(block * 3 + 1), start_row_index + row) = b_val;
+                            assignment.witness(component.W(block * 3 + 2), start_row_index + row) = a_val * b_val;
                         } else {
-                            assignment.witness(component.W(block*3), start_row_index + row) = 0;
-                            assignment.witness(component.W(block*3 + 1), start_row_index + row) = 0;
-                            assignment.witness(component.W(block*3 + 2), start_row_index + row) = 0;
+                            assignment.witness(component.W(block * 3), start_row_index + row) = 0;
+                            assignment.witness(component.W(block * 3 + 1), start_row_index + row) = 0;
+                            assignment.witness(component.W(block * 3 + 2), start_row_index + row) = 0;
                         }
                     }
-                    for( std::size_t i = (witness_amount/3)*3; i <witness_amount; i++ ){
+                    for (std::size_t i = (witness_amount / 3) * 3; i < witness_amount; i++) {
                         assignment.witness(component.W(i), start_row_index + row) = 0;
                     }
                 }
 
                 return typename component_type::result_type(component, start_row_index);
-	        }
+            }
 
             template<typename BlueprintFieldType>
             std::size_t generate_gates(
                 const plonk_flexible_multiplications<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_flexible_multiplications<BlueprintFieldType>::input_type
-                    &instance_input) {
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_flexible_multiplications<BlueprintFieldType>::input_type &instance_input) {
 
                 using component_type = plonk_flexible_multiplications<BlueprintFieldType>;
                 using var = typename component_type::var;
@@ -219,7 +206,7 @@ namespace nil {
                 constraints.reserve(component.n);
                 var t = var(component.W(0), 0, true);
                 const std::size_t witness_amount = component.witness_amount();
-                for( std::size_t block = 0; block < witness_amount/3; block++ ) {
+                for (std::size_t block = 0; block < witness_amount / 3; block++) {
                     var input_a_var = var(component.W(block * 3), 0, true),
                         input_b_var = var(component.W(block * 3 + 1), 0, true),
                         output_var = var(component.W(block * 3 + 2), 0, true);
@@ -234,10 +221,8 @@ namespace nil {
             void generate_copy_constraints(
                 const plonk_flexible_multiplications<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_flexible_multiplications<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_flexible_multiplications<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
                 using component_type = plonk_flexible_multiplications<BlueprintFieldType>;
@@ -250,13 +235,15 @@ namespace nil {
 
                 std::size_t cur = 0;
                 for (std::size_t row = 0; row < rows_amount; row++) {
-                    if(cur >= n) break;
-                    for (std::size_t block = 0; block < witness_amount/3; block++, cur++) {
-                        if(cur >= n) break;
+                    if (cur >= n)
+                        break;
+                    for (std::size_t block = 0; block < witness_amount / 3; block++, cur++) {
+                        if (cur >= n)
+                            break;
                         bp.add_copy_constraint(
-                            {instance_input.arr[cur].first, var(component.W(3*block), start_row_index + row, false)});
-                        bp.add_copy_constraint(
-                            {instance_input.arr[cur].second, var(component.W(3*block+1), start_row_index + row, false)});
+                            {instance_input.arr[cur].first, var(component.W(3 * block), start_row_index + row, false)});
+                        bp.add_copy_constraint({instance_input.arr[cur].second,
+                                                var(component.W(3 * block + 1), start_row_index + row, false)});
                     }
                 }
             }
@@ -265,23 +252,21 @@ namespace nil {
             typename plonk_flexible_multiplications<BlueprintFieldType>::result_type generate_circuit(
                 const plonk_flexible_multiplications<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_flexible_multiplications<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_flexible_multiplications<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
                 using component_type = plonk_flexible_multiplications<BlueprintFieldType>;
 
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
-                assignment.enable_selector(
-                    selector_index, start_row_index, start_row_index + component.rows_amount - 1);
+                assignment.enable_selector(selector_index, start_row_index,
+                                           start_row_index + component.rows_amount - 1);
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
                 return typename component_type::result_type(component, start_row_index);
             }
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_FLEXIBLE_MULTIPLICATIONS_HPP

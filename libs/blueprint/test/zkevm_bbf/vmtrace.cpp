@@ -74,53 +74,52 @@ using namespace nil::blueprint::bbf;
 // This circuit does something only if some parameters are set.
 // It's because of this test works long and shouldn't be executed as is in CI
 
-class zkEVMVmTraceTestFixture: public CircuitTestFixture {
+class zkEVMVmTraceTestFixture : public CircuitTestFixture {
 protected:
     bool check_trace = false;
     bool empty_machine_run = false;
     bool assign = false;
     bool do_something = false;
+
 public:
-    zkEVMVmTraceTestFixture():CircuitTestFixture(){
+    zkEVMVmTraceTestFixture() : CircuitTestFixture() {
         std::size_t argc = boost::unit_test::framework::master_test_suite().argc;
         auto &argv = boost::unit_test::framework::master_test_suite().argv;
 
-        for( std::size_t i = 0; i < argc; i++ ){
+        for (std::size_t i = 0; i < argc; i++) {
             std::string arg(argv[i]);
-            if(arg == "--empty-machine-run" ) {
+            if (arg == "--empty-machine-run") {
                 empty_machine_run = true;
             }
-            if(arg == "--check-trace" ) {
+            if (arg == "--check-trace") {
                 check_trace = true;
             }
-            if(arg == "--assign"){
+            if (arg == "--assign") {
                 assign = true;
             }
             do_something = empty_machine_run || check_trace || assign;
         }
     }
 
-    template <typename field_type>
-    void complex_test(
-        std::string                        path,
-        const l1_size_restrictions         &max_sizes
-    ){
+    template<typename field_type>
+    void complex_test(std::string path, const l1_size_restrictions &max_sizes) {
         {
-            if( empty_machine_run ){
+            if (empty_machine_run) {
                 nil::blueprint::bbf::vmtrace_block_loader loader(path);
-                nil::blueprint::bbf::zkevm_basic_evm evm((abstract_block_loader*)(&loader));
+                nil::blueprint::bbf::zkevm_basic_evm evm((abstract_block_loader *)(&loader));
                 evm.execute_blocks();
                 BOOST_ASSERT(evm.get_execution_status());
             }
-            if( check_trace){
+            if (check_trace) {
                 nil::blueprint::bbf::vmtrace_block_loader loader(path);
                 nil::blueprint::bbf::zkevm_vmtrace_trace_checker trace_checker(&loader);
                 BOOST_ASSERT(trace_checker.get_execution_status());
             }
-            if( !assign ) return;
+            if (!assign)
+                return;
 
             nil::blueprint::bbf::vmtrace_block_loader loader(path);
-            nil::blueprint::bbf::zkevm_basic_input_generator circuit_inputs((abstract_block_loader*)(&loader));
+            nil::blueprint::bbf::zkevm_basic_input_generator circuit_inputs((abstract_block_loader *)(&loader));
             BOOST_ASSERT(circuit_inputs.get_execution_status());
             BOOST_LOG_TRIVIAL(info) << circuit_inputs.print_statistics();
         }
@@ -159,12 +158,13 @@ public:
         // zkevm_assignment_input.zkevm_states = circuit_inputs.zkevm_states();
         // zkevm_assignment_input.exponentiations = circuit_inputs.exponentiations();
 
-        // typename nil::blueprint::bbf::rw<field_type,nil::blueprint::bbf::GenerationStage::ASSIGNMENT>::input_type rw_assignment_input;
-        // rw_assignment_input.rw_operations = circuit_inputs.rw_operations();
+        // typename nil::blueprint::bbf::rw<field_type,nil::blueprint::bbf::GenerationStage::ASSIGNMENT>::input_type
+        // rw_assignment_input; rw_assignment_input.rw_operations = circuit_inputs.rw_operations();
         // rw_assignment_input.call_commits = circuit_inputs.call_commits();
 
-        // typename nil::blueprint::bbf::call_commit<field_type,nil::blueprint::bbf::GenerationStage::ASSIGNMENT>::input_type call_commit_assignment_input;
-        // call_commit_assignment_input.rw_operations = circuit_inputs.rw_operations();
+        // typename
+        // nil::blueprint::bbf::call_commit<field_type,nil::blueprint::bbf::GenerationStage::ASSIGNMENT>::input_type
+        // call_commit_assignment_input; call_commit_assignment_input.rw_operations = circuit_inputs.rw_operations();
         // call_commit_assignment_input.call_commits = circuit_inputs.call_commits();
 
         // typename zkevm_keccak<field_type,GenerationStage::ASSIGNMENT>::input_type keccak_assignment_input;
@@ -293,7 +293,8 @@ BOOST_GLOBAL_FIXTURE(zkEVMGlobalFixture);
 BOOST_FIXTURE_TEST_SUITE(zkevm_bbf_hardhat, zkEVMVmTraceTestFixture)
 
 BOOST_AUTO_TEST_CASE(sp1_block_18884864) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -311,7 +312,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_18884864) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_18884865) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -329,7 +331,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_18884865) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_18884866) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -347,7 +350,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_18884866) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_18884867) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -365,7 +369,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_18884867) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_18884868) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -383,7 +388,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_18884868) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_18884869) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -401,7 +407,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_18884869) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526624) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -419,7 +426,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526624) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526626) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -437,7 +445,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526626) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526627) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -455,7 +464,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526627) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526628) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -473,7 +483,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526628) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526629) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -491,7 +502,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526629) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526630) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -509,7 +521,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526630) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526631) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -527,7 +540,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526631) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20528708) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -545,7 +559,8 @@ BOOST_AUTO_TEST_CASE(sp1_block_20528708) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20528709) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -562,9 +577,9 @@ BOOST_AUTO_TEST_CASE(sp1_block_20528709) {
     complex_test<field_type>("vmtrace/sp1_block_20528709/", max_sizes);
 }
 
-
 BOOST_AUTO_TEST_CASE(sp1_block_22140743) {
-    if(!do_something) return;
+    if (!do_something)
+        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 

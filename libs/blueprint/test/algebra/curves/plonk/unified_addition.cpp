@@ -46,9 +46,10 @@
 
 using namespace nil;
 
-template <typename CurveType>
+template<typename CurveType>
 void test_unified_addition(std::vector<typename CurveType::base_field_type::value_type> public_input,
-    typename CurveType::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type expected_res){
+                           typename CurveType::template g1_type<
+                               crypto3::algebra::curves::coordinates::affine>::value_type expected_res) {
 
     using curve_type = CurveType;
     using BlueprintFieldType = typename curve_type::base_field_type;
@@ -73,20 +74,20 @@ void test_unified_addition(std::vector<typename CurveType::base_field_type::valu
         {var(0, 2, false, var::column_type::public_input), var(0, 3, false, var::column_type::public_input)}};
 
     auto result_check = [&expected_res, public_input](AssignmentType &assignment,
-        typename component_type::result_type &real_res) {
-        #ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
+                                                      typename component_type::result_type &real_res) {
+#ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
         std::cout << "unified_addition test: " << "\n";
         std::cout << "input   : " << public_input[0] << " " << public_input[1] << "\n";
         std::cout << "input   : " << public_input[2] << " " << public_input[3] << "\n";
         std::cout << "expected: " << expected_res.X << " " << expected_res.Y << "\n";
-        std::cout << "real    : " << var_value(assignment, real_res.X) << " "
-                  << var_value(assignment, real_res.Y) << "\n\n";
+        std::cout << "real    : " << var_value(assignment, real_res.X) << " " << var_value(assignment, real_res.Y)
+                  << "\n\n";
 #endif
         BOOST_CHECK(expected_res.X == var_value(assignment, real_res.X));
         BOOST_CHECK(expected_res.Y == var_value(assignment, real_res.Y));
     };
 
-    component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10},{},{});
+    component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, {}, {});
 
     crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
         component_instance, desc, public_input, result_check, instance_input);
@@ -98,8 +99,10 @@ void test_unified_addition_with_zeroes() {
     boost::random::mt19937 seed_seq;
     generate_random_point.seed(seed_seq);
 
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type zero_circuits = {0u, 0u};
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P = generate_random_point().to_affine();
+    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type zero_circuits =
+        {0u, 0u};
+    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P =
+        generate_random_point().to_affine();
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type Q = -P;
 
     std::vector<typename CurveType::base_field_type::value_type> public_input;
@@ -126,16 +129,17 @@ void test_unified_addition_doubling() {
     boost::random::mt19937 seed_seq;
     generate_random_point.seed(seed_seq);
 
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P = generate_random_point().to_affine();
+    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P =
+        generate_random_point().to_affine();
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type Q(P);
 
     std::vector<typename CurveType::base_field_type::value_type> public_input;
 
     public_input = {P.X, P.Y, Q.X, Q.Y};
-    test_unified_addition<CurveType>(public_input, P+Q);
+    test_unified_addition<CurveType>(public_input, P + Q);
 
     public_input = {Q.X, Q.Y, P.X, P.Y};
-    test_unified_addition<CurveType>(public_input, P+Q);
+    test_unified_addition<CurveType>(public_input, P + Q);
 }
 
 template<typename CurveType, std::size_t RandomTestsAmount>
@@ -144,14 +148,17 @@ void test_unified_addition_random_data() {
     boost::random::mt19937 seed_seq;
     generate_random_point.seed(seed_seq);
 
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P = generate_random_point().to_affine();
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type Q = generate_random_point().to_affine();
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type zero = {0u, 0u};
+    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P =
+        generate_random_point().to_affine();
+    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type Q =
+        generate_random_point().to_affine();
+    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type zero = {0u,
+                                                                                                                 0u};
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type expected_res;
 
     std::vector<typename CurveType::base_field_type::value_type> public_input;
 
-    for (std::size_t i = 0; i < RandomTestsAmount; i++){
+    for (std::size_t i = 0; i < RandomTestsAmount; i++) {
         P = generate_random_point().to_affine();
         Q = generate_random_point().to_affine();
 

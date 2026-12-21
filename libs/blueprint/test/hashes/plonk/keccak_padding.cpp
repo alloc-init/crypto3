@@ -62,7 +62,6 @@ std::size_t number_bits(typename BlueprintFieldType::value_type value) {
     return result;
 }
 
-
 template<typename BlueprintFieldType>
 std::vector<typename BlueprintFieldType::value_type>
     padding_function(std::vector<typename BlueprintFieldType::value_type> message, std::size_t num_bits) {
@@ -76,8 +75,7 @@ std::vector<typename BlueprintFieldType::value_type>
         integral_type relay_value = integral_type(message[0].to_integral());
         for (int i = 1; i < message.size(); ++i) {
             integral_type mask = (integral_type(1) << (64 - shift)) - 1;
-            integral_type left_part =
-                integral_type(message[i].to_integral() >> (64 - shift));
+            integral_type left_part = integral_type(message[i].to_integral() >> (64 - shift));
             integral_type right_part = integral_type(message[i].to_integral()) & mask;
             result.push_back(value_type((relay_value << shift) + left_part));
             relay_value = right_part;

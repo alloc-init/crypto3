@@ -45,8 +45,8 @@ using namespace nil::blueprint::bbf;
 // Here they are different for different tests just for fast and easy testing
 BOOST_GLOBAL_FIXTURE(zkEVMGlobalFixture);
 BOOST_FIXTURE_TEST_SUITE(zkevm_opcode_test_suite, zkEVMOpcodeTestFixture)
-    using big_field_type = typename nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
-    using small_field_type = typename algebra::fields::babybear;
+using big_field_type = typename nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
+using small_field_type = typename algebra::fields::babybear;
 
 BOOST_AUTO_TEST_CASE(bitwize) {
     zkevm_opcode_tester opcode_tester;
@@ -63,54 +63,42 @@ BOOST_AUTO_TEST_CASE(bitwize) {
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 0x3_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::XOR);
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 0x1234567890_cppui_modular256);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::AND);
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 0x1234567890_cppui_modular256);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::OR);
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 0x1234567890_cppui_modular256);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::XOR);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::AND);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::OR);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::XOR);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 0x1234567890_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::AND);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 0x1234567890_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::OR);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 0x1234567890_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::XOR);
     opcode_tester.push_opcode(zkevm_opcode::STOP);
@@ -124,7 +112,7 @@ BOOST_AUTO_TEST_CASE(bitwize) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_exponentiations = 50;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
         circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");

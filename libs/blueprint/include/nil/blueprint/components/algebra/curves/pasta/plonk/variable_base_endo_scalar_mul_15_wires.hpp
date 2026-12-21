@@ -66,26 +66,24 @@ namespace nil {
                          std::size_t W12,
                          std::size_t W13,
                          std::size_t W14>
-                class curve_element_variable_base_endo_scalar_mul<
-                    snark::plonk_constraint_system<BlueprintFieldType>,
-                    CurveType,
-                    W0,
-                    W1,
-                    W2,
-                    W3,
-                    W4,
-                    W5,
-                    W6,
-                    W7,
-                    W8,
-                    W9,
-                    W10,
-                    W11,
-                    W12,
-                    W13,
-                    W14> {
-                    typedef snark::plonk_constraint_system<BlueprintFieldType>
-                        ArithmetizationType;
+                class curve_element_variable_base_endo_scalar_mul<snark::plonk_constraint_system<BlueprintFieldType>,
+                                                                  CurveType,
+                                                                  W0,
+                                                                  W1,
+                                                                  W2,
+                                                                  W3,
+                                                                  W4,
+                                                                  W5,
+                                                                  W6,
+                                                                  W7,
+                                                                  W8,
+                                                                  W9,
+                                                                  W10,
+                                                                  W11,
+                                                                  W12,
+                                                                  W13,
+                                                                  W14> {
+                    typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                     using var = snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
@@ -107,29 +105,26 @@ namespace nil {
                                                                        10>;
 
                 public:
-                  constexpr static const typename BlueprintFieldType::value_type endo =
-                      typename BlueprintFieldType::value_type(
-                          algebra::fields::arithmetic_params<
-                              BlueprintFieldType>::multiplicative_generator)
-                          .pow(typename BlueprintFieldType::integral_type(
-                              ((BlueprintFieldType::value_type::zero() -
-                                BlueprintFieldType::value_type::one()) *
-                               (typename BlueprintFieldType::value_type(3)).inversed())
-                                  .to_integral()));
-                  constexpr static const std::size_t selector_seed = 0x0f02;
-                  constexpr static const std::size_t rows_amount =
-                      33 + multiplication_component::rows_amount +
-                      unified_addition_component::rows_amount * 2;
-                  constexpr static const std::size_t gates_amount = 1;
+                    constexpr static const typename BlueprintFieldType::value_type endo =
+                        typename BlueprintFieldType::value_type(
+                            algebra::fields::arithmetic_params<BlueprintFieldType>::multiplicative_generator)
+                            .pow(typename BlueprintFieldType::integral_type(
+                                ((BlueprintFieldType::value_type::zero() - BlueprintFieldType::value_type::one()) *
+                                 (typename BlueprintFieldType::value_type(3)).inversed())
+                                    .to_integral()));
+                    constexpr static const std::size_t selector_seed = 0x0f02;
+                    constexpr static const std::size_t rows_amount =
+                        33 + multiplication_component::rows_amount + unified_addition_component::rows_amount * 2;
+                    constexpr static const std::size_t gates_amount = 1;
 
-                  struct params_type {
-                      struct var_ec_point {
-                          var x;
-                          var y;
-                      };
+                    struct params_type {
+                        struct var_ec_point {
+                            var x;
+                            var y;
+                        };
 
-                      var_ec_point T;
-                      var b;
+                        var_ec_point T;
+                        var b;
                     };
 
                     struct result_type {
@@ -173,15 +168,15 @@ namespace nil {
                         typename CurveType::template g1_type<algebra::curves::coordinates::affine>::value_type R;
                         typename CurveType::template g1_type<algebra::curves::coordinates::affine>::value_type Q;
                         typename CurveType::scalar_field_type::integral_type integral_b =
-                            typename CurveType::scalar_field_type::integral_type(
-                                b.to_integral());
+                            typename CurveType::scalar_field_type::integral_type(b.to_integral());
 
                         std::array<bool, 128> bits = {false};
                         {
                             nil::marshalling::status_type status;
                             std::array<bool, 255> bits_all =
                                 nil::marshalling::pack<nil::marshalling::option::big_endian>(integral_b, status);
-                            THROW_IF_ERROR_STATUS(status, "curve_element_variable_base_endo_scalar_mul::generate_assignments");
+                            THROW_IF_ERROR_STATUS(status,
+                                                  "curve_element_variable_base_endo_scalar_mul::generate_assignments");
                             std::copy(bits_all.end() - 128, bits_all.end(), bits.begin());
                         }
 
@@ -381,8 +376,8 @@ namespace nil {
                     }
                 };
             }    // namespace components
-        }        // namespace blueprint
-    }            // namespace crypto3
+        }    // namespace blueprint
+    }    // namespace crypto3
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_CURVE_ELEMENT_VARIABLE_BASE_SCALAR_MUL_COMPONENT_15_WIRES_HPP

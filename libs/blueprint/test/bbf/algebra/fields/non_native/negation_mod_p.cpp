@@ -36,35 +36,29 @@
 using namespace nil;
 using namespace nil::blueprint;
 
-template<typename BlueprintFieldType, typename NonNativeFieldType, std::size_t num_chunks,
-         std::size_t bit_size_chunk>
-void test_negation_mod_p(
-    const std::vector<typename BlueprintFieldType::value_type> &public_input) {
+template<typename BlueprintFieldType, typename NonNativeFieldType, std::size_t num_chunks, std::size_t bit_size_chunk>
+void test_negation_mod_p(const std::vector<typename BlueprintFieldType::value_type> &public_input) {
     using FieldType = BlueprintFieldType;
     using TYPE = typename FieldType::value_type;
     using integral_type = typename BlueprintFieldType::integral_type;
-    typedef boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<2 * NonNativeFieldType::modulus_bits>>
+    typedef boost::multiprecision::number<
+        boost::multiprecision::backends::cpp_int_modular_backend<2 * NonNativeFieldType::modulus_bits>>
         extended_integral_type;
 
     extended_integral_type x = 0, p = 0, pow = 1;
     // Populate x, p
     for (std::size_t i = 0; i < num_chunks; ++i) {
         x += extended_integral_type(integral_type(public_input[i].to_integral())) * pow;
-        p += extended_integral_type(
-                 integral_type(public_input[i + num_chunks].to_integral())) *
-             pow;
+        p += extended_integral_type(integral_type(public_input[i + num_chunks].to_integral())) * pow;
         pow <<= bit_size_chunk;
     }
 
-    extended_integral_type r = (x == 0) ? 0 : p - x;  // if x = 0, then r = 0
+    extended_integral_type r = (x == 0) ? 0 : p - x;    // if x = 0, then r = 0
 
     auto assign_and_check = [&](auto &B, auto &input) {
-        input.x =
-            std::vector<TYPE>(public_input.begin(), public_input.begin() + num_chunks);
-        input.p = std::vector<TYPE>(public_input.begin() + num_chunks,
-                                        public_input.begin() + 2 * num_chunks);
-        input.pp = std::vector<TYPE>(public_input.begin() + 2 * num_chunks,
-                                         public_input.begin() + 3 * num_chunks);
+        input.x = std::vector<TYPE>(public_input.begin(), public_input.begin() + num_chunks);
+        input.p = std::vector<TYPE>(public_input.begin() + num_chunks, public_input.begin() + 2 * num_chunks);
+        input.pp = std::vector<TYPE>(public_input.begin() + 2 * num_chunks, public_input.begin() + 3 * num_chunks);
         input.zero = public_input[3 * num_chunks];
 
         auto [at, A, desc] = B.assign(input);
@@ -86,52 +80,42 @@ void test_negation_mod_p(
         assert(r == R);
     };
 
-    if constexpr (std::is_same_v<NonNativeFieldType,
-                                 crypto3::algebra::curves::pallas::base_field_type>) {
-        typename bbf::components::pallas_negation_mod_p<
-            FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+    if constexpr (std::is_same_v<NonNativeFieldType, crypto3::algebra::curves::pallas::base_field_type>) {
+        typename bbf::components::pallas_negation_mod_p<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
 
-        auto B =
-            bbf::circuit_builder<FieldType, bbf::components::pallas_negation_mod_p,
-                                 std::size_t, std::size_t>(num_chunks, bit_size_chunk);
+        auto B = bbf::circuit_builder<FieldType, bbf::components::pallas_negation_mod_p, std::size_t, std::size_t>(
+            num_chunks, bit_size_chunk);
 
         assign_and_check(B, input);
-    } else if constexpr (std::is_same_v<
-                             NonNativeFieldType,
-                             crypto3::algebra::curves::vesta::base_field_type>) {
-        typename bbf::components::vesta_negation_mod_p<
-            FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
-        auto B =
-            bbf::circuit_builder<FieldType, bbf::components::vesta_negation_mod_p,
-                                 std::size_t, std::size_t>(num_chunks, bit_size_chunk);
+    } else if constexpr (std::is_same_v<NonNativeFieldType, crypto3::algebra::curves::vesta::base_field_type>) {
+        typename bbf::components::vesta_negation_mod_p<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+        auto B = bbf::circuit_builder<FieldType, bbf::components::vesta_negation_mod_p, std::size_t, std::size_t>(
+            num_chunks, bit_size_chunk);
 
         assign_and_check(B, input);
-    } else if constexpr (std::is_same_v<
-                             NonNativeFieldType,
-                             crypto3::algebra::curves::secp_k1<256>::base_field_type>) {
-        typename bbf::components::secp_k1_256_negation_mod_p<
-            FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
-        auto B =
-            bbf::circuit_builder<FieldType, bbf::components::secp_k1_256_negation_mod_p,
-                                 std::size_t, std::size_t>(num_chunks, bit_size_chunk);
+    } else if constexpr (std::is_same_v<NonNativeFieldType, crypto3::algebra::curves::secp_k1<256>::base_field_type>) {
+        typename bbf::components::secp_k1_256_negation_mod_p<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type
+            input;
+        auto B = bbf::circuit_builder<FieldType, bbf::components::secp_k1_256_negation_mod_p, std::size_t, std::size_t>(
+            num_chunks, bit_size_chunk);
 
         assign_and_check(B, input);
     }
 }
 
-template<typename BlueprintFieldType, typename NonNativeFieldType, std::size_t num_chunks,
-         std::size_t bit_size_chunk, std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, typename NonNativeFieldType, std::size_t num_chunks, std::size_t bit_size_chunk,
+         std::size_t RandomTestsAmount>
 void negation_mod_p_tests() {
     using value_type = typename BlueprintFieldType::value_type;
     using integral_type = typename BlueprintFieldType::integral_type;
     using foreign_value_type = typename NonNativeFieldType::value_type;
     using foreign_integral_type = NonNativeFieldType::integral_type;
-    typedef boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<2 * NonNativeFieldType::modulus_bits>>
+    typedef boost::multiprecision::number<
+        boost::multiprecision::backends::cpp_int_modular_backend<2 * NonNativeFieldType::modulus_bits>>
         extended_foreign_integral_type;
 
     static boost::random::mt19937 seed_seq;
-    static nil::crypto3::random::algebraic_engine<NonNativeFieldType> generate_random(
-        seed_seq);
+    static nil::crypto3::random::algebraic_engine<NonNativeFieldType> generate_random(seed_seq);
     boost::random::uniform_int_distribution<> t_dist(0, 1);
     extended_foreign_integral_type mask = (extended_foreign_integral_type(1) << bit_size_chunk) - 1;
 
@@ -139,11 +123,8 @@ void negation_mod_p_tests() {
         std::vector<typename BlueprintFieldType::value_type> public_input;
 
         extended_foreign_integral_type x = extended_foreign_integral_type(
-                                           foreign_integral_type(
-                                               generate_random().to_integral())),
-                                       extended_base = 1,
-                                       ext_pow = extended_base
-                                                 << (num_chunks * bit_size_chunk),
+                                           foreign_integral_type(generate_random().to_integral())),
+                                       extended_base = 1, ext_pow = extended_base << (num_chunks * bit_size_chunk),
                                        p = NonNativeFieldType::modulus;
         extended_foreign_integral_type pp = ext_pow - p;
 
@@ -158,10 +139,9 @@ void negation_mod_p_tests() {
             public_input[2 * num_chunks + j] = value_type(pp & mask);
             pp >>= bit_size_chunk;
         }
-        public_input[3 * num_chunks] = value_type(0);  // the zero
+        public_input[3 * num_chunks] = value_type(0);    // the zero
 
-        test_negation_mod_p<BlueprintFieldType, NonNativeFieldType, num_chunks,
-                            bit_size_chunk>(public_input);
+        test_negation_mod_p<BlueprintFieldType, NonNativeFieldType, num_chunks, bit_size_chunk>(public_input);
     }
 }
 
@@ -172,26 +152,19 @@ BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
 BOOST_AUTO_TEST_CASE(blueprint_plonk_bbf_negation_mod_p_test) {
     using pallas_field_type = typename crypto3::algebra::curves::pallas::base_field_type;
     using vesta_field_type = typename crypto3::algebra::curves::vesta::base_field_type;
-    using secp_k1_256_field_type =
-        typename crypto3::algebra::curves::secp_k1<256>::base_field_type;
+    using secp_k1_256_field_type = typename crypto3::algebra::curves::secp_k1<256>::base_field_type;
 
-    negation_mod_p_tests<pallas_field_type, vesta_field_type, 8, 32,
-                         random_tests_amount>();
+    negation_mod_p_tests<pallas_field_type, vesta_field_type, 8, 32, random_tests_amount>();
 
-    negation_mod_p_tests<pallas_field_type, vesta_field_type, 4, 65,
-                         random_tests_amount>();
+    negation_mod_p_tests<pallas_field_type, vesta_field_type, 4, 65, random_tests_amount>();
 
-    negation_mod_p_tests<pallas_field_type, secp_k1_256_field_type, 8, 34,
-                         random_tests_amount>();
+    negation_mod_p_tests<pallas_field_type, secp_k1_256_field_type, 8, 34, random_tests_amount>();
 
-    negation_mod_p_tests<vesta_field_type, pallas_field_type, 2, 253,
-                         random_tests_amount>();
+    negation_mod_p_tests<vesta_field_type, pallas_field_type, 2, 253, random_tests_amount>();
 
-    negation_mod_p_tests<vesta_field_type, pallas_field_type, 12, 22,
-                         random_tests_amount>();
+    negation_mod_p_tests<vesta_field_type, pallas_field_type, 12, 22, random_tests_amount>();
 
-    negation_mod_p_tests<vesta_field_type, secp_k1_256_field_type, 8, 33,
-                         random_tests_amount>();
+    negation_mod_p_tests<vesta_field_type, secp_k1_256_field_type, 8, 33, random_tests_amount>();
 }
 
 BOOST_AUTO_TEST_SUITE_END()

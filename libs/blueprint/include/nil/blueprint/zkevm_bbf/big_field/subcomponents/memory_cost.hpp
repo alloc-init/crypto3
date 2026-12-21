@@ -29,7 +29,7 @@
 #include <nil/blueprint/bbf/generic.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/subcomponents/word_size.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field{
+namespace nil::blueprint::bbf::zkevm_big_field {
 
     template<typename FieldType, GenerationStage stage>
     class memory_cost : public generic_component<FieldType, stage> {
@@ -37,31 +37,29 @@ namespace nil::blueprint::bbf::zkevm_big_field{
         using generic_component<FieldType, stage>::copy_constrain;
         using generic_component<FieldType, stage>::constrain;
 
-        public:
+    public:
         using typename generic_component<FieldType, stage>::TYPE;
         using typename generic_component<FieldType, stage>::context_type;
 
-        public:
+    public:
         TYPE cost;
         TYPE word_size;
 
-        memory_cost(context_type &context_object, TYPE memory_input)
-            : generic_component<FieldType, stage>(context_object, false) {
+        memory_cost(context_type &context_object, TYPE memory_input) :
+            generic_component<FieldType, stage>(context_object, false) {
             using integral_type = typename FieldType::integral_type;
             using Word_Size = typename zkevm_big_field::word_size<FieldType, stage>;
 
             TYPE mem_words, mem_cost, R;
             std::vector<std::size_t> word_size_lookup_area = {0, 1, 2};
 
-            context_type word_size_ct =
-                context_object.subcontext(word_size_lookup_area, 0, 1);
+            context_type word_size_ct = context_object.subcontext(word_size_lookup_area, 0, 1);
 
             Word_Size word = Word_Size(word_size_ct, memory_input);
             mem_words = word.size;
 
             if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                integral_type memory2 =
-                    integral_type(mem_words.to_integral()) * integral_type(mem_words.to_integral());
+                integral_type memory2 = integral_type(mem_words.to_integral()) * integral_type(mem_words.to_integral());
                 mem_cost = memory2 / 512 + 3 * integral_type(mem_words.to_integral());
                 R = memory2 % 512;
             }
@@ -69,11 +67,10 @@ namespace nil::blueprint::bbf::zkevm_big_field{
             allocate(mem_words, 3, 0);
             allocate(mem_cost, 4, 0);
             allocate(R, 5, 0);
-            constrain((mem_cost - 3 * mem_words) * 512 - mem_words * mem_words +
-                        R);
+            constrain((mem_cost - 3 * mem_words) * 512 - mem_words * mem_words + R);
 
             cost = mem_cost;
             word_size = word.size;
         };
     };
-}
+}    // namespace nil::blueprint::bbf::zkevm_big_field

@@ -52,8 +52,7 @@ namespace nil {
                 : public plonk_component<BlueprintFieldType> {
 
             public:
-                using component_type =
-                    plonk_component<BlueprintFieldType>;
+                using component_type = plonk_component<BlueprintFieldType>;
 
                 using var = typename component_type::var;
                 using manifest_type = nil::blueprint::plonk_component_manifest;
@@ -71,11 +70,10 @@ namespace nil {
                 }
 
                 static manifest_type get_manifest() {
-                    static manifest_type manifest = manifest_type(
-                        std::shared_ptr<nil::blueprint::manifest_param>(
-                            new nil::blueprint::manifest_single_value_param(9)),
-                        true
-                    );
+                    static manifest_type manifest =
+                        manifest_type(std::shared_ptr<nil::blueprint::manifest_param>(
+                                          new nil::blueprint::manifest_single_value_param(9)),
+                                      true);
                     return manifest;
                 }
 
@@ -139,14 +137,11 @@ namespace nil {
                                     &component,
                                 std::uint32_t start_row_index,
                                 bool skip) {
-                        output_state = {var(component.W(0), start_row_index, false),
-                                        var(component.W(1), start_row_index, false),
-                                        var(component.W(2), start_row_index, false),
-                                        var(component.W(3), start_row_index, false),
-                                        var(component.W(4), start_row_index, false),
-                                        var(component.W(5), start_row_index, false),
-                                        var(component.W(6), start_row_index, false),
-                                        var(component.W(7), start_row_index, false)};
+                        output_state = {
+                            var(component.W(0), start_row_index, false), var(component.W(1), start_row_index, false),
+                            var(component.W(2), start_row_index, false), var(component.W(3), start_row_index, false),
+                            var(component.W(4), start_row_index, false), var(component.W(5), start_row_index, false),
+                            var(component.W(6), start_row_index, false), var(component.W(7), start_row_index, false)};
                     }
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
@@ -169,26 +164,26 @@ namespace nil {
                                    constants,
                                std::initializer_list<typename component_type::public_input_container_type::value_type>
                                    public_inputs) :
-                    component_type(witnesses, constants, public_inputs, get_manifest()) {};
+                    component_type(witnesses, constants, public_inputs, get_manifest()) { };
 
-
-                std::map<std::string, std::size_t> component_lookup_tables(){
+                std::map<std::string, std::size_t> component_lookup_tables() {
                     std::map<std::string, std::size_t> lookup_tables;
-                    lookup_tables["sha256_sparse_base4/full"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_sparse_base4/first_column"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_reverse_sparse_base4/full"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_sparse_base7/full"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_sparse_base7/first_column"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_reverse_sparse_base7/full"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_maj/full"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_ch/full"] = 0; // REQUIRED_TABLE
+                    lookup_tables["sha256_sparse_base4/full"] = 0;            // REQUIRED_TABLE
+                    lookup_tables["sha256_sparse_base4/first_column"] = 0;    // REQUIRED_TABLE
+                    lookup_tables["sha256_reverse_sparse_base4/full"] = 0;    // REQUIRED_TABLE
+                    lookup_tables["sha256_sparse_base7/full"] = 0;            // REQUIRED_TABLE
+                    lookup_tables["sha256_sparse_base7/first_column"] = 0;    // REQUIRED_TABLE
+                    lookup_tables["sha256_reverse_sparse_base7/full"] = 0;    // REQUIRED_TABLE
+                    lookup_tables["sha256_maj/full"] = 0;                     // REQUIRED_TABLE
+                    lookup_tables["sha256_ch/full"] = 0;                      // REQUIRED_TABLE
 
                     return lookup_tables;
                 }
 
                 static std::array<typename BlueprintFieldType::value_type, 8>
-                        calculate(std::array<typename BlueprintFieldType::value_type, 8> input_state,
-                                    std::array<typename BlueprintFieldType::value_type, 16> input_words) {
+                    calculate(std::array<typename BlueprintFieldType::value_type, 8> input_state,
+                              std::array<typename BlueprintFieldType::value_type, 16>
+                                  input_words) {
 
                     std::size_t row = 0;
                     typename BlueprintFieldType::integral_type one = 1;
@@ -207,44 +202,40 @@ namespace nil {
 
                     std::array<typename BlueprintFieldType::integral_type, 8> sparse_values {};
                     for (std::size_t i = 0; i < 4; i++) {
-                        typename BlueprintFieldType::integral_type
-                            integral_input_state_sparse =
-                                typename BlueprintFieldType::integral_type(
-                                    input_state[i].to_integral());
+                        typename BlueprintFieldType::integral_type integral_input_state_sparse =
+                            typename BlueprintFieldType::integral_type(input_state[i].to_integral());
                         std::vector<bool> input_state_sparse(32);
                         {
                             nil::marshalling::status_type status;
                             std::vector<bool> input_state_sparse_all =
-                                nil::marshalling::pack<nil::marshalling::option::big_endian>(integral_input_state_sparse,
-                                                                                            status);
+                                nil::marshalling::pack<nil::marshalling::option::big_endian>(
+                                    integral_input_state_sparse, status);
                             std::copy(input_state_sparse_all.end() - 32, input_state_sparse_all.end(),
-                                    input_state_sparse.begin());
+                                      input_state_sparse.begin());
                         }
 
                         std::vector<std::size_t> input_state_sparse_sizes = {32};
-                        std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> input_state_sparse_chunks =
-                            detail::split_and_sparse<BlueprintFieldType>(
+                        std::array<std::vector<typename BlueprintFieldType::integral_type>, 2>
+                            input_state_sparse_chunks = detail::split_and_sparse<BlueprintFieldType>(
                                 input_state_sparse, input_state_sparse_sizes, base4);
                         sparse_values[i] = input_state_sparse_chunks[1][0];
                     }
                     for (std::size_t i = 4; i < 8; i++) {
-                        typename BlueprintFieldType::integral_type
-                            integral_input_state_sparse =
-                                typename BlueprintFieldType::integral_type(
-                                    input_state[i].to_integral());
+                        typename BlueprintFieldType::integral_type integral_input_state_sparse =
+                            typename BlueprintFieldType::integral_type(input_state[i].to_integral());
                         std::vector<bool> input_state_sparse(32);
                         {
                             nil::marshalling::status_type status;
                             std::vector<bool> input_state_sparse_all =
-                                nil::marshalling::pack<nil::marshalling::option::big_endian>(integral_input_state_sparse,
-                                                                                            status);
+                                nil::marshalling::pack<nil::marshalling::option::big_endian>(
+                                    integral_input_state_sparse, status);
                             std::copy(input_state_sparse_all.end() - 32, input_state_sparse_all.end(),
-                                    input_state_sparse.begin());
+                                      input_state_sparse.begin());
                         }
 
                         std::vector<std::size_t> input_state_sparse_sizes = {32};
-                        std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> input_state_sparse_chunks =
-                            detail::split_and_sparse<BlueprintFieldType>(
+                        std::array<std::vector<typename BlueprintFieldType::integral_type>, 2>
+                            input_state_sparse_chunks = detail::split_and_sparse<BlueprintFieldType>(
                                 input_state_sparse, input_state_sparse_sizes, base7);
                         sparse_values[i] = input_state_sparse_chunks[1][0];
                     }
@@ -256,8 +247,7 @@ namespace nil {
                     for (std::size_t i = row; i < row + 236; i = i + 5) {
                         typename BlueprintFieldType::integral_type integral_a =
                             typename BlueprintFieldType::integral_type(
-                                message_scheduling_words[(i - row) / 5 + 1]
-                                    .to_integral());
+                                message_scheduling_words[(i - row) / 5 + 1].to_integral());
                         std::vector<bool> a(32);
                         {
                             nil::marshalling::status_type status;
@@ -268,20 +258,17 @@ namespace nil {
 
                         std::vector<std::size_t> a_sizes = {3, 4, 11, 14};
                         std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> a_chunks =
-                            detail::split_and_sparse<BlueprintFieldType>(
-                                a, a_sizes, base4);
+                            detail::split_and_sparse<BlueprintFieldType>(a, a_sizes, base4);
                         typename BlueprintFieldType::integral_type sparse_sigma0 =
                             a_chunks[1][1] * (1 + (one << 56) + (one << 34)) +
-                            a_chunks[1][2] * ((1 << 8) + 1 + (one << 42)) + a_chunks[1][3] * ((1 << 30) + (1 << 22) + 1) +
-                            a_chunks[1][0] * ((one << 50) + (1 << 28));
+                            a_chunks[1][2] * ((1 << 8) + 1 + (one << 42)) +
+                            a_chunks[1][3] * ((1 << 30) + (1 << 22) + 1) + a_chunks[1][0] * ((one << 50) + (1 << 28));
                         std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> sigma0_chunks =
-                            detail::reversed_sparse_and_split<BlueprintFieldType>(
-                                sparse_sigma0, sigma_sizes, base4);
+                            detail::reversed_sparse_and_split<BlueprintFieldType>(sparse_sigma0, sigma_sizes, base4);
 
                         typename BlueprintFieldType::integral_type integral_b =
                             typename BlueprintFieldType::integral_type(
-                                message_scheduling_words[(i - row) / 5 + 14]
-                                    .to_integral());
+                                message_scheduling_words[(i - row) / 5 + 14].to_integral());
                         std::vector<bool> b(32);
                         {
                             nil::marshalling::status_type status;
@@ -292,17 +279,15 @@ namespace nil {
 
                         std::vector<std::size_t> b_sizes = {10, 7, 2, 13};
                         std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> b_chunks =
-                            detail::split_and_sparse<BlueprintFieldType>(
-                                b, b_sizes, base4);
+                            detail::split_and_sparse<BlueprintFieldType>(b, b_sizes, base4);
 
                         typename BlueprintFieldType::integral_type sparse_sigma1 =
                             b_chunks[1][1] * (1 + (one << 50) + (one << 46)) +
-                            b_chunks[1][2] * ((1 << 14) + 1 + (one << 60)) + b_chunks[1][3] * ((1 << 18) + (1 << 4) + 1) +
-                            b_chunks[1][0] * ((1 << 30) + (1 << 26));
+                            b_chunks[1][2] * ((1 << 14) + 1 + (one << 60)) +
+                            b_chunks[1][3] * ((1 << 18) + (1 << 4) + 1) + b_chunks[1][0] * ((1 << 30) + (1 << 26));
 
                         std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> sigma1_chunks =
-                            detail::reversed_sparse_and_split<BlueprintFieldType>(
-                                sparse_sigma1, sigma_sizes, base4);
+                            detail::reversed_sparse_and_split<BlueprintFieldType>(sparse_sigma1, sigma_sizes, base4);
 
                         typename BlueprintFieldType::value_type sum =
                             message_scheduling_words[(i - row) / 5 + 9] + message_scheduling_words[(i - row) / 5] +
@@ -311,12 +296,9 @@ namespace nil {
                             (one << 16) * (sigma1_chunks[0][2] + sigma0_chunks[0][2]) +
                             (one << 24) * (sigma1_chunks[0][3] + sigma0_chunks[0][3]);
                         message_scheduling_words[(i - row) / 5 + 16] =
+                            typename BlueprintFieldType::integral_type(sum.to_integral()) %
                             typename BlueprintFieldType::integral_type(
-                                sum.to_integral()) %
-                            typename BlueprintFieldType::integral_type(
-                                typename BlueprintFieldType::value_type(2)
-                                    .pow(32)
-                                    .to_integral());
+                                typename BlueprintFieldType::value_type(2).pow(32).to_integral());
                     }
                     row = row + 240;
                     for (std::size_t i = row; i < row + 512; i = i + 8) {
@@ -332,31 +314,22 @@ namespace nil {
 
                         std::vector<std::size_t> e_sizes = {6, 5, 14, 7};
                         std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> e_chunks =
-                            detail::split_and_sparse<BlueprintFieldType>(
-                                e_bits, e_sizes, base7);
+                            detail::split_and_sparse<BlueprintFieldType>(e_bits, e_sizes, base7);
 
                         sparse_values[4] = typename BlueprintFieldType::integral_type(
-                            (e_chunks[1][0] +
-                             e_chunks[1][1] * base7_value.pow(e_sizes[0]) +
+                            (e_chunks[1][0] + e_chunks[1][1] * base7_value.pow(e_sizes[0]) +
                              e_chunks[1][2] * base7_value.pow(e_sizes[0] + e_sizes[1]) +
-                             e_chunks[1][3] *
-                                 base7_value.pow(e_sizes[0] + e_sizes[1] + e_sizes[2]))
+                             e_chunks[1][3] * base7_value.pow(e_sizes[0] + e_sizes[1] + e_sizes[2]))
                                 .to_integral());
                         typename BlueprintFieldType::integral_type sparse_Sigma1 =
                             typename BlueprintFieldType::integral_type(
-                                (e_chunks[1][1] *
-                                     (base7_value.pow(27) + base7_value.pow(13) + 1) +
-                                 e_chunks[1][2] *
-                                     (base7_value.pow(5) + base7_value.pow(18) + 1) +
-                                 e_chunks[1][3] *
-                                     (base7_value.pow(19) + base7_value.pow(14) + 1) +
-                                 e_chunks[1][0] *
-                                     (base7_value.pow(26) + base7_value.pow(21) +
-                                      base7_value.pow(7)))
+                                (e_chunks[1][1] * (base7_value.pow(27) + base7_value.pow(13) + 1) +
+                                 e_chunks[1][2] * (base7_value.pow(5) + base7_value.pow(18) + 1) +
+                                 e_chunks[1][3] * (base7_value.pow(19) + base7_value.pow(14) + 1) +
+                                 e_chunks[1][0] * (base7_value.pow(26) + base7_value.pow(21) + base7_value.pow(7)))
                                     .to_integral());
                         std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> Sigma1_chunks =
-                            detail::reversed_sparse_and_split<BlueprintFieldType>(
-                                sparse_Sigma1, sigma_sizes, base7);
+                            detail::reversed_sparse_and_split<BlueprintFieldType>(sparse_Sigma1, sigma_sizes, base7);
                         typename BlueprintFieldType::integral_type Sigma1 =
                             Sigma1_chunks[0][0] + Sigma1_chunks[0][1] * (1 << (sigma_sizes[0])) +
                             Sigma1_chunks[0][2] * (1 << (sigma_sizes[0] + sigma_sizes[1])) +
@@ -365,28 +338,23 @@ namespace nil {
                             sparse_values[4] + 2 * sparse_values[5] + 3 * sparse_values[6];
 
                         std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> ch_chunks =
-                            detail::reversed_sparse_and_split_ch<BlueprintFieldType>(
-                                sparse_ch, ch_and_maj_sizes, base7);
+                            detail::reversed_sparse_and_split_ch<BlueprintFieldType>(sparse_ch, ch_and_maj_sizes,
+                                                                                     base7);
 
                         typename BlueprintFieldType::integral_type ch = ch_chunks[0][0] + ch_chunks[0][1] * (1 << 8) +
                                                                         ch_chunks[0][2] * (1 << 16) +
                                                                         ch_chunks[0][3] * (1 << 24);
 
-                        typename BlueprintFieldType::value_type tmp1 = h + Sigma1 + ch +
-                                                                    round_constant[(i - row) / 8] +
-                                                                    message_scheduling_words[(i - row) / 8];
+                        typename BlueprintFieldType::value_type tmp1 =
+                            h + Sigma1 + ch + round_constant[(i - row) / 8] + message_scheduling_words[(i - row) / 8];
                         typename BlueprintFieldType::value_type sum = tmp1 + d;
                         typename BlueprintFieldType::value_type e_new =
+                            typename BlueprintFieldType::integral_type(sum.to_integral()) %
                             typename BlueprintFieldType::integral_type(
-                                sum.to_integral()) %
-                            typename BlueprintFieldType::integral_type(
-                                typename BlueprintFieldType::value_type(2)
-                                    .pow(32)
-                                    .to_integral());
+                                typename BlueprintFieldType::value_type(2).pow(32).to_integral());
 
                         typename BlueprintFieldType::integral_type integral_a2 =
-                            typename BlueprintFieldType::integral_type(
-                                e_new.to_integral());
+                            typename BlueprintFieldType::integral_type(e_new.to_integral());
 
                         typename BlueprintFieldType::integral_type integral_a =
                             typename BlueprintFieldType::integral_type(a.to_integral());
@@ -400,24 +368,20 @@ namespace nil {
 
                         std::vector<std::size_t> a_sizes = {2, 11, 9, 10};
                         std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> a_chunks =
-                            detail::split_and_sparse<BlueprintFieldType>(
-                                a_bits, a_sizes, base4);
+                            detail::split_and_sparse<BlueprintFieldType>(a_bits, a_sizes, base4);
 
                         sparse_values[0] = typename BlueprintFieldType::integral_type(
-                            (a_chunks[1][0] +
-                             a_chunks[1][1] * base4_value.pow(a_sizes[0]) +
+                            (a_chunks[1][0] + a_chunks[1][1] * base4_value.pow(a_sizes[0]) +
                              a_chunks[1][2] * base4_value.pow(a_sizes[0] + a_sizes[1]) +
-                             a_chunks[1][3] *
-                                 base4_value.pow(a_sizes[0] + a_sizes[1] + a_sizes[2]))
+                             a_chunks[1][3] * base4_value.pow(a_sizes[0] + a_sizes[1] + a_sizes[2]))
                                 .to_integral());
                         typename BlueprintFieldType::integral_type sparse_Sigma0 =
                             (a_chunks[1][0] * ((one << 38) + (1 << 20) + (one << 60)) +
-                            a_chunks[1][1] * ((one << 42) + 1 + (1 << 24)) +
-                            a_chunks[1][2] * ((1 << 22) + (one << 46) + 1) +
-                            a_chunks[1][3] * ((one << 40) + (1 << 18) + 1));
+                             a_chunks[1][1] * ((one << 42) + 1 + (1 << 24)) +
+                             a_chunks[1][2] * ((1 << 22) + (one << 46) + 1) +
+                             a_chunks[1][3] * ((one << 40) + (1 << 18) + 1));
                         std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> Sigma0_chunks =
-                            detail::reversed_sparse_and_split<BlueprintFieldType>(
-                                sparse_Sigma0, sigma_sizes, base4);
+                            detail::reversed_sparse_and_split<BlueprintFieldType>(sparse_Sigma0, sigma_sizes, base4);
 
                         typename BlueprintFieldType::integral_type Sigma0 =
                             Sigma0_chunks[0][0] + Sigma0_chunks[0][1] * (1 << sigma_sizes[0]) +
@@ -427,22 +391,18 @@ namespace nil {
                         typename BlueprintFieldType::integral_type sparse_maj =
                             (sparse_values[0] + sparse_values[1] + sparse_values[2]);
                         std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> maj_chunks =
-                            detail::reversed_sparse_and_split_maj<BlueprintFieldType>(
-                                sparse_maj, ch_and_maj_sizes, base4);
-                        typename BlueprintFieldType::integral_type maj = maj_chunks[0][0] + maj_chunks[0][1] * (1 << 8) +
-                                                                        maj_chunks[0][2] * (1 << 16) +
-                                                                        maj_chunks[0][3] * (1 << 24);
+                            detail::reversed_sparse_and_split_maj<BlueprintFieldType>(sparse_maj, ch_and_maj_sizes,
+                                                                                      base4);
+                        typename BlueprintFieldType::integral_type maj =
+                            maj_chunks[0][0] + maj_chunks[0][1] * (1 << 8) + maj_chunks[0][2] * (1 << 16) +
+                            maj_chunks[0][3] * (1 << 24);
                         typename BlueprintFieldType::value_type sum1 = tmp1 + Sigma0 + maj;
                         typename BlueprintFieldType::value_type a_new =
+                            typename BlueprintFieldType::integral_type(sum1.to_integral()) %
                             typename BlueprintFieldType::integral_type(
-                                sum1.to_integral()) %
-                            typename BlueprintFieldType::integral_type(
-                                typename BlueprintFieldType::value_type(2)
-                                    .pow(32)
-                                    .to_integral());
+                                typename BlueprintFieldType::value_type(2).pow(32).to_integral());
 
-                        integral_a2 = typename BlueprintFieldType::integral_type(
-                            a_new.to_integral());
+                        integral_a2 = typename BlueprintFieldType::integral_type(a_new.to_integral());
 
                         h = g;
                         sparse_values[7] = sparse_values[6];
@@ -463,14 +423,10 @@ namespace nil {
                     std::array<typename BlueprintFieldType::value_type, 8> result;
                     row = row + 512;
                     for (std::size_t i = 0; i < 8; i++) {
-                        auto sum = typename BlueprintFieldType::integral_type(
-                                       input_state[i].to_integral()) +
-                                   typename BlueprintFieldType::integral_type(
-                                       output_state[i].to_integral());
+                        auto sum = typename BlueprintFieldType::integral_type(input_state[i].to_integral()) +
+                                   typename BlueprintFieldType::integral_type(output_state[i].to_integral());
                         result[i] = sum % typename BlueprintFieldType::integral_type(
-                                              typename BlueprintFieldType::value_type(2)
-                                                  .pow(32)
-                                                  .to_integral());
+                                              typename BlueprintFieldType::value_type(2).pow(32).to_integral());
                     }
 
                     return result;
@@ -487,10 +443,8 @@ namespace nil {
                 void generate_assignments_constant(
                     const plonk_sha256_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_sha256_process<BlueprintFieldType>::input_type
-                        &instance_input,
+                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                    const typename plonk_sha256_process<BlueprintFieldType>::input_type &instance_input,
                     const std::size_t start_row_index) {
 
                     std::size_t row = start_row_index + 242 + 3;
@@ -501,96 +455,72 @@ namespace nil {
                 }
 
                 template<typename BlueprintFieldType>
-                std::array<std::size_t,2> generate_sigma0_gates(
+                std::array<std::size_t, 2> generate_sigma0_gates(
                     const plonk_sha256_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices
-                ) {
+                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices) {
                     std::array<std::size_t, 2> selectors;
 
                     using var = typename plonk_sha256_process<BlueprintFieldType>::var;
                     using lookup_constraint = crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType>;
-                    const std::array<var, 4> a_chunks_0 = {
-                        var(component.W(1), -1), var(component.W(2), -1),
-                        var(component.W(3), -1), var(component.W(4), -1)};
-                    const std::array<var, 4> a_chunks_1 = {
-                        var(component.W(7), -1), var(component.W(2), 0),
-                        var(component.W(3), 0), var(component.W(4), 0)};
+                    const std::array<var, 4> a_chunks_0 = {var(component.W(1), -1), var(component.W(2), -1),
+                                                           var(component.W(3), -1), var(component.W(4), -1)};
+                    const std::array<var, 4> a_chunks_1 = {var(component.W(7), -1), var(component.W(2), 0),
+                                                           var(component.W(3), 0), var(component.W(4), 0)};
                     const std::array<std::array<var, 4>, 2> a_chunks = {a_chunks_0, a_chunks_1};
 
-                    const std::array<var, 4> sigma0_chunks_0 = {
-                        var(component.W(1), +1), var(component.W(2), +1),
-                        var(component.W(3), +1), var(component.W(4), +1)};
-                    const std::array<var, 4> sigma0_chunks_1 = {
-                        var(component.W(5), 0), var(component.W(6), 0),
-                        var(component.W(7), 0), var(component.W(8), 0)};
+                    const std::array<var, 4> sigma0_chunks_0 = {var(component.W(1), +1), var(component.W(2), +1),
+                                                                var(component.W(3), +1), var(component.W(4), +1)};
+                    const std::array<var, 4> sigma0_chunks_1 = {var(component.W(5), 0), var(component.W(6), 0),
+                                                                var(component.W(7), 0), var(component.W(8), 0)};
                     const std::array<std::array<var, 4>, 2> sigma0_chunks = {sigma0_chunks_0, sigma0_chunks_1};
 
                     typename BlueprintFieldType::integral_type one = 1;
                     auto constraint_1 =
-                        var(component.W(0), -1) -
-                        (a_chunks[0][0] + a_chunks[0][1] * (one << 3) +
-                         a_chunks[0][2] * (one << 7) + a_chunks[0][3] * (one << 18));
-                    auto constraint_2 =
-                        (a_chunks[0][0] - 7) * (a_chunks[0][0] - 6) * (a_chunks[0][0] - 5) *
-                        (a_chunks[0][0] - 4) * (a_chunks[0][0] - 3) * (a_chunks[0][0] - 2) *
-                        (a_chunks[0][0] - 1) * a_chunks[0][0];
+                        var(component.W(0), -1) - (a_chunks[0][0] + a_chunks[0][1] * (one << 3) +
+                                                   a_chunks[0][2] * (one << 7) + a_chunks[0][3] * (one << 18));
+                    auto constraint_2 = (a_chunks[0][0] - 7) * (a_chunks[0][0] - 6) * (a_chunks[0][0] - 5) *
+                                        (a_chunks[0][0] - 4) * (a_chunks[0][0] - 3) * (a_chunks[0][0] - 2) *
+                                        (a_chunks[0][0] - 1) * a_chunks[0][0];
                     auto constraint_3 =
-                        sigma0_chunks[1][0] + sigma0_chunks[1][1] * (1 << 16) +
-                        sigma0_chunks[1][2] * (one << 32) + sigma0_chunks[1][3] * (one << 48) -
+                        sigma0_chunks[1][0] + sigma0_chunks[1][1] * (1 << 16) + sigma0_chunks[1][2] * (one << 32) +
+                        sigma0_chunks[1][3] * (one << 48) -
                         (a_chunks[1][1] * (1 + (one << 56) + (one << 34)) +
-                        a_chunks[1][2] * ((one << 8) + 1 + (one << 42)) +
-                        a_chunks[1][3] * ((1 << 30) + (1 << 22) + 1) +
-                        a_chunks[1][0] * ((one << 50) + (1 << 28)));
+                         a_chunks[1][2] * ((one << 8) + 1 + (one << 42)) +
+                         a_chunks[1][3] * ((1 << 30) + (1 << 22) + 1) + a_chunks[1][0] * ((one << 50) + (1 << 28)));
 
-                    selectors[0] = bp.add_gate(
-                        {constraint_1, constraint_2, constraint_3});
+                    selectors[0] = bp.add_gate({constraint_1, constraint_2, constraint_3});
 
-                    lookup_constraint lookup_constraint_1 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/full"),
-                         {a_chunks[0][0], a_chunks[1][0]}};
-                    lookup_constraint lookup_constraint_2 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {a_chunks[0][1] * 1024}};
-                    lookup_constraint lookup_constraint_3 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/full"),
-                         {a_chunks[0][1], a_chunks[1][1]}};
-                    lookup_constraint lookup_constraint_4 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {a_chunks[0][2] * 8}};
-                    lookup_constraint lookup_constraint_5 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/full"),
-                         {a_chunks[0][2], a_chunks[1][2]}};
-                    lookup_constraint lookup_constraint_6 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/full"),
-                         {a_chunks[0][3], a_chunks[1][3]}};
-                    lookup_constraint lookup_constraint_7 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
-                         {sigma0_chunks[0][0], sigma0_chunks[1][0]}};
-                    lookup_constraint lookup_constraint_8 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
-                         {sigma0_chunks[0][1], sigma0_chunks[1][1]}};
-                    lookup_constraint lookup_constraint_9 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
-                         {sigma0_chunks[0][2], sigma0_chunks[1][2]}};
-                    lookup_constraint lookup_constraint_10 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
-                         {sigma0_chunks[0][3], sigma0_chunks[1][3]}};
+                    lookup_constraint lookup_constraint_1 = {lookup_tables_indices.at("sha256_sparse_base4/full"),
+                                                             {a_chunks[0][0], a_chunks[1][0]}};
+                    lookup_constraint lookup_constraint_2 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {a_chunks[0][1] * 1024}};
+                    lookup_constraint lookup_constraint_3 = {lookup_tables_indices.at("sha256_sparse_base4/full"),
+                                                             {a_chunks[0][1], a_chunks[1][1]}};
+                    lookup_constraint lookup_constraint_4 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {a_chunks[0][2] * 8}};
+                    lookup_constraint lookup_constraint_5 = {lookup_tables_indices.at("sha256_sparse_base4/full"),
+                                                             {a_chunks[0][2], a_chunks[1][2]}};
+                    lookup_constraint lookup_constraint_6 = {lookup_tables_indices.at("sha256_sparse_base4/full"),
+                                                             {a_chunks[0][3], a_chunks[1][3]}};
+                    lookup_constraint lookup_constraint_7 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
+                        {sigma0_chunks[0][0], sigma0_chunks[1][0]}};
+                    lookup_constraint lookup_constraint_8 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
+                        {sigma0_chunks[0][1], sigma0_chunks[1][1]}};
+                    lookup_constraint lookup_constraint_9 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
+                        {sigma0_chunks[0][2], sigma0_chunks[1][2]}};
+                    lookup_constraint lookup_constraint_10 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
+                        {sigma0_chunks[0][3], sigma0_chunks[1][3]}};
 
-                    selectors[1] = bp.add_lookup_gate({
-                        lookup_constraint_1,
-                        lookup_constraint_2,
-                        lookup_constraint_3,
-                        lookup_constraint_4,
-                        lookup_constraint_5,
-                        lookup_constraint_6,
-                        lookup_constraint_7,
-                        lookup_constraint_8,
-                        lookup_constraint_9,
-                        lookup_constraint_10
-                    });
+                    selectors[1] = bp.add_lookup_gate({lookup_constraint_1, lookup_constraint_2, lookup_constraint_3,
+                                                       lookup_constraint_4, lookup_constraint_5, lookup_constraint_6,
+                                                       lookup_constraint_7, lookup_constraint_8, lookup_constraint_9,
+                                                       lookup_constraint_10});
                     return selectors;
                 }
 
@@ -599,105 +529,76 @@ namespace nil {
                     const plonk_sha256_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices
-                ) {
+                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices) {
                     std::array<std::size_t, 2> selectors;
                     using var = typename plonk_sha256_process<BlueprintFieldType>::var;
                     using lookup_constraint = crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType>;
 
-                    const std::array<var, 4> b_chunks_0 = {
-                        var(component.W(1), 0), var(component.W(2), 0),
-                        var(component.W(3), 0), var(component.W(4), 0)};
-                    const std::array<var, 4> b_chunks_1 = {
-                        var(component.W(1), -1), var(component.W(2), -1),
-                        var(component.W(3), -1), var(component.W(4), -1)};
+                    const std::array<var, 4> b_chunks_0 = {var(component.W(1), 0), var(component.W(2), 0),
+                                                           var(component.W(3), 0), var(component.W(4), 0)};
+                    const std::array<var, 4> b_chunks_1 = {var(component.W(1), -1), var(component.W(2), -1),
+                                                           var(component.W(3), -1), var(component.W(4), -1)};
                     const std::array<std::array<var, 4>, 2> b_chunks = {b_chunks_0, b_chunks_1};
 
-                    const std::array<var, 4> sigma1_chunks_1 = {
-                        var(component.W(5), -1), var(component.W(6), -1),
-                        var(component.W(7), -1), var(component.W(8), -1)};
+                    const std::array<var, 4> sigma1_chunks_1 = {var(component.W(5), -1), var(component.W(6), -1),
+                                                                var(component.W(7), -1), var(component.W(8), -1)};
                     const var integral_a2 = var(component.W(8), 0);
-                    const std::array<var, 3> integral_a2_chunks = {
-                        var(component.W(5), 0), var(component.W(6), 0),
-                        var(component.W(7), 0)};
+                    const std::array<var, 3> integral_a2_chunks = {var(component.W(5), 0), var(component.W(6), 0),
+                                                                   var(component.W(7), 0)};
 
                     typename BlueprintFieldType::integral_type one = 1;
                     auto constraint_1 =
-                        var(component.W(0), 0) -
-                            (b_chunks[0][0] + b_chunks[0][1] * (1 << 10) +
-                             b_chunks[0][2] * (1 << 17) + b_chunks[0][3] * (1 << 19));
+                        var(component.W(0), 0) - (b_chunks[0][0] + b_chunks[0][1] * (1 << 10) +
+                                                  b_chunks[0][2] * (1 << 17) + b_chunks[0][3] * (1 << 19));
                     auto constraint_2 =
-                        (b_chunks[0][2] - 3) * (b_chunks[0][2] - 2) *
-                        (b_chunks[0][2] - 1) * b_chunks[0][2];
+                        (b_chunks[0][2] - 3) * (b_chunks[0][2] - 2) * (b_chunks[0][2] - 1) * b_chunks[0][2];
                     auto constraint_3 =
-                        sigma1_chunks_1[0] + sigma1_chunks_1[1] * (one << 16) +
-                        sigma1_chunks_1[2] * (one << 32) + sigma1_chunks_1[3] * (one << 48) -
+                        sigma1_chunks_1[0] + sigma1_chunks_1[1] * (one << 16) + sigma1_chunks_1[2] * (one << 32) +
+                        sigma1_chunks_1[3] * (one << 48) -
                         (b_chunks[1][1] * (1 + (one << 50) + (one << 46)) +
                          b_chunks[1][2] * ((one << 14) + 1 + (one << 60)) +
-                         b_chunks[1][3] * ((one << 18) + (one << 4) + 1) +
-                         b_chunks[1][0] * ((one << 30) + (1 << 26)));
+                         b_chunks[1][3] * ((one << 18) + (one << 4) + 1) + b_chunks[1][0] * ((one << 30) + (1 << 26)));
 
-                    auto constraint_4 = -integral_a2 +
-                        integral_a2_chunks[0] + integral_a2_chunks[1] * (1 << 14) + integral_a2_chunks[2] * (1 << 28);
+                    auto constraint_4 = -integral_a2 + integral_a2_chunks[0] + integral_a2_chunks[1] * (1 << 14) +
+                                        integral_a2_chunks[2] * (1 << 28);
 
                     selectors[0] = bp.add_gate({constraint_1, constraint_2, constraint_3, constraint_4});
 
-                    lookup_constraint lookup_constraint_1 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {b_chunks[0][0] * 16}};
-                    lookup_constraint lookup_constraint_2 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/full"),
-                         {b_chunks[0][0], b_chunks[1][0]}};
-                    lookup_constraint lookup_constraint_3 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {b_chunks[0][1] * 128}};
-                    lookup_constraint lookup_constraint_4 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/full"),
-                         {b_chunks[0][1], b_chunks[1][1]}};
-                    lookup_constraint lookup_constraint_5 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {b_chunks[0][3] * 2}};
-                    lookup_constraint lookup_constraint_6 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/full"),
-                         {b_chunks[0][2], b_chunks[1][2]}};
-                    lookup_constraint lookup_constraint_7 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/full"),
-                         {b_chunks[0][3], b_chunks[1][3]}};
+                    lookup_constraint lookup_constraint_1 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {b_chunks[0][0] * 16}};
+                    lookup_constraint lookup_constraint_2 = {lookup_tables_indices.at("sha256_sparse_base4/full"),
+                                                             {b_chunks[0][0], b_chunks[1][0]}};
+                    lookup_constraint lookup_constraint_3 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {b_chunks[0][1] * 128}};
+                    lookup_constraint lookup_constraint_4 = {lookup_tables_indices.at("sha256_sparse_base4/full"),
+                                                             {b_chunks[0][1], b_chunks[1][1]}};
+                    lookup_constraint lookup_constraint_5 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {b_chunks[0][3] * 2}};
+                    lookup_constraint lookup_constraint_6 = {lookup_tables_indices.at("sha256_sparse_base4/full"),
+                                                             {b_chunks[0][2], b_chunks[1][2]}};
+                    lookup_constraint lookup_constraint_7 = {lookup_tables_indices.at("sha256_sparse_base4/full"),
+                                                             {b_chunks[0][3], b_chunks[1][3]}};
 
-                    lookup_constraint lookup_constraint_8 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {integral_a2_chunks[0]}};
-                    lookup_constraint lookup_constraint_9 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {integral_a2_chunks[1]}};
-                    lookup_constraint lookup_constraint_10 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {integral_a2_chunks[2]}};
-                    lookup_constraint lookup_constraint_11 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {integral_a2_chunks[2] * (1 << 10)}};
-                    lookup_constraint lookup_constraint_12 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {var(component.W(0), -1)}};
-                    lookup_constraint lookup_constraint_13 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {var(component.W(0), -1) * (1 << 10)}};
+                    lookup_constraint lookup_constraint_8 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {integral_a2_chunks[0]}};
+                    lookup_constraint lookup_constraint_9 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {integral_a2_chunks[1]}};
+                    lookup_constraint lookup_constraint_10 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {integral_a2_chunks[2]}};
+                    lookup_constraint lookup_constraint_11 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"),
+                        {integral_a2_chunks[2] * (1 << 10)}};
+                    lookup_constraint lookup_constraint_12 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(0), -1)}};
+                    lookup_constraint lookup_constraint_13 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"),
+                        {var(component.W(0), -1) * (1 << 10)}};
 
-                    selectors[1] =  bp.add_lookup_gate({
-                        lookup_constraint_1,
-                        lookup_constraint_2,
-                        lookup_constraint_3,
-                        lookup_constraint_4,
-                        lookup_constraint_5,
-                        lookup_constraint_6,
-                        lookup_constraint_7,
-                        lookup_constraint_8,
-                        lookup_constraint_9,
-                        lookup_constraint_10,
-                        lookup_constraint_11,
-                        lookup_constraint_12,
-                        lookup_constraint_13
-                    });
+                    selectors[1] = bp.add_lookup_gate({lookup_constraint_1, lookup_constraint_2, lookup_constraint_3,
+                                                       lookup_constraint_4, lookup_constraint_5, lookup_constraint_6,
+                                                       lookup_constraint_7, lookup_constraint_8, lookup_constraint_9,
+                                                       lookup_constraint_10, lookup_constraint_11, lookup_constraint_12,
+                                                       lookup_constraint_13});
                     return selectors;
                 }
 
@@ -706,8 +607,7 @@ namespace nil {
                     const plonk_sha256_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices
-                ) {
+                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices) {
 
                     using var = typename plonk_sha256_process<BlueprintFieldType>::var;
                     using lookup_constraint = crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType>;
@@ -716,49 +616,40 @@ namespace nil {
                         generate_sigma0_gates(component, bp, assignment, lookup_tables_indices);
                     typename BlueprintFieldType::integral_type one = 1;
                     auto m = typename BlueprintFieldType::value_type(2).pow(32);
-                    std::array<var, 4> sigma0_chunks_0 = {
-                        var(component.W(1), 0), var(component.W(2), 0),
-                        var(component.W(3), 0), var(component.W(4), 0)};
-                    std::array<var, 4> sigma1_chunks_0 = {
-                        var(component.W(5), 0), var(component.W(6), 0),
-                        var(component.W(7), 0), var(component.W(8), 0)};
-                    std::array<var, 4> sigma1_chunks_1 = {
-                        var(component.W(5), +1), var(component.W(6), +1),
-                        var(component.W(7), +1), var(component.W(8), +1)};
+                    std::array<var, 4> sigma0_chunks_0 = {var(component.W(1), 0), var(component.W(2), 0),
+                                                          var(component.W(3), 0), var(component.W(4), 0)};
+                    std::array<var, 4> sigma1_chunks_0 = {var(component.W(5), 0), var(component.W(6), 0),
+                                                          var(component.W(7), 0), var(component.W(8), 0)};
+                    std::array<var, 4> sigma1_chunks_1 = {var(component.W(5), +1), var(component.W(6), +1),
+                                                          var(component.W(7), +1), var(component.W(8), +1)};
                     std::array<std::array<var, 4>, 2> sigma1_chunks = {sigma1_chunks_0, sigma1_chunks_1};
                     auto constraint_1 =
                         var(component.W(0), 0) + m * var(component.W(0), +1) -
-                            (var(component.W(0), -1) + var(component.W(1), -1) + sigma0_chunks_0[0] +
-                            sigma0_chunks_0[1] * (one << 8) + sigma0_chunks_0[2] * (one << 16) +
-                            sigma0_chunks_0[3] * (one << 24) + sigma1_chunks[0][0] +
-                            sigma1_chunks[0][1] * (one << 8) + sigma1_chunks[0][2] * (one << 16) +
-                            sigma1_chunks[0][3] * (one << 24));
-                    auto constraint_2 =
-                        (var(component.W(0), +1) - 3) * (var(component.W(0), +1) - 2) *
-                        (var(component.W(0), +1) - 1) * var(component.W(0), +1);
+                        (var(component.W(0), -1) + var(component.W(1), -1) + sigma0_chunks_0[0] +
+                         sigma0_chunks_0[1] * (one << 8) + sigma0_chunks_0[2] * (one << 16) +
+                         sigma0_chunks_0[3] * (one << 24) + sigma1_chunks[0][0] + sigma1_chunks[0][1] * (one << 8) +
+                         sigma1_chunks[0][2] * (one << 16) + sigma1_chunks[0][3] * (one << 24));
+                    auto constraint_2 = (var(component.W(0), +1) - 3) * (var(component.W(0), +1) - 2) *
+                                        (var(component.W(0), +1) - 1) * var(component.W(0), +1);
                     std::size_t selector_1 = bp.add_gate({constraint_1, constraint_2});
-                    lookup_constraint lookup_constraint_1 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
-                         {sigma1_chunks[0][0], sigma1_chunks[1][0]}};
-                    lookup_constraint lookup_constraint_2 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
-                         {sigma1_chunks[0][1], sigma1_chunks[1][1]}};
-                    lookup_constraint lookup_constraint_3 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
-                         {sigma1_chunks[0][2], sigma1_chunks[1][2]}};
-                    lookup_constraint lookup_constraint_4 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
-                         {sigma1_chunks[0][3], sigma1_chunks[1][3]}};
-                    std::size_t sigma1_check = bp.add_lookup_gate({
-                        lookup_constraint_1,
-                        lookup_constraint_2,
-                        lookup_constraint_3,
-                        lookup_constraint_4
-                    });
+                    lookup_constraint lookup_constraint_1 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
+                        {sigma1_chunks[0][0], sigma1_chunks[1][0]}};
+                    lookup_constraint lookup_constraint_2 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
+                        {sigma1_chunks[0][1], sigma1_chunks[1][1]}};
+                    lookup_constraint lookup_constraint_3 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
+                        {sigma1_chunks[0][2], sigma1_chunks[1][2]}};
+                    lookup_constraint lookup_constraint_4 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
+                        {sigma1_chunks[0][3], sigma1_chunks[1][3]}};
+                    std::size_t sigma1_check = bp.add_lookup_gate(
+                        {lookup_constraint_1, lookup_constraint_2, lookup_constraint_3, lookup_constraint_4});
                     std::array<std::size_t, 2> sigma_1_selectors =
                         generate_sigma1_gates(component, bp, assignment, lookup_tables_indices);
-                    return {sigma0_selectors[0], sigma0_selectors[1], selector_1,
-                            sigma1_check, sigma_1_selectors[0], sigma_1_selectors[1]};
+                    return {sigma0_selectors[0], sigma0_selectors[1],  selector_1,
+                            sigma1_check,        sigma_1_selectors[0], sigma_1_selectors[1]};
                 }
 
                 template<typename BlueprintFieldType>
@@ -766,8 +657,7 @@ namespace nil {
                     const plonk_sha256_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices
-                ) {
+                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices) {
                     using var = typename plonk_sha256_process<BlueprintFieldType>::var;
                     using lookup_constraint_type = crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType>;
 
@@ -777,120 +667,87 @@ namespace nil {
                     var a2 = var(component.W(0), +1);
                     var a_new = var(component.W(2), -1);
 
-                    std::array<var, 4> a_chunks_0 = {
-                        var(component.W(2), +1), var(component.W(3), +1),
-                        var(component.W(4), +1), var(component.W(5), +1)};
-                    std::array<var, 4> a_chunks_1 = {
-                        var(component.W(2), 0), var(component.W(3), 0),
-                        var(component.W(4), 0), var(component.W(5), 0)};
+                    std::array<var, 4> a_chunks_0 = {var(component.W(2), +1), var(component.W(3), +1),
+                                                     var(component.W(4), +1), var(component.W(5), +1)};
+                    std::array<var, 4> a_chunks_1 = {var(component.W(2), 0), var(component.W(3), 0),
+                                                     var(component.W(4), 0), var(component.W(5), 0)};
                     std::array<std::array<var, 4>, 2> a_chunks = {a_chunks_0, a_chunks_1};
 
-                    std::array<var, 4> Sigma0_chunks_0 = {
-                        var(component.W(5), -1), var(component.W(6), -1),
-                        var(component.W(7), -1), var(component.W(8), -1)};
-                    std::array<var, 4> Sigma0_chunks_1 = {
-                        var(component.W(0), 0), var(component.W(1), 0),
-                        var(component.W(6), 0), var(component.W(7), 0)};
+                    std::array<var, 4> Sigma0_chunks_0 = {var(component.W(5), -1), var(component.W(6), -1),
+                                                          var(component.W(7), -1), var(component.W(8), -1)};
+                    std::array<var, 4> Sigma0_chunks_1 = {var(component.W(0), 0), var(component.W(1), 0),
+                                                          var(component.W(6), 0), var(component.W(7), 0)};
                     std::array<std::array<var, 4>, 2> Sigma0_chunks = {Sigma0_chunks_0, Sigma0_chunks_1};
 
-                    std::array<var, 3> a_new_chunks = {
-                        var(component.W(6), +1), var(component.W(7), +1), var(component.W(8), +1)};
+                    std::array<var, 3> a_new_chunks = {var(component.W(6), +1), var(component.W(7), +1),
+                                                       var(component.W(8), +1)};
 
-                    auto constraint_1 =
-                        a2 - (a_chunks[0][0] + a_chunks[0][1] * (1 << 2) +
-                              a_chunks[0][2] * (1 << 13) + a_chunks[0][3] * (1 << 22));
+                    auto constraint_1 = a2 - (a_chunks[0][0] + a_chunks[0][1] * (1 << 2) + a_chunks[0][2] * (1 << 13) +
+                                              a_chunks[0][3] * (1 << 22));
                     auto constraint_2 =
-                        var(component.W(0), -1) -
-                            (a_chunks[1][0] + a_chunks[1][1] * (1 << 4) +
-                             a_chunks[1][2] * (1 << 26) + a_chunks[1][3] * (one << 44));
+                        var(component.W(0), -1) - (a_chunks[1][0] + a_chunks[1][1] * (1 << 4) +
+                                                   a_chunks[1][2] * (1 << 26) + a_chunks[1][3] * (one << 44));
                     auto constraint_3 =
-                        (a_chunks[0][0] - 3) * (a_chunks[0][0] - 2) *
-                        (a_chunks[0][0] - 1) * a_chunks[0][0];
-                    auto constraint_4 =
-                        Sigma0_chunks[1][0] + Sigma0_chunks[1][1] * (1 << 16) +
-                            Sigma0_chunks[1][2] * (one << 32) + Sigma0_chunks[1][3] * (one << 48) -
-                                (a_chunks[1][0] * ((one << 38) + (1 << 20) + (one << 60)) +
-                                 a_chunks[1][1] * ((one << 42) + 1 + (1 << 24)) +
-                                 a_chunks[1][2] * ((1 << 22) + (one << 46) + 1) +
-                                 a_chunks[1][3] * ((one << 40) + (1 << 18) + 1));
+                        (a_chunks[0][0] - 3) * (a_chunks[0][0] - 2) * (a_chunks[0][0] - 1) * a_chunks[0][0];
+                    auto constraint_4 = Sigma0_chunks[1][0] + Sigma0_chunks[1][1] * (1 << 16) +
+                                        Sigma0_chunks[1][2] * (one << 32) + Sigma0_chunks[1][3] * (one << 48) -
+                                        (a_chunks[1][0] * ((one << 38) + (1 << 20) + (one << 60)) +
+                                         a_chunks[1][1] * ((one << 42) + 1 + (1 << 24)) +
+                                         a_chunks[1][2] * ((1 << 22) + (one << 46) + 1) +
+                                         a_chunks[1][3] * ((one << 40) + (1 << 18) + 1));
 
-                    auto constraint_7 = -a_new +
-                        a_new_chunks[0] + a_new_chunks[1] * (1 << 14) + a_new_chunks[2] * (1 << 28);
+                    auto constraint_7 =
+                        -a_new + a_new_chunks[0] + a_new_chunks[1] * (1 << 14) + a_new_chunks[2] * (1 << 28);
 
                     selectors[0] = bp.add_gate({constraint_1, constraint_2, constraint_3, constraint_4, constraint_7});
 
-                    lookup_constraint_type lookup_constraint_1 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {a_chunks[0][1] * 8}};
-                    lookup_constraint_type lookup_constraint_2 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/full"),
-                         {a_chunks[0][0], a_chunks[1][0]}};
-                    lookup_constraint_type lookup_constraint_3 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {a_chunks[0][2] * 32}};
-                    lookup_constraint_type lookup_constraint_4 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/full"),
-                         {a_chunks[0][1], a_chunks[1][1]}};
-                    lookup_constraint_type lookup_constraint_5 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {a_chunks[0][3] * 16}};
-                    lookup_constraint_type lookup_constraint_6 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/full"),
-                         {a_chunks[0][2], a_chunks[1][2]}};
-                    lookup_constraint_type lookup_constraint_7 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/full"),
-                         {a_chunks[0][3], a_chunks[1][3]}};
-                    lookup_constraint_type lookup_constraint_8 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
-                         {Sigma0_chunks[0][0], Sigma0_chunks[1][0]}};
-                    lookup_constraint_type lookup_constraint_9 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
-                         {Sigma0_chunks[0][1], Sigma0_chunks[1][1]}};
-                    lookup_constraint_type lookup_constraint_10 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
-                         {Sigma0_chunks[0][2], Sigma0_chunks[1][2]}};
-                    lookup_constraint_type lookup_constraint_11 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
-                         {Sigma0_chunks[0][3], Sigma0_chunks[1][3]}};
+                    lookup_constraint_type lookup_constraint_1 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {a_chunks[0][1] * 8}};
+                    lookup_constraint_type lookup_constraint_2 = {lookup_tables_indices.at("sha256_sparse_base4/full"),
+                                                                  {a_chunks[0][0], a_chunks[1][0]}};
+                    lookup_constraint_type lookup_constraint_3 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {a_chunks[0][2] * 32}};
+                    lookup_constraint_type lookup_constraint_4 = {lookup_tables_indices.at("sha256_sparse_base4/full"),
+                                                                  {a_chunks[0][1], a_chunks[1][1]}};
+                    lookup_constraint_type lookup_constraint_5 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {a_chunks[0][3] * 16}};
+                    lookup_constraint_type lookup_constraint_6 = {lookup_tables_indices.at("sha256_sparse_base4/full"),
+                                                                  {a_chunks[0][2], a_chunks[1][2]}};
+                    lookup_constraint_type lookup_constraint_7 = {lookup_tables_indices.at("sha256_sparse_base4/full"),
+                                                                  {a_chunks[0][3], a_chunks[1][3]}};
+                    lookup_constraint_type lookup_constraint_8 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
+                        {Sigma0_chunks[0][0], Sigma0_chunks[1][0]}};
+                    lookup_constraint_type lookup_constraint_9 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
+                        {Sigma0_chunks[0][1], Sigma0_chunks[1][1]}};
+                    lookup_constraint_type lookup_constraint_10 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
+                        {Sigma0_chunks[0][2], Sigma0_chunks[1][2]}};
+                    lookup_constraint_type lookup_constraint_11 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base4/full"),
+                        {Sigma0_chunks[0][3], Sigma0_chunks[1][3]}};
 
-                    lookup_constraint_type lookup_constraint_12 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {a_new_chunks[0]}};
-                    lookup_constraint_type lookup_constraint_13 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {a_new_chunks[1]}};
-                    lookup_constraint_type lookup_constraint_14 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {a_new_chunks[2]}};
-                    lookup_constraint_type lookup_constraint_15 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {a_new_chunks[2] * (1 << 10)}};
-                    lookup_constraint_type lookup_constraint_16 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {var(component.W(3), -1)}};
-                    lookup_constraint_type lookup_constraint_17 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {var(component.W(3), -1) * (1 << 8)}};
+                    lookup_constraint_type lookup_constraint_12 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {a_new_chunks[0]}};
+                    lookup_constraint_type lookup_constraint_13 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {a_new_chunks[1]}};
+                    lookup_constraint_type lookup_constraint_14 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {a_new_chunks[2]}};
+                    lookup_constraint_type lookup_constraint_15 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {a_new_chunks[2] * (1 << 10)}};
+                    lookup_constraint_type lookup_constraint_16 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(3), -1)}};
+                    lookup_constraint_type lookup_constraint_17 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"),
+                        {var(component.W(3), -1) * (1 << 8)}};
 
-                    selectors[1] = bp.add_lookup_gate({
-                        lookup_constraint_1,
-                        lookup_constraint_2,
-                        lookup_constraint_3,
-                        lookup_constraint_4,
-                        lookup_constraint_5,
-                        lookup_constraint_6,
-                        lookup_constraint_7,
-                        lookup_constraint_8,
-                        lookup_constraint_9,
-                        lookup_constraint_10,
-                        lookup_constraint_11,
-                        lookup_constraint_12,
-                        lookup_constraint_13,
-                        lookup_constraint_14,
-                        lookup_constraint_15,
-                        lookup_constraint_16,
-                        lookup_constraint_17
-                    });
+                    selectors[1] = bp.add_lookup_gate({lookup_constraint_1, lookup_constraint_2, lookup_constraint_3,
+                                                       lookup_constraint_4, lookup_constraint_5, lookup_constraint_6,
+                                                       lookup_constraint_7, lookup_constraint_8, lookup_constraint_9,
+                                                       lookup_constraint_10, lookup_constraint_11, lookup_constraint_12,
+                                                       lookup_constraint_13, lookup_constraint_14, lookup_constraint_15,
+                                                       lookup_constraint_16, lookup_constraint_17});
                     return selectors;
                 }
 
@@ -899,38 +756,29 @@ namespace nil {
                     const plonk_sha256_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices
-                ) {
+                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices) {
                     std::array<std::size_t, 2> selectors;
                     using var = typename plonk_sha256_process<BlueprintFieldType>::var;
                     using lookup_constraint = crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType>;
 
                     typename BlueprintFieldType::value_type base7_value =
                         plonk_sha256_process<BlueprintFieldType>::base7;
-                    std::array<var, 4> e_chunks_0 = {
-                        var(component.W(2), -1), var(component.W(3), -1),
-                        var(component.W(4), -1), var(component.W(5), -1)};
-                    std::array<var, 4> e_chunks_1 = {
-                        var(component.W(1), -1), var(component.W(2), 0),
-                        var(component.W(3), 0), var(component.W(4), 0)};
+                    std::array<var, 4> e_chunks_0 = {var(component.W(2), -1), var(component.W(3), -1),
+                                                     var(component.W(4), -1), var(component.W(5), -1)};
+                    std::array<var, 4> e_chunks_1 = {var(component.W(1), -1), var(component.W(2), 0),
+                                                     var(component.W(3), 0), var(component.W(4), 0)};
                     std::array<std::array<var, 4>, 4> e_chunks = {e_chunks_0, e_chunks_1};
-                    std::array<var, 4> Sigma1_chunks_0 = {
-                        var(component.W(5), +1), var(component.W(6), +1),
-                        var(component.W(7), +1), var(component.W(8), +1)
-                    };
-                    std::array<var, 4> Sigma1_chunks_1 = {
-                        var(component.W(5), 0), var(component.W(6), -1),
-                        var(component.W(7), -1), var(component.W(8), -1)
-                    };
+                    std::array<var, 4> Sigma1_chunks_0 = {var(component.W(5), +1), var(component.W(6), +1),
+                                                          var(component.W(7), +1), var(component.W(8), +1)};
+                    std::array<var, 4> Sigma1_chunks_1 = {var(component.W(5), 0), var(component.W(6), -1),
+                                                          var(component.W(7), -1), var(component.W(8), -1)};
                     std::array<std::array<var, 4>, 2> Sigma1_chunks = {Sigma1_chunks_0, Sigma1_chunks_1};
                     auto constraint_1 =
-                        var(component.W(0), -1) -
-                            (e_chunks[0][0] + e_chunks[0][1] * (1 << 6) +
-                             e_chunks[0][2] * (1 << 11) + e_chunks[0][3] * (1 << 25));
-                    auto constraint_2 =
-                        var(component.W(0), 0) -
-                            (e_chunks[1][0] + e_chunks[1][1] * base7_value.pow(6) +
-                             e_chunks[1][2] * base7_value.pow(11) + e_chunks[1][3] * base7_value.pow(25));
+                        var(component.W(0), -1) - (e_chunks[0][0] + e_chunks[0][1] * (1 << 6) +
+                                                   e_chunks[0][2] * (1 << 11) + e_chunks[0][3] * (1 << 25));
+                    auto constraint_2 = var(component.W(0), 0) -
+                                        (e_chunks[1][0] + e_chunks[1][1] * base7_value.pow(6) +
+                                         e_chunks[1][2] * base7_value.pow(11) + e_chunks[1][3] * base7_value.pow(25));
                     auto constraint_3 =
                         Sigma1_chunks[1][0] + Sigma1_chunks[1][1] * base7_value.pow(8) +
                         Sigma1_chunks[1][2] * base7_value.pow(16) + Sigma1_chunks[1][3] * base7_value.pow(24) -
@@ -941,53 +789,37 @@ namespace nil {
 
                     selectors[0] = bp.add_gate({constraint_1, constraint_2, constraint_3});
 
-                    lookup_constraint lookup_constraint_1 =
-                        {lookup_tables_indices.at("sha256_sparse_base7/first_column"),
-                         {e_chunks[0][1] * 256}};
-                    lookup_constraint lookup_constraint_2 =
-                        {lookup_tables_indices.at("sha256_sparse_base7/full"),
-                         {e_chunks[0][0], e_chunks[1][0]}};
-                    lookup_constraint lookup_constraint_3 =
-                        {lookup_tables_indices.at("sha256_sparse_base7/first_column"),
-                         {e_chunks[0][1] * 512}};
-                    lookup_constraint lookup_constraint_4 =
-                        {lookup_tables_indices.at("sha256_sparse_base7/full"),
-                         {e_chunks[0][1], e_chunks[1][1]}};
-                    lookup_constraint lookup_constraint_5 =
-                        {lookup_tables_indices.at("sha256_sparse_base7/first_column"),
-                         {e_chunks[0][3] * 128}};
-                    lookup_constraint lookup_constraint_6 =
-                        {lookup_tables_indices.at("sha256_sparse_base7/full"),
-                         {e_chunks[0][2], e_chunks[1][2]}};
-                    lookup_constraint lookup_constraint_7 =
-                        {lookup_tables_indices.at("sha256_sparse_base7/full"),
-                         {e_chunks[0][3], e_chunks[1][3]}};
-                    lookup_constraint lookup_constraint_8 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base7/full"),
-                         {Sigma1_chunks[0][0], Sigma1_chunks[1][0]}};
-                    lookup_constraint lookup_constraint_9 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base7/full"),
-                         {Sigma1_chunks[0][1], Sigma1_chunks[1][1]}};
-                    lookup_constraint lookup_constraint_10 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base7/full"),
-                         {Sigma1_chunks[0][2], Sigma1_chunks[1][2]}};
-                    lookup_constraint lookup_constraint_11 =
-                        {lookup_tables_indices.at("sha256_reverse_sparse_base7/full"),
-                         {Sigma1_chunks[0][3], Sigma1_chunks[1][3]}};
+                    lookup_constraint lookup_constraint_1 = {
+                        lookup_tables_indices.at("sha256_sparse_base7/first_column"), {e_chunks[0][1] * 256}};
+                    lookup_constraint lookup_constraint_2 = {lookup_tables_indices.at("sha256_sparse_base7/full"),
+                                                             {e_chunks[0][0], e_chunks[1][0]}};
+                    lookup_constraint lookup_constraint_3 = {
+                        lookup_tables_indices.at("sha256_sparse_base7/first_column"), {e_chunks[0][1] * 512}};
+                    lookup_constraint lookup_constraint_4 = {lookup_tables_indices.at("sha256_sparse_base7/full"),
+                                                             {e_chunks[0][1], e_chunks[1][1]}};
+                    lookup_constraint lookup_constraint_5 = {
+                        lookup_tables_indices.at("sha256_sparse_base7/first_column"), {e_chunks[0][3] * 128}};
+                    lookup_constraint lookup_constraint_6 = {lookup_tables_indices.at("sha256_sparse_base7/full"),
+                                                             {e_chunks[0][2], e_chunks[1][2]}};
+                    lookup_constraint lookup_constraint_7 = {lookup_tables_indices.at("sha256_sparse_base7/full"),
+                                                             {e_chunks[0][3], e_chunks[1][3]}};
+                    lookup_constraint lookup_constraint_8 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base7/full"),
+                        {Sigma1_chunks[0][0], Sigma1_chunks[1][0]}};
+                    lookup_constraint lookup_constraint_9 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base7/full"),
+                        {Sigma1_chunks[0][1], Sigma1_chunks[1][1]}};
+                    lookup_constraint lookup_constraint_10 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base7/full"),
+                        {Sigma1_chunks[0][2], Sigma1_chunks[1][2]}};
+                    lookup_constraint lookup_constraint_11 = {
+                        lookup_tables_indices.at("sha256_reverse_sparse_base7/full"),
+                        {Sigma1_chunks[0][3], Sigma1_chunks[1][3]}};
 
-                    selectors[1] = bp.add_lookup_gate({
-                        lookup_constraint_1,
-                        lookup_constraint_2,
-                        lookup_constraint_3,
-                        lookup_constraint_4,
-                        lookup_constraint_5,
-                        lookup_constraint_6,
-                        lookup_constraint_7,
-                        lookup_constraint_8,
-                        lookup_constraint_9,
-                        lookup_constraint_10,
-                        lookup_constraint_11
-                    });
+                    selectors[1] = bp.add_lookup_gate({lookup_constraint_1, lookup_constraint_2, lookup_constraint_3,
+                                                       lookup_constraint_4, lookup_constraint_5, lookup_constraint_6,
+                                                       lookup_constraint_7, lookup_constraint_8, lookup_constraint_9,
+                                                       lookup_constraint_10, lookup_constraint_11});
                     return selectors;
                 }
 
@@ -996,30 +828,27 @@ namespace nil {
                     const plonk_sha256_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                    const typename lookup_library<BlueprintFieldType>::left_reserved_type lookup_tables_indices
-                ) {
+                    const typename lookup_library<BlueprintFieldType>::left_reserved_type lookup_tables_indices) {
                     using var = typename plonk_sha256_process<BlueprintFieldType>::var;
                     using lookup_constraint = crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType>;
                     std::array<std::size_t, 2> selectors;
 
                     typename BlueprintFieldType::integral_type one = 1;
-                    auto constraint_1 =
-                        var(component.W(0), 0) + var(component.W(1), 0) * (1 << 16) +
-                        var(component.W(2), 0) * (one << 32) + var(component.W(3), 0) * (one << 48) -
-                        (var(component.W(0), +1) + var(component.W(1), +1) + var(component.W(4), +1));
+                    auto constraint_1 = var(component.W(0), 0) + var(component.W(1), 0) * (1 << 16) +
+                                        var(component.W(2), 0) * (one << 32) + var(component.W(3), 0) * (one << 48) -
+                                        (var(component.W(0), +1) + var(component.W(1), +1) + var(component.W(4), +1));
                     selectors[0] = bp.add_gate({constraint_1});
 
-                    lookup_constraint lookup_constraint_1 =
-                        {lookup_tables_indices.at("sha256_maj/full"), {var(component.W(5), 0), var(component.W(0), 0)}};
-                    lookup_constraint lookup_constraint_2 =
-                        {lookup_tables_indices.at("sha256_maj/full"), {var(component.W(6), 0), var(component.W(1), 0)}};
-                    lookup_constraint lookup_constraint_3=
-                        {lookup_tables_indices.at("sha256_maj/full"), {var(component.W(7), 0), var(component.W(2), 0)}};
-                    lookup_constraint lookup_constraint_4=
-                        {lookup_tables_indices.at("sha256_maj/full"), {var(component.W(8), 0), var(component.W(3), 0)}};
-                    selectors[1] = bp.add_lookup_gate({
-                        lookup_constraint_1, lookup_constraint_2, lookup_constraint_3, lookup_constraint_4
-                    });
+                    lookup_constraint lookup_constraint_1 = {lookup_tables_indices.at("sha256_maj/full"),
+                                                             {var(component.W(5), 0), var(component.W(0), 0)}};
+                    lookup_constraint lookup_constraint_2 = {lookup_tables_indices.at("sha256_maj/full"),
+                                                             {var(component.W(6), 0), var(component.W(1), 0)}};
+                    lookup_constraint lookup_constraint_3 = {lookup_tables_indices.at("sha256_maj/full"),
+                                                             {var(component.W(7), 0), var(component.W(2), 0)}};
+                    lookup_constraint lookup_constraint_4 = {lookup_tables_indices.at("sha256_maj/full"),
+                                                             {var(component.W(8), 0), var(component.W(3), 0)}};
+                    selectors[1] = bp.add_lookup_gate(
+                        {lookup_constraint_1, lookup_constraint_2, lookup_constraint_3, lookup_constraint_4});
                     return selectors;
                 }
 
@@ -1028,8 +857,7 @@ namespace nil {
                     const plonk_sha256_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices
-                ) {
+                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices) {
                     using var = typename plonk_sha256_process<BlueprintFieldType>::var;
                     using lookup_constraint = crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType>;
 
@@ -1038,60 +866,48 @@ namespace nil {
                     typename BlueprintFieldType::value_type base7_value =
                         plonk_sha256_process<BlueprintFieldType>::base7;
                     var e_new = var(component.W(4), +1);
-                    std::array<var, 3> integral_a2_chunks = {
-                        var(component.W(6), -1), var(component.W(7), -1), var(component.W(8), -1)};
-                    std::array<var, 4> ch_chunks_0 = {
-                        var(component.W(5), +1), var(component.W(6), +1),
-                        var(component.W(7), +1), var(component.W(8), +1)};
-                    std::array<var, 4> ch_chunks_1 = {
-                        var(component.W(0), 0), var(component.W(1), 0),
-                        var(component.W(2), 0), var(component.W(3), 0)};
+                    std::array<var, 3> integral_a2_chunks = {var(component.W(6), -1), var(component.W(7), -1),
+                                                             var(component.W(8), -1)};
+                    std::array<var, 4> ch_chunks_0 = {var(component.W(5), +1), var(component.W(6), +1),
+                                                      var(component.W(7), +1), var(component.W(8), +1)};
+                    std::array<var, 4> ch_chunks_1 = {var(component.W(0), 0), var(component.W(1), 0),
+                                                      var(component.W(2), 0), var(component.W(3), 0)};
                     std::array<std::array<var, 4>, 2> ch_chunks = {ch_chunks_0, ch_chunks_1};
 
                     auto constraint_1 =
-                        ch_chunks[1][0] + ch_chunks[1][1] * base7_value.pow(8) +
-                        ch_chunks[1][2] * base7_value.pow(16) + ch_chunks[1][3] * base7_value.pow(24) -
+                        ch_chunks[1][0] + ch_chunks[1][1] * base7_value.pow(8) + ch_chunks[1][2] * base7_value.pow(16) +
+                        ch_chunks[1][3] * base7_value.pow(24) -
                         (var(component.W(0), -1) + 2 * var(component.W(1), -1) + 3 * var(component.W(0), +1));
 
+                    auto constraint_2 = -1 * e_new + integral_a2_chunks[0] + integral_a2_chunks[1] * (1 << 14) +
+                                        integral_a2_chunks[2] * (1 << 28);
 
-                    auto constraint_2 = -1 * e_new +
-                        integral_a2_chunks[0] + integral_a2_chunks[1] * (1 << 14) + integral_a2_chunks[2] * (1 << 28);
+                    selectors[0] = bp.add_gate({constraint_1, constraint_2});
 
-                    selectors[0] =  bp.add_gate({constraint_1, constraint_2});
+                    lookup_constraint lookup_constraint_1 = {lookup_tables_indices.at("sha256_ch/full"),
+                                                             {ch_chunks[0][0], ch_chunks[1][0]}};
+                    lookup_constraint lookup_constraint_2 = {lookup_tables_indices.at("sha256_ch/full"),
+                                                             {ch_chunks[0][1], ch_chunks[1][1]}};
+                    lookup_constraint lookup_constraint_3 = {lookup_tables_indices.at("sha256_ch/full"),
+                                                             {ch_chunks[0][2], ch_chunks[1][2]}};
+                    lookup_constraint lookup_constraint_4 = {lookup_tables_indices.at("sha256_ch/full"),
+                                                             {ch_chunks[0][3], ch_chunks[1][3]}};
 
-                    lookup_constraint lookup_constraint_1 =
-                       {lookup_tables_indices.at("sha256_ch/full"),
-                        {ch_chunks[0][0], ch_chunks[1][0]}};
-                    lookup_constraint lookup_constraint_2 =
-                       {lookup_tables_indices.at("sha256_ch/full"),
-                        {ch_chunks[0][1], ch_chunks[1][1]}};
-                    lookup_constraint lookup_constraint_3 =
-                       {lookup_tables_indices.at("sha256_ch/full"),
-                        {ch_chunks[0][2], ch_chunks[1][2]}};
-                    lookup_constraint lookup_constraint_4 =
-                       {lookup_tables_indices.at("sha256_ch/full"),
-                        {ch_chunks[0][3], ch_chunks[1][3]}};
+                    lookup_constraint lookup_constraint_5 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {integral_a2_chunks[0]}};
+                    lookup_constraint lookup_constraint_6 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {integral_a2_chunks[1]}};
+                    lookup_constraint lookup_constraint_7 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {integral_a2_chunks[2]}};
+                    lookup_constraint lookup_constraint_8 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(4), 0)}};
+                    lookup_constraint lookup_constraint_9 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"),
+                        {var(component.W(4), 0) * (1 << 9)}};
 
-                    lookup_constraint lookup_constraint_5 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {integral_a2_chunks[0]}};
-                    lookup_constraint lookup_constraint_6 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {integral_a2_chunks[1]}};
-                    lookup_constraint lookup_constraint_7 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {integral_a2_chunks[2]}};
-                    lookup_constraint lookup_constraint_8 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {var(component.W(4), 0)}};
-                    lookup_constraint lookup_constraint_9 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"),
-                         {var(component.W(4), 0) * (1 << 9)}};
-
-                    selectors[1] = bp.add_lookup_gate({
-                        lookup_constraint_1, lookup_constraint_2, lookup_constraint_3, lookup_constraint_4,
-                        lookup_constraint_5, lookup_constraint_6, lookup_constraint_7, lookup_constraint_8, lookup_constraint_9
-                    });
+                    selectors[1] = bp.add_lookup_gate({lookup_constraint_1, lookup_constraint_2, lookup_constraint_3,
+                                                       lookup_constraint_4, lookup_constraint_5, lookup_constraint_6,
+                                                       lookup_constraint_7, lookup_constraint_8, lookup_constraint_9});
                     return selectors;
                 }
 
@@ -1100,12 +916,13 @@ namespace nil {
                     const plonk_sha256_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices
-                ) {
+                    const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices) {
                     using var = typename plonk_sha256_process<BlueprintFieldType>::var;
 
-                    std::array<std::size_t, 2> sigma_1_selectors = generate_Sigma1_gates(component, bp, assignment, lookup_tables_indices);
-                    std::array<std::size_t, 2> ch_selectors = generate_Ch_gates(component, bp, assignment, lookup_tables_indices);
+                    std::array<std::size_t, 2> sigma_1_selectors =
+                        generate_Sigma1_gates(component, bp, assignment, lookup_tables_indices);
+                    std::array<std::size_t, 2> ch_selectors =
+                        generate_Ch_gates(component, bp, assignment, lookup_tables_indices);
                     auto m = typename BlueprintFieldType::value_type(2).pow(32);
                     auto constraint_1 =
                         var(component.W(4), +1) -
@@ -1115,10 +932,10 @@ namespace nil {
                          var(component.W(7), 0) * (1 << 16) + var(component.W(8), 0) * (1 << 24) +
                          var(component.C(0), 0, true, var::column_type::constant) + var(component.W(3), 0));
                     auto constraint_2 = var(component.W(4), 0) + m * var(component.W(4), -1) -
-                                                          (var(component.W(1), 0) + var(component.W(4), +1));
-                    auto constraint_3 =
-                        (var(component.W(4), -1) - 5) * (var(component.W(4), -1) - 4) * (var(component.W(4), -1) - 3) *
-                        (var(component.W(4), -1) - 2) * (var(component.W(4), -1) - 1) * var(component.W(4), -1);
+                                        (var(component.W(1), 0) + var(component.W(4), +1));
+                    auto constraint_3 = (var(component.W(4), -1) - 5) * (var(component.W(4), -1) - 4) *
+                                        (var(component.W(4), -1) - 3) * (var(component.W(4), -1) - 2) *
+                                        (var(component.W(4), -1) - 1) * var(component.W(4), -1);
                     std::size_t selector_2 = bp.add_gate({constraint_1, constraint_2, constraint_3});
                     auto constraint_4 =
                         var(component.W(2), +1) + m * var(component.W(3), +1) -
@@ -1126,22 +943,24 @@ namespace nil {
                          var(component.W(7), +1) * (1 << 16) + var(component.W(8), +1) * (1 << 24) +
                          var(component.W(5), 0) + var(component.W(6), 0) * (1 << 8) +
                          var(component.W(7), 0) * (1 << 16) + var(component.W(8), 0) * (1 << 24));
-                    auto constraint_5 =
-                        (var(component.W(3), +1) - 6) * (var(component.W(3), +1) - 5) * (var(component.W(3), +1) - 4) *
-                        (var(component.W(3), +1) - 3) * (var(component.W(3), +1) - 2) * (var(component.W(3), +1) - 1) *
-                        var(component.W(3), +1);
+                    auto constraint_5 = (var(component.W(3), +1) - 6) * (var(component.W(3), +1) - 5) *
+                                        (var(component.W(3), +1) - 4) * (var(component.W(3), +1) - 3) *
+                                        (var(component.W(3), +1) - 2) * (var(component.W(3), +1) - 1) *
+                                        var(component.W(3), +1);
                     std::size_t selector_3 = bp.add_gate({constraint_4, constraint_5});
-                    std::array<std::size_t,2> maj_selectors = generate_Maj_gates(component, bp, assignment, lookup_tables_indices);
-                    std::array<std::size_t,2> sigma_0_selectors = generate_Sigma0_gates(component, bp, assignment, lookup_tables_indices);
+                    std::array<std::size_t, 2> maj_selectors =
+                        generate_Maj_gates(component, bp, assignment, lookup_tables_indices);
+                    std::array<std::size_t, 2> sigma_0_selectors =
+                        generate_Sigma0_gates(component, bp, assignment, lookup_tables_indices);
 
                     auto constraint_out_1 = var(component.W(0), +1) + m * var(component.W(4), +1) -
-                                                              (var(component.W(0), 0) + var(component.W(4), 0));
+                                            (var(component.W(0), 0) + var(component.W(4), 0));
                     auto constraint_out_2 = var(component.W(1), +1) + m * var(component.W(5), +1) -
-                                                              (var(component.W(1), 0) + var(component.W(5), 0));
+                                            (var(component.W(1), 0) + var(component.W(5), 0));
                     auto constraint_out_3 = var(component.W(2), +1) + m * var(component.W(6), +1) -
-                                                              (var(component.W(2), 0) + var(component.W(6), 0));
+                                            (var(component.W(2), 0) + var(component.W(6), 0));
                     auto constraint_out_4 = var(component.W(3), +1) + m * var(component.W(7), +1) -
-                                                              (var(component.W(3), 0) + var(component.W(7), 0));
+                                            (var(component.W(3), 0) + var(component.W(7), 0));
 
                     auto constraint_out_5 = var(component.W(4), +1) * (var(component.W(4), +1) - 1);
                     auto constraint_out_6 = var(component.W(5), +1) * (var(component.W(5), +1) - 1);
@@ -1150,57 +969,60 @@ namespace nil {
 
                     std::size_t selector_6 =
                         bp.add_gate({constraint_out_1, constraint_out_2, constraint_out_3, constraint_out_4,
-                        constraint_out_5, constraint_out_6, constraint_out_7, constraint_out_8});
-                    return {
-                        sigma_1_selectors[0], sigma_1_selectors[1],
-                        sigma_0_selectors[0], sigma_0_selectors[1],
-                        selector_2, selector_3,
-                        maj_selectors[0], maj_selectors[1],
-                        ch_selectors[0], ch_selectors[1],
-                        selector_6
-                    };
+                                     constraint_out_5, constraint_out_6, constraint_out_7, constraint_out_8});
+                    return {sigma_1_selectors[0],
+                            sigma_1_selectors[1],
+                            sigma_0_selectors[0],
+                            sigma_0_selectors[1],
+                            selector_2,
+                            selector_3,
+                            maj_selectors[0],
+                            maj_selectors[1],
+                            ch_selectors[0],
+                            ch_selectors[1],
+                            selector_6};
                 }
 
                 template<typename BlueprintFieldType>
-                std::array<std::size_t, 2>  generate_output_check_gates(
+                std::array<std::size_t, 2> generate_output_check_gates(
                     const plonk_sha256_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                    const typename lookup_library<BlueprintFieldType>::left_reserved_type lookup_tables_indices
-                ) {
+                    const typename lookup_library<BlueprintFieldType>::left_reserved_type lookup_tables_indices) {
                     using var = typename plonk_sha256_process<BlueprintFieldType>::var;
 
-                    std::array<std::size_t, 2>  selectors;
+                    std::array<std::size_t, 2> selectors;
 
-                    auto constraint_1 = -1 * var(component.W(3), 0) +
-                        var(component.W(0), 0) + var(component.W(1), 0) * (1 << 14) + var(component.W(2), 0) * (1 << 28);
-                    auto constraint_2 = -1 * var(component.W(7), 0) +
-                        var(component.W(4), 0) + var(component.W(5), 0) * (1 << 14) + var(component.W(6), 0) * (1 << 28);
+                    auto constraint_1 = -1 * var(component.W(3), 0) + var(component.W(0), 0) +
+                                        var(component.W(1), 0) * (1 << 14) + var(component.W(2), 0) * (1 << 28);
+                    auto constraint_2 = -1 * var(component.W(7), 0) + var(component.W(4), 0) +
+                                        var(component.W(5), 0) * (1 << 14) + var(component.W(6), 0) * (1 << 28);
 
                     selectors[0] = bp.add_gate({constraint_1, constraint_2});
 
-                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_1 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(0), 0)}};
-                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_2 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(1), 0)}};
-                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_3 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(2), 0)}};
-                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_4 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(2), 0) * (1 << 10)}};
+                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_1 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(0), 0)}};
+                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_2 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(1), 0)}};
+                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_3 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(2), 0)}};
+                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_4 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"),
+                        {var(component.W(2), 0) * (1 << 10)}};
 
-                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_5 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(4), 0)}};
-                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_6 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(5), 0)}};
-                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_7 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(6), 0)}};
-                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_8 =
-                        {lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(6), 0) * (1 << 10)}};
+                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_5 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(4), 0)}};
+                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_6 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(5), 0)}};
+                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_7 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"), {var(component.W(6), 0)}};
+                    crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType> lookup_constraint_8 = {
+                        lookup_tables_indices.at("sha256_sparse_base4/first_column"),
+                        {var(component.W(6), 0) * (1 << 10)}};
 
-                    selectors[1] = bp.add_lookup_gate({
-                        lookup_constraint_1, lookup_constraint_2, lookup_constraint_3, lookup_constraint_4,
-                        lookup_constraint_5, lookup_constraint_6, lookup_constraint_7, lookup_constraint_8
-                    });
+                    selectors[1] = bp.add_lookup_gate({lookup_constraint_1, lookup_constraint_2, lookup_constraint_3,
+                                                       lookup_constraint_4, lookup_constraint_5, lookup_constraint_6,
+                                                       lookup_constraint_7, lookup_constraint_8});
 
                     return selectors;
                 }
@@ -1213,33 +1035,41 @@ namespace nil {
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha256_process<BlueprintFieldType>::input_type &instance_input,
-                const typename lookup_library<BlueprintFieldType>::left_reserved_type lookup_tables_indices
-            ) {
+                const typename lookup_library<BlueprintFieldType>::left_reserved_type lookup_tables_indices) {
                 auto message_scheduling_selectors =
                     detail::generate_message_scheduling_gates(component, bp, assignment, lookup_tables_indices);
-                auto compression_selectors = detail::generate_compression_gates(component, bp, assignment, lookup_tables_indices);
-                auto final_selectors = detail::generate_output_check_gates(component, bp, assignment, lookup_tables_indices);
+                auto compression_selectors =
+                    detail::generate_compression_gates(component, bp, assignment, lookup_tables_indices);
+                auto final_selectors =
+                    detail::generate_output_check_gates(component, bp, assignment, lookup_tables_indices);
 
-                return {
-                    message_scheduling_selectors[0], message_scheduling_selectors[1],
-                    message_scheduling_selectors[2], message_scheduling_selectors[3],
-                    message_scheduling_selectors[4], message_scheduling_selectors[5],
-                    compression_selectors[0], compression_selectors[1], compression_selectors[2],
-                    compression_selectors[3], compression_selectors[4], compression_selectors[5],
-                    compression_selectors[6], compression_selectors[7], compression_selectors[8],
-                    compression_selectors[9], compression_selectors[10],
-                    final_selectors[0], final_selectors[1]
-                };
+                return {message_scheduling_selectors[0],
+                        message_scheduling_selectors[1],
+                        message_scheduling_selectors[2],
+                        message_scheduling_selectors[3],
+                        message_scheduling_selectors[4],
+                        message_scheduling_selectors[5],
+                        compression_selectors[0],
+                        compression_selectors[1],
+                        compression_selectors[2],
+                        compression_selectors[3],
+                        compression_selectors[4],
+                        compression_selectors[5],
+                        compression_selectors[6],
+                        compression_selectors[7],
+                        compression_selectors[8],
+                        compression_selectors[9],
+                        compression_selectors[10],
+                        final_selectors[0],
+                        final_selectors[1]};
             }
 
             template<typename BlueprintFieldType>
             void generate_copy_constraints(
                 const plonk_sha256_process<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_sha256_process<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_sha256_process<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
                 std::size_t row = start_row_index + 2;
@@ -1281,14 +1111,15 @@ namespace nil {
                     }
 
                     bp.add_copy_constraint({var(component.W(0), row + round * 5 + 2, false),
-                                                var(component.W(8), row + round * 5 + 4, false)});
+                                            var(component.W(8), row + round * 5 + 4, false)});
                 }
                 row = row + 240;
 
                 // Each compression round consumes the corresponding message schedule word.
                 for (std::size_t round = 0; round < 64; ++round) {
-                    const auto word = round < 16 ? instance_input.input_words[round]
-                        : var(component.W(0), start_row_index + 2 + (round - 16) * 5 + 2, false);
+                    const auto word = round < 16 ?
+                                          instance_input.input_words[round] :
+                                          var(component.W(0), start_row_index + 2 + (round - 16) * 5 + 2, false);
                     bp.add_copy_constraint({var(component.W(3), row + round * 8 + 3, false), word});
                 }
 
@@ -1341,64 +1172,57 @@ namespace nil {
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_sha256_process<BlueprintFieldType>::result_type
-                generate_circuit(
-                    const plonk_sha256_process<BlueprintFieldType> &component,
-                    circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_sha256_process<BlueprintFieldType>::input_type
-                        &instance_input,
-                    const std::size_t start_row_index
-                ) {
+            typename plonk_sha256_process<BlueprintFieldType>::result_type generate_circuit(
+                const plonk_sha256_process<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_sha256_process<BlueprintFieldType>::input_type &instance_input,
+                const std::size_t start_row_index) {
 
                 detail::generate_assignments_constant(component, bp, assignment, instance_input, start_row_index);
                 std::size_t j = start_row_index;
                 j = j + 2;
-                auto selector_indices = generate_gates(component, bp, assignment, instance_input, bp.get_reserved_indices());
+                auto selector_indices =
+                    generate_gates(component, bp, assignment, instance_input, bp.get_reserved_indices());
 
                 // Message selectors
-                assignment.enable_selector(selector_indices[0], j + 1, j + 239, 5);//sigma0
-                assignment.enable_selector(selector_indices[1], j + 1, j + 239, 5);//sigma0
-                assignment.enable_selector(selector_indices[2], j + 2, j + 239, 5);//selector1
-                assignment.enable_selector(selector_indices[3], j + 2, j + 239, 5);//sigma1 chunk check
-                assignment.enable_selector(selector_indices[4], j + 4, j + 239, 5);//sigma1
-                assignment.enable_selector(selector_indices[5], j + 4, j + 239, 5);//sigma1
+                assignment.enable_selector(selector_indices[0], j + 1, j + 239, 5);    // sigma0
+                assignment.enable_selector(selector_indices[1], j + 1, j + 239, 5);    // sigma0
+                assignment.enable_selector(selector_indices[2], j + 2, j + 239, 5);    // selector1
+                assignment.enable_selector(selector_indices[3], j + 2, j + 239, 5);    // sigma1 chunk check
+                assignment.enable_selector(selector_indices[4], j + 4, j + 239, 5);    // sigma1
+                assignment.enable_selector(selector_indices[5], j + 4, j + 239, 5);    // sigma1
 
                 // Compression selectors
                 j = j + 240;
-                assignment.enable_selector(selector_indices[6], j + 1, j + 511, 8); // Sigma1
-                assignment.enable_selector(selector_indices[7], j + 1, j + 511, 8); // Sigma1
-                assignment.enable_selector(selector_indices[8], j + 6, j + 511, 8); // Sigma0
-                assignment.enable_selector(selector_indices[9], j + 6, j + 511, 8); // Sigma0
-                assignment.enable_selector(selector_indices[10], j + 3, j + 511, 8); // selector2
-                assignment.enable_selector(selector_indices[11], j + 4, j + 511, 8); // selector3
-                assignment.enable_selector(selector_indices[12], j + 4, j + 511, 8); // Maj_selector
-                assignment.enable_selector(selector_indices[13], j + 4, j + 511, 8); // Maj_selector
-                assignment.enable_selector(selector_indices[14], j + 2, j + 511, 8); // Ch_selector
-                assignment.enable_selector(selector_indices[15], j + 2, j + 511, 8); // Ch_selector
+                assignment.enable_selector(selector_indices[6], j + 1, j + 511, 8);     // Sigma1
+                assignment.enable_selector(selector_indices[7], j + 1, j + 511, 8);     // Sigma1
+                assignment.enable_selector(selector_indices[8], j + 6, j + 511, 8);     // Sigma0
+                assignment.enable_selector(selector_indices[9], j + 6, j + 511, 8);     // Sigma0
+                assignment.enable_selector(selector_indices[10], j + 3, j + 511, 8);    // selector2
+                assignment.enable_selector(selector_indices[11], j + 4, j + 511, 8);    // selector3
+                assignment.enable_selector(selector_indices[12], j + 4, j + 511, 8);    // Maj_selector
+                assignment.enable_selector(selector_indices[13], j + 4, j + 511, 8);    // Maj_selector
+                assignment.enable_selector(selector_indices[14], j + 2, j + 511, 8);    // Ch_selector
+                assignment.enable_selector(selector_indices[15], j + 2, j + 511, 8);    // Ch_selector
 
                 j = j + 512;
-                assignment.enable_selector(selector_indices[16], j, j + 2, 2); // selector6
+                assignment.enable_selector(selector_indices[16], j, j + 2, 2);    // selector6
 
                 j = j + 4;
                 assignment.enable_selector(selector_indices[17], j, j + 3, 1);
                 assignment.enable_selector(selector_indices[18], j, j + 3, 1);
 
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
-                return typename plonk_sha256_process<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_sha256_process<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_sha256_process<BlueprintFieldType>::result_type
-                generate_assignments(
-                    const plonk_sha256_process<BlueprintFieldType> &component,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_sha256_process<BlueprintFieldType>::input_type
-                        instance_input,
-                    const std::uint32_t start_row_index) {
+            typename plonk_sha256_process<BlueprintFieldType>::result_type generate_assignments(
+                const plonk_sha256_process<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_sha256_process<BlueprintFieldType>::input_type instance_input,
+                const std::uint32_t start_row_index) {
 
                 using component_type = plonk_sha256_process<BlueprintFieldType>;
 
@@ -1429,10 +1253,8 @@ namespace nil {
                 std::array<typename BlueprintFieldType::integral_type, 8> sparse_values {};
                 for (std::size_t i = 0; i < 4; i++) {
                     assignment.witness(component.W(i), row) = input_state[i];
-                    typename BlueprintFieldType::integral_type
-                        integral_input_state_sparse =
-                            typename BlueprintFieldType::integral_type(
-                                input_state[i].to_integral());
+                    typename BlueprintFieldType::integral_type integral_input_state_sparse =
+                        typename BlueprintFieldType::integral_type(input_state[i].to_integral());
                     std::vector<bool> input_state_sparse(32);
                     {
                         nil::marshalling::status_type status;
@@ -1445,18 +1267,15 @@ namespace nil {
 
                     std::vector<std::size_t> input_state_sparse_sizes = {32};
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> input_state_sparse_chunks =
-                        detail::split_and_sparse<BlueprintFieldType>(
-                            input_state_sparse, input_state_sparse_sizes,
-                            plonk_sha256_process<BlueprintFieldType>::base4);
+                        detail::split_and_sparse<BlueprintFieldType>(input_state_sparse, input_state_sparse_sizes,
+                                                                     plonk_sha256_process<BlueprintFieldType>::base4);
                     assignment.witness(component.W(i), row + 1) = input_state_sparse_chunks[1][0];
                     sparse_values[i] = input_state_sparse_chunks[1][0];
                 }
                 for (std::size_t i = 4; i < 8; i++) {
                     assignment.witness(component.W(i), row) = input_state[i];
-                    typename BlueprintFieldType::integral_type
-                        integral_input_state_sparse =
-                            typename BlueprintFieldType::integral_type(
-                                input_state[i].to_integral());
+                    typename BlueprintFieldType::integral_type integral_input_state_sparse =
+                        typename BlueprintFieldType::integral_type(input_state[i].to_integral());
                     std::vector<bool> input_state_sparse(32);
                     {
                         nil::marshalling::status_type status;
@@ -1469,23 +1288,19 @@ namespace nil {
 
                     std::vector<std::size_t> input_state_sparse_sizes = {32};
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> input_state_sparse_chunks =
-                        detail::split_and_sparse<BlueprintFieldType>(
-                            input_state_sparse, input_state_sparse_sizes,
-                            plonk_sha256_process<BlueprintFieldType>::base7);
+                        detail::split_and_sparse<BlueprintFieldType>(input_state_sparse, input_state_sparse_sizes,
+                                                                     plonk_sha256_process<BlueprintFieldType>::base7);
                     assignment.witness(component.W(i), row + 1) = input_state_sparse_chunks[1][0];
                     sparse_values[i] = input_state_sparse_chunks[1][0];
                 }
                 row = row + 2;
                 std::vector<std::size_t> sigma_sizes = {8, 8, 8, 8};
                 std::vector<std::size_t> ch_and_maj_sizes = {8, 8, 8, 8};
-                typename BlueprintFieldType::value_type base4_value =
-                    plonk_sha256_process<BlueprintFieldType>::base4;
-                typename BlueprintFieldType::value_type base7_value =
-                    plonk_sha256_process<BlueprintFieldType>::base7;
+                typename BlueprintFieldType::value_type base4_value = plonk_sha256_process<BlueprintFieldType>::base4;
+                typename BlueprintFieldType::value_type base7_value = plonk_sha256_process<BlueprintFieldType>::base7;
                 for (std::size_t i = row; i < row + 236; i = i + 5) {
-                    typename BlueprintFieldType::integral_type integral_a =
-                        typename BlueprintFieldType::integral_type(
-                            message_scheduling_words[(i - row) / 5 + 1].to_integral());
+                    typename BlueprintFieldType::integral_type integral_a = typename BlueprintFieldType::integral_type(
+                        message_scheduling_words[(i - row) / 5 + 1].to_integral());
                     assignment.witness(component.W(0), i) = message_scheduling_words[(i - row) / 5 + 1];
                     std::vector<bool> a(32);
                     {
@@ -1497,8 +1312,8 @@ namespace nil {
 
                     std::vector<std::size_t> a_sizes = {3, 4, 11, 14};
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> a_chunks =
-                        detail::split_and_sparse<BlueprintFieldType>(
-                            a, a_sizes, plonk_sha256_process<BlueprintFieldType>::base4);
+                        detail::split_and_sparse<BlueprintFieldType>(a, a_sizes,
+                                                                     plonk_sha256_process<BlueprintFieldType>::base4);
                     assignment.witness(component.W(1), i) = a_chunks[0][0];
                     assignment.witness(component.W(2), i) = a_chunks[0][1];
                     assignment.witness(component.W(3), i) = a_chunks[0][2];
@@ -1515,8 +1330,7 @@ namespace nil {
                         a_chunks[1][0] * ((one << 50) + (1 << 28));
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> sigma0_chunks =
                         detail::reversed_sparse_and_split<BlueprintFieldType>(
-                            sparse_sigma0, sigma_sizes,
-                            plonk_sha256_process<BlueprintFieldType>::base4);
+                            sparse_sigma0, sigma_sizes, plonk_sha256_process<BlueprintFieldType>::base4);
                     assignment.witness(component.W(5), i + 1) = sigma0_chunks[1][0];
                     assignment.witness(component.W(6), i + 1) = sigma0_chunks[1][1];
                     assignment.witness(component.W(7), i + 1) = sigma0_chunks[1][2];
@@ -1527,9 +1341,8 @@ namespace nil {
                     assignment.witness(component.W(3), i + 2) = sigma0_chunks[0][2];
                     assignment.witness(component.W(4), i + 2) = sigma0_chunks[0][3];
 
-                    typename BlueprintFieldType::integral_type integral_b =
-                        typename BlueprintFieldType::integral_type(
-                            message_scheduling_words[(i - row) / 5 + 14].to_integral());
+                    typename BlueprintFieldType::integral_type integral_b = typename BlueprintFieldType::integral_type(
+                        message_scheduling_words[(i - row) / 5 + 14].to_integral());
                     std::vector<bool> b(32);
                     {
                         nil::marshalling::status_type status;
@@ -1540,8 +1353,8 @@ namespace nil {
 
                     std::vector<std::size_t> b_sizes = {10, 7, 2, 13};
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> b_chunks =
-                        detail::split_and_sparse<BlueprintFieldType>(
-                            b, b_sizes, plonk_sha256_process<BlueprintFieldType>::base4);
+                        detail::split_and_sparse<BlueprintFieldType>(b, b_sizes,
+                                                                     plonk_sha256_process<BlueprintFieldType>::base4);
                     assignment.witness(component.W(0), i + 4) = message_scheduling_words[(i - row) / 5 + 14];
                     assignment.witness(component.W(1), i + 4) = b_chunks[0][0];
                     assignment.witness(component.W(2), i + 4) = b_chunks[0][1];
@@ -1560,8 +1373,7 @@ namespace nil {
 
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> sigma1_chunks =
                         detail::reversed_sparse_and_split<BlueprintFieldType>(
-                            sparse_sigma1, sigma_sizes,
-                            plonk_sha256_process<BlueprintFieldType>::base4);
+                            sparse_sigma1, sigma_sizes, plonk_sha256_process<BlueprintFieldType>::base4);
                     assignment.witness(component.W(5), i + 3) = sigma1_chunks[1][0];
                     assignment.witness(component.W(6), i + 3) = sigma1_chunks[1][1];
                     assignment.witness(component.W(7), i + 3) = sigma1_chunks[1][2];
@@ -1580,22 +1392,19 @@ namespace nil {
                     message_scheduling_words[(i - row) / 5 + 16] =
                         typename BlueprintFieldType::integral_type(sum.to_integral()) %
                         typename BlueprintFieldType::integral_type(
-                            typename BlueprintFieldType::value_type(2)
-                                .pow(32)
-                                .to_integral());
+                            typename BlueprintFieldType::value_type(2).pow(32).to_integral());
                     assignment.witness(component.W(0), i + 2) = message_scheduling_words[(i - row) / 5 + 16];
 
-                    typename BlueprintFieldType::integral_type integral_a2 =
-                        typename BlueprintFieldType::integral_type(
-                            message_scheduling_words[(i - row) / 5 + 16].to_integral());
-                    assignment.witness(component.W(5), i + 4) = ( ((1 << 14) - 1) & (integral_a2) );
-                    assignment.witness(component.W(6), i + 4) = ( ((1 << 14) - 1) & (integral_a2 >> 14) );
-                    assignment.witness(component.W(7), i + 4) = ( ((1 << 14) - 1) & (integral_a2 >> 28) );
+                    typename BlueprintFieldType::integral_type integral_a2 = typename BlueprintFieldType::integral_type(
+                        message_scheduling_words[(i - row) / 5 + 16].to_integral());
+                    assignment.witness(component.W(5), i + 4) = (((1 << 14) - 1) & (integral_a2));
+                    assignment.witness(component.W(6), i + 4) = (((1 << 14) - 1) & (integral_a2 >> 14));
+                    assignment.witness(component.W(7), i + 4) = (((1 << 14) - 1) & (integral_a2 >> 28));
                     assignment.witness(component.W(8), i + 4) = integral_a2;
 
                     assignment.witness(component.W(0), i + 3) =
                         (sum - message_scheduling_words[(i - row) / 5 + 16]) *
-                            typename BlueprintFieldType::value_type(2).pow(32).inversed();
+                        typename BlueprintFieldType::value_type(2).pow(32).inversed();
                 }
                 row = row + 240;
                 for (std::size_t i = row; i < row + 512; i = i + 8) {
@@ -1612,9 +1421,8 @@ namespace nil {
 
                     std::vector<std::size_t> e_sizes = {6, 5, 14, 7};
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> e_chunks =
-                        detail::split_and_sparse<BlueprintFieldType>(
-                            e_bits, e_sizes,
-                            plonk_sha256_process<BlueprintFieldType>::base7);
+                        detail::split_and_sparse<BlueprintFieldType>(e_bits, e_sizes,
+                                                                     plonk_sha256_process<BlueprintFieldType>::base7);
                     assignment.witness(component.W(2), i) = e_chunks[0][0];
                     assignment.witness(component.W(3), i) = e_chunks[0][1];
                     assignment.witness(component.W(4), i) = e_chunks[0][2];
@@ -1628,26 +1436,20 @@ namespace nil {
                     sparse_values[4] = typename BlueprintFieldType::integral_type(
                         (e_chunks[1][0] + e_chunks[1][1] * base7_value.pow(e_sizes[0]) +
                          e_chunks[1][2] * base7_value.pow(e_sizes[0] + e_sizes[1]) +
-                         e_chunks[1][3] *
-                             base7_value.pow(e_sizes[0] + e_sizes[1] + e_sizes[2]))
+                         e_chunks[1][3] * base7_value.pow(e_sizes[0] + e_sizes[1] + e_sizes[2]))
                             .to_integral());
                     assignment.witness(component.W(0), i + 1) = sparse_values[4];
                     assignment.witness(component.W(1), i + 1) = sparse_values[5];
                     typename BlueprintFieldType::integral_type sparse_Sigma1 =
                         typename BlueprintFieldType::integral_type(
-                            (e_chunks[1][1] *
-                                 (base7_value.pow(27) + base7_value.pow(13) + 1) +
-                             e_chunks[1][2] *
-                                 (base7_value.pow(5) + base7_value.pow(18) + 1) +
-                             e_chunks[1][3] *
-                                 (base7_value.pow(19) + base7_value.pow(14) + 1) +
-                             e_chunks[1][0] * (base7_value.pow(26) + base7_value.pow(21) +
-                                               base7_value.pow(7)))
+                            (e_chunks[1][1] * (base7_value.pow(27) + base7_value.pow(13) + 1) +
+                             e_chunks[1][2] * (base7_value.pow(5) + base7_value.pow(18) + 1) +
+                             e_chunks[1][3] * (base7_value.pow(19) + base7_value.pow(14) + 1) +
+                             e_chunks[1][0] * (base7_value.pow(26) + base7_value.pow(21) + base7_value.pow(7)))
                                 .to_integral());
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> Sigma1_chunks =
                         detail::reversed_sparse_and_split<BlueprintFieldType>(
-                            sparse_Sigma1, sigma_sizes,
-                            plonk_sha256_process<BlueprintFieldType>::base7);
+                            sparse_Sigma1, sigma_sizes, plonk_sha256_process<BlueprintFieldType>::base7);
                     assignment.witness(component.W(5), i + 2) = Sigma1_chunks[0][0];
                     assignment.witness(component.W(6), i + 2) = Sigma1_chunks[0][1];
                     assignment.witness(component.W(7), i + 2) = Sigma1_chunks[0][2];
@@ -1665,8 +1467,7 @@ namespace nil {
 
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> ch_chunks =
                         detail::reversed_sparse_and_split_ch<BlueprintFieldType>(
-                            sparse_ch, ch_and_maj_sizes,
-                            plonk_sha256_process<BlueprintFieldType>::base7);
+                            sparse_ch, ch_and_maj_sizes, plonk_sha256_process<BlueprintFieldType>::base7);
                     assignment.witness(component.W(5), i + 3) = ch_chunks[0][0];
                     assignment.witness(component.W(6), i + 3) = ch_chunks[0][1];
                     assignment.witness(component.W(7), i + 3) = ch_chunks[0][2];
@@ -1691,23 +1492,19 @@ namespace nil {
                     typename BlueprintFieldType::value_type e_new =
                         typename BlueprintFieldType::integral_type(sum.to_integral()) %
                         typename BlueprintFieldType::integral_type(
-                            typename BlueprintFieldType::value_type(2)
-                                .pow(32)
-                                .to_integral());
+                            typename BlueprintFieldType::value_type(2).pow(32).to_integral());
                     assignment.witness(component.W(4), i + 4) = tmp1;
                     assignment.witness(component.W(4), i + 3) = e_new;
                     assignment.witness(component.W(4), i + 2) =
-                        (sum - e_new) * typename BlueprintFieldType::integral_type(
-                                            typename BlueprintFieldType::value_type(2)
-                                                .pow(32)
-                                                .inversed()
-                                                .to_integral());
+                        (sum - e_new) *
+                        typename BlueprintFieldType::integral_type(
+                            typename BlueprintFieldType::value_type(2).pow(32).inversed().to_integral());
 
                     typename BlueprintFieldType::integral_type integral_a2 =
                         typename BlueprintFieldType::integral_type(e_new.to_integral());
-                    assignment.witness(component.W(6), i + 1) = ( ((1 << 14) - 1) & (integral_a2) );
-                    assignment.witness(component.W(7), i + 1) = ( ((1 << 14) - 1) & (integral_a2 >> 14) );
-                    assignment.witness(component.W(8), i + 1) = ( ((1 << 14) - 1) & (integral_a2 >> 28) );
+                    assignment.witness(component.W(6), i + 1) = (((1 << 14) - 1) & (integral_a2));
+                    assignment.witness(component.W(7), i + 1) = (((1 << 14) - 1) & (integral_a2 >> 14));
+                    assignment.witness(component.W(8), i + 1) = (((1 << 14) - 1) & (integral_a2 >> 28));
 
                     assignment.witness(component.W(0), i + 7) = a;
                     typename BlueprintFieldType::integral_type integral_a =
@@ -1722,9 +1519,8 @@ namespace nil {
 
                     std::vector<std::size_t> a_sizes = {2, 11, 9, 10};
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> a_chunks =
-                        detail::split_and_sparse<BlueprintFieldType>(
-                            a_bits, a_sizes,
-                            plonk_sha256_process<BlueprintFieldType>::base4);
+                        detail::split_and_sparse<BlueprintFieldType>(a_bits, a_sizes,
+                                                                     plonk_sha256_process<BlueprintFieldType>::base4);
                     assignment.witness(component.W(2), i + 7) = a_chunks[0][0];
                     assignment.witness(component.W(3), i + 7) = a_chunks[0][1];
                     assignment.witness(component.W(4), i + 7) = a_chunks[0][2];
@@ -1738,8 +1534,7 @@ namespace nil {
                     sparse_values[0] = typename BlueprintFieldType::integral_type(
                         (a_chunks[1][0] + a_chunks[1][1] * base4_value.pow(a_sizes[0]) +
                          a_chunks[1][2] * base4_value.pow(a_sizes[0] + a_sizes[1]) +
-                         a_chunks[1][3] *
-                             base4_value.pow(a_sizes[0] + a_sizes[1] + a_sizes[2]))
+                         a_chunks[1][3] * base4_value.pow(a_sizes[0] + a_sizes[1] + a_sizes[2]))
                             .to_integral());
                     assignment.witness(component.W(0), i + 5) = sparse_values[0];
                     assignment.witness(component.W(1), i + 5) = sparse_values[1];
@@ -1750,8 +1545,7 @@ namespace nil {
                          a_chunks[1][3] * ((one << 40) + (1 << 18) + 1));
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> Sigma0_chunks =
                         detail::reversed_sparse_and_split<BlueprintFieldType>(
-                            sparse_Sigma0, sigma_sizes,
-                            plonk_sha256_process<BlueprintFieldType>::base4);
+                            sparse_Sigma0, sigma_sizes, plonk_sha256_process<BlueprintFieldType>::base4);
                     assignment.witness(component.W(5), i + 5) = Sigma0_chunks[0][0];
                     assignment.witness(component.W(6), i + 5) = Sigma0_chunks[0][1];
                     assignment.witness(component.W(7), i + 5) = Sigma0_chunks[0][2];
@@ -1770,8 +1564,7 @@ namespace nil {
                         (sparse_values[0] + sparse_values[1] + sparse_values[2]);
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> maj_chunks =
                         detail::reversed_sparse_and_split_maj<BlueprintFieldType>(
-                            sparse_maj, ch_and_maj_sizes,
-                            plonk_sha256_process<BlueprintFieldType>::base4);
+                            sparse_maj, ch_and_maj_sizes, plonk_sha256_process<BlueprintFieldType>::base4);
                     assignment.witness(component.W(5), i + 4) = maj_chunks[0][0];
                     assignment.witness(component.W(6), i + 4) = maj_chunks[0][1];
                     assignment.witness(component.W(7), i + 4) = maj_chunks[0][2];
@@ -1788,18 +1581,15 @@ namespace nil {
                     typename BlueprintFieldType::value_type a_new =
                         typename BlueprintFieldType::integral_type(sum1.to_integral()) %
                         typename BlueprintFieldType::integral_type(
-                            typename BlueprintFieldType::value_type(2)
-                                .pow(32)
-                                .to_integral());
+                            typename BlueprintFieldType::value_type(2).pow(32).to_integral());
                     assignment.witness(component.W(2), i + 5) = a_new;
                     assignment.witness(component.W(3), i + 5) =
                         (sum1 - a_new) * typename BlueprintFieldType::value_type(2).pow(32).inversed();
 
-                    integral_a2 =
-                        typename BlueprintFieldType::integral_type(a_new.to_integral());
-                    assignment.witness(component.W(6), i + 7) = ( ((1 << 14) - 1) & (integral_a2) );
-                    assignment.witness(component.W(7), i + 7) = ( ((1 << 14) - 1) & (integral_a2 >> 14) );
-                    assignment.witness(component.W(8), i + 7) = ( ((1 << 14) - 1) & (integral_a2 >> 28) );
+                    integral_a2 = typename BlueprintFieldType::integral_type(a_new.to_integral());
+                    assignment.witness(component.W(6), i + 7) = (((1 << 14) - 1) & (integral_a2));
+                    assignment.witness(component.W(7), i + 7) = (((1 << 14) - 1) & (integral_a2 >> 14));
+                    assignment.witness(component.W(8), i + 7) = (((1 << 14) - 1) & (integral_a2 >> 28));
 
                     h = g;
                     sparse_values[7] = sparse_values[6];
@@ -1820,65 +1610,47 @@ namespace nil {
                 row = row + 512;
                 for (std::size_t i = 0; i < 4; i++) {
                     assignment.witness(component.W(i), row) = input_state[i];
-                    auto sum = typename BlueprintFieldType::integral_type(
-                                   input_state[i].to_integral()) +
-                               typename BlueprintFieldType::integral_type(
-                                   output_state[i].to_integral());
+                    auto sum = typename BlueprintFieldType::integral_type(input_state[i].to_integral()) +
+                               typename BlueprintFieldType::integral_type(output_state[i].to_integral());
                     assignment.witness(component.W(i), row + 1) =
                         sum % typename BlueprintFieldType::integral_type(
-                                  typename BlueprintFieldType::value_type(2)
-                                      .pow(32)
-                                      .to_integral());
+                                  typename BlueprintFieldType::value_type(2).pow(32).to_integral());
                     assignment.witness(component.W(i + 4), row) = output_state[i];
                     assignment.witness(component.W(i + 4), row + 1) =
                         (sum - sum % typename BlueprintFieldType::integral_type(
-                                         typename BlueprintFieldType::value_type(2)
-                                             .pow(32)
-                                             .to_integral())) /
+                                         typename BlueprintFieldType::value_type(2).pow(32).to_integral())) /
                         typename BlueprintFieldType::integral_type(
-                            typename BlueprintFieldType::value_type(2)
-                                .pow(32)
-                                .to_integral());
+                            typename BlueprintFieldType::value_type(2).pow(32).to_integral());
                 }
                 row = row + 2;
                 for (std::size_t i = 0; i < 4; i++) {
                     assignment.witness(component.W(i), row) = input_state[i + 4];
-                    auto sum = typename BlueprintFieldType::integral_type(
-                                   input_state[i + 4].to_integral()) +
-                               typename BlueprintFieldType::integral_type(
-                                   output_state[i + 4].to_integral());
+                    auto sum = typename BlueprintFieldType::integral_type(input_state[i + 4].to_integral()) +
+                               typename BlueprintFieldType::integral_type(output_state[i + 4].to_integral());
                     assignment.witness(component.W(i), row + 1) =
                         sum % typename BlueprintFieldType::integral_type(
-                                  typename BlueprintFieldType::value_type(2)
-                                      .pow(32)
-                                      .to_integral());
+                                  typename BlueprintFieldType::value_type(2).pow(32).to_integral());
                     assignment.witness(component.W(i + 4), row) = output_state[i + 4];
                     assignment.witness(component.W(i + 4), row + 1) =
                         (sum - sum % typename BlueprintFieldType::integral_type(
-                                         typename BlueprintFieldType::value_type(2)
-                                             .pow(32)
-                                             .to_integral())) /
+                                         typename BlueprintFieldType::value_type(2).pow(32).to_integral())) /
                         typename BlueprintFieldType::integral_type(
-                            typename BlueprintFieldType::value_type(2)
-                                .pow(32)
-                                .to_integral());
+                            typename BlueprintFieldType::value_type(2).pow(32).to_integral());
                 }
 
                 row = row + 2;
                 typename BlueprintFieldType::integral_type integral_a2;
                 for (std::size_t i = 0; i < 4; i++) {
-                    integral_a2 = typename BlueprintFieldType::integral_type(
-                        output_state[2 * i].to_integral());
-                    assignment.witness(component.W(0), row + i) = ( ((1 << 14) - 1) & (integral_a2) );
-                    assignment.witness(component.W(1), row + i) = ( ((1 << 14) - 1) & (integral_a2 >> 14) );
-                    assignment.witness(component.W(2), row + i) = ( ((1 << 14) - 1) & (integral_a2 >> 28) );
+                    integral_a2 = typename BlueprintFieldType::integral_type(output_state[2 * i].to_integral());
+                    assignment.witness(component.W(0), row + i) = (((1 << 14) - 1) & (integral_a2));
+                    assignment.witness(component.W(1), row + i) = (((1 << 14) - 1) & (integral_a2 >> 14));
+                    assignment.witness(component.W(2), row + i) = (((1 << 14) - 1) & (integral_a2 >> 28));
                     assignment.witness(component.W(3), row + i) = integral_a2;
 
-                    integral_a2 = typename BlueprintFieldType::integral_type(
-                        output_state[2 * i + 1].to_integral());
-                    assignment.witness(component.W(4), row + i) = ( ((1 << 14) - 1) & (integral_a2) );
-                    assignment.witness(component.W(5), row + i) = ( ((1 << 14) - 1) & (integral_a2 >> 14) );
-                    assignment.witness(component.W(6), row + i) = ( ((1 << 14) - 1) & (integral_a2 >> 28) );
+                    integral_a2 = typename BlueprintFieldType::integral_type(output_state[2 * i + 1].to_integral());
+                    assignment.witness(component.W(4), row + i) = (((1 << 14) - 1) & (integral_a2));
+                    assignment.witness(component.W(5), row + i) = (((1 << 14) - 1) & (integral_a2 >> 14));
+                    assignment.witness(component.W(6), row + i) = (((1 << 14) - 1) & (integral_a2 >> 28));
                     assignment.witness(component.W(7), row + i) = integral_a2;
                 }
                 /*std::vector<std::size_t> value_sizes = {14};
@@ -1933,19 +1705,15 @@ namespace nil {
                     assignment.constant(5)[start_row_index + std::size_t(i)] = i;
                 }*/
 
-                return typename plonk_sha256_process<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_sha256_process<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_sha256_process<BlueprintFieldType>::result_type
-                generate_empty_assignments(
-                    const plonk_sha256_process<BlueprintFieldType> &component,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_sha256_process<BlueprintFieldType>::input_type
-                        instance_input,
-                    const std::uint32_t start_row_index) {
+            typename plonk_sha256_process<BlueprintFieldType>::result_type generate_empty_assignments(
+                const plonk_sha256_process<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_sha256_process<BlueprintFieldType>::input_type instance_input,
+                const std::uint32_t start_row_index) {
 
                 using component_type = plonk_sha256_process<BlueprintFieldType>;
 
@@ -1963,17 +1731,17 @@ namespace nil {
                     input_words[i] = var_value(assignment, instance_input.input_words[i]);
                 }
 
-                std::array<typename BlueprintFieldType::value_type, 8> output_state = component_type::calculate(input_state, input_words);
+                std::array<typename BlueprintFieldType::value_type, 8> output_state =
+                    component_type::calculate(input_state, input_words);
 
                 for (std::size_t i = 0; i < 8; ++i) {
                     assignment.witness(component.W(i), start_row_index) = output_state[i];
                 }
 
-                return typename plonk_sha256_process<BlueprintFieldType>::result_type(
-                    component, start_row_index, true);
+                return typename plonk_sha256_process<BlueprintFieldType>::result_type(component, start_row_index, true);
             }
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_SHA256_PROCESS_HPP

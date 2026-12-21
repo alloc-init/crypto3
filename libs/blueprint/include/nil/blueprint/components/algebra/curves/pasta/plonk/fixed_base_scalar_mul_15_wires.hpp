@@ -46,11 +46,9 @@ namespace nil {
                 class fixed_base_scalar_mul_phi1;
 
                 template<typename BlueprintFieldType, typename CurveType>
-                class fixed_base_scalar_mul_phi1<
-                    snark::plonk_constraint_system<BlueprintFieldType>, CurveType> {
+                class fixed_base_scalar_mul_phi1<snark::plonk_constraint_system<BlueprintFieldType>, CurveType> {
 
-                    typedef snark::plonk_constraint_system<BlueprintFieldType>
-                        ArithmetizationType;
+                    typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                     using var = snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
@@ -76,11 +74,9 @@ namespace nil {
                 class fixed_base_scalar_mul_phi2;
 
                 template<typename BlueprintFieldType, typename CurveType>
-                class fixed_base_scalar_mul_phi2<
-                    snark::plonk_constraint_system<BlueprintFieldType>, CurveType> {
+                class fixed_base_scalar_mul_phi2<snark::plonk_constraint_system<BlueprintFieldType>, CurveType> {
 
-                    typedef snark::plonk_constraint_system<BlueprintFieldType>
-                        ArithmetizationType;
+                    typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                     using var = snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
@@ -108,15 +104,14 @@ namespace nil {
                 template<typename ArithmetizationType, typename CurveType, std::size_t... WireIndexes>
                 class element_g1_fixed_base_scalar_mul;
 
-                template<typename BlueprintFieldType, typename CurveType,
-                         std::size_t W0, std::size_t W1, std::size_t W2, std::size_t W3, std::size_t W4, std::size_t W5,
-                         std::size_t W6, std::size_t W7, std::size_t W8, std::size_t W9, std::size_t W10,
-                         std::size_t W11, std::size_t W12, std::size_t W13, std::size_t W14>
-                class element_g1_fixed_base_scalar_mul<
-                    snark::plonk_constraint_system<BlueprintFieldType>, CurveType, W0, W1, W2,
-                    W3, W4, W5, W6, W7, W8, W9, W10, W11, W12, W13, W14> {
-                    typedef snark::plonk_constraint_system<BlueprintFieldType>
-                        ArithmetizationType;
+                template<typename BlueprintFieldType, typename CurveType, std::size_t W0, std::size_t W1,
+                         std::size_t W2, std::size_t W3, std::size_t W4, std::size_t W5, std::size_t W6, std::size_t W7,
+                         std::size_t W8, std::size_t W9, std::size_t W10, std::size_t W11, std::size_t W12,
+                         std::size_t W13, std::size_t W14>
+                class element_g1_fixed_base_scalar_mul<snark::plonk_constraint_system<BlueprintFieldType>, CurveType,
+                                                       W0, W1, W2, W3, W4, W5, W6, W7, W8, W9, W10, W11, W12, W13,
+                                                       W14> {
+                    typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                     using var = snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
@@ -261,8 +256,16 @@ namespace nil {
 
                             bp.add_gate(selector_index_j_z,
                                         {
-                                            bit_check_0, bit_check_1, bit_check_2, bit_check_3, bit_check_4,
-                                            bit_check_5, constraint_1, constraint_2, constraint_3, constraint_4,
+                                            bit_check_0,
+                                            bit_check_1,
+                                            bit_check_2,
+                                            bit_check_3,
+                                            bit_check_4,
+                                            bit_check_5,
+                                            constraint_1,
+                                            constraint_2,
+                                            constraint_3,
+                                            constraint_4,
                                             acc_constraint,
                                             // incomplete_addition_constraint_1,
                                             // incomplete_addition_constraint_2
@@ -293,13 +296,17 @@ namespace nil {
                             // auto complete_addition_constraint_2;
                             // TODO: add constraints for complete addition
 
-                            bp.add_gate(
-                                selector_index_j_42,
-                                {
-                                    bit_check_0, bit_check_1, bit_check_2, constraint_1, constraint_2, acc_constraint,
-                                    // complete_addition_constraint_1,
-                                    // complete_addition_constraint_2
-                                });
+                            bp.add_gate(selector_index_j_42,
+                                        {
+                                            bit_check_0,
+                                            bit_check_1,
+                                            bit_check_2,
+                                            constraint_1,
+                                            constraint_2,
+                                            acc_constraint,
+                                            // complete_addition_constraint_1,
+                                            // complete_addition_constraint_2
+                                        });
                         }
                     }
 
@@ -339,8 +346,8 @@ namespace nil {
                     }
                 };
             }    // namespace components
-        }        // namespace blueprint
-    }            // namespace crypto3
+        }    // namespace blueprint
+    }    // namespace crypto3
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_CURVE_ELEMENT_FIXED_BASE_SCALAR_MUL_COMPONENT_15_WIRES_HPP

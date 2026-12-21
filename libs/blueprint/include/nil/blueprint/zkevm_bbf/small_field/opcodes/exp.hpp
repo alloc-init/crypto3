@@ -30,7 +30,7 @@
 
 #include <nil/blueprint/zkevm_bbf/small_field/opcodes/abstract_opcode.hpp>
 
-namespace nil::blueprint::bbf::zkevm_small_field{
+namespace nil::blueprint::bbf::zkevm_small_field {
     template<typename FieldType, GenerationStage stage>
     class zkevm_exp_bbf : generic_component<FieldType, stage> {
         using typename generic_component<FieldType, stage>::context_type;
@@ -39,12 +39,12 @@ namespace nil::blueprint::bbf::zkevm_small_field{
         using generic_component<FieldType, stage>::constrain;
         using generic_component<FieldType, stage>::lookup;
         using generic_component<FieldType, stage>::lookup_table;
-    public:
-        using typename generic_component<FieldType,stage>::TYPE;
 
-        zkevm_exp_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state):
-            generic_component<FieldType,stage>(context_object, false)
-        {
+    public:
+        using typename generic_component<FieldType, stage>::TYPE;
+
+        zkevm_exp_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state) :
+            generic_component<FieldType, stage>(context_object, false) {
             // ! Not implemented yet
             // std::vector<TYPE> A(16);
             // std::vector<TYPE> D(16);
@@ -105,7 +105,6 @@ namespace nil::blueprint::bbf::zkevm_small_field{
             //     d_first_nonzero_sum += D[i] * D_first_inv[i];
             // }
 
-
             // auto A_128 = chunks16_to_chunks128<TYPE>(A);
             // auto D_128 = chunks16_to_chunks128<TYPE>(D);
             // auto R_128 = chunks16_to_chunks128<TYPE>(R);
@@ -164,11 +163,10 @@ namespace nil::blueprint::bbf::zkevm_small_field{
             // if constexpr( stage == GenerationStage::CONSTRAINTS ){
             //     constrain(current_state.pc_next() - current_state.pc(2) - 1);                   // PC transition
             //     constrain(current_state.gas(2) - current_state.gas_next() - 10 - 50 * d_len);   // GAS transition
-            //     constrain(current_state.stack_size(2) - current_state.stack_size_next() - 1);   // stack_size transition
-            //     constrain(current_state.memory_size(2) - current_state.memory_size_next());     // memory_size transition
-            //     constrain(current_state.rw_counter_next() - current_state.rw_counter(2) - 3);   // rw_counter transition
-            //     std::vector<TYPE> tmp;
-            //     tmp = rw_table<FieldType, stage>::stack_lookup(
+            //     constrain(current_state.stack_size(2) - current_state.stack_size_next() - 1);   // stack_size
+            //     transition constrain(current_state.memory_size(2) - current_state.memory_size_next());     //
+            //     memory_size transition constrain(current_state.rw_counter_next() - current_state.rw_counter(2) - 3);
+            //     // rw_counter transition std::vector<TYPE> tmp; tmp = rw_table<FieldType, stage>::stack_lookup(
             //         current_state.call_id(0),
             //         current_state.stack_size(0) - 1,
             //         current_state.rw_counter(0),
@@ -212,20 +210,18 @@ namespace nil::blueprint::bbf::zkevm_small_field{
     template<typename FieldType>
     class zkevm_exp_operation : public opcode_abstract<FieldType> {
     public:
-        virtual void fill_context(
-            typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-            const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state
-        )  override {
+        virtual void
+            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
+                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
             zkevm_exp_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
         }
-        virtual void fill_context(
-            typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-            const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state
-        ) override  {
+        virtual void
+            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
+                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
             zkevm_exp_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
         }
         virtual std::size_t rows_amount() override {
             return 3;
         }
     };
-}
+}    // namespace nil::blueprint::bbf::zkevm_small_field

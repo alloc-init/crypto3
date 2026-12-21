@@ -25,7 +25,7 @@
 #ifndef CRYPTO3_BLUEPRINT_COMPONENTS_KECCAK_PACK_HPP
 #define CRYPTO3_BLUEPRINT_COMPONENTS_KECCAK_PACK_HPP
 
-template <typename BlueprintFieldType>
+template<typename BlueprintFieldType>
 typename BlueprintFieldType::value_type pack(typename BlueprintFieldType::value_type value) {
     using value_type = typename BlueprintFieldType::value_type;
     using integral_type = typename BlueprintFieldType::integral_type;
@@ -57,40 +57,42 @@ typename BlueprintFieldType::value_type unpack(typename BlueprintFieldType::valu
     return value_type(result_integral);
 }
 
-template <typename BlueprintFieldType>
-typename BlueprintFieldType::value_type calculateRLC(
-    std::vector<std::uint8_t> data,
-    typename BlueprintFieldType::value_type factor
-){
+template<typename BlueprintFieldType>
+typename BlueprintFieldType::value_type calculateRLC(std::vector<std::uint8_t> data,
+                                                     typename BlueprintFieldType::value_type factor) {
     typename BlueprintFieldType::value_type RLC = data.size();
-    for( std::size_t i = 0; i < data.size(); i++ ){
+    for (std::size_t i = 0; i < data.size(); i++) {
         RLC *= factor;
         RLC += typename BlueprintFieldType::value_type(data[i]);
     }
     return RLC;
 }
 
-template <typename BlueprintFieldType>
-std::array<typename BlueprintFieldType::value_type,4> sparsed_64bits_to_4_chunks(typename BlueprintFieldType::value_type num){
+template<typename BlueprintFieldType>
+std::array<typename BlueprintFieldType::value_type, 4>
+    sparsed_64bits_to_4_chunks(typename BlueprintFieldType::value_type num) {
     using integral_type = typename BlueprintFieldType::integral_type;
     using value_type = typename BlueprintFieldType::value_type;
     integral_type n(num.to_integral());
     integral_type mask = (integral_type(1) << 48) - 1;
 
-    std::array<typename BlueprintFieldType::value_type,4> result;
-    result[3] = value_type(n & mask); n >>= 48;
-    result[2] = value_type(n & mask); n >>= 48;
-    result[1] = value_type(n & mask); n >>= 48;
+    std::array<typename BlueprintFieldType::value_type, 4> result;
+    result[3] = value_type(n & mask);
+    n >>= 48;
+    result[2] = value_type(n & mask);
+    n >>= 48;
+    result[1] = value_type(n & mask);
+    n >>= 48;
     result[0] = value_type(n & mask);
 
     return result;
 }
 
 // For 16-bit numbers placed into field element
-template <typename BlueprintFieldType>
-typename BlueprintFieldType::value_type swap_bytes( typename BlueprintFieldType::value_type i ){
+template<typename BlueprintFieldType>
+typename BlueprintFieldType::value_type swap_bytes(typename BlueprintFieldType::value_type i) {
     typename BlueprintFieldType::integral_type n(i.to_integral());
-    assert( n < 65536 );
+    assert(n < 65536);
 
     return ((n & 0xFF) << 8) + ((n & 0xFF00) >> 8);
 }

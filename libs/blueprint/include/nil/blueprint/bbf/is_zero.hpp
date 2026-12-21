@@ -34,7 +34,7 @@
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
 #include <nil/blueprint/component.hpp>
-//#include <nil/blueprint/manifest.hpp>
+// #include <nil/blueprint/manifest.hpp>
 
 #include <nil/blueprint/bbf/generic.hpp>
 
@@ -50,52 +50,51 @@ namespace nil {
                 using generic_component<FieldType, stage>::lookup;
                 using generic_component<FieldType, stage>::lookup_table;
 
-                public:
-                    using typename generic_component<FieldType,stage>::TYPE;
-                    using typename generic_component<FieldType,stage>::table_params;
+            public:
+                using typename generic_component<FieldType, stage>::TYPE;
+                using typename generic_component<FieldType, stage>::table_params;
 
-                    using input_type = TYPE;
+                using input_type = TYPE;
 
-                    TYPE input;
-                    TYPE res;
+                TYPE input;
+                TYPE res;
 
-                    static table_params get_minimal_requirements() {
-                        return {1,0,0,3}; // W, PI, C, rows
+                static table_params get_minimal_requirements() {
+                    return {1, 0, 0, 3};    // W, PI, C, rows
+                }
+
+                static void allocate_public_inputs(context_type &ctx, TYPE input_x) {
+                    ctx.allocate(input_x, 0, 0, column_type::public_input);
+                }
+
+                is_zero(context_type &context_object, TYPE input_x, bool make_links = true) :
+                    generic_component<FieldType, stage>(context_object) {
+
+                    TYPE X, I, R;
+
+                    if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        X = input_x;
+                        I = (X == 0) ? 0 : X.inversed();
                     }
 
-                    static void allocate_public_inputs(context_type& ctx,
-                                                       TYPE input_x) {
-                        ctx.allocate(input_x, 0, 0, column_type::public_input);
+                    allocate(X, 0, 0);
+                    allocate(I, 0, 2);
+
+                    if (make_links) {
+                        copy_constrain(X, input_x);
                     }
 
-                    is_zero(context_type &context_object, TYPE input_x, bool make_links = true) :
-                        generic_component<FieldType,stage>(context_object) {
+                    R = 1 - X * I;
+                    allocate(R, 0, 1);
 
-                        TYPE X, I, R;
+                    constrain(X * R);
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                            X = input_x;
-                            I = (X == 0) ? 0 : X.inversed();
-                        }
-
-                        allocate(X,0,0);
-                        allocate(I,0,2);
-
-                        if (make_links) {
-                            copy_constrain(X,input_x);
-                        }
-
-                        R = 1 - X*I;
-                        allocate(R,0,1);
-
-                        constrain(X*R);
-
-                        input = X;
-                        res = R;
-                    }
+                    input = X;
+                    res = R;
+                }
             };
-        } // namespace bbf
-    } // namespace blueprint
-} // namespace nil
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil
 
-#endif // CRYPTO3_BLUEPRINT_PLONK_BBF_IS_ZERO_COMPONENT_HPP
+#endif    // CRYPTO3_BLUEPRINT_PLONK_BBF_IS_ZERO_COMPONENT_HPP

@@ -47,7 +47,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         constexpr static const value_type two_18 = 262144;
         constexpr static const value_type two_23 = 8388608;
 
-      public:
+    public:
         using typename generic_component<FieldType, stage>::TYPE;
         using typename generic_component<FieldType, stage>::context_type;
 
@@ -62,10 +62,10 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         // assigned
         TYPE is_overflow;
         TYPE value;
-      public:
-        memory_range(context_type &context_object, input_type memory_input)
-            : generic_component<FieldType, stage>(context_object, false)
-        {
+
+    public:
+        memory_range(context_type &context_object, input_type memory_input) :
+            generic_component<FieldType, stage>(context_object, false) {
             // Range checked
             std::array<TYPE, 15> hi_chunks;
             TYPE diff_chunk_14;
@@ -75,25 +75,25 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             TYPE hi_chunks_sum;
             TYPE hi_chunks_sum_inv;
 
-            const std::size_t hi_chunk_bound = (1 << (MAX_ZKEVM_MEMORY_SIZE_LOG2 - 16) ) - 1;
+            const std::size_t hi_chunk_bound = (1 << (MAX_ZKEVM_MEMORY_SIZE_LOG2 - 16)) - 1;
 
             if constexpr (stage == GenerationStage::ASSIGNMENT) {
                 auto input_chunks = w_to_16(memory_input);
                 TYPE sum;
-                for( std::size_t i = 0; i < 14; i++ ){
+                for (std::size_t i = 0; i < 14; i++) {
                     hi_chunks[i] = input_chunks[i];
                     sum += hi_chunks[i];
                 }
                 hi_chunks[14] = (input_chunks[14] >> (MAX_ZKEVM_MEMORY_SIZE_LOG2 - 16));
                 sum += hi_chunks[14];
                 hi_chunks_sum_inv = sum == 0 ? 0 : sum.inversed();
-                is_overflow = sum == 0? 0: 1;
+                is_overflow = sum == 0 ? 0 : 1;
 
                 chunk_hi = input_chunks[14] & hi_chunk_bound;
                 diff_chunk_hi = hi_chunk_bound - chunk_hi;
                 chunk_lo = input_chunks[15];
             }
-            for( std::size_t i = 0; i < 15; i++ ) {
+            for (std::size_t i = 0; i < 15; i++) {
                 allocate(hi_chunks[i], i, 0);
                 hi_chunks_sum += hi_chunks[i];
             }
@@ -105,11 +105,11 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             allocate(hi_chunks_sum_inv, 19, 0);
             allocate(is_overflow, 20, 0);
 
-            for( std::size_t i = 0; i < 14; i++)
+            for (std::size_t i = 0; i < 14; i++)
                 chunks[i] = hi_chunks[i];
             chunks[14] = hi_chunks[14] * (hi_chunk_bound + 1) + chunk_hi;
             chunks[15] = chunk_lo;
-            for( std::size_t i = 0; i < 16; i++ ) {
+            for (std::size_t i = 0; i < 16; i++) {
                 chunks_sum += chunks[i];
             }
 
@@ -120,4 +120,4 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             value = chunk_hi * 0x10000 + chunk_lo;
         };
     };
-}  // namespace nil::blueprint::bbf::zkevm_small_field
+}    // namespace nil::blueprint::bbf::zkevm_small_field

@@ -26,7 +26,7 @@
 #include <nil/crypto3/hash/type_traits.hpp>
 #include <nil/crypto3/hash/algorithm/hash.hpp>
 
-#include <nil/blueprint/components/hashes/keccak/util.hpp> //Move needed utils to bbf
+#include <nil/blueprint/components/hashes/keccak/util.hpp>    //Move needed utils to bbf
 #include <nil/blueprint/bbf/generic.hpp>
 
 #include <nil/blueprint/zkevm_bbf/types/zkevm_block.hpp>
@@ -35,15 +35,18 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-            class abstract_block_loader{
+            class abstract_block_loader {
             public:
                 virtual zkevm_block load_block() = 0;
-                virtual std::tuple<zkevm_transaction, std::map<zkevm_word_type, zkevm_account>, std::set<zkevm_word_type>> load_transaction(std::size_t i) = 0;
+                virtual std::tuple<zkevm_transaction, std::map<zkevm_word_type, zkevm_account>,
+                                   std::set<zkevm_word_type>>
+                    load_transaction(std::size_t i) = 0;
                 virtual bool are_there_more_blocks() = 0;
 
                 // TODO: implement precompiles and remove this function from interface
-                virtual std::tuple<zkevm_word_type, std::size_t, std::vector<std::uint8_t>> compute_precompile(zkevm_word_type address, std::vector<std::uint8_t> calldata) = 0;
+                virtual std::tuple<zkevm_word_type, std::size_t, std::vector<std::uint8_t>>
+                    compute_precompile(zkevm_word_type address, std::vector<std::uint8_t> calldata) = 0;
             };
-        }
-    }
-}
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil

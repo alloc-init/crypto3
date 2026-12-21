@@ -30,7 +30,7 @@
 #include <nil/blueprint/bbf/generic.hpp>
 #include <nil/blueprint/zkevm_bbf/util.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field{
+namespace nil::blueprint::bbf::zkevm_big_field {
     template<typename FieldType, GenerationStage stage>
     class exp_table : public generic_component<FieldType, stage> {
         using typename generic_component<FieldType, stage>::context_type;
@@ -40,15 +40,12 @@ namespace nil::blueprint::bbf::zkevm_big_field{
         using generic_component<FieldType, stage>::lookup;
         using generic_component<FieldType, stage>::lookup_table;
 
-        public:
+    public:
         using typename generic_component<FieldType, stage>::TYPE;
         using word_type = zkevm_word_type;
 
-        using input_type = std::conditional_t<
-            stage == GenerationStage::ASSIGNMENT,
-            std::vector<std::pair<zkevm_word_type, zkevm_word_type>>,
-            std::monostate
-        >;
+        using input_type = std::conditional_t<stage == GenerationStage::ASSIGNMENT,
+                                              std::vector<std::pair<zkevm_word_type, zkevm_word_type>>, std::monostate>;
 
         std::size_t max_exponentiations;
         std::vector<TYPE> selector;
@@ -59,25 +56,16 @@ namespace nil::blueprint::bbf::zkevm_big_field{
         std::vector<TYPE> exponentiation_hi;
         std::vector<TYPE> exponentiation_lo;
 
-        public:
-        static std::size_t get_witness_amount(){
+    public:
+        static std::size_t get_witness_amount() {
             return 7;
         }
 
-        exp_table(
-            context_type &context_object,
-            const input_type &input,
-            std::size_t max_exponentiations_
-        ): max_exponentiations(max_exponentiations_),
-            generic_component<FieldType, stage>(context_object),
-            selector(max_exponentiations),
-            base_hi(max_exponentiations),
-            base_lo(max_exponentiations),
-            exponent_hi(max_exponentiations),
-            exponent_lo(max_exponentiations),
-            exponentiation_hi(max_exponentiations),
-            exponentiation_lo(max_exponentiations)
-        {
+        exp_table(context_type &context_object, const input_type &input, std::size_t max_exponentiations_) :
+            max_exponentiations(max_exponentiations_), generic_component<FieldType, stage>(context_object),
+            selector(max_exponentiations), base_hi(max_exponentiations), base_lo(max_exponentiations),
+            exponent_hi(max_exponentiations), exponent_lo(max_exponentiations), exponentiation_hi(max_exponentiations),
+            exponentiation_lo(max_exponentiations) {
             if constexpr (stage == GenerationStage::ASSIGNMENT) {
                 BOOST_ASSERT(input.size() <= max_exponentiations);
 
@@ -88,13 +76,17 @@ namespace nil::blueprint::bbf::zkevm_big_field{
                     zkevm_word_type exponent = input[i].second;
                     zkevm_word_type exponentiation = exp_by_squaring(base, exponent);
                     // We don't prove zero and one exponent by lookup table
-                    if( exponent == 0 || exponent == 1 ) continue;
-                    std::cout <<"\t" << base << " ^ " << exponent << " = " << exponentiation << std::endl;
+                    if (exponent == 0 || exponent == 1)
+                        continue;
+                    std::cout << "\t" << base << " ^ " << exponent << " = " << exponentiation << std::endl;
 
                     selector[i] = 1;
-                    base_hi[i] = w_hi<FieldType>(base); base_lo[i] = w_lo<FieldType>(base);
-                    exponent_hi[i] = w_hi<FieldType>(exponent); exponent_lo[i] = w_lo<FieldType>(exponent);
-                    exponentiation_hi[i] = w_hi<FieldType>(exponentiation); exponentiation_lo[i] = w_lo<FieldType>(exponentiation);
+                    base_hi[i] = w_hi<FieldType>(base);
+                    base_lo[i] = w_lo<FieldType>(base);
+                    exponent_hi[i] = w_hi<FieldType>(exponent);
+                    exponent_lo[i] = w_lo<FieldType>(exponent);
+                    exponentiation_hi[i] = w_hi<FieldType>(exponentiation);
+                    exponentiation_lo[i] = w_lo<FieldType>(exponentiation);
                 }
             }
 
@@ -111,4 +103,4 @@ namespace nil::blueprint::bbf::zkevm_big_field{
             lookup_table("zkevm_exp", {0, 1, 2, 3, 4, 5, 6}, 0, max_exponentiations);
         };
     };
-}
+}    // namespace nil::blueprint::bbf::zkevm_big_field

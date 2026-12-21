@@ -39,12 +39,11 @@ namespace nil {
             template<typename ArithmetizationType, typename CurveType, typename Ed25519Type, std::size_t... WireIndexes>
             class fixed_base_multiplication;
 
-            template<typename BlueprintFieldType, typename CurveType,
-                     typename Ed25519Type, std::size_t W0, std::size_t W1, std::size_t W2, std::size_t W3,
-                     std::size_t W4, std::size_t W5, std::size_t W6, std::size_t W7, std::size_t W8>
-            class fixed_base_multiplication<
-                crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, CurveType,
-                Ed25519Type, W0, W1, W2, W3, W4, W5, W6, W7, W8> {
+            template<typename BlueprintFieldType, typename CurveType, typename Ed25519Type, std::size_t W0,
+                     std::size_t W1, std::size_t W2, std::size_t W3, std::size_t W4, std::size_t W5, std::size_t W6,
+                     std::size_t W7, std::size_t W8>
+            class fixed_base_multiplication<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, CurveType,
+                                            Ed25519Type, W0, W1, W2, W3, W4, W5, W6, W7, W8> {
 
                 typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
@@ -95,9 +94,8 @@ namespace nil {
                     typename Ed25519Type::scalar_field_type::integral_type base = 1;
                     std::array<typename Ed25519Type::scalar_field_type::integral_type, 12> k_chunks;
                     for (std::size_t i = 0; i < 12; i++) {
-                        k_chunks[i] =
-                            typename Ed25519Type::scalar_field_type::integral_type(
-                                assignment.var_value(k_chunks_vars[i]).to_integral());
+                        k_chunks[i] = typename Ed25519Type::scalar_field_type::integral_type(
+                            assignment.var_value(k_chunks_vars[i]).to_integral());
                     }
 
                     typename Ed25519Type::template g1_type<algebra::curves::coordinates::affine>::value_type B =
@@ -109,15 +107,13 @@ namespace nil {
                         typename Ed25519Type::scalar_field_type::value_type(k_chunks[0]) * B;
 
                     typename Ed25519Type::base_field_type::integral_type Px_integral =
-                        typename Ed25519Type::base_field_type::integral_type(
-                            P.X.to_integral());
+                        typename Ed25519Type::base_field_type::integral_type(P.X.to_integral());
                     std::array<typename Ed25519Type::base_field_type::integral_type, 4> x3 = {
                         Px_integral & mask, (Px_integral >> 66) & mask, (Px_integral >> 132) & mask,
                         (Px_integral >> 198) & mask};
 
                     typename Ed25519Type::base_field_type::integral_type Py_integral =
-                        typename Ed25519Type::base_field_type::integral_type(
-                            P.Y.to_integral());
+                        typename Ed25519Type::base_field_type::integral_type(P.Y.to_integral());
                     std::array<typename Ed25519Type::base_field_type::integral_type, 4> y3 = {
                         Py_integral & mask, (Py_integral >> 66) & mask, (Py_integral >> 132) & mask,
                         (Py_integral >> 198) & mask};
@@ -141,15 +137,13 @@ namespace nil {
                             (base << 22 * (i + 1)) * B;
 
                         typename Ed25519Type::base_field_type::integral_type Qx_integral =
-                            typename Ed25519Type::base_field_type::integral_type(
-                                Q.X.to_integral());
+                            typename Ed25519Type::base_field_type::integral_type(Q.X.to_integral());
                         std::array<typename Ed25519Type::base_field_type::integral_type, 4> x3 = {
                             Qx_integral & mask, (Qx_integral >> 66) & mask, (Qx_integral >> 132) & mask,
                             (Qx_integral >> 198) & mask};
 
                         typename Ed25519Type::base_field_type::integral_type Qy_integral =
-                            typename Ed25519Type::base_field_type::integral_type(
-                                Q.Y.to_integral());
+                            typename Ed25519Type::base_field_type::integral_type(Q.Y.to_integral());
                         std::array<typename Ed25519Type::base_field_type::integral_type, 4> y3 = {
                             Qy_integral & mask, (Qy_integral >> 66) & mask, (Qy_integral >> 132) & mask,
                             (Qy_integral >> 198) & mask};
@@ -203,18 +197,14 @@ namespace nil {
                                 typename Ed25519Type::scalar_field_type::value_type((k_chunks[i + 1]) * (base << 11)) *
                                 P;
 
-                            typename Ed25519Type::base_field_type::integral_type
-                                Qx_integral =
-                                    typename Ed25519Type::base_field_type::integral_type(
-                                        Q.X.to_integral());
+                            typename Ed25519Type::base_field_type::integral_type Qx_integral =
+                                typename Ed25519Type::base_field_type::integral_type(Q.X.to_integral());
                             std::array<typename Ed25519Type::base_field_type::integral_type, 4> x3 = {
                                 Qx_integral & mask, (Qx_integral >> 66) & mask, (Qx_integral >> 132) & mask,
                                 (Qx_integral >> 198) & mask};
 
-                            typename Ed25519Type::base_field_type::integral_type
-                                Qy_integral =
-                                    typename Ed25519Type::base_field_type::integral_type(
-                                        Q.Y.to_integral());
+                            typename Ed25519Type::base_field_type::integral_type Qy_integral =
+                                typename Ed25519Type::base_field_type::integral_type(Q.Y.to_integral());
                             std::array<typename Ed25519Type::base_field_type::integral_type, 4> y3 = {
                                 Qy_integral & mask, (Qy_integral >> 66) & mask, (Qy_integral >> 132) & mask,
                                 (Qy_integral >> 198) & mask};
@@ -286,7 +276,7 @@ namespace nil {
             };
 
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_VARIABLE_BASE_MULTIPLICATION_EDWARD25519_HPP

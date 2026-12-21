@@ -49,45 +49,45 @@ namespace nil {
                 using generic_component<FieldType, stage>::lookup;
                 using generic_component<FieldType, stage>::lookup_table;
 
-                public:
-                    using typename generic_component<FieldType,stage>::TYPE;
-                    using typename generic_component<FieldType,stage>::table_params;
+            public:
+                using typename generic_component<FieldType, stage>::TYPE;
+                using typename generic_component<FieldType, stage>::table_params;
 
-                    using input_type = TYPE;
+                using input_type = TYPE;
 
-                    TYPE input;
+                TYPE input;
 
-                    static table_params get_minimal_requirements() {
-                        // W, PI, C, rows = 4096-1 so that lookup table is not too hard to fit and padding doesn't inflate the table
-                        return {1,0,0,4095};
+                static table_params get_minimal_requirements() {
+                    // W, PI, C, rows = 4096-1 so that lookup table is not too hard to fit and padding doesn't inflate
+                    // the table
+                    return {1, 0, 0, 4095};
+                }
+
+                static void allocate_public_inputs(context_type &ctx, TYPE &input_x) {
+                    ctx.allocate(input_x, 0, 0, column_type::public_input);
+                }
+
+                micro_range_check(context_type &context_object, TYPE input_x, bool make_links = true) :
+                    generic_component<FieldType, stage>(context_object) {
+
+                    TYPE X;
+
+                    if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        X = input_x;
                     }
 
-                    static void allocate_public_inputs(context_type& ctx,
-                                                       TYPE &input_x) {
-                        ctx.allocate(input_x, 0, 0, column_type::public_input);
+                    allocate(X);
+
+                    if (make_links) {
+                        copy_constrain(X, input_x);
                     }
-
-                    micro_range_check(context_type &context_object, TYPE input_x, bool make_links = true) :
-                        generic_component<FieldType,stage>(context_object) {
-
-                        TYPE X;
-
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                            X = input_x;
-                        }
-
-                        allocate(X);
-
-                        if (make_links) {
-                            copy_constrain(X,input_x);
-                        }
-                        lookup(X,"chunk_16_bits/full");
-                        input = X;
-                    }
+                    lookup(X, "chunk_16_bits/full");
+                    input = X;
+                }
             };
 
-        } // namespace bbf
-    } // namespace blueprint
-} // namespace nil
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil
 
-#endif // CRYPTO3_BLUEPRINT_PLONK_BBF_MICRO_RANGE_CHECK_COMPONENT_HPP
+#endif    // CRYPTO3_BLUEPRINT_PLONK_BBF_MICRO_RANGE_CHECK_COMPONENT_HPP

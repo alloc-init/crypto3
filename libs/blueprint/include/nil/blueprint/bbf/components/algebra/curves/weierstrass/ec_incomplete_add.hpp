@@ -53,34 +53,32 @@ namespace nil {
                 //      0 (expects zero constant as input)
                 // Output: xR[0],...,xR[k-1], yR[0],...,yR[k-1]
                 //
-                template<typename FieldType, GenerationStage stage,
-                         typename NonNativeFieldType>
+                template<typename FieldType, GenerationStage stage, typename NonNativeFieldType>
                 class ec_incomplete_add : public generic_component<FieldType, stage> {
                     using generic_component<FieldType, stage>::allocate;
                     using generic_component<FieldType, stage>::copy_constrain;
                     using generic_component<FieldType, stage>::constrain;
 
-                  public:
+                public:
                     using typename generic_component<FieldType, stage>::TYPE;
                     using typename generic_component<FieldType, stage>::context_type;
                     using typename generic_component<FieldType, stage>::table_params;
 
                     struct input_type {
-                      std::vector<TYPE> xQ;
-                      std::vector<TYPE> yQ;
-                      std::vector<TYPE> xP;
-                      std::vector<TYPE> yP;
-                      std::vector<TYPE> p;
-                      std::vector<TYPE> pp;
-                      TYPE zero;
+                        std::vector<TYPE> xQ;
+                        std::vector<TYPE> yQ;
+                        std::vector<TYPE> xP;
+                        std::vector<TYPE> yP;
+                        std::vector<TYPE> p;
+                        std::vector<TYPE> pp;
+                        TYPE zero;
                     };
 
-                  public:
+                public:
                     std::vector<TYPE> xR;
                     std::vector<TYPE> yR;
 
-                    static table_params get_minimal_requirements(
-                        std::size_t num_chunks, std::size_t bit_size_chunk) {
+                    static table_params get_minimal_requirements(std::size_t num_chunks, std::size_t bit_size_chunk) {
                         std::size_t witness = 6 * num_chunks + 1;
                         constexpr std::size_t public_inputs = 1;
                         constexpr std::size_t constants = 0;
@@ -90,9 +88,8 @@ namespace nil {
                         return {witness, public_inputs, constants, rows};
                     }
 
-                    static void allocate_public_inputs(
-                            context_type& ctx, input_type& input,
-                            std::size_t num_chunks, std::size_t bit_size_chunk) {
+                    static void allocate_public_inputs(context_type& ctx, input_type& input, std::size_t num_chunks,
+                                                       std::size_t bit_size_chunk) {
                         AllocatePublicInputChunks allocate_chunks(ctx, num_chunks);
                         std::size_t row = 0;
                         allocate_chunks(input.xP, 0, &row);
@@ -101,31 +98,24 @@ namespace nil {
                         allocate_chunks(input.yQ, 0, &row);
                         allocate_chunks(input.p, 0, &row);
                         allocate_chunks(input.pp, 0, &row);
-                        ctx.allocate(input.zero, 0, row++,
-                                     column_type::public_input);
+                        ctx.allocate(input.zero, 0, row++, column_type::public_input);
                     }
 
-                    ec_incomplete_add(context_type& context_object, const input_type &input,
-                                      std::size_t num_chunks, std::size_t bit_size_chunk,
-                                      bool make_links = true)
-                        : generic_component<FieldType, stage>(context_object) {
+                    ec_incomplete_add(context_type& context_object, const input_type& input, std::size_t num_chunks,
+                                      std::size_t bit_size_chunk, bool make_links = true) :
+                        generic_component<FieldType, stage>(context_object) {
                         using integral_type = typename FieldType::integral_type;
                         using NON_NATIVE_TYPE = typename NonNativeFieldType::value_type;
-                        using non_native_integral_type =
-                            typename NonNativeFieldType::integral_type;
+                        using non_native_integral_type = typename NonNativeFieldType::integral_type;
 
-                        using Range_Check =
-                            typename bbf::components::range_check_multi<FieldType, stage>;
-                        using Check_Mod_P =
-                            typename bbf::components::check_mod_p<FieldType, stage>;
-                        using Addition_Mod_P = typename bbf::components::add_sub_mod_p<
-                            FieldType, stage, NonNativeFieldType, true>;
+                        using Range_Check = typename bbf::components::range_check_multi<FieldType, stage>;
+                        using Check_Mod_P = typename bbf::components::check_mod_p<FieldType, stage>;
+                        using Addition_Mod_P =
+                            typename bbf::components::add_sub_mod_p<FieldType, stage, NonNativeFieldType, true>;
                         using Substraction_Mod_P =
-                            typename bbf::components::add_sub_mod_p<
-                                FieldType, stage, NonNativeFieldType, false>;
+                            typename bbf::components::add_sub_mod_p<FieldType, stage, NonNativeFieldType, false>;
                         using Multiplication_Mod_P =
-                            typename bbf::components::flexible_multiplication<
-                                FieldType, stage, NonNativeFieldType>;
+                            typename bbf::components::flexible_multiplication<FieldType, stage, NonNativeFieldType>;
 
                         std::vector<TYPE> LAMBDA(num_chunks);
                         std::vector<TYPE> XR(num_chunks);
@@ -136,34 +126,20 @@ namespace nil {
                             NON_NATIVE_TYPE xP = 0, yP = 0, xQ = 0, yQ = 0;
 
                             for (std::size_t i = 0; i < num_chunks; ++i) {
-                                xP += non_native_integral_type(
-                                          integral_type(input.xP[i].to_integral())) *
-                                      pow;
-                                yP += non_native_integral_type(
-                                          integral_type(input.yP[i].to_integral())) *
-                                      pow;
-                                xQ += non_native_integral_type(
-                                          integral_type(input.xQ[i].to_integral())) *
-                                      pow;
-                                yQ += non_native_integral_type(
-                                          integral_type(input.yQ[i].to_integral())) *
-                                      pow;
+                                xP += non_native_integral_type(integral_type(input.xP[i].to_integral())) * pow;
+                                yP += non_native_integral_type(integral_type(input.yP[i].to_integral())) * pow;
+                                xQ += non_native_integral_type(integral_type(input.xQ[i].to_integral())) * pow;
+                                yQ += non_native_integral_type(integral_type(input.yQ[i].to_integral())) * pow;
                                 pow <<= bit_size_chunk;
                             }
 
-                            NON_NATIVE_TYPE lambda =
-                                                (xQ == xP)
-                                                    ? 0
-                                                    : (yQ - yP) * ((xQ - xP).inversed()),
-                                            xR = lambda * lambda - xP - xQ,
-                                            yR = lambda * (xP - xR) - yP;
+                            NON_NATIVE_TYPE lambda = (xQ == xP) ? 0 : (yQ - yP) * ((xQ - xP).inversed()),
+                                            xR = lambda * lambda - xP - xQ, yR = lambda * (xP - xR) - yP;
 
                             auto base = [num_chunks, bit_size_chunk](NON_NATIVE_TYPE x) {
                                 std::vector<TYPE> res(num_chunks);
-                                non_native_integral_type mask =
-                                    (non_native_integral_type(1) << bit_size_chunk) - 1;
-                                non_native_integral_type x_value =
-                                    non_native_integral_type(x.to_integral());
+                                non_native_integral_type mask = (non_native_integral_type(1) << bit_size_chunk) - 1;
+                                non_native_integral_type x_value = non_native_integral_type(x.to_integral());
                                 for (std::size_t i = 0; i < num_chunks; i++) {
                                     res[i] = TYPE(x_value & mask);
                                     x_value >>= bit_size_chunk;
@@ -182,18 +158,15 @@ namespace nil {
                             allocate(YR[i]);
                         }
 
-                        auto check_chunked = [&context_object, num_chunks, bit_size_chunk, &input](
-                                std::vector<TYPE> x) {
-                            Range_Check rc = Range_Check(context_object, x, num_chunks,
-                                                         bit_size_chunk);
+                        auto check_chunked = [&context_object, num_chunks, bit_size_chunk,
+                                              &input](std::vector<TYPE> x) {
+                            Range_Check rc = Range_Check(context_object, x, num_chunks, bit_size_chunk);
                             Check_Mod_P cm =
-                                Check_Mod_P(context_object, {x, input.pp, input.zero},
-                                            num_chunks, bit_size_chunk);
+                                Check_Mod_P(context_object, {x, input.pp, input.zero}, num_chunks, bit_size_chunk);
                         };
 
                         // Copy constraint generation lambda expression
-                        auto CopyConstrain = [this, num_chunks](std::vector<TYPE> x,
-                                                                std::vector<TYPE> y) {
+                        auto CopyConstrain = [this, num_chunks](std::vector<TYPE> x, std::vector<TYPE> y) {
                             for (std::size_t i = 0; i < num_chunks; i++) {
                                 copy_constrain(x[i], y[i]);
                             }
@@ -204,40 +177,39 @@ namespace nil {
                         check_chunked(XR);
                         check_chunked(YR);
 
-                        auto MultModP = [&context_object, &input, num_chunks, bit_size_chunk](
-                                std::vector<TYPE> x, std::vector<TYPE> y) {
+                        // clang-format off: clang-format 21 alternates between two lambda layouts.
+                        auto MultModP = [&context_object, &input, num_chunks,
+                                         bit_size_chunk](std::vector<TYPE> x, std::vector<TYPE> y) {
                             Multiplication_Mod_P t = Multiplication_Mod_P(
-                                context_object, {x, y, input.p, input.pp, input.zero},
-                                num_chunks, bit_size_chunk);
+                                context_object, {x, y, input.p, input.pp, input.zero}, num_chunks, bit_size_chunk);
                             return t.r;
                         };
-                        auto AddModP = [&context_object, &input, num_chunks, bit_size_chunk](
-                                std::vector<TYPE> x, std::vector<TYPE> y) {
-                            Addition_Mod_P t =
-                                Addition_Mod_P(context_object, {x, y, input.p, input.pp, input.zero},
-                                               num_chunks, bit_size_chunk);
+                        auto AddModP = [&context_object, &input, num_chunks,
+                                        bit_size_chunk](std::vector<TYPE> x, std::vector<TYPE> y) {
+                            Addition_Mod_P t = Addition_Mod_P(context_object, {x, y, input.p, input.pp, input.zero},
+                                                              num_chunks, bit_size_chunk);
                             return t.r;
                         };
-                        auto SubModP = [&context_object, &input, num_chunks, bit_size_chunk](
-                                std::vector<TYPE> x, std::vector<TYPE> y) {
+                        auto SubModP = [&context_object, &input, num_chunks,
+                                        bit_size_chunk](std::vector<TYPE> x, std::vector<TYPE> y) {
                             Substraction_Mod_P t = Substraction_Mod_P(
-                                context_object, {x, y, input.p, input.pp, input.zero},
-                                num_chunks, bit_size_chunk);
+                                context_object, {x, y, input.p, input.pp, input.zero}, num_chunks, bit_size_chunk);
                             return t.r;
                         };
+                        // clang-format on
 
-                        auto t1 = SubModP(input.xQ, input.xP);  // t1 = xQ - xP
-                        auto t2 = MultModP(t1, LAMBDA);         // t2 = t1 * lambda = (xQ-xP)lambda
-                        auto t3 = AddModP(t2, input.yP);        // t3 = t2 + yP = (xQ-xP)lambda + yP
-                        CopyConstrain(t3, input.yQ);  // (xQ - xP)lambda + yP = yQ
-                        auto t4 = AddModP(XR, input.xP);        // t4 = xR + xP
-                        auto t5 = AddModP(t4, input.xQ);        // t5 = t4 + xQ = xR + xP + xQ
-                        auto t6 = MultModP(LAMBDA, LAMBDA);     // t6 = lambda * lambda
-                        CopyConstrain(t5, t6);        // xR + xP + xQ = lambda^2
-                        auto t7 = AddModP(YR, input.yP);        // t7 = yR + yP
-                        auto t8 = SubModP(input.xP, XR);        // t8 = xP - xR
-                        auto t9 = MultModP(LAMBDA, t8);         // t9 = lambda * t8 =lambda(xP-xR)
-                        CopyConstrain(t7, t9);        // yR + yP = lambda(xP - xR)
+                        auto t1 = SubModP(input.xQ, input.xP);    // t1 = xQ - xP
+                        auto t2 = MultModP(t1, LAMBDA);           // t2 = t1 * lambda = (xQ-xP)lambda
+                        auto t3 = AddModP(t2, input.yP);          // t3 = t2 + yP = (xQ-xP)lambda + yP
+                        CopyConstrain(t3, input.yQ);              // (xQ - xP)lambda + yP = yQ
+                        auto t4 = AddModP(XR, input.xP);          // t4 = xR + xP
+                        auto t5 = AddModP(t4, input.xQ);          // t5 = t4 + xQ = xR + xP + xQ
+                        auto t6 = MultModP(LAMBDA, LAMBDA);       // t6 = lambda * lambda
+                        CopyConstrain(t5, t6);                    // xR + xP + xQ = lambda^2
+                        auto t7 = AddModP(YR, input.yP);          // t7 = yR + yP
+                        auto t8 = SubModP(input.xP, XR);          // t8 = xP - xR
+                        auto t9 = MultModP(LAMBDA, t8);           // t9 = lambda * t8 =lambda(xP-xR)
+                        CopyConstrain(t7, t9);                    // yR + yP = lambda(xP - xR)
 
                         for (int i = 0; i < num_chunks; ++i) {
                             xR.push_back(XR[i]);
@@ -248,46 +220,36 @@ namespace nil {
 
                 template<typename FieldType, GenerationStage stage>
                 class pallas_ec_incomplete_add
-                    : public ec_incomplete_add<
-                          FieldType, stage,
-                          crypto3::algebra::curves::pallas::base_field_type> {
-                    using Base = ec_incomplete_add<
-                        FieldType, stage,
-                        crypto3::algebra::curves::pallas::base_field_type>;
+                    : public ec_incomplete_add<FieldType, stage, crypto3::algebra::curves::pallas::base_field_type> {
+                    using Base = ec_incomplete_add<FieldType, stage, crypto3::algebra::curves::pallas::base_field_type>;
 
-                  public:
+                public:
                     using Base::Base;
                 };
 
                 template<typename FieldType, GenerationStage stage>
                 class vesta_ec_incomplete_add
-                    : public ec_incomplete_add<
-                          FieldType, stage,
-                          crypto3::algebra::curves::vesta::base_field_type> {
-                    using Base = ec_incomplete_add<
-                        FieldType, stage,
-                        crypto3::algebra::curves::vesta::base_field_type>;
+                    : public ec_incomplete_add<FieldType, stage, crypto3::algebra::curves::vesta::base_field_type> {
+                    using Base = ec_incomplete_add<FieldType, stage, crypto3::algebra::curves::vesta::base_field_type>;
 
-                  public:
+                public:
                     using Base::Base;
                 };
 
                 template<typename FieldType, GenerationStage stage>
                 class secp_k1_256_ec_incomplete_add
-                    : public ec_incomplete_add<
-                          FieldType, stage,
-                          crypto3::algebra::curves::secp_k1<256>::base_field_type> {
-                    using Base = ec_incomplete_add<
-                        FieldType, stage,
-                        crypto3::algebra::curves::secp_k1<256>::base_field_type>;
+                    : public ec_incomplete_add<FieldType, stage,
+                                               crypto3::algebra::curves::secp_k1<256>::base_field_type> {
+                    using Base =
+                        ec_incomplete_add<FieldType, stage, crypto3::algebra::curves::secp_k1<256>::base_field_type>;
 
-                  public:
+                public:
                     using Base::Base;
                 };
 
-            }  // namespace components
-        }  // namespace bbf
-    }  // namespace blueprint
-}  // namespace nil
+            }    // namespace components
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil
 
-#endif  // CRYPTO3_BBF_COMPONENTS_EC_INCOMPLETE_ADD_ECDSA_HPP
+#endif    // CRYPTO3_BBF_COMPONENTS_EC_INCOMPLETE_ADD_ECDSA_HPP

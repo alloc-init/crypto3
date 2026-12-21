@@ -54,8 +54,7 @@ namespace nil {
                                     std::size_t digest_size,
                                     const detail::blueprint_variable_vector<FieldType> &partial_bits,
                                     const detail::blueprint_variable<FieldType> &padding) :
-                        component<FieldType>(bp),
-                        digest_size(digest_size) {
+                        component<FieldType>(bp), digest_size(digest_size) {
 
                         assert(bits.size() <= digest_size);
                         bits = partial_bits;
@@ -102,8 +101,7 @@ namespace nil {
 
                     block_variable(blueprint<FieldType> &bp,
                                    const digest_variable<FieldType> &left,
-                                   const digest_variable<FieldType> &right) :
-                        component<FieldType>(bp) {
+                                   const digest_variable<FieldType> &right) : component<FieldType>(bp) {
 
                         assert(left.bits.size() == right.bits.size());
                         block_size = 2 * left.bits.size();
@@ -137,8 +135,7 @@ namespace nil {
                     merkle_damagard_padding(blueprint<FieldType> &bp,
                                             size_t message_length,
                                             size_t message_length_bits_size,
-                                            size_t block_bits) :
-                        component<FieldType>(bp) {
+                                            size_t block_bits) : component<FieldType>(bp) {
                         assert(message_length_bits_size <= block_bits);
                         one.allocate(bp);
                         zero.allocate(bp);
@@ -173,7 +170,7 @@ namespace nil {
                     }
                 };
             }    // namespace components
-        }        // namespace blueprint
-    }            // namespace crypto3
+        }    // namespace blueprint
+    }    // namespace crypto3
 }    // namespace nil
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_HASH_IO_HPP

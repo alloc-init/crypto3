@@ -53,22 +53,21 @@ using namespace nil::crypto3;
 using namespace nil::blueprint;
 
 template<typename FieldType>
-bool check_proof(
-    const circuit<zk::snark::plonk_constraint_system<FieldType>> &bp,
-    const zk::snark::plonk_assignment_table<FieldType> &assignment,
-    const zk::snark::plonk_table_description<FieldType> &desc) {
+bool check_proof(const circuit<zk::snark::plonk_constraint_system<FieldType>> &bp,
+                 const zk::snark::plonk_assignment_table<FieldType> &assignment,
+                 const zk::snark::plonk_table_description<FieldType> &desc) {
 
     std::size_t Lambda = 9;
 
     typedef nil::crypto3::zk::snark::placeholder_circuit_params<FieldType> circuit_params;
     using transcript_hash_type = nil::crypto3::hashes::keccak_1600<256>;
     using merkle_hash_type = nil::crypto3::hashes::keccak_1600<256>;
-    using transcript_type = typename nil::crypto3::zk::transcript::fiat_shamir_heuristic_sequential<transcript_hash_type>;
-    using lpc_params_type = nil::crypto3::zk::commitments::list_polynomial_commitment_params<
-        merkle_hash_type,
-        transcript_hash_type,
-        2 //m
-    >;
+    using transcript_type =
+        typename nil::crypto3::zk::transcript::fiat_shamir_heuristic_sequential<transcript_hash_type>;
+    using lpc_params_type = nil::crypto3::zk::commitments::list_polynomial_commitment_params<merkle_hash_type,
+                                                                                             transcript_hash_type,
+                                                                                             2    // m
+                                                                                             >;
 
     using lpc_type = nil::crypto3::zk::commitments::list_polynomial_commitment<FieldType, lpc_params_type>;
     using lpc_scheme_type = typename nil::crypto3::zk::commitments::lpc_commitment_scheme<lpc_type>;
@@ -77,37 +76,37 @@ bool check_proof(
     lpc_scheme_type lpc_scheme(fri_params);
 
     std::cout << "Public preprocessor" << std::endl;
-    typename nil::crypto3::zk::snark::placeholder_public_preprocessor<FieldType,
-        lpc_placeholder_params_type>::preprocessed_data_type lpc_preprocessed_public_data =
+    typename nil::crypto3::zk::snark::placeholder_public_preprocessor<FieldType, lpc_placeholder_params_type>::
+        preprocessed_data_type lpc_preprocessed_public_data =
             nil::crypto3::zk::snark::placeholder_public_preprocessor<FieldType, lpc_placeholder_params_type>::process(
-            bp, assignment.public_table(), desc, lpc_scheme, 10);
+                bp, assignment.public_table(), desc, lpc_scheme, 10);
 
     std::cout << "Private preprocessor" << std::endl;
-    typename nil::crypto3::zk::snark::placeholder_private_preprocessor<FieldType,
-       lpc_placeholder_params_type>::preprocessed_data_type lpc_preprocessed_private_data =
+    typename nil::crypto3::zk::snark::placeholder_private_preprocessor<FieldType, lpc_placeholder_params_type>::
+        preprocessed_data_type lpc_preprocessed_private_data =
             nil::crypto3::zk::snark::placeholder_private_preprocessor<FieldType, lpc_placeholder_params_type>::process(
-            bp, assignment.private_table(), desc);
+                bp, assignment.private_table(), desc);
 
     std::cout << "Prover" << std::endl;
     auto lpc_proof = nil::crypto3::zk::snark::placeholder_prover<FieldType, lpc_placeholder_params_type>::process(
-            lpc_preprocessed_public_data, std::move(lpc_preprocessed_private_data), desc, bp,
-            lpc_scheme);
+        lpc_preprocessed_public_data, std::move(lpc_preprocessed_private_data), desc, bp, lpc_scheme);
 
     // We must not use the same instance of lpc_scheme.
     lpc_scheme_type verifier_lpc_scheme(fri_params);
 
     std::cout << "Verifier" << std::endl;
     bool verifier_res = nil::crypto3::zk::snark::placeholder_verifier<FieldType, lpc_placeholder_params_type>::process(
-            *lpc_preprocessed_public_data.common_data, lpc_proof, desc, bp, verifier_lpc_scheme);
+        *lpc_preprocessed_public_data.common_data, lpc_proof, desc, bp, verifier_lpc_scheme);
     return verifier_res;
 }
 
-
-template <typename FieldType, template<typename, bbf::GenerationStage stage> class Component, typename... ComponentStaticInfoArgs>
-void test_circuit_builder(typename Component<FieldType,bbf::GenerationStage::ASSIGNMENT>::input_type input,
+template<typename FieldType,
+         template<typename, bbf::GenerationStage stage> class Component,
+         typename... ComponentStaticInfoArgs>
+void test_circuit_builder(typename Component<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input,
                           ComponentStaticInfoArgs... args) {
 
-    auto B = bbf::circuit_builder<FieldType,Component,ComponentStaticInfoArgs...>(args...);
+    auto B = bbf::circuit_builder<FieldType, Component, ComponentStaticInfoArgs...>(args...);
 
     auto [at, A, desc] = B.assign(input);
     std::cout << "Input = " << A.input << std::endl;
@@ -137,10 +136,9 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_cicruit_builder_test) {
     integral_type base17 = integral_type(1) << 17;
 
     for (std::size_t i = 0; i < random_tests_amount; i++) {
-        auto random_input = value_type(integral_type(generate_random().to_integral()) %
-                                       (i % 2 ? base16 : base17));
-        bbf::micro_range_check<field_type,bbf::GenerationStage::ASSIGNMENT>::input_type input = {random_input};
-        test_circuit_builder<field_type,bbf::micro_range_check>(input);
+        auto random_input = value_type(integral_type(generate_random().to_integral()) % (i % 2 ? base16 : base17));
+        bbf::micro_range_check<field_type, bbf::GenerationStage::ASSIGNMENT>::input_type input = {random_input};
+        test_circuit_builder<field_type, bbf::micro_range_check>(input);
     }
 }
 

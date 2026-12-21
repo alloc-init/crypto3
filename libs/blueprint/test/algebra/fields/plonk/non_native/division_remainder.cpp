@@ -46,20 +46,21 @@
 
 #include "../../../../test_plonk_component.hpp"
 
-template<typename BlueprintFieldType, std::size_t WitnessesAmount, std::uint32_t R,
-         bool CheckInputs, bool CustomAssignments = false >
-auto test_division_remainder(typename BlueprintFieldType::value_type x,
-                             typename BlueprintFieldType::value_type y,
-                             const std::map<std::pair<std::size_t, std::size_t>,
-                                            typename BlueprintFieldType::value_type> &patches = {}) {
+template<typename BlueprintFieldType, std::size_t WitnessesAmount, std::uint32_t R, bool CheckInputs,
+         bool CustomAssignments = false>
+auto test_division_remainder(
+    typename BlueprintFieldType::value_type x,
+    typename BlueprintFieldType::value_type y,
+    const std::map<std::pair<std::size_t, std::size_t>, typename BlueprintFieldType::value_type> &patches = {}) {
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 1;
     constexpr std::size_t SelectorColumns = 10;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessesAmount, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessesAmount, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = nil::crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
-    using AssignmentType = nil::blueprint::assignment<nil::crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
-	using hash_type = nil::crypto3::hashes::keccak_1600<256>;
+    using AssignmentType =
+        nil::blueprint::assignment<nil::crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
+    using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 1;
 
     using var = nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -67,29 +68,25 @@ auto test_division_remainder(typename BlueprintFieldType::value_type x,
     using integral_type = typename BlueprintFieldType::integral_type;
     using component_type = nil::blueprint::components::division_remainder<ArithmetizationType>;
 
-    var x_var(0, 0, false, var::column_type::public_input),
-        y_var(0, 1, false, var::column_type::public_input);
+    var x_var(0, 0, false, var::column_type::public_input), y_var(0, 1, false, var::column_type::public_input);
 
     std::vector<typename BlueprintFieldType::value_type> public_input = {x, y};
 
     typename component_type::input_type instance_input = {x_var, y_var};
 
     value_type expected_result_quotient =
-                   y != 0 ? value_type(integral_type(x.to_integral()) /
-                                       integral_type(y.to_integral()))
-                          : 0,
+                   y != 0 ? value_type(integral_type(x.to_integral()) / integral_type(y.to_integral())) : 0,
                expected_result_remainder =
-                   y != 0 ? value_type(integral_type(x.to_integral()) %
-                                       integral_type(y.to_integral()))
-                          : 0;
+                   y != 0 ? value_type(integral_type(x.to_integral()) % integral_type(y.to_integral())) : 0;
 
     value_type max_val = value_type(2).pow(R);
     bool expected_to_pass = x < max_val && y < max_val && expected_result_remainder < max_val &&
                             expected_result_quotient < max_val && y != value_type(0);
 
-    auto result_check = [expected_result_quotient, expected_result_remainder, expected_to_pass]
-                        (AssignmentType &assignment, typename component_type::result_type &real_res) {
-        if (!expected_to_pass) return;
+    auto result_check = [expected_result_quotient, expected_result_remainder,
+                         expected_to_pass](AssignmentType &assignment, typename component_type::result_type &real_res) {
+        if (!expected_to_pass)
+            return;
         assert(expected_result_quotient == var_value(assignment, real_res.quotient));
         assert(expected_result_remainder == var_value(assignment, real_res.remainder));
     };
@@ -100,7 +97,7 @@ auto test_division_remainder(typename BlueprintFieldType::value_type x,
     }
 
     component_type component_instance =
-        component_type(witnesses, std::array<std::uint32_t, 1>{0}, std::array<std::uint32_t, 1>{0}, R, CheckInputs);
+        component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, R, CheckInputs);
 
     if (!CustomAssignments) {
         if (expected_to_pass) {
@@ -111,21 +108,17 @@ auto test_division_remainder(typename BlueprintFieldType::value_type x,
                 component_instance, desc, public_input, result_check, instance_input,
                 nil::blueprint::connectedness_check_type::type::STRONG, R, CheckInputs);
         } else {
-            nil::crypto3::test_component_to_fail<component_type, BlueprintFieldType,
-                                                 hash_type, Lambda>(
-                                                    component_instance, desc, public_input, result_check, instance_input,
-                                                    nil::blueprint::connectedness_check_type::type::STRONG,
-                                                    R, CheckInputs);
+            nil::crypto3::test_component_to_fail<component_type, BlueprintFieldType, hash_type, Lambda>(
+                component_instance, desc, public_input, result_check, instance_input,
+                nil::blueprint::connectedness_check_type::type::STRONG, R, CheckInputs);
         }
     } else {
-        auto custom_assignment = nil::crypto3::generate_patched_assignments<
-             BlueprintFieldType, component_type>(patches);
+        auto custom_assignment =
+            nil::crypto3::generate_patched_assignments<BlueprintFieldType, component_type>(patches);
 
-        nil::crypto3::test_component_to_fail_custom_assignments<component_type, BlueprintFieldType,
-                hash_type, Lambda>(
-                        component_instance, desc, public_input, result_check,
-                        custom_assignment, instance_input,
-                        nil::blueprint::connectedness_check_type::type::STRONG, R, CheckInputs);
+        nil::crypto3::test_component_to_fail_custom_assignments<component_type, BlueprintFieldType, hash_type, Lambda>(
+            component_instance, desc, public_input, result_check, custom_assignment, instance_input,
+            nil::blueprint::connectedness_check_type::type::STRONG, R, CheckInputs);
     }
 }
 
@@ -134,7 +127,8 @@ void test_division_remainder_specific_inputs() {
     test_division_remainder<BlueprintFieldType, WitnessesAmount, R, CheckInputs>(42, 12);
     test_division_remainder<BlueprintFieldType, WitnessesAmount, R, CheckInputs>(120, 0);
 
-    if (CheckInputs) return;
+    if (CheckInputs)
+        return;
 
     test_division_remainder<BlueprintFieldType, WitnessesAmount, R, CheckInputs>(1337, -1);
 }
@@ -149,36 +143,29 @@ void test_division_remainder_random_inputs() {
     boost::random::mt19937 seed_seq;
     generate_random.seed(seed_seq);
 
-    boost::random::uniform_int_distribution<std::uint32_t> distribution(0, R-1);
+    boost::random::uniform_int_distribution<std::uint32_t> distribution(0, R - 1);
 
-    for (std::size_t i = 0; i < RandomTestsAmount; i++){
-        value_type max_val_x = value_type(2).pow(R),
-                   max_val_y = value_type(2).pow(distribution(seed_seq));
-        value_type x = generate_random(),
-                   y = generate_random();
-        integral_type x_integral = integral_type(x.to_integral()) &
-                                   integral_type((max_val_x - 1).to_integral()),
-                      y_integral = integral_type(y.to_integral()) &
-                                   integral_type((max_val_y - 1).to_integral());
+    for (std::size_t i = 0; i < RandomTestsAmount; i++) {
+        value_type max_val_x = value_type(2).pow(R), max_val_y = value_type(2).pow(distribution(seed_seq));
+        value_type x = generate_random(), y = generate_random();
+        integral_type x_integral = integral_type(x.to_integral()) & integral_type((max_val_x - 1).to_integral()),
+                      y_integral = integral_type(y.to_integral()) & integral_type((max_val_y - 1).to_integral());
         x = value_type(x_integral);
         y = value_type(y_integral);
 
         test_division_remainder<BlueprintFieldType, WitnessesAmount, R, CheckInputs>(x, y);
         test_division_remainder<BlueprintFieldType, WitnessesAmount, R, CheckInputs>(y, x);
         test_division_remainder<BlueprintFieldType, WitnessesAmount, R, CheckInputs>(x, x);
-	}
+    }
 
-    if (CheckInputs) return;
+    if (CheckInputs)
+        return;
 
-    for (std::size_t i = 0; i < RandomTestsAmount; i++){
-        value_type max_val_x = value_type(2).pow(R),
-                   max_val_y = value_type(2).pow(distribution(seed_seq));
-        value_type x = generate_random(),
-                   y = generate_random();
-        integral_type x_integral = integral_type(x.to_integral()) |
-                                   integral_type((max_val_x).to_integral()),
-                      y_integral = integral_type(y.to_integral()) &
-                                   integral_type((max_val_y - 1).to_integral());
+    for (std::size_t i = 0; i < RandomTestsAmount; i++) {
+        value_type max_val_x = value_type(2).pow(R), max_val_y = value_type(2).pow(distribution(seed_seq));
+        value_type x = generate_random(), y = generate_random();
+        integral_type x_integral = integral_type(x.to_integral()) | integral_type((max_val_x).to_integral()),
+                      y_integral = integral_type(y.to_integral()) & integral_type((max_val_y - 1).to_integral());
         x = value_type(x_integral);
         y = value_type(y_integral);
 
@@ -188,7 +175,7 @@ void test_division_remainder_random_inputs() {
         test_division_remainder<BlueprintFieldType, WitnessesAmount, R, CheckInputs>(x, y);
         test_division_remainder<BlueprintFieldType, WitnessesAmount, R, CheckInputs>(y, x);
         test_division_remainder<BlueprintFieldType, WitnessesAmount, R, CheckInputs>(x, x);
-	}
+    }
 }
 
 constexpr static const std::size_t random_tests_amount = 10;
@@ -271,7 +258,6 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_non_native_division_remainder_oops_y_minus_
 
     test_division_remainder<field_type, 15, 64, true>(x, y, patches);
 }
-
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_non_native_division_remainder_oops_divide_by_zero) {
     using field_type = nil::crypto3::algebra::curves::vesta::scalar_field_type;

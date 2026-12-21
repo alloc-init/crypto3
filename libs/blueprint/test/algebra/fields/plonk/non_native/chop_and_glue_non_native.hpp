@@ -38,7 +38,8 @@ typename NonNativeFieldType::value_type glue_non_native(std::array<typename Fiel
 
 template<typename FieldType, typename NonNativeFieldType>
 std::vector<typename FieldType::value_type> create_public_input(std::array<typename FieldType::value_type, 4> a,
-                                                                std::array<typename FieldType::value_type, 4> b) {
+                                                                std::array<typename FieldType::value_type, 4>
+                                                                    b) {
     std::vector<typename FieldType::value_type> public_input;
     for (std::size_t i = 0; i < a.size(); i++) {
         public_input.push_back(a[i]);

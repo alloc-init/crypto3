@@ -27,7 +27,7 @@
 #include <nil/crypto3/hash/type_traits.hpp>
 #include <nil/crypto3/hash/algorithm/hash.hpp>
 
-#include <nil/blueprint/components/hashes/keccak/util.hpp> //Move needed utils to bbf
+#include <nil/blueprint/components/hashes/keccak/util.hpp>    //Move needed utils to bbf
 #include <nil/blueprint/bbf/generic.hpp>
 
 #include <nil/blueprint/zkevm_bbf/types/zkevm_word.hpp>
@@ -35,9 +35,9 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-            nil::blueprint::zkevm_word_type
-            zkevm_keccak_hash(const std::vector<uint8_t> &buffer){
-                nil::crypto3::hashes::keccak_1600<256>::digest_type d = nil::crypto3::hash<nil::crypto3::hashes::keccak_1600<256>>(buffer);
+            nil::blueprint::zkevm_word_type zkevm_keccak_hash(const std::vector<uint8_t> &buffer) {
+                nil::crypto3::hashes::keccak_1600<256>::digest_type d =
+                    nil::crypto3::hash<nil::crypto3::hashes::keccak_1600<256>>(buffer);
                 nil::crypto3::algebra::fields::field<256>::integral_type n(d);
                 nil::blueprint::zkevm_word_type hash_value(n);
 
@@ -50,32 +50,32 @@ namespace nil {
                 using data_item = std::pair<std::vector<std::uint8_t>, zkevm_word_type>;
                 using data_type = std::vector<data_item>;
 
-                void fill_data(const data_type& _input){
+                void fill_data(const data_type &_input) {
                     input = _input;
                 }
 
-                std::size_t new_buffer(const data_item &_pair){
+                std::size_t new_buffer(const data_item &_pair) {
                     input.push_back(_pair);
                     return input.size() - 1;
                 }
 
-                std::size_t new_buffer(const std::vector<std::uint8_t>& buffer){
+                std::size_t new_buffer(const std::vector<std::uint8_t> &buffer) {
                     input.push_back({buffer, zkevm_keccak_hash(buffer)});
                     return input.size() - 1;
                 }
 
-                void push_byte(std::size_t code_id, std::uint8_t b){
+                void push_byte(std::size_t code_id, std::uint8_t b) {
                     BOOST_ASSERT(code_id < input.size());
                     input[code_id].first.push_back(b);
                     input[code_id].second = zkevm_keccak_hash(input[code_id].first);
                 }
 
-                const data_type &get_data() const{
+                const data_type &get_data() const {
                     return input;
                 }
                 data_type input;
             };
 
-        } // namespace bbf
-    } // namespace blueprint
-} // namespace nil
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil

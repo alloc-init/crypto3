@@ -36,15 +36,13 @@
 
 namespace nil::blueprint {
     template<typename FieldType>
-    std::string constrain_system_stat(
-        const circuit<crypto3::zk::snark::plonk_constraint_system<FieldType>>& bp
-    ) {
+    std::string constrain_system_stat(const circuit<crypto3::zk::snark::plonk_constraint_system<FieldType>> &bp) {
         std::stringstream ss;
 
         ss << "Constraint system statistics:" << std::endl;
         ss << "\tNumber of gates: " << bp.gates().size() << std::endl;
         std::size_t total_constraints = 0;
-        for( std::size_t i = 0; i < bp.gates().size(); i++ ){
+        for (std::size_t i = 0; i < bp.gates().size(); i++) {
             total_constraints += bp.gates()[i].constraints.size();
         }
         ss << "\t\tTotal amount of constraints: " << total_constraints << std::endl;
@@ -52,9 +50,9 @@ namespace nil::blueprint {
         ss << "\tNumber of lookup gates: " << bp.lookup_gates().size() << std::endl;
         std::size_t total_lookup_constraints = 0;
         std::map<std::string, std::size_t> lookup_constraints_count;
-        for( std::size_t i = 0; i < bp.lookup_gates().size(); i++ ){
+        for (std::size_t i = 0; i < bp.lookup_gates().size(); i++) {
             total_lookup_constraints += bp.lookup_gates()[i].constraints.size();
-            for( const auto &constraint : bp.lookup_gates()[i].constraints ){
+            for (const auto &constraint : bp.lookup_gates()[i].constraints) {
                 const auto table_name = bp.get_reserved_indices_right().at(constraint.table_id);
                 lookup_constraints_count[table_name]++;
             }
@@ -62,9 +60,9 @@ namespace nil::blueprint {
         ss << "\t\tTotal amount of lookup constraints: " << total_lookup_constraints << std::endl;
         ss << "\t\tMaximum lookup constraints degree: " << bp.max_lookup_gates_degree() << std::endl;
         ss << "\tLookup constraints count by table:" << std::endl;
-        for( const auto &pair : lookup_constraints_count ){
+        for (const auto &pair : lookup_constraints_count) {
             ss << "\t\t" << pair.first << ": " << pair.second << std::endl;
         }
         return ss.str();
     }
-}
+}    // namespace nil::blueprint

@@ -40,8 +40,7 @@ namespace nil {
             class permutation_verifier;
 
             template<typename BlueprintFieldType>
-            class permutation_verifier<
-                crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+            class permutation_verifier<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
 
                 constexpr static const std::uint32_t ConstantsAmount = 0;
@@ -73,8 +72,7 @@ namespace nil {
                     }
                 };
 
-                static gate_manifest get_gate_manifest(std::size_t witness_amount,
-                                                       std::size_t m) {
+                static gate_manifest get_gate_manifest(std::size_t witness_amount, std::size_t m) {
                     gate_manifest manifest = gate_manifest(gate_manifest_type());
                     return manifest;
                 }
@@ -134,8 +132,7 @@ namespace nil {
                          typename PublicInputContainerType>
                 permutation_verifier(WitnessContainerType witness, ConstantContainerType constant,
                                      PublicInputContainerType public_input, std::size_t m_) :
-                    component_type(witness, constant, public_input, get_manifest(m_)),
-                    m(m_) {};
+                    component_type(witness, constant, public_input, get_manifest(m_)), m(m_) {};
 
                 permutation_verifier(
                     std::initializer_list<typename component_type::witness_container_type::value_type>
@@ -144,24 +141,19 @@ namespace nil {
                         constants,
                     std::initializer_list<typename component_type::public_input_container_type::value_type>
                         public_inputs,
-                    std::size_t m_) :
-                    component_type(witnesses, constants, public_inputs, get_manifest(m_)),
-                    m(m_) {};
+                    std::size_t m_) : component_type(witnesses, constants, public_inputs, get_manifest(m_)), m(m_) { };
             };
 
             template<typename BlueprintFieldType>
-            using plonk_permutation_verifier = permutation_verifier<
-                crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
+            using plonk_permutation_verifier =
+                permutation_verifier<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
 
             template<typename BlueprintFieldType>
-            typename plonk_permutation_verifier<BlueprintFieldType>::result_type
-                generate_assignments(
-                    const plonk_permutation_verifier<BlueprintFieldType> &component,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_permutation_verifier<BlueprintFieldType>::input_type
-                        instance_input,
-                    const std::uint32_t start_row_index) {
+            typename plonk_permutation_verifier<BlueprintFieldType>::result_type generate_assignments(
+                const plonk_permutation_verifier<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_permutation_verifier<BlueprintFieldType>::input_type instance_input,
+                const std::uint32_t start_row_index) {
 
                 std::size_t row = start_row_index;
 
@@ -219,18 +211,15 @@ namespace nil {
                 assignment.witness(component.W(2), row) = Vsigma_y * Vsigma_y;
                 assignment.witness(component.W(3), row) = Vsigma_zetay;
 
-                return typename plonk_permutation_verifier<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_permutation_verifier<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
             template<typename BlueprintFieldType>
             std::vector<std::size_t> generate_gates(
                 const plonk_permutation_verifier<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_permutation_verifier<BlueprintFieldType>::input_type
-                    instance_input) {
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_permutation_verifier<BlueprintFieldType>::input_type instance_input) {
 
                 using var = typename plonk_permutation_verifier<BlueprintFieldType>::var;
 
@@ -292,10 +281,8 @@ namespace nil {
             void generate_copy_constraints(
                 const plonk_permutation_verifier<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_permutation_verifier<BlueprintFieldType>::input_type
-                    instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_permutation_verifier<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
 
                 std::size_t row = start_row_index;
@@ -319,15 +306,12 @@ namespace nil {
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_permutation_verifier<BlueprintFieldType>::result_type
-                generate_circuit(
-                    const plonk_permutation_verifier<BlueprintFieldType> &component,
-                    circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_permutation_verifier<BlueprintFieldType>::input_type
-                        instance_input,
-                    const std::uint32_t start_row_index) {
+            typename plonk_permutation_verifier<BlueprintFieldType>::result_type generate_circuit(
+                const plonk_permutation_verifier<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_permutation_verifier<BlueprintFieldType>::input_type instance_input,
+                const std::uint32_t start_row_index) {
 
                 std::size_t row = start_row_index;
 
@@ -347,11 +331,10 @@ namespace nil {
 
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
-                return typename plonk_permutation_verifier<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_permutation_verifier<BlueprintFieldType>::result_type(component, start_row_index);
             }
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_PERMUTATION_ARGUMENT_VERIFIER_HPP

@@ -51,7 +51,8 @@ using namespace nil;
 template<typename BlueprintFieldType, std::uint32_t WitnessAmount>
 void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
           std::unordered_map<crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>,
-                             crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>> var_map,
+                             crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>
+              var_map,
           crypto3::zk::snark::plonk_constraint<BlueprintFieldType> &constraint) {
 
     constexpr std::size_t WitnessColumns = WitnessAmount;
@@ -61,8 +62,8 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 1;
 
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using value_type = typename BlueprintFieldType::value_type;
@@ -75,7 +76,8 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
     component_type component_instance(witnesses, std::array<std::uint32_t, 1>(), std::array<std::uint32_t, 0>(),
                                       constraint);
 
-    std::function<const value_type&(const var&)> get_var_value = [&var_map, &public_input](const var &v) -> const value_type& {
+    std::function<const value_type &(const var &)> get_var_value = [&var_map,
+                                                                    &public_input](const var &v) -> const value_type & {
         BOOST_ASSERT(var_map.count(v) > 0);
         const var input_var = var_map[v];
         BOOST_ASSERT(input_var.type == var::column_type::public_input);
@@ -93,8 +95,7 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
 
     crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
         component_instance, desc, public_input, result_check, instance_input,
-        nil::blueprint::connectedness_check_type::type::STRONG,
-        constraint);
+        nil::blueprint::connectedness_check_type::type::STRONG, constraint);
 }
 
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
@@ -106,11 +107,9 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_expression_evaluation_component_basic_test)
     using constraint_type = crypto3::zk::snark::plonk_constraint<field_type>;
 
     constraint_type example_constraint = var(0, 0) * var(1, 1) - var(2, 3);
-    std::unordered_map<var, var> var_map = {
-        {var(0, 0), var(0, 0, false, var::column_type::public_input)},
-        {var(1, 1), var(0, 1, false, var::column_type::public_input)},
-        {var(2, 3), var(0, 2, false, var::column_type::public_input)}
-    };
+    std::unordered_map<var, var> var_map = {{var(0, 0), var(0, 0, false, var::column_type::public_input)},
+                                            {var(1, 1), var(0, 1, false, var::column_type::public_input)},
+                                            {var(2, 3), var(0, 2, false, var::column_type::public_input)}};
     std::vector<value_type> public_input = {value_type(2), value_type(3), value_type(4)};
     test<field_type, 15>(public_input, var_map, example_constraint);
     constraint_type example_constraint_2 = var(0, 0).pow(4);
@@ -130,13 +129,12 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_expression_evaluation_component_random_test
     nil::crypto3::random::algebraic_engine<field_type> random_engine(gen);
 
     constexpr std::size_t WitnessAmount = 15;
-    blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<field_type>> tmp_assignment(
-        WitnessAmount, 0, 1, 0);
+    blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<field_type>> tmp_assignment(WitnessAmount, 0, 1,
+                                                                                                  0);
     for (std::size_t i = 0; i < 10; i++) {
         auto constraint = nil::blueprint::generate_random_constraint<field_type>(tmp_assignment, 7, 3, gen);
         std::set<var> variable_set;
-        std::function<void(var)> variable_extractor =
-            [&variable_set](var variable) { variable_set.insert(variable); };
+        std::function<void(var)> variable_extractor = [&variable_set](var variable) { variable_set.insert(variable); };
         nil::crypto3::zk::snark::expression_for_each_variable_visitor<var> visitor(variable_extractor);
         visitor.visit(constraint);
         std::unordered_map<var, var> var_map;

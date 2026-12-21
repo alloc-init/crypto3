@@ -42,18 +42,18 @@ namespace nil {
                     using generic_component<FieldType, stage>::copy_constrain;
                     using generic_component<FieldType, stage>::constrain;
 
-                  public:
+                public:
                     using typename generic_component<FieldType, stage>::TYPE;
                     using typename generic_component<FieldType, stage>::context_type;
                     using typename generic_component<FieldType, stage>::table_params;
 
                     struct input_type {
-                      TYPE q;
-                      std::vector<TYPE> x;
-                      std::vector<TYPE> y;
+                        TYPE q;
+                        std::vector<TYPE> x;
+                        std::vector<TYPE> y;
                     };
 
-                  public:
+                public:
                     std::vector<TYPE> r;
 
                     static table_params get_minimal_requirements(std::size_t num_chunks) {
@@ -64,9 +64,7 @@ namespace nil {
                         return {witness, public_inputs, constants, rows};
                     }
 
-                    static void allocate_public_inputs(
-                            context_type& ctx, input_type& input,
-                            std::size_t num_chunks) {
+                    static void allocate_public_inputs(context_type &ctx, input_type &input, std::size_t num_chunks) {
                         AllocatePublicInputChunks allocate_chunks(ctx, num_chunks);
 
                         std::size_t row = 0;
@@ -75,9 +73,8 @@ namespace nil {
                         allocate_chunks(input.y, 0, &row);
                     }
 
-                    choice_function(context_type &context_object, const input_type &input,
-                                    std::size_t num_chunks, bool make_links = true)
-                        : generic_component<FieldType, stage>(context_object) {
+                    choice_function(context_type &context_object, const input_type &input, std::size_t num_chunks,
+                                    bool make_links = true) : generic_component<FieldType, stage>(context_object) {
                         TYPE Q, X[num_chunks], Y[num_chunks], R[num_chunks];
 
                         if constexpr (stage == GenerationStage::ASSIGNMENT) {
@@ -110,9 +107,9 @@ namespace nil {
                         }
                     };
                 };
-            }  // namespace components
-        }  // namespace bbf
-    }  // namespace blueprint
-}  // namespace nil
+            }    // namespace components
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil
 
-#endif  // CRYPTO3_BLUEPRINT_PLONK_BBF_CHOICE_FUNCTION_COMPONENT_HPP
+#endif    // CRYPTO3_BLUEPRINT_PLONK_BBF_CHOICE_FUNCTION_COMPONENT_HPP

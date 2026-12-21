@@ -26,7 +26,7 @@
 #include <nil/crypto3/hash/type_traits.hpp>
 #include <nil/crypto3/hash/algorithm/hash.hpp>
 
-#include <nil/blueprint/components/hashes/keccak/util.hpp> //Move needed utils to bbf
+#include <nil/blueprint/components/hashes/keccak/util.hpp>    //Move needed utils to bbf
 #include <nil/blueprint/bbf/generic.hpp>
 
 #include <nil/blueprint/zkevm/util/ptree.hpp>
@@ -34,9 +34,9 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-            struct receipt{
+            struct receipt {
                 zkevm_word_type receipt_hash;
             }
-        } // namespace bbf
-    } // namespace blueprint
-} // namespace nil
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil

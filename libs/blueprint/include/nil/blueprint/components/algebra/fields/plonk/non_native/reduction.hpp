@@ -48,10 +48,8 @@ namespace nil {
             class reduction;
 
             template<typename BlueprintFieldType>
-            class reduction<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                            BlueprintFieldType,
-                            basic_non_native_policy<BlueprintFieldType>>
-                : public plonk_component<BlueprintFieldType> {
+            class reduction<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType,
+                            basic_non_native_policy<BlueprintFieldType>> : public plonk_component<BlueprintFieldType> {
 
                 using operating_field_type = crypto3::algebra::fields::curve25519_scalar_field;
                 using non_native_policy_type = basic_non_native_policy<BlueprintFieldType>;
@@ -59,7 +57,8 @@ namespace nil {
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
-                using var = typename component_type::var;using manifest_type = nil::blueprint::plonk_component_manifest;
+                using var = typename component_type::var;
+                using manifest_type = nil::blueprint::plonk_component_manifest;
 
                 class gate_manifest_type : public component_gate_manifest {
                 public:
@@ -74,10 +73,8 @@ namespace nil {
                 }
 
                 static manifest_type get_manifest() {
-                    static manifest_type manifest = manifest_type(
-                        std::shared_ptr<manifest_param>(new manifest_single_value_param(9)),
-                        false
-                    );
+                    static manifest_type manifest =
+                        manifest_type(std::shared_ptr<manifest_param>(new manifest_single_value_param(9)), false);
                     return manifest;
                 }
 
@@ -122,46 +119,40 @@ namespace nil {
                           std::initializer_list<typename component_type::constant_container_type::value_type>
                               constants,
                           std::initializer_list<typename component_type::public_input_container_type::value_type>
-                              public_inputs) :
-                    component_type(witnesses, constants, public_inputs, get_manifest()) {};
+                              public_inputs) : component_type(witnesses, constants, public_inputs, get_manifest()) { };
             };
 
             template<typename BlueprintFieldType>
-            using plonk_reduction =
-                reduction<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                          BlueprintFieldType,
-                          basic_non_native_policy<BlueprintFieldType>>;
+            using plonk_reduction = reduction<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
+                                              BlueprintFieldType, basic_non_native_policy<BlueprintFieldType>>;
 
             template<typename BlueprintFieldType>
             typename plonk_reduction<BlueprintFieldType>::result_type generate_assignments(
                 const plonk_reduction<BlueprintFieldType> &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_reduction<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
 
-                using ArithmetizationType =
-                    crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
+                using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
 
                 std::size_t row = start_row_index;
-                std::array<typename ArithmetizationType::field_type::integral_type, 8>
-                    data = {
-                        typename ArithmetizationType::field_type::integral_type(
-                            var_value(assignment, instance_input.k[0]).to_integral()),
-                        typename ArithmetizationType::field_type::integral_type(
-                            var_value(assignment, instance_input.k[1]).to_integral()),
-                        typename ArithmetizationType::field_type::integral_type(
-                            var_value(assignment, instance_input.k[2]).to_integral()),
-                        typename ArithmetizationType::field_type::integral_type(
-                            var_value(assignment, instance_input.k[3]).to_integral()),
-                        typename ArithmetizationType::field_type::integral_type(
-                            var_value(assignment, instance_input.k[4]).to_integral()),
-                        typename ArithmetizationType::field_type::integral_type(
-                            var_value(assignment, instance_input.k[5]).to_integral()),
-                        typename ArithmetizationType::field_type::integral_type(
-                            var_value(assignment, instance_input.k[6]).to_integral()),
-                        typename ArithmetizationType::field_type::integral_type(
-                            var_value(assignment, instance_input.k[7]).to_integral())};
+                std::array<typename ArithmetizationType::field_type::integral_type, 8> data = {
+                    typename ArithmetizationType::field_type::integral_type(
+                        var_value(assignment, instance_input.k[0]).to_integral()),
+                    typename ArithmetizationType::field_type::integral_type(
+                        var_value(assignment, instance_input.k[1]).to_integral()),
+                    typename ArithmetizationType::field_type::integral_type(
+                        var_value(assignment, instance_input.k[2]).to_integral()),
+                    typename ArithmetizationType::field_type::integral_type(
+                        var_value(assignment, instance_input.k[3]).to_integral()),
+                    typename ArithmetizationType::field_type::integral_type(
+                        var_value(assignment, instance_input.k[4]).to_integral()),
+                    typename ArithmetizationType::field_type::integral_type(
+                        var_value(assignment, instance_input.k[5]).to_integral()),
+                    typename ArithmetizationType::field_type::integral_type(
+                        var_value(assignment, instance_input.k[6]).to_integral()),
+                    typename ArithmetizationType::field_type::integral_type(
+                        var_value(assignment, instance_input.k[7]).to_integral())};
 
                 auto L = 0x1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed_cppui_modular512;
                 auto k = 0x00_cppui_modular512;
@@ -228,14 +219,15 @@ namespace nil {
                          data[4] * (((one << 256) % L) & ((one << 73) - 1)) +
                          data[5] * (((one << 320) % L) & ((one << 73) - 1)) +
                          data[6] * (((one << 384) % L) & ((one << 73) - 1)) +
-                         data[7] * (((one << 448) % L) & ((one << 73) - 1)) + q * ((one << 73) - 
-                        (crypto3::algebra::curves::ed25519::scalar_field_type::extended_integral_type(L) % (one << 73)));
-                auto r_extended = static_cast<
-                    crypto3::algebra::curves::ed25519::scalar_field_type::extended_integral_type>(
-                    r);
+                         data[7] * (((one << 448) % L) & ((one << 73) - 1)) +
+                         q * ((one << 73) -
+                              (crypto3::algebra::curves::ed25519::scalar_field_type::extended_integral_type(L) %
+                               (one << 73)));
+                auto r_extended =
+                    static_cast<crypto3::algebra::curves::ed25519::scalar_field_type::extended_integral_type>(r);
                 auto d = (r_extended) & ((1 << (13)) - 1) + ((r_extended >> 13) & ((1 << (20)) - 1)) * (one << 13) +
-                                   ((r_extended >> 33) & ((1 << (20)) - 1)) * (one << 33) +
-                                   ((r_extended >> 53) & ((1 << (20)) - 1)) * (one << 53);
+                                            ((r_extended >> 33) & ((1 << (20)) - 1)) * (one << 33) +
+                                            ((r_extended >> 53) & ((1 << (20)) - 1)) * (one << 53);
                 auto v = (c - d) >> 69;
 
                 assignment.witness(component.W(8), row + 3) = v;
@@ -244,25 +236,23 @@ namespace nil {
                 assignment.witness(component.W(6), row + 2) = (v >> 12) & ((1 << (22)) - 1);
                 assignment.witness(component.W(7), row + 2) = v & 4095;
 
-                return typename plonk_reduction<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_reduction<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
             template<typename BlueprintFieldType>
-            std::array<std::size_t, 2> generate_gates(
-                const plonk_reduction<BlueprintFieldType> &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_reduction<BlueprintFieldType>::input_type
-                    &instance_input) {
+            std::array<std::size_t, 2>
+                generate_gates(const plonk_reduction<BlueprintFieldType> &component,
+                               circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                               assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                               const typename plonk_reduction<BlueprintFieldType>::input_type &instance_input) {
 
                 using var = typename plonk_reduction<BlueprintFieldType>::var;
 
                 auto L = 0x1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed_cppui_modular512;
 
                 auto constraint_1 =
-                    var(component.W(0), +1) * 0x01_cppui_modular512 + var(component.W(1), +1) * 0x10000000000000000_cppui_modular512 +
+                    var(component.W(0), +1) * 0x01_cppui_modular512 +
+                    var(component.W(1), +1) * 0x10000000000000000_cppui_modular512 +
                     var(component.W(2), +1) * 0x100000000000000000000000000000000_cppui_modular512 +
                     var(component.W(3), +1) * 0x1000000000000000000000000000000000000000000000000_cppui_modular512 +
                     var(component.W(4), +1) *
@@ -274,7 +264,8 @@ namespace nil {
                     var(component.W(7), +1) *
                         0xed9ce5a30a2c131b399411b7c309a3de24babbe38d1d7a979daf520a00acb65_cppui_modular512 -
                     var(component.W(4), -1) -
-                    (var(component.W(0), 0) * 0x800000000000_cppui_modular512 + var(component.W(1), 0) * 0x8000000_cppui_modular512 +
+                    (var(component.W(0), 0) * 0x800000000000_cppui_modular512 +
+                     var(component.W(1), 0) * 0x8000000_cppui_modular512 +
                      var(component.W(2), 0) * 0x80_cppui_modular512 + var(component.W(3), 0)) *
                         L;
 
@@ -296,23 +287,23 @@ namespace nil {
                      var(component.W(4), -1) * 0x200000000000000000000000000000000000000_cppui_modular255 +
                      var(component.W(3), -1) * 0x20000000000000000000000000000000000000000000_cppui_modular255 +
                      var(component.W(2), -1) * 0x2000000000000000000000000000000000000000000000000_cppui_modular255 +
-                     var(component.W(1), -1) * 0x200000000000000000000000000000000000000000000000000000_cppui_modular255 +
-                     var(component.W(0), -1) * 0x20000000000000000000000000000000000000000000000000000000000_cppui_modular255);
+                     var(component.W(1), -1) *
+                         0x200000000000000000000000000000000000000000000000000000_cppui_modular255 +
+                     var(component.W(0), -1) *
+                         0x20000000000000000000000000000000000000000000000000000000000_cppui_modular255);
 
                 auto constraint_3 = (s_r) * ((s_r)*var(component.W(5), 0) - 1);
 
                 auto constraint_4 =
-                    (s_r) * var(component.W(5), 0) +
-                    (1 - (s_r)*var(component.W(5), 0)) * var(component.W(6), 0) - 1;
+                    (s_r)*var(component.W(5), 0) + (1 - (s_r)*var(component.W(5), 0)) * var(component.W(6), 0) - 1;
                 using extended_integral_type =
                     crypto3::algebra::curves::ed25519::scalar_field_type::extended_integral_type;
                 extended_integral_type one = 1;
-                std::array<extended_integral_type, 5> m = {
-                    static_cast<extended_integral_type>((one << 192) % L),
-                    static_cast<extended_integral_type>((one << 256) % L),
-                    static_cast<extended_integral_type>((one << 320) % L),
-                    static_cast<extended_integral_type>((one << 384) % L),
-                    static_cast<extended_integral_type>((one << 448) % L)};
+                std::array<extended_integral_type, 5> m = {static_cast<extended_integral_type>((one << 192) % L),
+                                                           static_cast<extended_integral_type>((one << 256) % L),
+                                                           static_cast<extended_integral_type>((one << 320) % L),
+                                                           static_cast<extended_integral_type>((one << 384) % L),
+                                                           static_cast<extended_integral_type>((one << 448) % L)};
                 auto constraint_5 =
                     var(component.W(0), +1) + var(component.W(1), +1) * (one << 64) +
                     var(component.W(3), +1) * (m[0] & ((one << 73) - 1)) +
@@ -320,17 +311,19 @@ namespace nil {
                     var(component.W(5), +1) * (m[2] & ((one << 73) - 1)) +
                     var(component.W(6), +1) * (m[3] & ((one << 73) - 1)) +
                     var(component.W(7), +1) * (m[4] & ((one << 73) - 1)) +
-                    (var(component.W(0), 0) * 0x800000000000_cppui_modular512 + var(component.W(1), 0) * 0x8000000_cppui_modular512 +
+                    (var(component.W(0), 0) * 0x800000000000_cppui_modular512 +
+                     var(component.W(1), 0) * 0x8000000_cppui_modular512 +
                      var(component.W(2), 0) * 0x80_cppui_modular512 + var(component.W(3), 0)) *
-                        ((one << 73) - (crypto3::algebra::curves::ed25519::scalar_field_type::extended_integral_type(L) % (one << 73))) -
+                        ((one << 73) -
+                         (crypto3::algebra::curves::ed25519::scalar_field_type::extended_integral_type(L) %
+                          (one << 73))) -
                     (var(component.W(3), -1) + var(component.W(2), -1) * (one << 13) +
                      var(component.W(1), -1) * (one << 33) + var(component.W(0), -1) * (one << 53)) -
                     var(component.W(8), +1) * (one << 69);
 
-                auto constraint_6 =
-                    var(component.W(8), +1) -
-                    (var(component.W(4), 0) * (one << 56) + var(component.W(5), 0) * (one << 34) +
-                     var(component.W(6), 0) * (one << 12) + var(component.W(7), 0));
+                auto constraint_6 = var(component.W(8), +1) -
+                                    (var(component.W(4), 0) * (one << 56) + var(component.W(5), 0) * (one << 34) +
+                                     var(component.W(6), 0) * (one << 12) + var(component.W(7), 0));
 
                 std::size_t selector_index_1 = bp.add_gate({constraint_2, constraint_3, constraint_4});
 
@@ -343,10 +336,8 @@ namespace nil {
             void generate_copy_constraints(
                 const plonk_reduction<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_reduction<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_reduction<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
                 using var = typename plonk_reduction<BlueprintFieldType>::var;
@@ -367,10 +358,8 @@ namespace nil {
             typename plonk_reduction<BlueprintFieldType>::result_type generate_circuit(
                 const plonk_reduction<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_reduction<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_reduction<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
                 std::array<std::size_t, 2> selector_indices = generate_gates(component, bp, assignment, instance_input);
@@ -380,12 +369,11 @@ namespace nil {
 
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
-                return typename plonk_reduction<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_reduction<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_REDUCTION_HPP

@@ -62,32 +62,34 @@ using namespace nil::blueprint;
 using namespace nil::blueprint::bbf;
 
 // Log-related classes
-void file_formatter(boost::log::record_view const& rec, boost::log::formatting_ostream& strm){
+void file_formatter(boost::log::record_view const &rec, boost::log::formatting_ostream &strm) {
     // Finally, put the record message to the stream
-    if( rec[boost::log::trivial::severity] > boost::log::trivial::info) {
-        strm  << "[" << rec[boost::log::trivial::severity] << "] " << rec[boost::log::expressions::smessage];
+    if (rec[boost::log::trivial::severity] > boost::log::trivial::info) {
+        strm << "[" << rec[boost::log::trivial::severity] << "] " << rec[boost::log::expressions::smessage];
     } else {
-        strm  << rec[boost::log::expressions::smessage];
+        strm << rec[boost::log::expressions::smessage];
     }
 }
 
-
-void colored_formatter(boost::log::record_view const& rec, boost::log::formatting_ostream& strm){
+void colored_formatter(boost::log::record_view const &rec, boost::log::formatting_ostream &strm) {
     // Colored output looks nice in terminal, but not in files.
     // Use --color-log to enable colored output in terminal.
-    if( rec[boost::log::trivial::severity] == boost::log::trivial::fatal) {
-        strm  << "[\x1B[91m" << rec[boost::log::trivial::severity] << "\x1B[0m] " << rec[boost::log::expressions::smessage];
-    } else if( rec[boost::log::trivial::severity] == boost::log::trivial::error) {
-        strm  << "[\x1B[38;2;255;165;0m" << rec[boost::log::trivial::severity] << "\x1B[0m] " << rec[boost::log::expressions::smessage];
-    } else if( rec[boost::log::trivial::severity] == boost::log::trivial::warning) {
-        strm  << "[\x1B[33m" << rec[boost::log::trivial::severity] << "\x1B[0m] " << rec[boost::log::expressions::smessage];
-    } else if( rec[boost::log::trivial::severity] == boost::log::trivial::info) {
-        strm  << "[\x1B[32m" << rec[boost::log::trivial::severity] << "\x1B[0m] " << rec[boost::log::expressions::smessage];
+    if (rec[boost::log::trivial::severity] == boost::log::trivial::fatal) {
+        strm << "[\x1B[91m" << rec[boost::log::trivial::severity] << "\x1B[0m] "
+             << rec[boost::log::expressions::smessage];
+    } else if (rec[boost::log::trivial::severity] == boost::log::trivial::error) {
+        strm << "[\x1B[38;2;255;165;0m" << rec[boost::log::trivial::severity] << "\x1B[0m] "
+             << rec[boost::log::expressions::smessage];
+    } else if (rec[boost::log::trivial::severity] == boost::log::trivial::warning) {
+        strm << "[\x1B[33m" << rec[boost::log::trivial::severity] << "\x1B[0m] "
+             << rec[boost::log::expressions::smessage];
+    } else if (rec[boost::log::trivial::severity] == boost::log::trivial::info) {
+        strm << "[\x1B[32m" << rec[boost::log::trivial::severity] << "\x1B[0m] "
+             << rec[boost::log::expressions::smessage];
     } else {
-        strm  << rec[boost::log::expressions::smessage];
+        strm << rec[boost::log::expressions::smessage];
     }
 }
-
 
 class zkEVMGlobalFixture {
 public:
@@ -98,35 +100,35 @@ public:
 
         std::size_t argc = boost::unit_test::framework::master_test_suite().argc;
         auto &argv = boost::unit_test::framework::master_test_suite().argv;
-        for( std::size_t i = 0; i < argc; i++ ){
+        for (std::size_t i = 0; i < argc; i++) {
             std::string arg(argv[i]);
-            if( arg == "--log-level=trace"){
+            if (arg == "--log-level=trace") {
                 log_level = boost::log::trivial::trace;
             }
-            if( arg == "--log-level=debug"){
+            if (arg == "--log-level=debug") {
                 log_level = boost::log::trivial::debug;
             }
-            if( arg == "--log-level=info"){
+            if (arg == "--log-level=info") {
                 log_level = boost::log::trivial::info;
             }
-            if( arg == "--log-level=warning"){
+            if (arg == "--log-level=warning") {
                 log_level = boost::log::trivial::warning;
             }
-            if( arg == "--log-level=error"){
+            if (arg == "--log-level=error") {
                 log_level = boost::log::trivial::error;
             }
-            if( arg == "--no-log" ){
+            if (arg == "--no-log") {
                 log_level = boost::log::trivial::fatal;
             }
-            if( arg == "--color-log" ){
+            if (arg == "--color-log") {
                 is_color = true;
             }
         }
 
-        typedef boost::log::sinks::synchronous_sink< boost::log::sinks::text_ostream_backend > text_sink;
-        boost::shared_ptr< text_sink > sink = boost::make_shared< text_sink >();
+        typedef boost::log::sinks::synchronous_sink<boost::log::sinks::text_ostream_backend> text_sink;
+        boost::shared_ptr<text_sink> sink = boost::make_shared<text_sink>();
 
-        sink->locked_backend()->add_stream(boost::shared_ptr< std::ostream >(&std::cout, boost::null_deleter()));
+        sink->locked_backend()->add_stream(boost::shared_ptr<std::ostream>(&std::cout, boost::null_deleter()));
         if (is_color) {
             sink->set_formatter(&colored_formatter);
         } else {
@@ -135,14 +137,12 @@ public:
         sink->locked_backend()->auto_flush(true);
         boost::log::core::get()->add_sink(sink);
 
-        sink->set_filter(
-            boost::log::trivial::severity >= log_level
-        );
+        sink->set_filter(boost::log::trivial::severity >= log_level);
     }
 };
 
 // Circuit-related fixture
-struct l1_size_restrictions{
+struct l1_size_restrictions {
     std::size_t max_exponentiations;
     std::size_t max_keccak_blocks;
 
@@ -177,93 +177,69 @@ std::vector<std::uint8_t> hex_string_to_bytes(std::string const &hex_string) {
 
 template<typename FieldType>
 bool check_proof(
-    const nil::blueprint::circuit<
-        zk::snark::plonk_constraint_system<typename FieldType::small_subfield>> &bp,
-    const crypto3::zk::snark::plonk_assignment_table<typename FieldType::small_subfield>
-        &assignment,
+    const nil::blueprint::circuit<zk::snark::plonk_constraint_system<typename FieldType::small_subfield>> &bp,
+    const crypto3::zk::snark::plonk_assignment_table<typename FieldType::small_subfield> &assignment,
     const zk::snark::plonk_table_description<typename FieldType::small_subfield> &desc) {
     using SmallFieldType = typename FieldType::small_subfield;
 
-    std::size_t max_step = std::getenv("NIL_CO3_TEST_MAX_STEP")
-                               ? std::stoi(std::getenv("NIL_CO3_TEST_MAX_STEP"))
-                               : 1;
-    std::size_t lambda = std::getenv("NIL_CO3_TEST_LAMBDA")
-                             ? std::stoi(std::getenv("NIL_CO3_TEST_LAMBDA"))
-                             : 9;
-    std::size_t log_blowup = std::getenv("NIL_CO3_TEST_LOG_BLOWUP")
-                                 ? std::stoi(std::getenv("NIL_CO3_TEST_LOG_BLOWUP"))
-                                 : 2;
-    std::size_t max_quotient_poly_chunks =
-        std::getenv("NIL_CO3_TEST_LOG_MAX_QUOTIENT_POLY_CHUNKS")
-            ? std::stoi(std::getenv("NIL_CO3_TEST_LOG_MAX_QUOTIENT_POLY_CHUNKS"))
-            : 10;
+    std::size_t max_step = std::getenv("NIL_CO3_TEST_MAX_STEP") ? std::stoi(std::getenv("NIL_CO3_TEST_MAX_STEP")) : 1;
+    std::size_t lambda = std::getenv("NIL_CO3_TEST_LAMBDA") ? std::stoi(std::getenv("NIL_CO3_TEST_LAMBDA")) : 9;
+    std::size_t log_blowup =
+        std::getenv("NIL_CO3_TEST_LOG_BLOWUP") ? std::stoi(std::getenv("NIL_CO3_TEST_LOG_BLOWUP")) : 2;
+    std::size_t max_quotient_poly_chunks = std::getenv("NIL_CO3_TEST_LOG_MAX_QUOTIENT_POLY_CHUNKS") ?
+                                               std::stoi(std::getenv("NIL_CO3_TEST_LOG_MAX_QUOTIENT_POLY_CHUNKS")) :
+                                               10;
 
-    std::size_t grinding_bits = std::getenv("NIL_CO3_TEST_GRINDING_BITS")
-                                    ? std::stoi(std::getenv("NIL_CO3_TEST_GRINDING_BITS"))
-                                    : 0;
+    std::size_t grinding_bits =
+        std::getenv("NIL_CO3_TEST_GRINDING_BITS") ? std::stoi(std::getenv("NIL_CO3_TEST_GRINDING_BITS")) : 0;
 
-    typedef nil::crypto3::zk::snark::placeholder_circuit_params<SmallFieldType>
-        circuit_params;
+    typedef nil::crypto3::zk::snark::placeholder_circuit_params<SmallFieldType> circuit_params;
     using transcript_hash_type = nil::crypto3::hashes::keccak_1600<256>;
     using merkle_hash_type = nil::crypto3::hashes::keccak_1600<256>;
-    using transcript_type = typename nil::crypto3::zk::transcript::fiat_shamir_heuristic_sequential<transcript_hash_type>;
-    using lpc_params_type = nil::crypto3::zk::commitments::list_polynomial_commitment_params<
-        merkle_hash_type,
-        transcript_hash_type,
-        2 //m
-    >;
+    using transcript_type =
+        typename nil::crypto3::zk::transcript::fiat_shamir_heuristic_sequential<transcript_hash_type>;
+    using lpc_params_type =
+        nil::crypto3::zk::commitments::list_polynomial_commitment_params<merkle_hash_type, transcript_hash_type,
+                                                                         2    // m
+                                                                         >;
 
-    using lpc_type =
-        nil::crypto3::zk::commitments::list_polynomial_commitment<FieldType,
-                                                                  lpc_params_type>;
+    using lpc_type = nil::crypto3::zk::commitments::list_polynomial_commitment<FieldType, lpc_params_type>;
     using lpc_scheme_type = typename nil::crypto3::zk::commitments::lpc_commitment_scheme<
-        lpc_type, std::conditional_t<std::is_same_v<FieldType, SmallFieldType>,
-                                     polynomial_dfs<typename FieldType::value_type>,
-                                     polymorphic_polynomial_dfs<FieldType>>>;
+        lpc_type,
+        std::conditional_t<std::is_same_v<FieldType, SmallFieldType>, polynomial_dfs<typename FieldType::value_type>,
+                           polymorphic_polynomial_dfs<FieldType>>>;
     using lpc_placeholder_params_type = nil::crypto3::zk::snark::placeholder_params<circuit_params, lpc_scheme_type>;
-    typename lpc_type::fri_type::params_type fri_params(
-        max_step, std::ceil(log2(assignment.rows_amount())), lambda, log_blowup,
-        grinding_bits != 0, grinding_bits);
+    typename lpc_type::fri_type::params_type fri_params(max_step, std::ceil(log2(assignment.rows_amount())), lambda,
+                                                        log_blowup, grinding_bits != 0, grinding_bits);
     lpc_scheme_type lpc_scheme(fri_params);
 
     SCOPED_LOG("Public preprocessor");
     typename nil::crypto3::zk::snark::placeholder_public_preprocessor<
-        SmallFieldType, lpc_placeholder_params_type>::preprocessed_data_type
-        lpc_preprocessed_public_data =
-            nil::crypto3::zk::snark::placeholder_public_preprocessor<
-                SmallFieldType,
-                lpc_placeholder_params_type>::process(bp, assignment.public_table(), desc,
-                                                      lpc_scheme,
-                                                      max_quotient_poly_chunks);
+        SmallFieldType, lpc_placeholder_params_type>::preprocessed_data_type lpc_preprocessed_public_data =
+        nil::crypto3::zk::snark::placeholder_public_preprocessor<SmallFieldType, lpc_placeholder_params_type>::process(
+            bp, assignment.public_table(), desc, lpc_scheme, max_quotient_poly_chunks);
 
     SCOPED_LOG("Private preprocessor");
     typename nil::crypto3::zk::snark::placeholder_private_preprocessor<
-        SmallFieldType, lpc_placeholder_params_type>::preprocessed_data_type
-        lpc_preprocessed_private_data =
-            nil::crypto3::zk::snark::placeholder_private_preprocessor<
-                SmallFieldType,
-                lpc_placeholder_params_type>::process(bp, assignment.private_table(),
-                                                      desc);
+        SmallFieldType, lpc_placeholder_params_type>::preprocessed_data_type lpc_preprocessed_private_data =
+        nil::crypto3::zk::snark::placeholder_private_preprocessor<SmallFieldType, lpc_placeholder_params_type>::process(
+            bp, assignment.private_table(), desc);
 
     SCOPED_LOG("Prover");
-    auto lpc_proof = nil::crypto3::zk::snark::
-        placeholder_prover<FieldType, lpc_placeholder_params_type>::process(
-            lpc_preprocessed_public_data, std::move(lpc_preprocessed_private_data), desc,
-            bp, lpc_scheme);
+    auto lpc_proof = nil::crypto3::zk::snark::placeholder_prover<FieldType, lpc_placeholder_params_type>::process(
+        lpc_preprocessed_public_data, std::move(lpc_preprocessed_private_data), desc, bp, lpc_scheme);
 
     // We must not use the same instance of lpc_scheme.
     lpc_scheme_type verifier_lpc_scheme(fri_params);
 
     SCOPED_LOG("Verifier");
-    bool verifier_res = nil::crypto3::zk::snark::
-        placeholder_verifier<FieldType, lpc_placeholder_params_type>::process(
-            *lpc_preprocessed_public_data.common_data, lpc_proof, desc, bp,
-            verifier_lpc_scheme);
+    bool verifier_res = nil::crypto3::zk::snark::placeholder_verifier<FieldType, lpc_placeholder_params_type>::process(
+        *lpc_preprocessed_public_data.common_data, lpc_proof, desc, bp, verifier_lpc_scheme);
     return verifier_res;
 }
 
 class CircuitTestFixture {
-  public:
+public:
     explicit CircuitTestFixture() {
         check_satisfiability = true;
         generate_proof = false;
@@ -271,15 +247,15 @@ class CircuitTestFixture {
 
         std::size_t argc = boost::unit_test::framework::master_test_suite().argc;
         auto &argv = boost::unit_test::framework::master_test_suite().argv;
-        for( std::size_t i = 0; i < argc; i++ ){
+        for (std::size_t i = 0; i < argc; i++) {
             std::string arg(argv[i]);
-            if(arg == "--print" ) {
+            if (arg == "--print") {
                 print_to_file = true;
             }
-            if(arg == "--no-sat-check" ) {
+            if (arg == "--no-sat-check") {
                 check_satisfiability = false;
             }
-            if(arg == "--proof" ) {
+            if (arg == "--proof") {
                 generate_proof = true;
             }
             constexpr std::string_view prefix = "--run-for-circuits=";
@@ -293,25 +269,26 @@ class CircuitTestFixture {
                 }
             }
         }
-        std::string suite(boost::unit_test::framework::get<boost::unit_test::test_suite>(boost::unit_test::framework::current_test_case().p_parent_id).p_name);
+        std::string suite(boost::unit_test::framework::get<boost::unit_test::test_suite>(
+                              boost::unit_test::framework::current_test_case().p_parent_id)
+                              .p_name);
         std::string test(boost::unit_test::framework::current_test_case().p_name);
-        output_file = print_to_file ? std::string("./") + suite + "_" + test: "";
+        output_file = print_to_file ? std::string("./") + suite + "_" + test : "";
     }
 
-    ~CircuitTestFixture() {}
+    ~CircuitTestFixture() {
+    }
 
-    template<typename FieldType,
-             template<typename, nil::blueprint::bbf::GenerationStage> typename BBFType,
+    template<typename FieldType, template<typename, nil::blueprint::bbf::GenerationStage> typename BBFType,
              typename... ComponentStaticInfoArgs>
     bool test_bbf_component(
         std::string circuit_name,
-        std::vector<typename FieldType::small_subfield::value_type> public_input,
-        typename BBFType<typename FieldType::small_subfield,
-                         GenerationStage::ASSIGNMENT>::input_type assignment_input,
+        std::vector<typename FieldType::small_subfield::value_type>
+            public_input,
+        typename BBFType<typename FieldType::small_subfield, GenerationStage::ASSIGNMENT>::input_type assignment_input,
         ComponentStaticInfoArgs... component_static_info_args) {
         using SmallFieldType = typename FieldType::small_subfield;
-        circuit_builder<SmallFieldType, BBFType, ComponentStaticInfoArgs...> builder(
-            component_static_info_args...);
+        circuit_builder<SmallFieldType, BBFType, ComponentStaticInfoArgs...> builder(component_static_info_args...);
 
         auto &bp = builder.get_circuit();
         BOOST_LOG_TRIVIAL(info) << constrain_system_stat<SmallFieldType>(bp);
@@ -322,9 +299,7 @@ class CircuitTestFixture {
         }
         bool result = true;
         if (check_satisfiability) {
-            result =
-                result && builder.is_satisfied(
-                              assignment, satisfiability_check_options{.verbose = true});
+            result = result && builder.is_satisfied(assignment, satisfiability_check_options {.verbose = true});
         }
         // It's debug mode. Prover from non-satisfied circuit will throw asserts
         if (result && generate_proof) {
@@ -335,10 +310,9 @@ class CircuitTestFixture {
     }
 
     // all circuits are run by default
-    inline bool should_run_circuit(const std::string &circuit_name){
+    inline bool should_run_circuit(const std::string &circuit_name) {
         return circuits_to_run.empty() || circuits_to_run.find(circuit_name) != circuits_to_run.end();
     }
-
 
     bool check_satisfiability;
     bool generate_proof;

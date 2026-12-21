@@ -58,16 +58,14 @@ namespace nil {
                 bool is_allocated(std::size_t col, std::size_t row, column_type t) {
                     if (col >= log[t].size()) {
                         std::stringstream error;
-                        error << "Invalid value col = " << col 
-                            << " when checking if a " << t << " cell is allocated. We have "
-                            << log[t].size() << " columns.";
+                        error << "Invalid value col = " << col << " when checking if a " << t
+                              << " cell is allocated. We have " << log[t].size() << " columns.";
                         throw std::out_of_range(error.str());
                     }
                     if (row >= log[t][col].size()) {
                         std::stringstream error;
-                        error << "Invalid value row = " << row 
-                            << " when checking if a " << t << " cell is allocated. Column " << col << " has "
-                            << log[t][col].size() << " rows.";
+                        error << "Invalid value row = " << row << " when checking if a " << t
+                              << " cell is allocated. Column " << col << " has " << log[t][col].size() << " rows.";
                         throw std::out_of_range(error.str());
                     }
                     return log[t][col][row];
@@ -76,16 +74,14 @@ namespace nil {
                 void mark_allocated(std::size_t col, std::size_t row, column_type t) {
                     if (col >= log[t].size()) {
                         std::stringstream error;
-                        error << "Invalid value col = " << col 
-                            << " when marking a " << t << " cell allocated. We have "
-                            << log[t].size() << " columns.";
+                        error << "Invalid value col = " << col << " when marking a " << t << " cell allocated. We have "
+                              << log[t].size() << " columns.";
                         throw std::out_of_range(error.str());
                     }
                     if (row >= log[t][col].size()) {
                         std::stringstream error;
-                        error << "Invalid value row = " << row 
-                            << " when marking a " << t << " cell allocated. Column " << col << " has "
-                            << log[t][col].size() << " rows.";
+                        error << "Invalid value row = " << row << " when marking a " << t << " cell allocated. Column "
+                              << col << " has " << log[t][col].size() << " rows.";
                         throw std::out_of_range(error.str());
                     }
                     log[t][col][row] = true;
@@ -95,8 +91,8 @@ namespace nil {
                 std::vector<std::vector<bool>> log[column_type::COLUMN_TYPES_COUNT];
             };
 
-        } // namespace bbf
-    } // namespace blueprint
-} // namespace nil
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil
 
-#endif // CRYPTO3_BLUEPRINT_PLONK_BBF_ALLOCATION_LOG_HPP
+#endif    // CRYPTO3_BLUEPRINT_PLONK_BBF_ALLOCATION_LOG_HPP

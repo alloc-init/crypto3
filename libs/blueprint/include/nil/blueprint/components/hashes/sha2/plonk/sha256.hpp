@@ -51,18 +51,14 @@ namespace nil {
                 : public plonk_component<BlueprintFieldType> {
 
             public:
-                using component_type =
-                    plonk_component<BlueprintFieldType>;
+                using component_type = plonk_component<BlueprintFieldType>;
 
                 using var = typename component_type::var;
                 using manifest_type = nil::blueprint::plonk_component_manifest;
                 using sha256_process_type =
-                    sha256_process<
-                            crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
+                    sha256_process<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
                 using decomposition_type =
-                    decomposition<
-                        crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                        BlueprintFieldType>;
+                    decomposition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>;
 
                 class gate_manifest_type : public component_gate_manifest {
                 public:
@@ -74,26 +70,24 @@ namespace nil {
                 static gate_manifest get_gate_manifest(std::size_t witness_amount) {
                     static gate_manifest manifest =
                         gate_manifest(gate_manifest_type())
-                        .merge_with(sha256_process_type::get_gate_manifest(witness_amount))
-                        .merge_with(decomposition_type::get_gate_manifest(witness_amount));
+                            .merge_with(sha256_process_type::get_gate_manifest(witness_amount))
+                            .merge_with(decomposition_type::get_gate_manifest(witness_amount));
                     return manifest;
                 }
 
                 static manifest_type get_manifest() {
-                    static manifest_type manifest = manifest_type(
-                        std::shared_ptr<nil::blueprint::manifest_param>(
-                            new nil::blueprint::manifest_single_value_param(9)),
-                        true
-                    ).merge_with(sha256_process_type::get_manifest())
-                    .merge_with(decomposition_type::get_manifest());
+                    static manifest_type manifest =
+                        manifest_type(std::shared_ptr<nil::blueprint::manifest_param>(
+                                          new nil::blueprint::manifest_single_value_param(9)),
+                                      true)
+                            .merge_with(sha256_process_type::get_manifest())
+                            .merge_with(decomposition_type::get_manifest());
                     return manifest;
                 }
 
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
-                    return
-                        2 * sha256_process_type::get_rows_amount(witness_amount) +
-                        2 * decomposition_type::get_rows_amount(witness_amount) +
-                        2;
+                    return 2 * sha256_process_type::get_rows_amount(witness_amount) +
+                           2 * decomposition_type::get_rows_amount(witness_amount) + 2;
                 }
                 constexpr static std::size_t get_empty_rows_amount() {
                     return 1;
@@ -141,57 +135,65 @@ namespace nil {
                        std::initializer_list<typename component_type::constant_container_type::value_type>
                            constants,
                        std::initializer_list<typename component_type::public_input_container_type::value_type>
-                           public_inputs) :
-                    component_type(witnesses, constants, public_inputs, get_manifest()) {};
+                           public_inputs) : component_type(witnesses, constants, public_inputs, get_manifest()) { };
 
-                using lookup_table_definition = typename
-                    nil::crypto3::zk::snark::lookup_table_definition<BlueprintFieldType>;
+                using lookup_table_definition =
+                    typename nil::crypto3::zk::snark::lookup_table_definition<BlueprintFieldType>;
 
-                std::vector<std::shared_ptr<lookup_table_definition>> component_custom_lookup_tables(){
+                std::vector<std::shared_ptr<lookup_table_definition>> component_custom_lookup_tables() {
                     std::vector<std::shared_ptr<lookup_table_definition>> result = {};
 
-                    auto sparse_values_base4 = std::shared_ptr<lookup_table_definition>(new typename sha256_process_type::sparse_values_base4_table());
+                    auto sparse_values_base4 = std::shared_ptr<lookup_table_definition>(
+                        new typename sha256_process_type::sparse_values_base4_table());
                     result.push_back(sparse_values_base4);
 
-                    auto sparse_values_base7 = std::shared_ptr<lookup_table_definition>(new typename sha256_process_type::sparse_values_base7_table());
+                    auto sparse_values_base7 = std::shared_ptr<lookup_table_definition>(
+                        new typename sha256_process_type::sparse_values_base7_table());
                     result.push_back(sparse_values_base7);
 
-                    auto maj = std::shared_ptr<lookup_table_definition>(new typename sha256_process_type::maj_function_table());
+                    auto maj = std::shared_ptr<lookup_table_definition>(
+                        new typename sha256_process_type::maj_function_table());
                     result.push_back(maj);
 
-                    auto reverse_sparse_sigmas_base4 = std::shared_ptr<lookup_table_definition>(new typename sha256_process_type::reverse_sparse_sigmas_base4_table());
+                    auto reverse_sparse_sigmas_base4 = std::shared_ptr<lookup_table_definition>(
+                        new typename sha256_process_type::reverse_sparse_sigmas_base4_table());
                     result.push_back(reverse_sparse_sigmas_base4);
 
-                    auto reverse_sparse_sigmas_base7 = std::shared_ptr<lookup_table_definition>(new typename sha256_process_type::reverse_sparse_sigmas_base7_table());
+                    auto reverse_sparse_sigmas_base7 = std::shared_ptr<lookup_table_definition>(
+                        new typename sha256_process_type::reverse_sparse_sigmas_base7_table());
                     result.push_back(reverse_sparse_sigmas_base7);
 
-                    auto ch = std::shared_ptr<lookup_table_definition>(new typename sha256_process_type::ch_function_table());
+                    auto ch =
+                        std::shared_ptr<lookup_table_definition>(new typename sha256_process_type::ch_function_table());
                     result.push_back(ch);
 
                     return result;
                 }
 
-                std::map<std::string, std::size_t> component_lookup_tables(){
+                std::map<std::string, std::size_t> component_lookup_tables() {
                     std::map<std::string, std::size_t> lookup_tables;
-                    lookup_tables["sha256_sparse_base4/full"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_sparse_base4/first_column"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_reverse_sparse_base4/full"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_sparse_base7/full"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_sparse_base7/first_column"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_reverse_sparse_base7/full"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_maj/full"] = 0; // REQUIRED_TABLE
-                    lookup_tables["sha256_ch/full"] = 0; // REQUIRED_TABLE
+                    lookup_tables["sha256_sparse_base4/full"] = 0;            // REQUIRED_TABLE
+                    lookup_tables["sha256_sparse_base4/first_column"] = 0;    // REQUIRED_TABLE
+                    lookup_tables["sha256_reverse_sparse_base4/full"] = 0;    // REQUIRED_TABLE
+                    lookup_tables["sha256_sparse_base7/full"] = 0;            // REQUIRED_TABLE
+                    lookup_tables["sha256_sparse_base7/first_column"] = 0;    // REQUIRED_TABLE
+                    lookup_tables["sha256_reverse_sparse_base7/full"] = 0;    // REQUIRED_TABLE
+                    lookup_tables["sha256_maj/full"] = 0;                     // REQUIRED_TABLE
+                    lookup_tables["sha256_ch/full"] = 0;                      // REQUIRED_TABLE
 
                     return lookup_tables;
                 }
 
                 static std::array<typename BlueprintFieldType::value_type, 2>
-                        calculate(std::array<typename BlueprintFieldType::value_type, 4> block_data) {
-                    std::array<typename BlueprintFieldType::value_type, 2> decomposition_input = {block_data[0], block_data[1]};
-                    std::array<typename BlueprintFieldType::value_type, 8> sha_block_part_1 = decomposition_type::calculate(decomposition_input);
+                    calculate(std::array<typename BlueprintFieldType::value_type, 4> block_data) {
+                    std::array<typename BlueprintFieldType::value_type, 2> decomposition_input = {block_data[0],
+                                                                                                  block_data[1]};
+                    std::array<typename BlueprintFieldType::value_type, 8> sha_block_part_1 =
+                        decomposition_type::calculate(decomposition_input);
 
                     decomposition_input = {block_data[2], block_data[3]};
-                    std::array<typename BlueprintFieldType::value_type, 8> sha_block_part_2 = decomposition_type::calculate(decomposition_input);
+                    std::array<typename BlueprintFieldType::value_type, 8> sha_block_part_2 =
+                        decomposition_type::calculate(decomposition_input);
 
                     std::array<typename BlueprintFieldType::value_type, 16> input_words;
                     for (int i = 0; i < 8; i++) {
@@ -199,55 +201,46 @@ namespace nil {
                         input_words[8 + i] = sha_block_part_2[i];
                     }
                     std::array<typename BlueprintFieldType::value_type, 8> constants = {
-                        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
-                    };
+                        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
                     std::array<typename BlueprintFieldType::value_type, 8> first_block_state =
-                            sha256_process_type::calculate(constants, input_words);
+                        sha256_process_type::calculate(constants, input_words);
 
                     std::array<typename BlueprintFieldType::value_type, 16> constants2 = {
-                        2147483648, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 << 9
-                    };
+                        2147483648, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 << 9};
                     std::array<typename BlueprintFieldType::value_type, 8> second_block_state =
-                            sha256_process_type::calculate(first_block_state, constants2);
+                        sha256_process_type::calculate(first_block_state, constants2);
 
                     typename BlueprintFieldType::integral_type one = 1;
                     std::array<typename BlueprintFieldType::value_type, 2> result;
-                    result[1] = second_block_state[7] +
-                                second_block_state[6] * (one << 32) +
-                                second_block_state[5] * (one << 64) +
-                                second_block_state[4] * (one << 96);
-                    result[0] = second_block_state[3] +
-                                second_block_state[2] * (one << 32) +
-                                second_block_state[1] * (one << 64) +
-                                second_block_state[0] * (one << 96);
+                    result[1] = second_block_state[7] + second_block_state[6] * (one << 32) +
+                                second_block_state[5] * (one << 64) + second_block_state[4] * (one << 96);
+                    result[0] = second_block_state[3] + second_block_state[2] * (one << 32) +
+                                second_block_state[1] * (one << 64) + second_block_state[0] * (one << 96);
                     return result;
                 }
             };
 
             template<typename BlueprintFieldType>
-            using plonk_sha256 =
-                sha256<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
+            using plonk_sha256 = sha256<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
 
             template<typename BlueprintFieldType>
             typename plonk_sha256<BlueprintFieldType>::result_type generate_assignments(
                 const plonk_sha256<BlueprintFieldType> &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha256<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
 
                 std::size_t row = start_row_index;
 
                 using var = typename plonk_sha256<BlueprintFieldType>::var;
-                using ArithmetizationType =
-                    crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
+                using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
                 using component_type = plonk_sha256<BlueprintFieldType>;
                 using decomposition_type = typename component_type::decomposition_type;
 
-                decomposition_type decomposition_instance(
-                    {component.W(0), component.W(1), component.W(2), component.W(3), component.W(4), component.W(5),
-                     component.W(6), component.W(7), component.W(8)},
-                    {}, {});
+                decomposition_type decomposition_instance({component.W(0), component.W(1), component.W(2),
+                                                           component.W(3), component.W(4), component.W(5),
+                                                           component.W(6), component.W(7), component.W(8)},
+                                                          {}, {});
 
                 std::array<var, 2> input_1 = {instance_input.block_data[0], instance_input.block_data[1]};
                 typename decomposition_type::input_type decomposition_input = {input_1};
@@ -283,8 +276,8 @@ namespace nil {
                     var(component.C(0), start_row_index + 6, false, var::column_type::constant),
                     var(component.C(0), start_row_index + 7, false, var::column_type::constant)};
 
-                typename sha256_process<ArithmetizationType>::input_type sha256_process_input = {
-                    constants_vars, input_words_vars};
+                typename sha256_process<ArithmetizationType>::input_type sha256_process_input = {constants_vars,
+                                                                                                 input_words_vars};
 
                 std::array<var, 8> first_block_state =
                     generate_assignments(sha256_process_instance, assignment, sha256_process_input, row).output_state;
@@ -308,8 +301,8 @@ namespace nil {
                     var(component.C(0), start_row_index + 22, false, var::column_type::constant),
                     var(component.C(0), start_row_index + 23, false, var::column_type::constant)};
 
-                typename sha256_process<ArithmetizationType>::input_type sha256_process_input_2 = {
-                    first_block_state, input_words2_vars};
+                typename sha256_process<ArithmetizationType>::input_type sha256_process_input_2 = {first_block_state,
+                                                                                                   input_words2_vars};
 
                 std::array<var, 8> second_block_state =
                     generate_assignments(sha256_process_instance, assignment, sha256_process_input_2, row).output_state;
@@ -335,8 +328,7 @@ namespace nil {
             template<typename BlueprintFieldType>
             typename plonk_sha256<BlueprintFieldType>::result_type generate_empty_assignments(
                 const plonk_sha256<BlueprintFieldType> &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha256<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
 
@@ -344,11 +336,11 @@ namespace nil {
 
                 using component_type = plonk_sha256<BlueprintFieldType>;
 
-                std::array<typename BlueprintFieldType::value_type, 4> input =
-                                            {var_value(assignment, instance_input.block_data[0]),
-                                            var_value(assignment, instance_input.block_data[1]),
-                                            var_value(assignment, instance_input.block_data[2]),
-                                            var_value(assignment, instance_input.block_data[3])};
+                std::array<typename BlueprintFieldType::value_type, 4> input = {
+                    var_value(assignment, instance_input.block_data[0]),
+                    var_value(assignment, instance_input.block_data[1]),
+                    var_value(assignment, instance_input.block_data[2]),
+                    var_value(assignment, instance_input.block_data[3])};
 
                 std::array<typename BlueprintFieldType::value_type, 2> output = component_type::calculate(input);
 
@@ -359,24 +351,21 @@ namespace nil {
             }
 
             template<typename BlueprintFieldType>
-            std::size_t generate_gates(
-                const plonk_sha256<BlueprintFieldType> &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_sha256<BlueprintFieldType>::input_type &instance_input) {
+            std::size_t
+                generate_gates(const plonk_sha256<BlueprintFieldType> &component,
+                               circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                               assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                               const typename plonk_sha256<BlueprintFieldType>::input_type &instance_input) {
 
                 using var = typename plonk_sha256<BlueprintFieldType>::var;
 
                 typename BlueprintFieldType::integral_type one = 1;
-                auto constraint_1 =
-                    var(component.W(1), +1) -
-                    (var(component.W(7), 0) + var(component.W(6), 0) * (one << 32) +
-                     var(component.W(5), 0) * (one << 64) + var(component.W(4), 0) * (one << 96));
-                auto constraint_2 =
-                    var(component.W(0), +1) -
-                    (var(component.W(3), 0) + var(component.W(2), 0) * (one << 32) +
-                     var(component.W(1), 0) * (one << 64) + var(component.W(0), 0) * (one << 96));
+                auto constraint_1 = var(component.W(1), +1) -
+                                    (var(component.W(7), 0) + var(component.W(6), 0) * (one << 32) +
+                                     var(component.W(5), 0) * (one << 64) + var(component.W(4), 0) * (one << 96));
+                auto constraint_2 = var(component.W(0), +1) -
+                                    (var(component.W(3), 0) + var(component.W(2), 0) * (one << 32) +
+                                     var(component.W(1), 0) * (one << 64) + var(component.W(0), 0) * (one << 96));
                 return bp.add_gate({constraint_1, constraint_2});
             }
 
@@ -384,8 +373,7 @@ namespace nil {
             void generate_copy_constraints(
                 const plonk_sha256<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha256<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
             }
@@ -394,8 +382,7 @@ namespace nil {
             typename plonk_sha256<BlueprintFieldType>::result_type generate_circuit(
                 const plonk_sha256<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha256<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
@@ -408,14 +395,13 @@ namespace nil {
 
                 generate_assignments_constant(component, bp, assignment, instance_input, row);
 
-                decomposition_type decomposition_instance(
-                    {component.W(0), component.W(1), component.W(2), component.W(3), component.W(4), component.W(5),
-                     component.W(6), component.W(7), component.W(8)},
-                    {}, {});
+                decomposition_type decomposition_instance({component.W(0), component.W(1), component.W(2),
+                                                           component.W(3), component.W(4), component.W(5),
+                                                           component.W(6), component.W(7), component.W(8)},
+                                                          {}, {});
 
                 std::array<var, 2> input_1 = {instance_input.block_data[0], instance_input.block_data[1]};
-                typename decomposition_type::input_type decomposition_input = {
-                    input_1};
+                typename decomposition_type::input_type decomposition_input = {input_1};
                 typename decomposition_type::result_type sha_block_part_1 =
                     generate_circuit(decomposition_instance, bp, assignment, decomposition_input, row);
                 row += decomposition_instance.rows_amount;
@@ -426,27 +412,27 @@ namespace nil {
                     generate_circuit(decomposition_instance, bp, assignment, decomposition_input, row);
                 row += decomposition_instance.rows_amount;
 
-                sha256_process_type sha256_process_instance(
-                    {component.W(0), component.W(1), component.W(2), component.W(3), component.W(4), component.W(5),
-                     component.W(6), component.W(7), component.W(8)},
-                    {component.C(0)}, {});
+                sha256_process_type sha256_process_instance({component.W(0), component.W(1), component.W(2),
+                                                             component.W(3), component.W(4), component.W(5),
+                                                             component.W(6), component.W(7), component.W(8)},
+                                                            {component.C(0)}, {});
 
                 std::array<var, 16> input_words_vars;
                 for (int i = 0; i < 8; i++) {
                     input_words_vars[i] = sha_block_part_1.output[i];
                     input_words_vars[8 + i] = sha_block_part_2.output[i];
                 }
-                std::array<var, 8> constants_vars = {var(component.C(0), start_row_index, false, var::column_type::constant),
-                                                     var(component.C(0), start_row_index + 1, false, var::column_type::constant),
-                                                     var(component.C(0), start_row_index + 2, false, var::column_type::constant),
-                                                     var(component.C(0), start_row_index + 3, false, var::column_type::constant),
-                                                     var(component.C(0), start_row_index + 4, false, var::column_type::constant),
-                                                     var(component.C(0), start_row_index + 5, false, var::column_type::constant),
-                                                     var(component.C(0), start_row_index + 6, false, var::column_type::constant),
-                                                     var(component.C(0), start_row_index + 7, false, var::column_type::constant)};
+                std::array<var, 8> constants_vars = {
+                    var(component.C(0), start_row_index, false, var::column_type::constant),
+                    var(component.C(0), start_row_index + 1, false, var::column_type::constant),
+                    var(component.C(0), start_row_index + 2, false, var::column_type::constant),
+                    var(component.C(0), start_row_index + 3, false, var::column_type::constant),
+                    var(component.C(0), start_row_index + 4, false, var::column_type::constant),
+                    var(component.C(0), start_row_index + 5, false, var::column_type::constant),
+                    var(component.C(0), start_row_index + 6, false, var::column_type::constant),
+                    var(component.C(0), start_row_index + 7, false, var::column_type::constant)};
 
-                typename sha256_process_type::input_type sha256_process_input = {
-                    constants_vars, input_words_vars};
+                typename sha256_process_type::input_type sha256_process_input = {constants_vars, input_words_vars};
                 typename sha256_process_type::result_type first_block_state =
                     generate_circuit(sha256_process_instance, bp, assignment, sha256_process_input, row);
 
@@ -469,8 +455,8 @@ namespace nil {
                     var(component.C(0), start_row_index + 22, false, var::column_type::constant),
                     var(component.C(0), start_row_index + 23, false, var::column_type::constant)};
 
-                typename sha256_process_type::input_type sha256_process_input_2 = {
-                    first_block_state.output_state, input_words2_vars};
+                typename sha256_process_type::input_type sha256_process_input_2 = {first_block_state.output_state,
+                                                                                   input_words2_vars};
 
                 const auto second_block_state =
                     generate_circuit(sha256_process_instance, bp, assignment, sha256_process_input_2, row);
@@ -490,22 +476,18 @@ namespace nil {
             void generate_assignments_constant(
                 const plonk_sha256<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_sha256<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_sha256<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
                 std::array<typename BlueprintFieldType::value_type, 8> constants = {
-                    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
-                };
+                    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
                 for (std::size_t i = 0; i < constants.size(); i++) {
                     assignment.constant(component.C(0), start_row_index + i) = constants[i];
                 }
 
                 std::array<typename BlueprintFieldType::value_type, 16> constants2 = {
-                    2147483648, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 << 9
-                };
+                    2147483648, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 << 9};
                 for (std::size_t i = 0; i < constants2.size(); i++) {
                     assignment.constant(component.C(0), start_row_index + constants.size() + i) = constants2[i];
                 }
@@ -523,13 +505,14 @@ namespace nil {
                 using component_type = plonk_sha256<BlueprintFieldType>;
                 using input_type = typename component_type::input_type;
                 using var = typename nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
+
             public:
-                static input_type convert(
-                    const input_type &input,
-                    nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &tmp_assignment) {
+                static input_type
+                    convert(const input_type &input,
+                            nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+                                &assignment,
+                            nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+                                &tmp_assignment) {
                     for (std::size_t i = 0; i < 4; i++) {
                         tmp_assignment.public_input(0, i) = var_value(assignment, input.block_data[i]);
                     }
@@ -542,8 +525,7 @@ namespace nil {
                     return new_input;
                 }
 
-                static var deconvert_var(const input_type &input,
-                                         var variable) {
+                static var deconvert_var(const input_type &input, var variable) {
                     BOOST_ASSERT(variable.type == var::column_type::public_input);
                     return input.block_data[variable.rotation];
                 }
@@ -556,27 +538,26 @@ namespace nil {
                 using result_type = typename component_type::result_type;
                 using input_type = typename component_type::input_type;
                 using stretcher_type = component_stretcher<BlueprintFieldType, component_type>;
+
             public:
                 static result_type convert(const stretcher_type &component, const result_type old_result,
                                            const input_type &instance_input, std::size_t start_row_index) {
                     result_type new_result(component.component, start_row_index);
 
                     new_result.output[0] =
-                        component.move_var(
-                            old_result.output[0],
-                            start_row_index + component.line_mapping[old_result.output[0].rotation],
-                            instance_input);
+                        component.move_var(old_result.output[0],
+                                           start_row_index + component.line_mapping[old_result.output[0].rotation],
+                                           instance_input);
                     new_result.output[1] =
-                        component.move_var(
-                            old_result.output[1],
-                            start_row_index + component.line_mapping[old_result.output[1].rotation],
-                            instance_input);
+                        component.move_var(old_result.output[1],
+                                           start_row_index + component.line_mapping[old_result.output[1].rotation],
+                                           instance_input);
 
                     return new_result;
                 }
             };
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_SHA256_HPP

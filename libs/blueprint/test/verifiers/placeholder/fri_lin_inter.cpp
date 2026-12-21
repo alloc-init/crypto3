@@ -45,14 +45,14 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType>
-void test_fri_lin_inter(const std::vector<typename BlueprintFieldType::value_type> &public_input){
+template<typename BlueprintFieldType>
+void test_fri_lin_inter(const std::vector<typename BlueprintFieldType::value_type> &public_input) {
     constexpr std::size_t WitnessColumns = 5;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 1;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 40;
@@ -67,30 +67,25 @@ void test_fri_lin_inter(const std::vector<typename BlueprintFieldType::value_typ
         var(0, 0, false, var::column_type::public_input), var(0, 1, false, var::column_type::public_input),
         var(0, 2, false, var::column_type::public_input), var(0, 3, false, var::column_type::public_input)};
 
-    value_type s = public_input[0],
-               y0 = public_input[1],
-               y1 = public_input[2],
-               alpha = public_input[3];
+    value_type s = public_input[0], y0 = public_input[1], y1 = public_input[2], alpha = public_input[3];
     value_type expected_res = y0 + (y1 - y0) * (s - alpha) * (2 * s).inversed();
 
-    auto result_check = [&expected_res](AssignmentType &assignment,
-	    typename component_type::result_type &real_res) {
-
+    auto result_check = [&expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
         BOOST_ASSERT(var_value(assignment, real_res.output) == expected_res);
     };
 
     component_type component_instance({0, 1, 2, 3, 4}, {}, {});
 
-    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>
-        (component_instance, desc, public_input, result_check, instance_input);
+    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
+        component_instance, desc, public_input, result_check, instance_input);
 }
 
-template <typename BlueprintFieldType, std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t RandomTestsAmount>
 void fri_lin_inter_tests() {
     static boost::random::mt19937 seed_seq;
     static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
 
-    for (std::size_t i = 0; i < RandomTestsAmount; i++){
+    for (std::size_t i = 0; i < RandomTestsAmount; i++) {
         test_fri_lin_inter<BlueprintFieldType>(
             {generate_random(), generate_random(), generate_random(), generate_random()});
     }

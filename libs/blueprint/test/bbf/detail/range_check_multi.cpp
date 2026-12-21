@@ -37,13 +37,11 @@
 using namespace nil;
 using namespace nil::blueprint;
 
-template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk,
-         bool to_pass = true>
-void test_range_check(
-    const std::vector<typename BlueprintFieldType::value_type> &public_input) {
+template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk, bool to_pass = true>
+void test_range_check(const std::vector<typename BlueprintFieldType::value_type> &public_input) {
     using FieldType = BlueprintFieldType;
-    auto B = bbf::circuit_builder<FieldType, bbf::components::range_check_multi,
-                                  std::size_t, std::size_t>(num_chunks, bit_size_chunk);
+    auto B = bbf::circuit_builder<FieldType, bbf::components::range_check_multi, std::size_t, std::size_t>(
+        num_chunks, bit_size_chunk);
     auto [at, A, desc] = B.assign(public_input);
     bool pass = B.is_satisfied(at);
     std::cout << "Is_satisfied = " << pass << std::endl;
@@ -51,37 +49,32 @@ void test_range_check(
     assert(pass == to_pass);
 }
 
-template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk,
-         std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk, std::size_t RandomTestsAmount>
 void range_check_tests() {
     using integral_type = typename BlueprintFieldType::integral_type;
     using value_type = typename BlueprintFieldType::value_type;
 
     static boost::random::mt19937 seed_seq;
-    static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(
-        seed_seq);
+    static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
     boost::random::uniform_int_distribution<> t_dist(0, 1);
     integral_type mask = (integral_type(1) << bit_size_chunk) - 1;
 
     for (std::size_t i = 0; i < RandomTestsAmount; i++) {
         std::vector<typename BlueprintFieldType::value_type> public_input;
         for (std::size_t j = 0; j < num_chunks; j++) {
-            public_input.push_back(
-                value_type(integral_type(generate_random().to_integral()) & mask));
+            public_input.push_back(value_type(integral_type(generate_random().to_integral()) & mask));
         }
         test_range_check<BlueprintFieldType, num_chunks, bit_size_chunk>(public_input);
     }
 }
 
-template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk,
-         std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk, std::size_t RandomTestsAmount>
 void range_check_tests_to_fail() {
     using integral_type = typename BlueprintFieldType::integral_type;
     using value_type = typename BlueprintFieldType::value_type;
 
     static boost::random::mt19937 seed_seq;
-    static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(
-        seed_seq);
+    static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
     boost::random::uniform_int_distribution<> t_dist(0, 1);
     integral_type mask = (integral_type(1) << bit_size_chunk) - 1;
 
@@ -90,14 +83,11 @@ void range_check_tests_to_fail() {
         std::vector<typename BlueprintFieldType::value_type> public_input;
         // Adding a faulty bits
         public_input.push_back(
-            value_type(integral_type(generate_random().to_integral()) & mask |
-                       most_significant_bit));
+            value_type(integral_type(generate_random().to_integral()) & mask | most_significant_bit));
         for (std::size_t j = 1; j < num_chunks; j++) {
-            public_input.push_back(
-                value_type(integral_type(generate_random().to_integral()) & mask));
+            public_input.push_back(value_type(integral_type(generate_random().to_integral()) & mask));
         }
-        test_range_check<BlueprintFieldType, num_chunks, bit_size_chunk, false>(
-            public_input);
+        test_range_check<BlueprintFieldType, num_chunks, bit_size_chunk, false>(public_input);
     }
 }
 

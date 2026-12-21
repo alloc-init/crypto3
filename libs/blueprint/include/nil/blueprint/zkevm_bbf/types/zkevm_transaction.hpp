@@ -30,23 +30,23 @@ namespace nil {
     namespace blueprint {
         namespace bbf {
             struct zkevm_transaction {
-                zkevm_word_type              hash;
-                std::size_t                  chain_id;
-                std::size_t                  gas;
-                zkevm_word_type              to;
-                zkevm_word_type              from;
-                zkevm_word_type              value;
-                zkevm_word_type              gasprice;
-                zkevm_word_type              max_fee_per_gas;
-                zkevm_word_type              max_fee_per_blob_gas;
-                zkevm_word_type              max_priority_fee_per_gas;
-                bool                         deploy;
+                zkevm_word_type hash;
+                std::size_t chain_id;
+                std::size_t gas;
+                zkevm_word_type to;
+                zkevm_word_type from;
+                zkevm_word_type value;
+                zkevm_word_type gasprice;
+                zkevm_word_type max_fee_per_gas;
+                zkevm_word_type max_fee_per_blob_gas;
+                zkevm_word_type max_priority_fee_per_gas;
+                bool deploy;
                 std::vector<zkevm_word_type> blob_versioned_hashes;
-                std::vector<std::uint8_t>    calldata;
+                std::vector<std::uint8_t> calldata;
 
-                std::set<zkevm_word_type>                               account_access_list;
-                std::set<std::pair<zkevm_word_type, zkevm_word_type>>   storage_access_list;
+                std::set<zkevm_word_type> account_access_list;
+                std::set<std::pair<zkevm_word_type, zkevm_word_type>> storage_access_list;
             };
-        } // namespace bbf
-    } // namespace blueprint
-} // namespace nil
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil

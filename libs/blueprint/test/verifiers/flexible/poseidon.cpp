@@ -46,9 +46,10 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType, std::size_t Witnesses = 15>
+template<typename BlueprintFieldType, std::size_t Witnesses = 15>
 void test_poseidon(std::vector<typename BlueprintFieldType::value_type> public_input,
-    std::vector<typename BlueprintFieldType::value_type> expected_res){
+                   std::vector<typename BlueprintFieldType::value_type>
+                       expected_res) {
 
     using FieldType = BlueprintFieldType;
 
@@ -60,39 +61,39 @@ void test_poseidon(std::vector<typename BlueprintFieldType::value_type> public_i
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
 
-    using component_type =
-        blueprint::components::flexible_poseidon<ArithmetizationType, FieldType>;
+    using component_type = blueprint::components::flexible_poseidon<ArithmetizationType, FieldType>;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
     constexpr std::size_t Lambda = 5;
 
     std::array<var, component_type::state_size> input_state_var = {var(0, 0, false, var::column_type::public_input),
-     var(0, 1, false, var::column_type::public_input), var(0, 2, false, var::column_type::public_input)};
+                                                                   var(0, 1, false, var::column_type::public_input),
+                                                                   var(0, 2, false, var::column_type::public_input)};
     typename component_type::input_type instance_input = {input_state_var};
 
-    auto result_check = [&expected_res](AssignmentType &assignment,
-        typename component_type::result_type &real_res) {
-        for (std::uint32_t i = 0; i < component_type::state_size; i++){
+    auto result_check = [&expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
+        for (std::uint32_t i = 0; i < component_type::state_size; i++) {
             assert(expected_res[i] == var_value(assignment, real_res.output_state[i]));
         }
     };
 
     std::array<std::size_t, Witnesses> witnesses;
-    for( std::size_t i = 0; i < Witnesses; i++){
+    for (std::size_t i = 0; i < Witnesses; i++) {
         witnesses[i] = i;
     }
-    component_type component_instance(witnesses,std::array<std::uint32_t, 1>{0}, std::array<std::uint32_t, 1>{0});
+    component_type component_instance(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0});
 
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
 
     nil::crypto3::test_component_extended<component_type, BlueprintFieldType, hash_type, Lambda>(
-        component_instance, desc, public_input, result_check, instance_input,
-        true, nil::blueprint::connectedness_check_type::type::STRONG, "flexible_poseidon", true);
+        component_instance, desc, public_input, result_check, instance_input, true,
+        nil::blueprint::connectedness_check_type::type::STRONG, "flexible_poseidon", true);
 }
 
 template<typename FieldType>
-std::vector<typename FieldType::value_type> calculate_expected_poseidon(const typename std::vector<typename FieldType::value_type> &a) {
+std::vector<typename FieldType::value_type>
+    calculate_expected_poseidon(const typename std::vector<typename FieldType::value_type> &a) {
     using permutation_type = nil::blueprint::test::pasta_permutation<FieldType>;
     using state_type = typename permutation_type::state_type;
 
@@ -106,26 +107,27 @@ std::vector<typename FieldType::value_type> calculate_expected_poseidon(const ty
 }
 
 template<typename FieldType, std::size_t Witnesses = 15>
-void test_poseidon_specfic_data(){
-    std::vector<typename FieldType::value_type> input = {0,1,1};
+void test_poseidon_specfic_data() {
+    std::vector<typename FieldType::value_type> input = {0, 1, 1};
     test_poseidon<FieldType, Witnesses>(input, calculate_expected_poseidon<FieldType>(input));
 
-    input = {0,0,0};
+    input = {0, 0, 0};
     test_poseidon<FieldType, Witnesses>(input, calculate_expected_poseidon<FieldType>(input));
 
-    input = {1,2,3};
+    input = {1, 2, 3};
     test_poseidon<FieldType, Witnesses>(input, calculate_expected_poseidon<FieldType>(input));
 
-    input = {-1,-1,-1};
+    input = {-1, -1, -1};
     test_poseidon<FieldType, Witnesses>(input, calculate_expected_poseidon<FieldType>(input));
 
-    typename FieldType::value_type threeFFF = 0x3FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular256;
+    typename FieldType::value_type threeFFF =
+        0x3FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular256;
     input = {threeFFF, threeFFF, threeFFF};
     test_poseidon<FieldType, Witnesses>(input, calculate_expected_poseidon<FieldType>(input));
 }
 
 template<typename FieldType, std::size_t RandomDataTestsAmount, std::size_t Witnesses = 15>
-void test_poseidon_random_data(){
+void test_poseidon_random_data() {
     using generator_type = nil::crypto3::random::algebraic_engine<FieldType>;
     generator_type g;
     boost::random::mt19937 seed_seq;

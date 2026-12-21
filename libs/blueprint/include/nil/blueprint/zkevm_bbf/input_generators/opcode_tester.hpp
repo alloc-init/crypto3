@@ -35,36 +35,38 @@ namespace nil {
             // This is a class that bytecodes as a sequence of bytes.
             // It emulates contract if we don't want to compile contract from the solidity code e t.c.
 
-            class zkevm_opcode_tester{
+            class zkevm_opcode_tester {
             public:
-                zkevm_opcode_tester(){}
-                void push_opcode(const zkevm_opcode opcode, const std::vector<std::uint8_t> &additional_input = {}){
-                    BOOST_LOG_TRIVIAL(trace) << "PC opcode map[" << bytecode.size() << "] = " << opcodes.size() << " opcode = " << opcode_to_string(opcode) << std::endl;
+                zkevm_opcode_tester() {
+                }
+                void push_opcode(const zkevm_opcode opcode, const std::vector<std::uint8_t> &additional_input = {}) {
+                    BOOST_LOG_TRIVIAL(trace) << "PC opcode map[" << bytecode.size() << "] = " << opcodes.size()
+                                             << " opcode = " << opcode_to_string(opcode) << std::endl;
                     std::uint8_t opcode_number = opcode_to_number(opcode);
                     bool is_push = (opcode_number >= 0x60) && (opcode_number <= 0x7f);
 
                     pc_opcode_map[bytecode.size()] = opcodes.size();
                     opcodes.push_back({opcode, word_from_byte_buffer(additional_input)});
                     bytecode.push_back(opcode_number);
-                    if( is_push) {
+                    if (is_push) {
                         std::uint8_t x = opcode_number - 0x5f;
-                        for( std::size_t i = 0; i < x - additional_input.size(); i++){
+                        for (std::size_t i = 0; i < x - additional_input.size(); i++) {
                             bytecode.push_back(0);
                         }
-                        bytecode.insert(bytecode.end(), additional_input.begin(), additional_input.end() );
+                        bytecode.insert(bytecode.end(), additional_input.begin(), additional_input.end());
                         BOOST_ASSERT(additional_input.size() <= x);
                     } else {
-                        if( additional_input.size() != 0)
-                            BOOST_LOG_TRIVIAL(trace) << "WRONG opcode input " << opcode
-                                << " " << std::hex << std::size_t(opcode_number) << std::dec
-                                << " additional input size = " << additional_input.size()
-                                << std::endl;
+                        if (additional_input.size() != 0)
+                            BOOST_LOG_TRIVIAL(trace)
+                                << "WRONG opcode input " << opcode << " " << std::hex << std::size_t(opcode_number)
+                                << std::dec << " additional input size = " << additional_input.size() << std::endl;
                         BOOST_ASSERT(additional_input.size() == 0);
                     }
                 }
 
-                void push_opcode(const zkevm_opcode opcode, zkevm_word_type additional_input){
-                    BOOST_LOG_TRIVIAL(trace) << "PC opcode map[" << bytecode.size() << "] = " << opcodes.size() << " opcode = " << opcode_to_string(opcode) << std::endl;
+                void push_opcode(const zkevm_opcode opcode, zkevm_word_type additional_input) {
+                    BOOST_LOG_TRIVIAL(trace) << "PC opcode map[" << bytecode.size() << "] = " << opcodes.size()
+                                             << " opcode = " << opcode_to_string(opcode) << std::endl;
                     std::uint8_t opcode_number = opcode_to_number(opcode);
                     std::uint8_t x = 0;
                     bool is_push = (opcode_number >= 0x60) && (opcode_number <= 0x7f);
@@ -73,31 +75,31 @@ namespace nil {
                     pc_opcode_map[bytecode.size()] = opcodes.size();
                     opcodes.push_back({opcode, additional_input});
                     bytecode.push_back(opcode_number);
-                    if( is_push) {
+                    if (is_push) {
                         x = opcode_number - 0x5f;
                     }
-                    for( std::size_t i = 0; i < 32 - x; i++){
+                    for (std::size_t i = 0; i < 32 - x; i++) {
                         BOOST_ASSERT(bytes[i] == 0);
                     }
-                    for( std::size_t i = 32 - x; i < 32; i++){
+                    for (std::size_t i = 32 - x; i < 32; i++) {
                         bytecode.push_back(bytes[i]);
                     }
                 }
 
                 void push_metadata(const std::vector<std::uint8_t> &metadata) {
                     BOOST_LOG_TRIVIAL(trace) << "Adding metadata of size " << metadata.size() << " bytes" << std::endl;
-                    
+
                     // Add metadata bytes to bytecode
                     bytecode.insert(bytecode.end(), metadata.begin(), metadata.end());
-                    
+
                     // Add metadata length as last 2 bytes (big-endian format)
                     // Assuming metadata.size() fits in 16 bits (max 65535 bytes)
                     BOOST_ASSERT(metadata.size() <= 0xFFFF);
-                    
+
                     std::uint16_t metadata_length = static_cast<std::uint16_t>(metadata.size());
-                    bytecode.push_back(static_cast<std::uint8_t>((metadata_length >> 8) & 0xFF)); // High byte
-                    bytecode.push_back(static_cast<std::uint8_t>(metadata_length & 0xFF));        // Low byte
-                    
+                    bytecode.push_back(static_cast<std::uint8_t>((metadata_length >> 8) & 0xFF));    // High byte
+                    bytecode.push_back(static_cast<std::uint8_t>(metadata_length & 0xFF));           // Low byte
+
                     BOOST_LOG_TRIVIAL(trace) << "Metadata added. Total bytecode size: " << bytecode.size() << std::endl;
                 }
                 const std::vector<std::uint8_t> &get_bytecode() const {
@@ -113,9 +115,9 @@ namespace nil {
                 }
 
             private:
-                zkevm_word_type word_from_byte_buffer(const std::vector<uint8_t> &bytes){
+                zkevm_word_type word_from_byte_buffer(const std::vector<uint8_t> &bytes) {
                     zkevm_word_type result;
-                    for( std::size_t i = 0; i < bytes.size(); i++){
+                    for (std::size_t i = 0; i < bytes.size(); i++) {
                         result *= 0x100;
                         result += bytes[i];
                     }
@@ -125,6 +127,6 @@ namespace nil {
                 std::vector<std::pair<zkevm_opcode, zkevm_word_type>> opcodes;
                 std::map<std::size_t, std::size_t> pc_opcode_map;
             };
-        } // namespace bbf
-    }   // namespace blueprint
+        }    // namespace bbf
+    }    // namespace blueprint
 }    // namespace nil

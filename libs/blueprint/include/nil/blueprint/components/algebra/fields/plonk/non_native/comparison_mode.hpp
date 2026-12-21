@@ -37,8 +37,8 @@ namespace nil {
                 GREATER_THAN,
                 GREATER_EQUAL,
             };
-        }   // namespace components
-    }       // namespace blueprint
-}   // namespace nil
+        }    // namespace components
+    }    // namespace blueprint
+}    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_NON_NATIVE_DETAIL_COMPARISON_MODE_HPP

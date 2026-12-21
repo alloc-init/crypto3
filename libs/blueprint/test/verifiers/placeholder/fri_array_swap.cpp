@@ -45,15 +45,14 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType, std::size_t WitnessColumns, std::size_t ArraySize>
-void test_array_swap(
-        const std::vector<typename BlueprintFieldType::value_type> &array,
-        const typename BlueprintFieldType::value_type &t){
+template<typename BlueprintFieldType, std::size_t WitnessColumns, std::size_t ArraySize>
+void test_array_swap(const std::vector<typename BlueprintFieldType::value_type> &array,
+                     const typename BlueprintFieldType::value_type &t) {
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 1;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 40;
@@ -76,12 +75,10 @@ void test_array_swap(
     std::vector<value_type> public_input = {t};
     std::copy(array.begin(), array.end(), std::back_inserter(public_input));
 
-    auto result_check = [&t, &array](AssignmentType &assignment,
-	    typename component_type::result_type &real_res) {
+    auto result_check = [&t, &array](AssignmentType &assignment, typename component_type::result_type &real_res) {
         BOOST_ASSERT(real_res.output.size() == 2 * ArraySize);
         for (std::size_t i = 0; i < ArraySize; i++) {
-            BOOST_ASSERT(var_value(assignment, real_res.output[2 * i]) ==
-                         (t == 1 ? array[2 * i + 1] : array[2 * i]));
+            BOOST_ASSERT(var_value(assignment, real_res.output[2 * i]) == (t == 1 ? array[2 * i + 1] : array[2 * i]));
             BOOST_ASSERT(var_value(assignment, real_res.output[2 * i + 1]) ==
                          (t == 1 ? array[2 * i] : array[2 * i + 1]));
         }
@@ -92,30 +89,28 @@ void test_array_swap(
         witnesses[i] = i;
     }
 
-    component_type component_instance = component_type(witnesses, std::array<std::uint32_t, 1>{0},
-                                                       std::array<std::uint32_t, 1>{0}, ArraySize);
+    component_type component_instance =
+        component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, ArraySize);
     // I thought this component would be an example of where the ::WEAK connectedness check is required
     // I was wrong
-    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>
-        (component_instance, desc, public_input, result_check, instance_input,
-         nil::blueprint::connectedness_check_type::type::STRONG, ArraySize);
+    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
+        component_instance, desc, public_input, result_check, instance_input,
+        nil::blueprint::connectedness_check_type::type::STRONG, ArraySize);
 }
 
-template <typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
 void fri_array_swap_tests() {
     static boost::random::mt19937 seed_seq;
     static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
     boost::random::uniform_int_distribution<> t_dist(0, 1);
 
     for (std::size_t i = 0; i < RandomTestsAmount; i++) {
-        test_array_swap<BlueprintFieldType, WitnessAmount, 1>(
-            {generate_random(), generate_random()},
-            t_dist(seed_seq));
+        test_array_swap<BlueprintFieldType, WitnessAmount, 1>({generate_random(), generate_random()}, t_dist(seed_seq));
         test_array_swap<BlueprintFieldType, WitnessAmount, 8>(
-            {generate_random(), generate_random(), generate_random(), generate_random(),
-             generate_random(), generate_random(), generate_random(), generate_random(),
-             generate_random(), generate_random(), generate_random(), generate_random(),
-             generate_random(), generate_random(), generate_random(), generate_random()},
+            {generate_random(), generate_random(), generate_random(), generate_random(), generate_random(),
+             generate_random(), generate_random(), generate_random(), generate_random(), generate_random(),
+             generate_random(), generate_random(), generate_random(), generate_random(), generate_random(),
+             generate_random()},
             t_dist(seed_seq));
     }
 }

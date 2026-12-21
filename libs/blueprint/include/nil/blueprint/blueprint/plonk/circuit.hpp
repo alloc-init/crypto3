@@ -67,8 +67,10 @@ namespace nil {
             using lookup_gate_id_type = lookup_gate_id<BlueprintFieldType>;
             using lookup_gate_selector_map = std::map<lookup_gate_id_type, std::size_t>;
 
-            using lookup_table_definition = typename nil::crypto3::zk::snark::lookup_table_definition<BlueprintFieldType>;
-            using dynamic_table_definition = typename nil::crypto3::zk::snark::dynamic_table_definition<BlueprintFieldType>;
+            using lookup_table_definition =
+                typename nil::crypto3::zk::snark::lookup_table_definition<BlueprintFieldType>;
+            using dynamic_table_definition =
+                typename nil::crypto3::zk::snark::dynamic_table_definition<BlueprintFieldType>;
 
             gate_selector_map selector_map = {};
             lookup_gate_selector_map lookup_selector_map = {};
@@ -76,31 +78,33 @@ namespace nil {
 
         protected:
             lookup_library<BlueprintFieldType> _lookup_library;
+
         public:
             typedef BlueprintFieldType blueprint_field_type;
 
-            circuit(ArithmetizationType constraint_system) :
-                    ArithmetizationType(constraint_system) { }
+            circuit(ArithmetizationType constraint_system) : ArithmetizationType(constraint_system) {
+            }
 
-            circuit() : ArithmetizationType() {}
+            circuit() : ArithmetizationType() {
+            }
 
-            virtual const typename ArithmetizationType::gates_container_type& gates() const {
+            virtual const typename ArithmetizationType::gates_container_type &gates() const {
                 return ArithmetizationType::gates();
             }
 
-            virtual const typename ArithmetizationType::copy_constraints_container_type& copy_constraints() const {
+            virtual const typename ArithmetizationType::copy_constraints_container_type &copy_constraints() const {
                 return ArithmetizationType::copy_constraints();
             }
 
-            virtual typename ArithmetizationType::copy_constraints_container_type& mutable_copy_constraints() {
+            virtual typename ArithmetizationType::copy_constraints_container_type &mutable_copy_constraints() {
                 return ArithmetizationType::mutable_copy_constraints();
             }
 
-            virtual const typename ArithmetizationType::lookup_gates_container_type& lookup_gates() const {
+            virtual const typename ArithmetizationType::lookup_gates_container_type &lookup_gates() const {
                 return ArithmetizationType::lookup_gates();
             }
 
-            virtual const typename ArithmetizationType::lookup_tables_type& lookup_tables() const {
+            virtual const typename ArithmetizationType::lookup_tables_type &lookup_tables() const {
                 return ArithmetizationType::lookup_tables();
             }
 
@@ -112,25 +116,25 @@ namespace nil {
                 return ArithmetizationType::num_lookup_gates();
             }
 
-            #define GENERIC_GATE_ADDER_MACRO(mapping, gate_container) \
-                auto it = mapping.find(gate_id); \
-                if (it != mapping.end()) { \
-                    return it->second; \
-                } else { \
-                    const std::size_t selector_index = next_selector_index; \
-                    mapping[gate_id] = selector_index; \
-                    this->gate_container.emplace_back(selector_index, args); \
-                    next_selector_index++; \
-                    return selector_index; \
-                }
+#define GENERIC_GATE_ADDER_MACRO(mapping, gate_container)        \
+    auto it = mapping.find(gate_id);                             \
+    if (it != mapping.end()) {                                   \
+        return it->second;                                       \
+    } else {                                                     \
+        const std::size_t selector_index = next_selector_index;  \
+        mapping[gate_id] = selector_index;                       \
+        this->gate_container.emplace_back(selector_index, args); \
+        next_selector_index++;                                   \
+        return selector_index;                                   \
+    }
 
-            #define GATE_ADDER_MACRO(mapping, gate_container) \
-                auto gate_id = gate_id_type(args); \
-                GENERIC_GATE_ADDER_MACRO(mapping, gate_container)
+#define GATE_ADDER_MACRO(mapping, gate_container) \
+    auto gate_id = gate_id_type(args);            \
+    GENERIC_GATE_ADDER_MACRO(mapping, gate_container)
 
-            #define LOOKUP_GATE_ADDER_MACRO(mapping, gate_container) \
-                auto gate_id = lookup_gate_id_type(args); \
-                GENERIC_GATE_ADDER_MACRO(mapping, gate_container)
+#define LOOKUP_GATE_ADDER_MACRO(mapping, gate_container) \
+    auto gate_id = lookup_gate_id_type(args);            \
+    GENERIC_GATE_ADDER_MACRO(mapping, gate_container)
 
             virtual std::size_t add_gate(const std::vector<constraint_type> &args) {
                 GATE_ADDER_MACRO(selector_map, _gates);
@@ -157,8 +161,7 @@ namespace nil {
             }
 
             // This version knows the selector_index in advance, and re-uses the given selector.
-            virtual void add_lookup_gate(
-                const std::vector<lookup_constraint_type> &args, std::size_t selector_index) {
+            virtual void add_lookup_gate(const std::vector<lookup_constraint_type> &args, std::size_t selector_index) {
                 auto gate_id = lookup_gate_id_type(args);
                 lookup_selector_map[gate_id] = selector_index;
                 this->_lookup_gates.emplace_back(selector_index, args);
@@ -181,7 +184,7 @@ namespace nil {
             }
 
             // Each component that creates dynamic lookup needs separate selector for it
-            virtual std::size_t get_dynamic_lookup_table_selector(){
+            virtual std::size_t get_dynamic_lookup_table_selector() {
                 const std::size_t selector_index = next_selector_index;
                 next_selector_index++;
                 return selector_index;
@@ -199,30 +202,32 @@ namespace nil {
                 _lookup_library.register_dynamic_table(name);
             }
 
-            virtual void reserve_table(std::string name){
+            virtual void reserve_table(std::string name) {
                 _lookup_library.reserve_table(name);
             }
 
-            virtual void reserve_dynamic_table(std::string name){
+            virtual void reserve_dynamic_table(std::string name) {
                 _lookup_library.reserve_dynamic_table(name);
             }
 
-            std::shared_ptr<crypto3::zk::snark::dynamic_table_definition<BlueprintFieldType>> get_dynamic_table_definition(std::string name){
+            std::shared_ptr<crypto3::zk::snark::dynamic_table_definition<BlueprintFieldType>>
+                get_dynamic_table_definition(std::string name) {
                 return _lookup_library.get_dynamic_table_definition(name);
             }
 
-            virtual void define_dynamic_table(std::string name, const crypto3::zk::snark::plonk_lookup_table<BlueprintFieldType> &table){
+            virtual void define_dynamic_table(std::string name,
+                                              const crypto3::zk::snark::plonk_lookup_table<BlueprintFieldType> &table) {
                 _lookup_library.define_dynamic_table(name, table);
             }
 
-            virtual const typename lookup_library<BlueprintFieldType>::left_reserved_type
-                    &get_reserved_indices() const {
+            virtual const typename lookup_library<BlueprintFieldType>::left_reserved_type &
+                get_reserved_indices() const {
                 return _lookup_library.get_reserved_indices().left;
             }
 
             // used in satisfiability check
-            virtual const typename lookup_library<BlueprintFieldType>::right_reserved_type
-                    &get_reserved_indices_right() const {
+            virtual const typename lookup_library<BlueprintFieldType>::right_reserved_type &
+                get_reserved_indices_right() const {
                 return _lookup_library.get_reserved_indices().right;
             }
 
@@ -230,15 +235,17 @@ namespace nil {
                 return _lookup_library.get_reserved_tables();
             }
 
-            virtual const std::map<std::string, std::shared_ptr<dynamic_table_definition>> &get_reserved_dynamic_tables() const {
+            virtual const std::map<std::string, std::shared_ptr<dynamic_table_definition>> &
+                get_reserved_dynamic_tables() const {
                 return _lookup_library.get_reserved_dynamic_tables();
             }
 
-            #undef GATE_ADDER_MACRO
-            #undef LOOKUP_GATE_ADDER_MACRO
-            #undef GENERIC_GATE_ADDER_MACRO
+#undef GATE_ADDER_MACRO
+#undef LOOKUP_GATE_ADDER_MACRO
+#undef GENERIC_GATE_ADDER_MACRO
 
-            virtual void add_copy_constraint(const crypto3::zk::snark::plonk_copy_constraint<BlueprintFieldType> &copy_constraint) {
+            virtual void add_copy_constraint(
+                const crypto3::zk::snark::plonk_copy_constraint<BlueprintFieldType> &copy_constraint) {
                 static const std::size_t private_storage_index =
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>::private_storage_index;
                 if (copy_constraint.first == copy_constraint.second) {
@@ -255,10 +262,9 @@ namespace nil {
                 return next_selector_index;
             }
 
-            virtual void export_circuit(std::ostream& os) const {
+            virtual void export_circuit(std::ostream &os) const {
                 std::ios_base::fmtflags os_flags(os.flags());
-                std::size_t gates_size = this->_gates.size(),
-                            copy_constraints_size = this->_copy_constraints.size(),
+                std::size_t gates_size = this->_gates.size(), copy_constraints_size = this->_copy_constraints.size(),
                             lookup_gates_size = this->_lookup_gates.size();
                 os << "gates_size: " << gates_size << " "
                    << "copy_constraints_size: " << copy_constraints_size << " "
@@ -271,8 +277,7 @@ namespace nil {
                     }
                 }
                 for (std::size_t i = 0; i < copy_constraints_size; i++) {
-                    os << this->_copy_constraints[i].first << " "
-                       << this->_copy_constraints[i].second << "\n";
+                    os << this->_copy_constraints[i].first << " " << this->_copy_constraints[i].second << "\n";
                 }
                 os.flush();
                 os.flags(os_flags);

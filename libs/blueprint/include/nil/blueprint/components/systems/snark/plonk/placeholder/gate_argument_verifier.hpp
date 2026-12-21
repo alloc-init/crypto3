@@ -42,8 +42,7 @@ namespace nil {
             class basic_constraints_verifier;
 
             template<typename BlueprintFieldType>
-            class basic_constraints_verifier<
-                crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+            class basic_constraints_verifier<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
 
                 constexpr static const std::uint32_t ConstantsAmount = 1;
@@ -69,14 +68,12 @@ namespace nil {
                     return r;
                 }
 
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
                 using var = typename component_type::var;
                 using manifest_type = nil::blueprint::plonk_component_manifest;
 
-                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>
-                    ArithmetizationType;
+                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
                 using gate_component = detail::gate_component<ArithmetizationType>;
                 using mul = multiplication<ArithmetizationType, BlueprintFieldType,
                                            basic_non_native_policy<BlueprintFieldType>>;
@@ -109,21 +106,19 @@ namespace nil {
                     gate_manifest manifest = gate_manifest(gate_manifest_type());
                     if (*min_degree == 1 && *max_degree > *min_degree) {
                         manifest = manifest.merge_with(mul::get_gate_manifest(witness_amount))
-                                       .merge_with(gate_component::get_gate_manifest(
-                                           witness_amount, *max_degree - 1));
+                                       .merge_with(gate_component::get_gate_manifest(witness_amount, *max_degree - 1));
 
                     } else if (*min_degree == 1 && *min_degree == *max_degree) {
                         manifest = manifest.merge_with(mul::get_gate_manifest(witness_amount));
 
                     } else {
-                        manifest = manifest.merge_with(
-                            gate_component::get_gate_manifest(witness_amount, *min_degree - 1));
+                        manifest =
+                            manifest.merge_with(gate_component::get_gate_manifest(witness_amount, *min_degree - 1));
                     }
 
                     if (gate_sizes.size() > 1 && *max_degree == 1) {
                         std::size_t total_deg = std::accumulate(gate_sizes.begin(), gate_sizes.end() - 1, 0);
-                        manifest = manifest.merge_with(
-                            gate_component::get_gate_manifest(witness_amount, total_deg));
+                        manifest = manifest.merge_with(gate_component::get_gate_manifest(witness_amount, total_deg));
                     }
 
                     return manifest;
@@ -132,7 +127,7 @@ namespace nil {
                 static manifest_type get_manifest(std::vector<std::size_t> &gate_sizes_) {
                     static manifest_type manifest =
                         manifest_type(std::shared_ptr<manifest_param>(new manifest_range_param(3, 15)), false)
-                            .merge_with(gate_component::get_manifest(0)); // independent of degree
+                            .merge_with(gate_component::get_manifest(0));    // independent of degree
                     return manifest;
                 }
 
@@ -188,47 +183,42 @@ namespace nil {
                         public_inputs,
                     std::vector<std::size_t> &gate_sizes_) :
                     component_type(witnesses, constants, public_inputs, get_manifest(gate_sizes_)),
-                    gate_sizes(gate_sizes_) {};
+                    gate_sizes(gate_sizes_) { };
             };
 
             template<typename BlueprintFieldType>
-            using plonk_basic_constraints_verifier = basic_constraints_verifier<
-                crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
+            using plonk_basic_constraints_verifier =
+                basic_constraints_verifier<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
 
             template<typename BlueprintFieldType>
             void generate_assignments_constant(
                 const plonk_basic_constraints_verifier<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_basic_constraints_verifier<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_basic_constraints_verifier<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
                 // std::vector<std::size_t>::iterator max_size =
-                    // std::max_element(component.gate_sizes.begin(), component.gate_sizes.end());
+                // std::max_element(component.gate_sizes.begin(), component.gate_sizes.end());
                 // if (*max_size > 1) {
-                    assignment.constant(component.C(0), start_row_index) = BlueprintFieldType::value_type::zero();
-                    assignment.constant(component.C(0), start_row_index + 1) = BlueprintFieldType::value_type::one();
+                assignment.constant(component.C(0), start_row_index) = BlueprintFieldType::value_type::zero();
+                assignment.constant(component.C(0), start_row_index + 1) = BlueprintFieldType::value_type::one();
                 // }else{
-                    // assignment.constant(component.C(0), start_row_index + 1) = BlueprintFieldType::value_type::one();
+                // assignment.constant(component.C(0), start_row_index + 1) = BlueprintFieldType::value_type::one();
                 // }
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_basic_constraints_verifier<BlueprintFieldType>::result_type
-                generate_assignments(
-                    const plonk_basic_constraints_verifier<BlueprintFieldType> &component,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_basic_constraints_verifier<BlueprintFieldType>::input_type &instance_input,
-                    const std::size_t start_row_index) {
+            typename plonk_basic_constraints_verifier<BlueprintFieldType>::result_type generate_assignments(
+                const plonk_basic_constraints_verifier<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_basic_constraints_verifier<BlueprintFieldType>::input_type &instance_input,
+                const std::size_t start_row_index) {
 
                 std::size_t n_sl = component.gate_sizes.size();
                 std::size_t witness_amount = component.witness_amount();
                 using var = typename plonk_basic_constraints_verifier<BlueprintFieldType>::var;
 
-                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>
-                    ArithmetizationType;
+                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
                 using gate_component = detail::gate_component<ArithmetizationType>;
                 using mul = multiplication<ArithmetizationType, BlueprintFieldType,
                                            basic_non_native_policy<BlueprintFieldType>>;
@@ -247,7 +237,8 @@ namespace nil {
                         mul mul_instance =
                             mul(witnesses, std::array<std::uint32_t, 0>(), std::array<std::uint32_t, 1>());
 
-                        typename mul::input_type mul_input = {instance_input.constraints[start], instance_input.selectors[i]};
+                        typename mul::input_type mul_input = {instance_input.constraints[start],
+                                                              instance_input.selectors[i]};
                         typename mul::result_type mul_result =
                             generate_assignments(mul_instance, assignment, mul_input, row);
                         G.push_back(mul_result.output);
@@ -300,19 +291,16 @@ namespace nil {
                     row += final_gate.rows_amount;
                 }
 
-                return
-                    typename plonk_basic_constraints_verifier<BlueprintFieldType>::result_type(
-                        component, start_row_index);
+                return typename plonk_basic_constraints_verifier<BlueprintFieldType>::result_type(component,
+                                                                                                  start_row_index);
             }
 
             template<typename BlueprintFieldType>
             std::vector<std::size_t> generate_gates(
                 const plonk_basic_constraints_verifier<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_basic_constraints_verifier<BlueprintFieldType>::input_type
-                    instance_input) {
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_basic_constraints_verifier<BlueprintFieldType>::input_type instance_input) {
 
                 return {};
             }
@@ -321,27 +309,22 @@ namespace nil {
             void generate_copy_constraints(
                 const plonk_basic_constraints_verifier<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_basic_constraints_verifier<BlueprintFieldType>::input_type
-                    instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_basic_constraints_verifier<BlueprintFieldType>::input_type instance_input,
                 const std::size_t start_row_index) {
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_basic_constraints_verifier<BlueprintFieldType>::result_type
-                generate_circuit(
-                    const plonk_basic_constraints_verifier<BlueprintFieldType> &component,
-                    circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_basic_constraints_verifier<BlueprintFieldType>::input_type &instance_input,
-                    const std::size_t start_row_index) {
+            typename plonk_basic_constraints_verifier<BlueprintFieldType>::result_type generate_circuit(
+                const plonk_basic_constraints_verifier<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_basic_constraints_verifier<BlueprintFieldType>::input_type &instance_input,
+                const std::size_t start_row_index) {
 
                 using var = typename plonk_basic_constraints_verifier<BlueprintFieldType>::var;
 
-                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>
-                    ArithmetizationType;
+                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
                 using gate_component = detail::gate_component<ArithmetizationType>;
                 using mul = multiplication<ArithmetizationType, BlueprintFieldType,
                                            basic_non_native_policy<BlueprintFieldType>>;
@@ -361,7 +344,8 @@ namespace nil {
                     if (component.gate_sizes[i] == 1) {
                         mul mul_instance =
                             mul(witnesses, std::array<std::uint32_t, 0>(), std::array<std::uint32_t, 1>());
-                        typename mul::input_type mul_input = {instance_input.constraints[start], instance_input.selectors[i]};
+                        typename mul::input_type mul_input = {instance_input.constraints[start],
+                                                              instance_input.selectors[i]};
                         typename mul::result_type mul_result =
                             generate_circuit(mul_instance, bp, assignment, mul_input, row);
 
@@ -423,13 +407,12 @@ namespace nil {
 
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
-                return
-                    typename plonk_basic_constraints_verifier<BlueprintFieldType>::result_type(
-                        component, start_row_index);
+                return typename plonk_basic_constraints_verifier<BlueprintFieldType>::result_type(component,
+                                                                                                  start_row_index);
             }
 
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_GATE_ARGUMENT_VERIFIER_HPP

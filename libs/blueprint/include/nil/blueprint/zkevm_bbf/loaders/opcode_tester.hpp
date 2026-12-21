@@ -27,7 +27,7 @@
 #include <nil/crypto3/hash/algorithm/hash.hpp>
 #include <boost/property_tree/ptree.hpp>
 
-#include <nil/blueprint/components/hashes/keccak/util.hpp> //Move needed utils to bbf
+#include <nil/blueprint/components/hashes/keccak/util.hpp>    //Move needed utils to bbf
 #include <nil/blueprint/bbf/generic.hpp>
 
 #include <nil/blueprint/zkevm_bbf/types/hashed_buffers.hpp>
@@ -49,34 +49,33 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-            class opcode_tester_block_loader : abstract_block_loader{
+            class opcode_tester_block_loader : abstract_block_loader {
                 zkevm_block block;
                 zkevm_transaction tx;
                 std::map<zkevm_word_type, zkevm_account> _accounts_initial_state;
-                std::set<zkevm_word_type>                _existing_accounts;
-                bool                                     _are_there_more_blocks = true;
+                std::set<zkevm_word_type> _existing_accounts;
+                bool _are_there_more_blocks = true;
+
             public:
                 virtual zkevm_block load_block() override {
-                    BOOST_LOG_TRIVIAL(info) << "OpcodeTester:: Load block " << std::hex << block.hash  << std::dec << " tx_amount = " << block.tx_amount;
+                    BOOST_LOG_TRIVIAL(info) << "OpcodeTester:: Load block " << std::hex << block.hash << std::dec
+                                            << " tx_amount = " << block.tx_amount;
                     _are_there_more_blocks = false;
                     return block;
                 }
 
-                virtual bool are_there_more_blocks() override{
+                virtual bool are_there_more_blocks() override {
                     return _are_there_more_blocks;
                 }
 
-                virtual std::tuple<
-                    zkevm_transaction,
-                    std::map<zkevm_word_type, zkevm_account>,
-                    std::set<zkevm_word_type>
-                > load_transaction(std::size_t tx_order) override{
+                virtual std::tuple<zkevm_transaction, std::map<zkevm_word_type, zkevm_account>,
+                                   std::set<zkevm_word_type>>
+                    load_transaction(std::size_t tx_order) override {
                     return {tx, _accounts_initial_state, _existing_accounts};
                 }
 
                 virtual std::tuple<zkevm_word_type, std::size_t, std::vector<std::uint8_t>>
-                    compute_precompile(zkevm_word_type address, std::vector<std::uint8_t> calldata
-                ) override {
+                    compute_precompile(zkevm_word_type address, std::vector<std::uint8_t> calldata) override {
                     BOOST_ASSERT(false);
                     return {0, 0, {}};
                 }
@@ -87,8 +86,10 @@ namespace nil {
                     block.parent_hash = zkevm_keccak_hash({0, 1, 2, 3, 4, 4});
                     block.tx_amount = 1;
 
-                    zkevm_word_type caller_address = zkevm_keccak_hash({0, 1, 2, 3, 4, 5, 6}) & 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular256;
-                    zkevm_word_type test_account_address = zkevm_keccak_hash({0, 1, 2, 3, 4, 5, 6, 7}) & 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular256;
+                    zkevm_word_type caller_address = zkevm_keccak_hash({0, 1, 2, 3, 4, 5, 6}) &
+                                                     0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular256;
+                    zkevm_word_type test_account_address = zkevm_keccak_hash({0, 1, 2, 3, 4, 5, 6, 7}) &
+                                                           0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular256;
 
                     _existing_accounts.insert(caller_address);
                     _existing_accounts.insert(test_account_address);
@@ -99,16 +100,15 @@ namespace nil {
 
                     _accounts_initial_state[test_account_address].address = test_account_address;
                     _accounts_initial_state[test_account_address].bytecode = opcode_tester.get_bytecode();
-                    _accounts_initial_state[test_account_address].code_hash = zkevm_keccak_hash(opcode_tester.get_bytecode());
+                    _accounts_initial_state[test_account_address].code_hash =
+                        zkevm_keccak_hash(opcode_tester.get_bytecode());
 
                     tx.from = caller_address;
                     tx.to = test_account_address;
                     tx.gas = 30000000;
                     BOOST_LOG_TRIVIAL(trace) << "Transactions amount = " << block.tx_amount;
                 }
-
-
             };
-        } // namespace bbf
-    } // namespace blueprint
-} // namespace nil
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil

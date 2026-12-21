@@ -51,8 +51,7 @@
 using namespace nil;
 
 template<typename BlueprintFieldType, std::uint32_t WitnessAmount, std::size_t Power, std::size_t Lambda>
-void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
-          bool expected_to_pass) {
+void test(std::vector<typename BlueprintFieldType::value_type> &public_input, bool expected_to_pass) {
 
     constexpr std::size_t WitnessColumns = WitnessAmount;
     constexpr std::size_t PublicInputColumns = 1;
@@ -61,8 +60,8 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t TestLambda = 1;
 
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using value_type = typename BlueprintFieldType::value_type;
@@ -72,8 +71,8 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
 
     std::array<std::uint32_t, WitnessColumns> witnesses;
     std::iota(witnesses.begin(), witnesses.end(), 0);
-    component_type component_instance(witnesses, std::array<std::uint32_t, 1>(), std::array<std::uint32_t, 0>(),
-                                      Power, Lambda);
+    component_type component_instance(witnesses, std::array<std::uint32_t, 1>(), std::array<std::uint32_t, 0>(), Power,
+                                      Lambda);
 
     typename component_type::input_type instance_input;
     std::size_t rotation = 0;
@@ -87,17 +86,17 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
         instance_input.coefficients.push_back(var(0, rotation++, false, var::column_type::public_input));
     }
 
-    auto result_check = [](AssignmentType &assignment, typename component_type::result_type &real_res) {};
+    auto result_check = [](AssignmentType &assignment, typename component_type::result_type &real_res) { };
 
-    auto [table, circuit, assignment] = crypto3::prepare_component<
-        component_type, BlueprintFieldType, hash_type, TestLambda, std::vector<value_type>,
-        decltype(result_check), false>(
+    auto [table, circuit, assignment] =
+        crypto3::prepare_component<component_type, BlueprintFieldType, hash_type, TestLambda, std::vector<value_type>,
+                                   decltype(result_check), false>(
             component_instance, desc, public_input, result_check,
-            crypto3::plonk_test_default_assigner<component_type, BlueprintFieldType>(),
-            instance_input, expected_to_pass, blueprint::connectedness_check_type::type::STRONG,
-            Power, Lambda);
-    BOOST_CHECK_EQUAL(blueprint::satisfiability_checker<BlueprintFieldType>::is_satisfied(
-                          circuit, assignment, {.thread_pool_size = 1}), expected_to_pass);
+            crypto3::plonk_test_default_assigner<component_type, BlueprintFieldType>(), instance_input,
+            expected_to_pass, blueprint::connectedness_check_type::type::STRONG, Power, Lambda);
+    BOOST_CHECK_EQUAL(blueprint::satisfiability_checker<BlueprintFieldType>::is_satisfied(circuit, assignment,
+                                                                                          {.thread_pool_size = 1}),
+                      expected_to_pass);
 }
 
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)

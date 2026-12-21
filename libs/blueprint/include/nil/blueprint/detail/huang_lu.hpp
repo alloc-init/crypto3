@@ -32,23 +32,16 @@ namespace nil {
             namespace detail {
                 // Implementing [https://arxiv.org/pdf/1907.04505.pdf]
                 // 11/9 approximation ratio
-                std::unordered_map<std::size_t, std::size_t> huang_lu(
-                        std::list<std::pair<std::size_t, std::size_t>> &sizes,
-                        std::size_t agent_amount) {
-                    sizes.sort(
-                        [](const std::pair<std::size_t, std::size_t> &a,
-                           const std::pair<std::size_t, std::size_t> &b) {
-                            return a.second > b.second;
-                        }
-                    );
-                    std::size_t max_item = 0,
-                                sum = 0;
+                std::unordered_map<std::size_t, std::size_t>
+                    huang_lu(std::list<std::pair<std::size_t, std::size_t>> &sizes, std::size_t agent_amount) {
+                    sizes.sort([](const std::pair<std::size_t, std::size_t> &a,
+                                  const std::pair<std::size_t, std::size_t> &b) { return a.second > b.second; });
+                    std::size_t max_item = 0, sum = 0;
                     for (auto [key, item] : sizes) {
                         max_item = std::max(max_item, item);
                         sum += item;
                     }
-                    std::size_t left = std::max((sum + agent_amount - 1) / agent_amount,
-                                                max_item);
+                    std::size_t left = std::max((sum + agent_amount - 1) / agent_amount, max_item);
                     std::size_t right = 2 * left;
                     std::unordered_map<std::size_t, std::size_t> best_assignment;
                     std::unordered_map<std::size_t, std::size_t> assignment;
@@ -59,8 +52,7 @@ namespace nil {
 
                         for (std::size_t i = 0; i < agent_amount; i++) {
                             std::size_t curr_bundle_size = 0;
-                            for (auto it = tasks_remaning.begin();
-                                it != tasks_remaning.end();) {
+                            for (auto it = tasks_remaning.begin(); it != tasks_remaning.end();) {
 
                                 if (curr_bundle_size + it->second <= threshold) {
                                     assignment[it->first] = i;
@@ -87,7 +79,7 @@ namespace nil {
                     }
                     return best_assignment;
                 }
-            }   // namespace detail
-        }       // namespace components
-    }           // namespace blueprint
-}   // namespace nil
+            }    // namespace detail
+        }    // namespace components
+    }    // namespace blueprint
+}    // namespace nil

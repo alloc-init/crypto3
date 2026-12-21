@@ -48,20 +48,19 @@ template<typename BlueprintFieldType, typename AssignmentType, typename Componen
 void profiling_inside_result_check(const std::vector<typename BlueprintFieldType::value_type> &public_input,
                                    std::vector<typename BlueprintFieldType::value_type> expected_res,
                                    AssignmentType &assignment, typename ComponentType::result_type &real_res) {
-
 }
 
 template<typename BlueprintFieldType, typename NonNativeCurveType>
 void test_bool_scalar_multiplication(const std::vector<typename BlueprintFieldType::value_type> &public_input,
-                                    const std::vector<typename BlueprintFieldType::value_type> &expected_res,
-                                    const bool expected_to_pass) {
+                                     const std::vector<typename BlueprintFieldType::value_type> &expected_res,
+                                     const bool expected_to_pass) {
 
     constexpr std::size_t WitnessColumns = 9;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 2;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using hash_type = crypto3::hashes::keccak_1600<256>;
@@ -83,7 +82,7 @@ void test_bool_scalar_multiplication(const std::vector<typename BlueprintFieldTy
     typename component_type::input_type instance_input = {{T_x, T_y}, var(0, 8, false, var::column_type::public_input)};
 
     auto result_check = [&expected_res, &expected_to_pass](AssignmentType &assignment,
-                                                       typename component_type::result_type &real_res) {
+                                                           typename component_type::result_type &real_res) {
 #ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
         std::array<typename BlueprintFieldType::value_type, 4> x, y, expected_x, expected_y, real_x, real_y;
         for (std::size_t i = 0; i < 4; i++) {
@@ -97,21 +96,20 @@ void test_bool_scalar_multiplication(const std::vector<typename BlueprintFieldTy
 
         std::cout << std::hex;
 
-        std::cout << "_____________________________________________________________________________________________________"
-                    "____________________________________________\n";
+        std::cout
+            << "_____________________________________________________________________________________________________"
+               "____________________________________________\n";
         std::cout << "input  x: ";
         for (std::size_t i = 0; i < 4; i++) {
             std::cout << x[3 - i] << " ";
         }
-        std::cout << "(" << glue_non_native<BlueprintFieldType, NonNativeFieldType>(x)
-                  << ")\n";
+        std::cout << "(" << glue_non_native<BlueprintFieldType, NonNativeFieldType>(x) << ")\n";
 
         std::cout << "       y: ";
         for (std::size_t i = 0; i < 4; i++) {
             std::cout << y[3 - i] << " ";
         }
-        std::cout << "(" << glue_non_native<BlueprintFieldType, NonNativeFieldType>(y)
-                  << ")\n";
+        std::cout << "(" << glue_non_native<BlueprintFieldType, NonNativeFieldType>(y) << ")\n";
 
         std::cout << "    bool: " << public_input[8] << "\n";
 
@@ -119,24 +117,18 @@ void test_bool_scalar_multiplication(const std::vector<typename BlueprintFieldTy
         for (std::size_t i = 0; i < 4; i++) {
             std::cout << expected_x[3 - i] << " ";
         }
-        std::cout << "("
-                  << glue_non_native<BlueprintFieldType, NonNativeFieldType>(expected_x)
-                  << ")\n";
+        std::cout << "(" << glue_non_native<BlueprintFieldType, NonNativeFieldType>(expected_x) << ")\n";
         std::cout << "          ";
         for (std::size_t i = 0; i < 4; i++) {
             std::cout << expected_y[3 - i] << " ";
         }
-        std::cout << "("
-                  << glue_non_native<BlueprintFieldType, NonNativeFieldType>(expected_y)
-                  << ")\n";
+        std::cout << "(" << glue_non_native<BlueprintFieldType, NonNativeFieldType>(expected_y) << ")\n";
 
         std::cout << "real    : ";
         for (std::size_t i = 0; i < 4; i++) {
             std::cout << real_x[3 - i] << " ";
         }
-        std::cout << "("
-                  << glue_non_native<BlueprintFieldType, NonNativeFieldType>(real_x)
-                  << ")\n";
+        std::cout << "(" << glue_non_native<BlueprintFieldType, NonNativeFieldType>(real_x) << ")\n";
         std::cout << "          ";
         for (std::size_t i = 0; i < 4; i++) {
             std::cout << real_y[3 - i] << " ";
@@ -156,10 +148,10 @@ void test_bool_scalar_multiplication(const std::vector<typename BlueprintFieldTy
 
     if (expected_to_pass) {
         crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
-        component_instance, desc, public_input, result_check, instance_input);
+            component_instance, desc, public_input, result_check, instance_input);
     } else {
         crypto3::test_component_to_fail<component_type, BlueprintFieldType, hash_type, Lambda>(
-        component_instance, desc, public_input, result_check, instance_input);
+            component_instance, desc, public_input, result_check, instance_input);
     }
 }
 

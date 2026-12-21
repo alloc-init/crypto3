@@ -42,14 +42,13 @@
 #include <nil/crypto3/marshalling/zk/types/plonk/constraint_system.hpp>
 #include <nil/crypto3/marshalling/zk/types/plonk/assignment_table.hpp>
 
-
 namespace nil {
     namespace blueprint {
         namespace components {
             namespace detail {
 
                 // Works only for small-ish powers
-                template <typename BlueprintFieldType, std::size_t Power>
+                template<typename BlueprintFieldType, std::size_t Power>
                 struct SumHash {
                     using integral_type = typename BlueprintFieldType::integral_type;
                     std::size_t operator()(const std::pair<integral_type, integral_type> &a) const {
@@ -57,33 +56,31 @@ namespace nil {
                     }
                 };
 
-                template <typename BlueprintFieldType>
+                template<typename BlueprintFieldType>
                 void print_sha_table_to_stream(
-                        const std::unordered_set<std::pair<
-                            typename BlueprintFieldType::integral_type, typename BlueprintFieldType::integral_type>,
-                            SumHash<BlueprintFieldType, 15>> &input,
-                        std::ostream &stream) {
+                    const std::unordered_set<std::pair<typename BlueprintFieldType::integral_type,
+                                                       typename BlueprintFieldType::integral_type>,
+                                             SumHash<BlueprintFieldType, 15>> &input,
+                    std::ostream &stream) {
                     using value_type = typename BlueprintFieldType::value_type;
                     using Endianness = nil::marshalling::option::big_endian;
                     using TTypeBase = nil::marshalling::field_type<Endianness>;
                     using marshalling_value_type = crypto3::marshalling::types::field_element<TTypeBase, value_type>;
                     stream << input.size() << std::endl;
                     for (const auto &[preimage, image] : input) {
-                        std::vector<marshalling_value_type> pair = {
-                            marshalling_value_type(preimage),
-                            marshalling_value_type(image)};
+                        std::vector<marshalling_value_type> pair = {marshalling_value_type(preimage),
+                                                                    marshalling_value_type(image)};
                         stream << std::hex << pair[0].value() << " " << std::hex << pair[1].value() << std::endl;
                     }
                 }
 
-                template <typename BlueprintFieldType>
-                void base4_reverse_table_iter(
-                    std::unordered_set<std::pair<
-                        typename BlueprintFieldType::integral_type, typename BlueprintFieldType::integral_type>,
-                        SumHash<BlueprintFieldType, 15>> &output_set,
-                    const typename BlueprintFieldType::integral_type &i,
-                    const std::size_t table_size,
-                    std::mutex &set_guard) {
+                template<typename BlueprintFieldType>
+                void base4_reverse_table_iter(std::unordered_set<std::pair<typename BlueprintFieldType::integral_type,
+                                                                           typename BlueprintFieldType::integral_type>,
+                                                                 SumHash<BlueprintFieldType, 15>> &output_set,
+                                              const typename BlueprintFieldType::integral_type &i,
+                                              const std::size_t table_size,
+                                              std::mutex &set_guard) {
 
                     using integral_type = typename BlueprintFieldType::integral_type;
                     using value_type = typename BlueprintFieldType::value_type;
@@ -100,17 +97,11 @@ namespace nil {
                         (1 << 30) + (1 << 22) + 1,
                     };
                     static const std::array<integral_type, 4> b_mult = {
-                        (1 << 30) + (1 << 26),
-                        1 + (one << 50) + (one << 46),
-                        (1 << 14) + 1 + (one << 60),
-                        (1 << 18) + (1 << 4) + 1
-                    };
+                        (1 << 30) + (1 << 26), 1 + (one << 50) + (one << 46), (1 << 14) + 1 + (one << 60),
+                        (1 << 18) + (1 << 4) + 1};
                     static const std::array<integral_type, 4> sigma_mult = {
-                        (one << 38) + (1 << 20) + (one << 60),
-                        (one << 42) + 1 + (1 << 24),
-                        (1 << 22) + (one << 46) + 1,
-                        (one << 40) + (1 << 18) + 1
-                    };
+                        (one << 38) + (1 << 20) + (one << 60), (one << 42) + 1 + (1 << 24), (1 << 22) + (one << 46) + 1,
+                        (one << 40) + (1 << 18) + 1};
                     static const std::size_t base4 = 4;
                     static const value_type base4_value = value_type(base4);
 
@@ -121,11 +112,8 @@ namespace nil {
                     // s0
                     const std::array<std::vector<integral_type>, 2> a_chunks =
                         nil::blueprint::components::detail::split_and_sparse<BlueprintFieldType>(value, a_sizes, base4);
-                    integral_type sparse_sigma0 =
-                        a_chunks[1][1] * a_mult[1] +
-                        a_chunks[1][2] * a_mult[2] +
-                        a_chunks[1][3] * a_mult[3] +
-                        a_chunks[1][0] * a_mult[0];
+                    integral_type sparse_sigma0 = a_chunks[1][1] * a_mult[1] + a_chunks[1][2] * a_mult[2] +
+                                                  a_chunks[1][3] * a_mult[3] + a_chunks[1][0] * a_mult[0];
                     const std::array<std::vector<integral_type>, 2> sigma0_chunks =
                         nil::blueprint::components::detail::reversed_sparse_and_split<BlueprintFieldType>(
                             sparse_sigma0, sigma_sizes, base4);
@@ -133,23 +121,17 @@ namespace nil {
                     const std::array<std::vector<integral_type>, 2> b_chunks =
                         nil::blueprint::components::detail::split_and_sparse<BlueprintFieldType>(value, b_sizes, base4);
 
-                    integral_type sparse_sigma1 =
-                        b_chunks[1][1] * b_mult[1] +
-                        b_chunks[1][2] * b_mult[2] +
-                        b_chunks[1][3] * b_mult[3] +
-                        b_chunks[1][0] * b_mult[0];
+                    integral_type sparse_sigma1 = b_chunks[1][1] * b_mult[1] + b_chunks[1][2] * b_mult[2] +
+                                                  b_chunks[1][3] * b_mult[3] + b_chunks[1][0] * b_mult[0];
 
                     const std::array<std::vector<integral_type>, 2> sigma1_chunks =
-                        nil::blueprint::components::detail::reversed_sparse_and_split<BlueprintFieldType>(sparse_sigma1, sigma_sizes, base4);
+                        nil::blueprint::components::detail::reversed_sparse_and_split<BlueprintFieldType>(
+                            sparse_sigma1, sigma_sizes, base4);
                     // S0
                     const std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> c_chunks =
-                        nil::blueprint::components::detail::split_and_sparse<BlueprintFieldType>(
-                            value, c_sizes, base4);
-                    integral_type sparse_Sigma0 =
-                        c_chunks[1][0] * sigma_mult[0] +
-                        c_chunks[1][1] * sigma_mult[1] +
-                        c_chunks[1][2] * sigma_mult[2] +
-                        c_chunks[1][3] * sigma_mult[3];
+                        nil::blueprint::components::detail::split_and_sparse<BlueprintFieldType>(value, c_sizes, base4);
+                    integral_type sparse_Sigma0 = c_chunks[1][0] * sigma_mult[0] + c_chunks[1][1] * sigma_mult[1] +
+                                                  c_chunks[1][2] * sigma_mult[2] + c_chunks[1][3] * sigma_mult[3];
                     std::array<std::vector<integral_type>, 2> Sigma0_chunks =
                         nil::blueprint::components::detail::reversed_sparse_and_split<BlueprintFieldType>(
                             sparse_Sigma0, sigma_sizes, base4);
@@ -173,15 +155,15 @@ namespace nil {
                     }
                 }
 
-                template <typename BlueprintFieldType>
-                void base4_reverse_table_worker(
-                    std::unordered_set<std::pair<
-                            typename BlueprintFieldType::integral_type, typename BlueprintFieldType::integral_type>,
-                            SumHash<BlueprintFieldType, 15>> &output_set,
-                    typename BlueprintFieldType::integral_type start,
-                    typename BlueprintFieldType::integral_type end,
-                    const std::size_t table_size,
-                    std::mutex &set_guard) {
+                template<typename BlueprintFieldType>
+                void
+                    base4_reverse_table_worker(std::unordered_set<std::pair<typename BlueprintFieldType::integral_type,
+                                                                            typename BlueprintFieldType::integral_type>,
+                                                                  SumHash<BlueprintFieldType, 15>> &output_set,
+                                               typename BlueprintFieldType::integral_type start,
+                                               typename BlueprintFieldType::integral_type end,
+                                               const std::size_t table_size,
+                                               std::mutex &set_guard) {
 
                     using integral_type = typename BlueprintFieldType::integral_type;
                     for (integral_type i = start; i < end; i++) {
@@ -189,12 +171,12 @@ namespace nil {
                     }
                 }
 
-                template <typename BlueprintFieldType, std::size_t ThreadNum>
+                template<typename BlueprintFieldType, std::size_t ThreadNum>
                 void generate_base4_reverse_table(
-                        std::unordered_set<std::pair<
-                            typename BlueprintFieldType::integral_type, typename BlueprintFieldType::integral_type>,
-                            SumHash<BlueprintFieldType, 15>> &output_set,
-                        const std::size_t table_size) {
+                    std::unordered_set<std::pair<typename BlueprintFieldType::integral_type,
+                                                 typename BlueprintFieldType::integral_type>,
+                                       SumHash<BlueprintFieldType, 15>> &output_set,
+                    const std::size_t table_size) {
                     using integral_type = typename BlueprintFieldType::integral_type;
                     using value_type = typename BlueprintFieldType::value_type;
 
@@ -207,19 +189,14 @@ namespace nil {
                     // Filling the cache
                     // We have to do this, because cache modification is not thread safe
                     base4_reverse_table_worker<BlueprintFieldType>(
-                        std::ref(output_set),
-                        0,
-                        1,
-                        table_size,
-                        std::ref(set_guard));
+                        std::ref(output_set), 0, 1, table_size, std::ref(set_guard));
                     for (std::size_t i = 0; i < ThreadNum; i++) {
-                        threads[i] = std::thread(
-                            base4_reverse_table_worker<BlueprintFieldType>,
-                            std::ref(output_set),
-                            (integral_type(one << table_size) / ThreadNum) * i,
-                            (integral_type(one << table_size) / ThreadNum) * (i + 1),
-                            table_size,
-                            std::ref(set_guard));
+                        threads[i] = std::thread(base4_reverse_table_worker<BlueprintFieldType>,
+                                                 std::ref(output_set),
+                                                 (integral_type(one << table_size) / ThreadNum) * i,
+                                                 (integral_type(one << table_size) / ThreadNum) * (i + 1),
+                                                 table_size,
+                                                 std::ref(set_guard));
                     }
                     for (std::size_t i = 0; i < ThreadNum; i++) {
                         threads[i].join();
@@ -230,14 +207,13 @@ namespace nil {
                     std::cerr << "Total size: " << std::dec << output_set.size() << std::endl;
                 }
 
-                template <typename BlueprintFieldType>
-                void base7_reverse_table_iter(
-                    std::unordered_set<std::pair<
-                        typename BlueprintFieldType::integral_type, typename BlueprintFieldType::integral_type>,
-                        SumHash<BlueprintFieldType, 15>> &output_set,
-                    const typename BlueprintFieldType::integral_type &i,
-                    const std::size_t table_size,
-                    std::mutex &set_guard) {
+                template<typename BlueprintFieldType>
+                void base7_reverse_table_iter(std::unordered_set<std::pair<typename BlueprintFieldType::integral_type,
+                                                                           typename BlueprintFieldType::integral_type>,
+                                                                 SumHash<BlueprintFieldType, 15>> &output_set,
+                                              const typename BlueprintFieldType::integral_type &i,
+                                              const std::size_t table_size,
+                                              std::mutex &set_guard) {
 
                     using integral_type = typename BlueprintFieldType::integral_type;
                     using value_type = typename BlueprintFieldType::value_type;
@@ -248,15 +224,10 @@ namespace nil {
                     static const std::size_t base7 = 7;
                     static const value_type base7_value = value_type(base7);
                     static const std::array<integral_type, 4> e_mult = {
-                        integral_type((base7_value.pow(26) + base7_value.pow(21) +
-                                       base7_value.pow(7))
-                                          .to_integral()),
-                        integral_type((base7_value.pow(27) + base7_value.pow(13) + 1)
-                                          .to_integral()),
-                        integral_type(
-                            (base7_value.pow(5) + base7_value.pow(18) + 1).to_integral()),
-                        integral_type((base7_value.pow(19) + base7_value.pow(14) + 1)
-                                          .to_integral())};
+                        integral_type((base7_value.pow(26) + base7_value.pow(21) + base7_value.pow(7)).to_integral()),
+                        integral_type((base7_value.pow(27) + base7_value.pow(13) + 1).to_integral()),
+                        integral_type((base7_value.pow(5) + base7_value.pow(18) + 1).to_integral()),
+                        integral_type((base7_value.pow(19) + base7_value.pow(14) + 1).to_integral())};
 
                     std::vector<bool> value(table_size);
                     for (std::size_t j = 0; j < table_size; j++) {
@@ -264,14 +235,10 @@ namespace nil {
                     }
 
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> e_chunks =
-                        nil::blueprint::components::detail::split_and_sparse<BlueprintFieldType>(
-                            value, e_sizes, base7);
+                        nil::blueprint::components::detail::split_and_sparse<BlueprintFieldType>(value, e_sizes, base7);
 
-                    integral_type sparse_Sigma1 =
-                        e_chunks[1][1] * e_mult[1] +
-                        e_chunks[1][2] * e_mult[2] +
-                        e_chunks[1][3] * e_mult[3] +
-                        e_chunks[1][0] * e_mult[0];
+                    integral_type sparse_Sigma1 = e_chunks[1][1] * e_mult[1] + e_chunks[1][2] * e_mult[2] +
+                                                  e_chunks[1][3] * e_mult[3] + e_chunks[1][0] * e_mult[0];
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> Sigma1_chunks =
                         nil::blueprint::components::detail::reversed_sparse_and_split<BlueprintFieldType>(
                             sparse_Sigma1, sigma_sizes, base7);
@@ -285,15 +252,15 @@ namespace nil {
                     }
                 }
 
-                template <typename BlueprintFieldType>
-                void base7_reverse_table_worker(
-                    std::unordered_set<std::pair<
-                            typename BlueprintFieldType::integral_type, typename BlueprintFieldType::integral_type>,
-                            SumHash<BlueprintFieldType, 15>> &output_set,
-                    typename BlueprintFieldType::integral_type start,
-                    typename BlueprintFieldType::integral_type end,
-                    const std::size_t table_size,
-                    std::mutex &set_guard) {
+                template<typename BlueprintFieldType>
+                void
+                    base7_reverse_table_worker(std::unordered_set<std::pair<typename BlueprintFieldType::integral_type,
+                                                                            typename BlueprintFieldType::integral_type>,
+                                                                  SumHash<BlueprintFieldType, 15>> &output_set,
+                                               typename BlueprintFieldType::integral_type start,
+                                               typename BlueprintFieldType::integral_type end,
+                                               const std::size_t table_size,
+                                               std::mutex &set_guard) {
 
                     using integral_type = typename BlueprintFieldType::integral_type;
                     for (integral_type i = start; i < end; i++) {
@@ -301,12 +268,12 @@ namespace nil {
                     }
                 }
 
-                template <typename BlueprintFieldType, std::size_t ThreadNum>
+                template<typename BlueprintFieldType, std::size_t ThreadNum>
                 void generate_base7_reverse_table(
-                        std::unordered_set<std::pair<
-                            typename BlueprintFieldType::integral_type, typename BlueprintFieldType::integral_type>,
-                            SumHash<BlueprintFieldType, 15>> &output_set,
-                        const std::size_t table_size) {
+                    std::unordered_set<std::pair<typename BlueprintFieldType::integral_type,
+                                                 typename BlueprintFieldType::integral_type>,
+                                       SumHash<BlueprintFieldType, 15>> &output_set,
+                    const std::size_t table_size) {
                     using integral_type = typename BlueprintFieldType::integral_type;
                     using value_type = typename BlueprintFieldType::value_type;
 
@@ -321,19 +288,14 @@ namespace nil {
                     // Filling the cache
                     // We have to do this, because cache modification is not thread safe
                     base7_reverse_table_worker<BlueprintFieldType>(
-                        std::ref(output_set),
-                        0,
-                        1,
-                        table_size,
-                        std::ref(set_guard));
+                        std::ref(output_set), 0, 1, table_size, std::ref(set_guard));
                     for (std::size_t i = 0; i < ThreadNum; i++) {
-                        threads[i] = std::thread(
-                            base7_reverse_table_worker<BlueprintFieldType>,
-                            std::ref(output_set),
-                            (integral_type(one << table_size) / ThreadNum) * i,
-                            (integral_type(one << table_size) / ThreadNum) * (i + 1),
-                            table_size,
-                            std::ref(set_guard));
+                        threads[i] = std::thread(base7_reverse_table_worker<BlueprintFieldType>,
+                                                 std::ref(output_set),
+                                                 (integral_type(one << table_size) / ThreadNum) * i,
+                                                 (integral_type(one << table_size) / ThreadNum) * (i + 1),
+                                                 table_size,
+                                                 std::ref(set_guard));
                     }
                     for (std::size_t i = 0; i < ThreadNum; i++) {
                         threads[i].join();
@@ -343,7 +305,7 @@ namespace nil {
                     std::cerr << "Time elapsed: " << duration.count() << " seconds" << std::endl;
                     std::cerr << "Total size: " << std::dec << output_set.size() << std::endl;
                 }
-            }   // namespace detail
-        }       // namespace components
-    }           // namespace blueprint
+            }    // namespace detail
+        }    // namespace components
+    }    // namespace blueprint
 }    // namespace nil

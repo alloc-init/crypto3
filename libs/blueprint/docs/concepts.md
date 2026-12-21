@@ -4,7 +4,7 @@ A ```circuit``` is defined by ```Blueprint``` and ```Blueprint assignment table`
 It consists of one or multiple components putted on these two.
 While ```Blueprint``` holds information about the circuit itself, its gates, constraints and other fixed expressions, ```Blueprint assignment table``` contains public and private assignments needed by zk-SNARK system.
 
-## Blueprint 
+## Blueprint
 
 ## PLONK component concept ## {##plonk_component_concepts}
 

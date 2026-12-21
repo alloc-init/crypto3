@@ -46,8 +46,8 @@ using namespace nil::blueprint::bbf;
 // Here they are different for different tests just for fast and easy testing
 BOOST_GLOBAL_FIXTURE(zkEVMGlobalFixture);
 BOOST_FIXTURE_TEST_SUITE(zkevm_opcode_test_suite, zkEVMOpcodeTestFixture)
-    using big_field_type = typename nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
-    using small_field_type = typename algebra::fields::babybear;
+using big_field_type = typename nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
+using small_field_type = typename algebra::fields::babybear;
 
 BOOST_AUTO_TEST_CASE(calldata) {
     zkevm_opcode_tester opcode_tester;
@@ -84,7 +84,7 @@ BOOST_AUTO_TEST_CASE(calldata) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_exponentiations = 50;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
         circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");

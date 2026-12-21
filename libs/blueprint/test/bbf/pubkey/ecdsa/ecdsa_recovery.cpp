@@ -39,18 +39,15 @@
 using namespace nil;
 using namespace nil::blueprint;
 
-template<typename FieldType, typename CurveType, std::size_t num_chunks,
-         std::size_t bit_size_chunk>
+template<typename FieldType, typename CurveType, std::size_t num_chunks, std::size_t bit_size_chunk>
 void test_ecdsa_recovery(
     typename CurveType::scalar_field_type::value_type z,
     typename CurveType::scalar_field_type::value_type r,
     typename CurveType::scalar_field_type::value_type s,
     typename CurveType::scalar_field_type::value_type v,
-    typename CurveType::template g1_type<
-        nil::crypto3::algebra::curves::coordinates::affine>::value_type QA,
+    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type QA,
     bool to_pass = true) {
-    using foreign_basic_integral_type =
-        typename CurveType::scalar_field_type::integral_type;
+    using foreign_basic_integral_type = typename CurveType::scalar_field_type::integral_type;
     typedef boost::multiprecision::number<
         boost::multiprecision::cpp_int_modular_backend<2 * CurveType::scalar_field_type::modulus_bits>>
         foreign_integral_type;
@@ -62,12 +59,11 @@ void test_ecdsa_recovery(
     std::vector<TYPE> public_input;
 
     // maybe integral_type instead of foreign_basic_integral_type
-    foreign_integral_type
-        B = foreign_integral_type(1) << bit_size_chunk,
-        zf = foreign_integral_type(foreign_basic_integral_type(z.to_integral())),
-        rf = foreign_integral_type(foreign_basic_integral_type(r.to_integral())),
-        sf = foreign_integral_type(foreign_basic_integral_type(s.to_integral())),
-        vf = foreign_integral_type(foreign_basic_integral_type(v.to_integral()));
+    foreign_integral_type B = foreign_integral_type(1) << bit_size_chunk,
+                          zf = foreign_integral_type(foreign_basic_integral_type(z.to_integral())),
+                          rf = foreign_integral_type(foreign_basic_integral_type(r.to_integral())),
+                          sf = foreign_integral_type(foreign_basic_integral_type(s.to_integral())),
+                          vf = foreign_integral_type(foreign_basic_integral_type(v.to_integral()));
 
     auto chunks_to_public_input = [&public_input, &B](foreign_integral_type& t) {
         for (std::size_t i = 0; i < num_chunks; i++) {
@@ -81,12 +77,9 @@ void test_ecdsa_recovery(
     public_input.push_back(TYPE(vf));
 
     auto assign_and_check = [&](auto& B, auto& input) {
-        input.z =
-            std::vector<TYPE>(public_input.begin(), public_input.begin() + num_chunks);
-        input.r = std::vector<TYPE>(public_input.begin() + num_chunks,
-                                    public_input.begin() + 2 * num_chunks);
-        input.s = std::vector<TYPE>(public_input.begin() + 2 * num_chunks,
-                                    public_input.begin() + 3 * num_chunks);
+        input.z = std::vector<TYPE>(public_input.begin(), public_input.begin() + num_chunks);
+        input.r = std::vector<TYPE>(public_input.begin() + num_chunks, public_input.begin() + 2 * num_chunks);
+        input.s = std::vector<TYPE>(public_input.begin() + 2 * num_chunks, public_input.begin() + 3 * num_chunks);
         input.v = public_input[3 * num_chunks];
 
         auto [at, A, desc] = B.assign(input);
@@ -108,49 +101,45 @@ void test_ecdsa_recovery(
         BOOST_TEST(pass == to_pass);
     };
 
-    if constexpr (std::is_same_v<BaseField,
-                                 crypto3::algebra::curves::pallas::base_field_type>) {
-        typename bbf::components::pallas_ecdsa_recovery<
-            FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+    if constexpr (std::is_same_v<BaseField, crypto3::algebra::curves::pallas::base_field_type>) {
+        typename bbf::components::pallas_ecdsa_recovery<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
 
         static auto B =
-            bbf::circuit_builder<FieldType, bbf::components::pallas_ecdsa_recovery,
-                                 std::size_t, std::size_t>(num_chunks, bit_size_chunk);
+            bbf::circuit_builder<FieldType, bbf::components::pallas_ecdsa_recovery, std::size_t, std::size_t>(
+                num_chunks, bit_size_chunk);
 
         assign_and_check(B, input);
-    } else if constexpr (std::is_same_v<
-                             BaseField,
-                             crypto3::algebra::curves::vesta::base_field_type>) {
-        typename bbf::components::vesta_ecdsa_recovery<
-            FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+    } else if constexpr (std::is_same_v<BaseField, crypto3::algebra::curves::vesta::base_field_type>) {
+        typename bbf::components::vesta_ecdsa_recovery<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
         static auto B =
-            bbf::circuit_builder<FieldType, bbf::components::vesta_ecdsa_recovery,
-                                 std::size_t, std::size_t>(num_chunks, bit_size_chunk);
+            bbf::circuit_builder<FieldType, bbf::components::vesta_ecdsa_recovery, std::size_t, std::size_t>(
+                num_chunks, bit_size_chunk);
 
         assign_and_check(B, input);
-    } else if constexpr (std::is_same_v<BaseField, crypto3::algebra::curves::secp_k1<
-                                                       256>::base_field_type>) {
-        typename bbf::components::secp_k1_256_ecdsa_recovery<
-            FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+    } else if constexpr (std::is_same_v<BaseField, crypto3::algebra::curves::secp_k1<256>::base_field_type>) {
+        typename bbf::components::secp_k1_256_ecdsa_recovery<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type
+            input;
         static auto B =
-            bbf::circuit_builder<FieldType, bbf::components::secp_k1_256_ecdsa_recovery,
-                                 std::size_t, std::size_t>(num_chunks, bit_size_chunk);
+            bbf::circuit_builder<FieldType, bbf::components::secp_k1_256_ecdsa_recovery, std::size_t, std::size_t>(
+                num_chunks, bit_size_chunk);
 
         assign_and_check(B, input);
     }
 }
 
-template<typename FieldType, typename CurveType, std::size_t num_chunks,
-         std::size_t bit_size_chunk, std::size_t RandomTestAmount>
+template<typename FieldType,
+         typename CurveType,
+         std::size_t num_chunks,
+         std::size_t bit_size_chunk,
+         std::size_t RandomTestAmount>
 void multi_test_recovery() {
-    nil::crypto3::random::algebraic_engine<typename CurveType::scalar_field_type>
-        generate_random_scalar;
+    nil::crypto3::random::algebraic_engine<typename CurveType::scalar_field_type> generate_random_scalar;
 
     boost::random::mt19937 seed_seq;
     generate_random_scalar.seed(seed_seq);
 
-    using ec_point_value_type = typename CurveType::template g1_type<
-        nil::crypto3::algebra::curves::coordinates::affine>::value_type;
+    using ec_point_value_type =
+        typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type;
     using scalar_value_type = typename CurveType::scalar_field_type::value_type;
     using scalar_integral_type = typename CurveType::scalar_field_type::integral_type;
     using base_integral_type = typename CurveType::base_field_type::integral_type;
@@ -160,40 +149,40 @@ void multi_test_recovery() {
     ec_point_value_type G = ec_point_value_type::one(), QA, R;
 
     for (std::size_t i = 0; i < RandomTestAmount; i++) {
-        d = generate_random_scalar();  // private key
-        QA = G * d;                    // public key
+        d = generate_random_scalar();    // private key
+        QA = G * d;                      // public key
 
-        z = generate_random_scalar();  // instead of taking part of the hash we just
-                                       // generate a random number
+        z = generate_random_scalar();    // instead of taking part of the hash we just
+                                         // generate a random number
 
         do {
-            k = generate_random_scalar();  // this random generation is part of the
-                                           // signature procedure
+            k = generate_random_scalar();    // this random generation is part of the
+                                             // signature procedure
             R = G * k;
             v = scalar_value_type(scalar_integral_type(R.Y.to_integral()) % 2);
             r = base_integral_type(R.X.to_integral());
             s = k.inversed() * (z + r * d);
-        } while (r.is_zero() || s.is_zero() ||
-                 (scalar_integral_type(r.to_integral()) >= n) ||
+        } while (r.is_zero() || s.is_zero() || (scalar_integral_type(r.to_integral()) >= n) ||
                  (scalar_integral_type(s.to_integral()) >= m));
 
         std::cout << "Random test #" << (i + 1) << std::endl;
-        test_ecdsa_recovery<FieldType, CurveType, num_chunks, bit_size_chunk>(z, r, s, v,
-                                                                              QA);
+        test_ecdsa_recovery<FieldType, CurveType, num_chunks, bit_size_chunk>(z, r, s, v, QA);
     }
 }
 
-template<typename FieldType, typename CurveType, std::size_t num_chunks,
-         std::size_t bit_size_chunk, std::size_t RandomTestAmount>
+template<typename FieldType,
+         typename CurveType,
+         std::size_t num_chunks,
+         std::size_t bit_size_chunk,
+         std::size_t RandomTestAmount>
 void multi_test_recovery_invalid() {
-    nil::crypto3::random::algebraic_engine<typename CurveType::scalar_field_type>
-        generate_random_scalar;
+    nil::crypto3::random::algebraic_engine<typename CurveType::scalar_field_type> generate_random_scalar;
 
     boost::random::mt19937 seed_seq;
     generate_random_scalar.seed(seed_seq);
 
-    using ec_point_value_type = typename CurveType::template g1_type<
-        nil::crypto3::algebra::curves::coordinates::affine>::value_type;
+    using ec_point_value_type =
+        typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type;
     using scalar_value_type = typename CurveType::scalar_field_type::value_type;
     using scalar_integral_type = typename CurveType::scalar_field_type::integral_type;
     using base_value_type = typename CurveType::base_field_type::value_type;
@@ -202,41 +191,37 @@ void multi_test_recovery_invalid() {
     scalar_value_type d, z, k, r, s, v;
     scalar_integral_type n = CurveType::scalar_field_type::modulus, m = (n - 1) / 2 + 1;
     ec_point_value_type G = ec_point_value_type::one(), QA, R;
-    base_value_type a = CurveType::template g1_type<
-        nil::crypto3::algebra::curves::coordinates::affine>::params_type::b;
+    base_value_type a = CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::params_type::b;
 
     for (std::size_t i = 0; i < RandomTestAmount; i++) {
         std::cout << "Random test #" << (i + 1) << std::endl;
-        d = generate_random_scalar();  // private key
-        QA = G * d;                    // public key
+        d = generate_random_scalar();    // private key
+        QA = G * d;                      // public key
 
-        z = generate_random_scalar();  // instead of taking part of the hash we just
-                                       // generate a random number
+        z = generate_random_scalar();    // instead of taking part of the hash we just
+                                         // generate a random number
 
         std::cout << "Invalid with s > n/2" << std::endl;
         do {
-            k = generate_random_scalar();  // this random generation is part of the
-                                           // signature procedure
+            k = generate_random_scalar();    // this random generation is part of the
+                                             // signature procedure
             R = G * k;
             v = scalar_value_type(scalar_integral_type(R.Y.to_integral()) % 2);
             r = base_integral_type(R.X.to_integral());
             s = k.inversed() * (z + r * d);
-        } while (r.is_zero() || s.is_zero() ||
-                 (scalar_integral_type(r.to_integral()) >= n) ||
+        } while (r.is_zero() || s.is_zero() || (scalar_integral_type(r.to_integral()) >= n) ||
                  (scalar_integral_type(s.to_integral()) < m));
-        test_ecdsa_recovery<FieldType, CurveType, num_chunks, bit_size_chunk>(z, r, s, v,
-                                                                              QA, false);
+        test_ecdsa_recovery<FieldType, CurveType, num_chunks, bit_size_chunk>(z, r, s, v, QA, false);
 
         std::cout << "Invalid off elliptic curve" << std::endl;
         do {
-            k = generate_random_scalar();  // this random generation is part of the
-                                           // signature procedure
+            k = generate_random_scalar();    // this random generation is part of the
+                                             // signature procedure
             R = G * k;
             v = scalar_value_type(scalar_integral_type(R.Y.to_integral()) % 2);
             r = base_integral_type(R.X.to_integral());
             s = k.inversed() * (z + r * d);
-        } while (r.is_zero() || s.is_zero() ||
-                 (scalar_integral_type(r.to_integral()) >= n) ||
+        } while (r.is_zero() || s.is_zero() || (scalar_integral_type(r.to_integral()) >= n) ||
                  (scalar_integral_type(s.to_integral()) >= m));
 
         base_value_type x1 = base_integral_type(r.to_integral());
@@ -249,11 +234,10 @@ void multi_test_recovery_invalid() {
     }
 }
 
-template<typename FieldType, typename CurveType, std::size_t num_chunks,
-         std::size_t bit_size_chunk>
+template<typename FieldType, typename CurveType, std::size_t num_chunks, std::size_t bit_size_chunk>
 void test_real_data() {
-    using ec_point_value_type = typename CurveType::template g1_type<
-        nil::crypto3::algebra::curves::coordinates::affine>::value_type;
+    using ec_point_value_type =
+        typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type;
     using scalar_value_type = typename CurveType::scalar_field_type::value_type;
     using scalar_integral_type = typename CurveType::scalar_field_type::integral_type;
 
@@ -300,7 +284,7 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_pubkey_non_native_ecdsa_secp_k1_256) {
     using secp_k1_256 = typename crypto3::algebra::curves::secp_k1<256>;
     using pallas_base_field = typename crypto3::algebra::curves::pallas::base_field_type;
 
-    multi_test_recovery<pallas_base_field,secp_k1_256, 3, 96, random_tests_amount>();
+    multi_test_recovery<pallas_base_field, secp_k1_256, 3, 96, random_tests_amount>();
 
     test_real_data<pallas_base_field, secp_k1_256, 3, 96>();
 }

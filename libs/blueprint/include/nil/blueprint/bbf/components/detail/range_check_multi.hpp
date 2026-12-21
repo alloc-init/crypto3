@@ -48,7 +48,7 @@ namespace nil {
                     using generic_component<FieldType, stage>::constrain;
                     using generic_component<FieldType, stage>::lookup;
 
-                  public:
+                public:
                     using typename generic_component<FieldType, stage>::TYPE;
                     using typename generic_component<FieldType, stage>::context_type;
                     using typename generic_component<FieldType, stage>::table_params;
@@ -57,11 +57,9 @@ namespace nil {
 
                     static const std::size_t bit_size_rc = 16;
 
-                  public:
-                    static table_params get_minimal_requirements(
-                        std::size_t num_chunks, std::size_t bit_size_chunk) {
-                        std::size_t num_rc_chunks = (bit_size_chunk / bit_size_rc) +
-                                                    (bit_size_chunk % bit_size_rc > 0);
+                public:
+                    static table_params get_minimal_requirements(std::size_t num_chunks, std::size_t bit_size_chunk) {
+                        std::size_t num_rc_chunks = (bit_size_chunk / bit_size_rc) + (bit_size_chunk % bit_size_rc > 0);
                         std::size_t witness = (num_rc_chunks + 1) / 2 + 1;
                         constexpr std::size_t public_inputs = 1;
                         constexpr std::size_t constants = 0;
@@ -71,9 +69,8 @@ namespace nil {
                         return {witness, public_inputs, constants, rows};
                     }
 
-                    static void allocate_public_inputs(
-                            context_type& ctx, input_type& input,
-                            std::size_t num_chunks, std::size_t bit_size_chunk) {
+                    static void allocate_public_inputs(context_type &ctx, input_type &input, std::size_t num_chunks,
+                                                       std::size_t bit_size_chunk) {
                         AllocatePublicInputChunks allocate_chunks(ctx, num_chunks);
 
                         std::size_t row = 0;
@@ -84,11 +81,9 @@ namespace nil {
                                       const std::vector<TYPE> &input_x,
                                       std::size_t num_chunks,
                                       std::size_t bit_size_chunk,
-                                      bool make_links = true)
-                        : generic_component<FieldType, stage>(context_object) {
+                                      bool make_links = true) : generic_component<FieldType, stage>(context_object) {
                         using integral_type = typename FieldType::integral_type;
-                        std::size_t num_rc_chunks = (bit_size_chunk / bit_size_rc) +
-                                                    (bit_size_chunk % bit_size_rc > 0);
+                        std::size_t num_rc_chunks = (bit_size_chunk / bit_size_rc) + (bit_size_chunk % bit_size_rc > 0);
                         std::size_t first_chunk_size = bit_size_chunk % bit_size_rc;
                         integral_type mask = (1 << bit_size_rc) - 1;
 
@@ -124,9 +119,7 @@ namespace nil {
                             constrain(C[i]);
 
                             if (first_chunk_size != 0) {
-                                lookup(Y[i][num_rc_chunks - 1] *
-                                           (integral_type(1)
-                                            << (bit_size_rc - first_chunk_size)),
+                                lookup(Y[i][num_rc_chunks - 1] * (integral_type(1) << (bit_size_rc - first_chunk_size)),
                                        "chunk_16_bits/full");
                             }
 
@@ -137,9 +130,9 @@ namespace nil {
                     }
                 };
 
-            }  // namespace components
-        }  // namespace bbf
-    }  // namespace blueprint
-}  // namespace nil
+            }    // namespace components
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil
 
-#endif  // CRYPTO3_BBF_COMPONENTS_RANGE_CHECK_MULTI_HPP
+#endif    // CRYPTO3_BBF_COMPONENTS_RANGE_CHECK_MULTI_HPP

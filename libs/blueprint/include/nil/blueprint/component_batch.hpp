@@ -46,39 +46,33 @@ namespace nil {
                     // all_vars is not const, so we const_cast here
                     // we do not modify anything I swear
                     // copying into non-const is inefficient, and this would get called a ton for large batch sizes
-                    InputType &lhs_input = const_cast<InputType&>(lhs);
-                    InputType &rhs_input = const_cast<InputType&>(rhs);
+                    InputType &lhs_input = const_cast<InputType &>(lhs);
+                    InputType &rhs_input = const_cast<InputType &>(rhs);
                     auto lhs_vars = lhs_input.all_vars();
                     auto rhs_vars = rhs_input.all_vars();
                     auto result = std::lexicographical_compare(
-                        lhs_vars.begin(), lhs_vars.end(),
-                        rhs_vars.begin(), rhs_vars.end(),
-                        [](const auto &lhs, const auto &rhs) {
-                            return lhs.get() < rhs.get();
-                        }
-                    );
+                        lhs_vars.begin(), lhs_vars.end(), rhs_vars.begin(), rhs_vars.end(),
+                        [](const auto &lhs, const auto &rhs) { return lhs.get() < rhs.get(); });
                     return result;
                 }
             };
 
             template<typename ComponentType, typename WitnessContainerType, typename ConstantContainerType,
                      typename PublicInputContainerType, typename... ComponentParams>
-            ComponentType component_builder(
-                WitnessContainerType witnesses,
-                ConstantContainerType constants,
-                PublicInputContainerType public_inputs,
-                const std::tuple<ComponentParams...> &params) {
+            ComponentType component_builder(WitnessContainerType witnesses,
+                                            ConstantContainerType constants,
+                                            PublicInputContainerType public_inputs,
+                                            const std::tuple<ComponentParams...> &params) {
 
                 auto construct = [&witnesses, &constants, &public_inputs](auto... args) {
                     return ComponentType(
                         std::forward<WitnessContainerType>(witnesses), std::forward<ConstantContainerType>(constants),
-                        std::forward<PublicInputContainerType>(public_inputs),
-                        std::forward<decltype(args)>(args)...);
+                        std::forward<PublicInputContainerType>(public_inputs), std::forward<decltype(args)>(args)...);
                 };
 
                 return std::apply(construct, params);
             }
-        }   // namespace detail
+        }    // namespace detail
 
         using detail::comparison_for_inputs_results;
 
@@ -122,14 +116,14 @@ namespace nil {
 
         template<typename BatchType, typename InputType, typename ResultType>
         struct has_add_input {
-            static ResultType apply(BatchType& batch, const InputType& input) {
+            static ResultType apply(BatchType &batch, const InputType &input) {
                 return batch.add_input(input);
             }
         };
 
         template<typename BatchType, typename ArithmetizationType, typename VariableType>
         struct has_finalize_batch {
-            static std::size_t apply(BatchType& batch, nil::blueprint::circuit<ArithmetizationType> &bp,
+            static std::size_t apply(BatchType &batch, nil::blueprint::circuit<ArithmetizationType> &bp,
                                      std::unordered_map<VariableType, VariableType> &variable_map,
                                      const std::uint32_t start_row_index) {
                 return batch.finalize_batch(bp, variable_map, start_row_index);
@@ -138,7 +132,7 @@ namespace nil {
 
         template<typename BatchType>
         struct has_name {
-            static std::string apply(const BatchType& batch) {
+            static std::string apply(const BatchType &batch) {
                 return batch.name();
             }
         };
@@ -160,7 +154,8 @@ namespace nil {
             // input-output pairs for batched components
             // the second bool determines whether the result has been actually filled; is left unfilled if called
             // from generate_circuit
-            std::map<input_type, std::pair<result_type, bool>, comparison_for_inputs_results<BlueprintFieldType, input_type>>
+            std::map<input_type, std::pair<result_type, bool>,
+                     comparison_for_inputs_results<BlueprintFieldType, input_type>>
                 inputs_results;
             // pointer to the assignment we are going to use in the end
             assignment<ArithmetizationType> &parent_assignment;
@@ -169,34 +164,27 @@ namespace nil {
             // stroing the component parameters
             std::tuple<ComponentParams...> params_tuple;
 
-            std::function<ComponentType(
-                    std::vector<std::size_t>, std::vector<std::size_t>, std::vector<std::size_t>,
-                    const std::tuple<ComponentParams...>&)>
-                component_builder = detail::component_builder<
-                    ComponentType,
-                    std::vector<std::size_t>, std::vector<std::size_t>, std::vector<std::size_t>,
-                    ComponentParams...>;
+            std::function<ComponentType(std::vector<std::size_t>, std::vector<std::size_t>, std::vector<std::size_t>,
+                                        const std::tuple<ComponentParams...> &)>
+                component_builder =
+                    detail::component_builder<ComponentType, std::vector<std::size_t>, std::vector<std::size_t>,
+                                              std::vector<std::size_t>, ComponentParams...>;
 
-            component_batch(assignment<ArithmetizationType> &_assignment,
-                            component_params_type params)
-                : parent_assignment(_assignment),
-                  internal_assignment(_assignment.witnesses_amount(), 1, 0, 0),
-                  params_tuple(params)
-            {}
+            component_batch(assignment<ArithmetizationType> &_assignment, component_params_type params) :
+                parent_assignment(_assignment), internal_assignment(_assignment.witnesses_amount(), 1, 0, 0),
+                params_tuple(params) {
+            }
 
             ~component_batch() = default;
 
             std::string name() const {
                 std::string result = typeid(ComponentType).name();
-                std::apply([&result](auto... args) {
-                    ((result += "__" + std::to_string(args)), ...);
-                }, params_tuple);
+                std::apply([&result](auto... args) { ((result += "__" + std::to_string(args)), ...); }, params_tuple);
                 return result;
             }
 
             void variable_transform(std::reference_wrapper<var> variable) {
-                variable.get() = parent_assignment.add_batch_variable(
-                    var_value(internal_assignment, variable.get()));
+                variable.get() = parent_assignment.add_batch_variable(var_value(internal_assignment, variable.get()));
             }
 
             ComponentType build_component_instance(const std::size_t component_witness_amount,
@@ -204,7 +192,8 @@ namespace nil {
                 const std::vector<std::size_t> constants = {}, public_inputs = {};
                 std::vector<std::size_t> witness_columns(component_witness_amount);
                 std::iota(witness_columns.begin(), witness_columns.end(), start_value);
-                return std::apply(component_builder, std::make_tuple(witness_columns, constants, public_inputs, params_tuple));
+                return std::apply(component_builder,
+                                  std::make_tuple(witness_columns, constants, public_inputs, params_tuple));
             }
 
             std::size_t get_component_witness_amount() const {
@@ -254,7 +243,7 @@ namespace nil {
                 // safety resize for the case where parent assignment got resized during the lifetime
                 internal_assignment.resize_witnesses(component_witness_amount);
                 // move the variables to internal_assignment's public_input column
-                for (std::size_t i = 0 ; i < vars.size(); i++) {
+                for (std::size_t i = 0; i < vars.size(); i++) {
                     internal_assignment.public_input(0, i) = values[i];
                     vars[i].get() = var(0, i, false, var::column_type::public_input);
                 }
@@ -288,21 +277,18 @@ namespace nil {
             // note that the copy constraint replacement is done by assignment in order to reduce the amount of
             // spinning through the constraints; we pass variable_map for this purpose
             // returns the first free row index
-            std::size_t finalize_batch(
-                    circuit<ArithmetizationType> &bp,
-                    std::unordered_map<var, var> &variable_map,
-                    const std::uint32_t start_row_index) {
+            std::size_t finalize_batch(circuit<ArithmetizationType> &bp,
+                                       std::unordered_map<var, var> &variable_map,
+                                       const std::uint32_t start_row_index) {
 
                 if (inputs_results.empty()) {
                     return start_row_index;
                 }
                 // First figure out how much we can scale the component
                 const std::size_t component_witness_amount = get_component_witness_amount();
-                std::size_t row = start_row_index,
-                            col_offset = 0;
+                std::size_t row = start_row_index, col_offset = 0;
                 const std::vector<std::size_t> constants = {}, public_inputs = {};
-                std::size_t gate_id = generate_batch_gate(
-                    bp, inputs_results.begin()->first, component_witness_amount);
+                std::size_t gate_id = generate_batch_gate(bp, inputs_results.begin()->first, component_witness_amount);
                 for (auto &input_result : inputs_results) {
                     const input_type &input = input_result.first;
                     result_type &result = input_result.second.first;
@@ -334,7 +320,8 @@ namespace nil {
                         std::vector<std::size_t> witness_columns(component_witness_amount);
                         std::iota(witness_columns.begin(), witness_columns.end(), col_offset);
                         ComponentType component_instance =
-                            std::apply(component_builder, std::make_tuple(witness_columns, constants, public_inputs, params_tuple));
+                            std::apply(component_builder,
+                                       std::make_tuple(witness_columns, constants, public_inputs, params_tuple));
                         generate_assignments(component_instance, parent_assignment, inputs_results.begin()->first, row);
                         col_offset += component_witness_amount;
                     }
@@ -343,24 +330,21 @@ namespace nil {
                 return row;
             }
 
-            std::vector<constraint_type> move_constraints(
-                    const std::vector<constraint_type>& constraints,
-                    const std::size_t offset) {
+            std::vector<constraint_type> move_constraints(const std::vector<constraint_type> &constraints,
+                                                          const std::size_t offset) {
 
-                gate_mover<BlueprintFieldType> mover([&offset](var v) -> var {
-                    return var(v.index + offset, v.rotation, v.relative, v.type);
-                });
+                gate_mover<BlueprintFieldType> mover(
+                    [&offset](var v) -> var { return var(v.index + offset, v.rotation, v.relative, v.type); });
                 std::vector<constraint_type> result;
-                for (const auto& constraint : constraints) {
+                for (const auto &constraint : constraints) {
                     result.push_back(mover.visit(constraint));
                 }
                 return result;
             }
 
-            std::size_t generate_batch_gate(
-                    circuit<ArithmetizationType> &bp,
-                    const input_type &example_input,
-                    const std::size_t component_witness_amount) {
+            std::size_t generate_batch_gate(circuit<ArithmetizationType> &bp,
+                                            const input_type &example_input,
+                                            const std::size_t component_witness_amount) {
 
                 circuit<ArithmetizationType> tmp_bp;
                 ComponentType component_instance = build_component_instance(component_witness_amount);
@@ -391,24 +375,24 @@ namespace nil {
                 if (std::type_index(typeid(*this)) != std::type_index(typeid(other))) {
                     return std::type_index(typeid(*this)) < std::type_index(typeid(other));
                 } else {
-                    const auto &other_batch = reinterpret_cast<
-                        const component_batch<ArithmetizationType, BlueprintFieldType,
-                                              ComponentType, ComponentParams...>&>(other);
+                    const auto &other_batch =
+                        reinterpret_cast<const component_batch<ArithmetizationType, BlueprintFieldType, ComponentType,
+                                                               ComponentParams...> &>(other);
                     // compare params_tuple
                     return params_tuple < other_batch.params_tuple;
                 }
             }
         };
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 namespace boost {
     namespace type_erasure {
         template<typename BatchType, typename InputType, typename ResultType, typename Base>
         struct concept_interface<nil::blueprint::has_add_input<BatchType, InputType, ResultType>, Base, BatchType>
-                : Base {
+            : Base {
 
-            ResultType add_input(typename as_param<Base, const InputType&>::type input,
+            ResultType add_input(typename as_param<Base, const InputType &>::type input,
                                  bool called_from_generate_circuit) {
                 return call(nil::blueprint::has_add_input<BatchType, InputType, ResultType>(), *this, input,
                             called_from_generate_circuit);
@@ -416,12 +400,12 @@ namespace boost {
         };
 
         template<typename BatchType, typename ArithmetizationType, typename VariableType, typename Base>
-        struct concept_interface<nil::blueprint::has_finalize_batch<BatchType, ArithmetizationType, VariableType>,
-                                 Base, BatchType> : Base {
+        struct concept_interface<nil::blueprint::has_finalize_batch<BatchType, ArithmetizationType, VariableType>, Base,
+                                 BatchType> : Base {
             std::size_t finalize_batch(
-                    typename as_param<Base, nil::blueprint::circuit<ArithmetizationType>&>::type bp,
-                    typename as_param<Base, std::unordered_map<VariableType, VariableType>&>::type variable_map,
-                    typename as_param<Base, const std::uint32_t>::type start_row_index) {
+                typename as_param<Base, nil::blueprint::circuit<ArithmetizationType> &>::type bp,
+                typename as_param<Base, std::unordered_map<VariableType, VariableType> &>::type variable_map,
+                typename as_param<Base, const std::uint32_t>::type start_row_index) {
 
                 return call(nil::blueprint::has_finalize_batch<BatchType, ArithmetizationType, VariableType>(), *this,
                             bp, variable_map, start_row_index);
@@ -434,5 +418,5 @@ namespace boost {
                 return call(nil::blueprint::has_name<BatchType>(), *this);
             }
         };
-    }   // namespace type_erasure
-}   // namespace boost
+    }    // namespace type_erasure
+}    // namespace boost

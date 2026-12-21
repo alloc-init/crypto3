@@ -38,27 +38,23 @@ using namespace nil;
 using namespace nil::blueprint;
 
 template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk>
-void test_carry_on_addition(
-    const std::vector<typename BlueprintFieldType::value_type> &public_input) {
+void test_carry_on_addition(const std::vector<typename BlueprintFieldType::value_type> &public_input) {
     using FieldType = BlueprintFieldType;
     using integral_type = typename FieldType::integral_type;
     using TYPE = typename FieldType::value_type;
 
-    typename bbf::components::carry_on_addition<
-        FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
-    input.x =
-        std::vector<TYPE>(public_input.begin(), public_input.begin() + num_chunks);
-    input.y =
-        std::vector<TYPE>(public_input.begin() + num_chunks, public_input.end());
-    auto B = bbf::circuit_builder<FieldType, bbf::components::carry_on_addition,
-                                  std::size_t, std::size_t>(num_chunks, bit_size_chunk);
+    typename bbf::components::carry_on_addition<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+    input.x = std::vector<TYPE>(public_input.begin(), public_input.begin() + num_chunks);
+    input.y = std::vector<TYPE>(public_input.begin() + num_chunks, public_input.end());
+    auto B = bbf::circuit_builder<FieldType, bbf::components::carry_on_addition, std::size_t, std::size_t>(
+        num_chunks, bit_size_chunk);
     auto [at, A, desc] = B.assign(input);
     bool pass = B.is_satisfied(at);
     std::cout << "Is_satisfied = " << pass << std::endl;
 
     assert(pass == true);
 
-    integral_type BASE = integral_type(1) << bit_size_chunk;  // the representation base
+    integral_type BASE = integral_type(1) << bit_size_chunk;    // the representation base
     TYPE expected_res[num_chunks], carry[num_chunks];
     for (std::size_t i = 0; i < num_chunks; i++) {
         expected_res[i] = public_input[i] + public_input[num_chunks + i];
@@ -80,25 +76,21 @@ void test_carry_on_addition(
     assert(carry[num_chunks - 1] == A.c);
 }
 
-template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk,
-         std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk, std::size_t RandomTestsAmount>
 void carry_on_addition_tests() {
     using integral_type = typename BlueprintFieldType::integral_type;
     using value_type = typename BlueprintFieldType::value_type;
     integral_type chunk_size = (integral_type(1) << bit_size_chunk);
 
     static boost::random::mt19937 seed_seq;
-    static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(
-        seed_seq);
+    static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
 
     for (std::size_t i = 0; i < RandomTestsAmount; i++) {
         std::vector<typename BlueprintFieldType::value_type> public_input = {};
         for (std::size_t j = 0; j < 2 * num_chunks; j++) {
-            public_input.push_back(
-                value_type(integral_type(generate_random().to_integral()) % chunk_size));
+            public_input.push_back(value_type(integral_type(generate_random().to_integral()) % chunk_size));
         }
-        test_carry_on_addition<BlueprintFieldType, num_chunks, bit_size_chunk>(
-            public_input);
+        test_carry_on_addition<BlueprintFieldType, num_chunks, bit_size_chunk>(public_input);
     }
 }
 

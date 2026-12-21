@@ -101,9 +101,9 @@ namespace nil {
                         }
                     };
                 }    // namespace components
-            }        // namespace snark
-        }            // namespace blueprint
-    }                // namespace crypto3
+            }    // namespace snark
+        }    // namespace blueprint
+    }    // namespace crypto3
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_SET_MEMBERSHIP_PROOF_VARIABLE_HPP

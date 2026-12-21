@@ -94,8 +94,8 @@ namespace nil {
                     }
 
                     void generate_assignments(typename CurveType::value_type &P1,
-                                               typename CurveType::value_type &P2,
-                                               typename CurveType::value_type &P3) {
+                                              typename CurveType::value_type &P2,
+                                              typename CurveType::value_type &P3) {
                         bp.val(W0, i) = P1.X;
                         bp.val(W1, i) = P1.Y;
                         bp.val(W2, i) = P2.X;
@@ -107,8 +107,8 @@ namespace nil {
                 };
 
             }    // namespace components
-        }        // namespace blueprint
-    }            // namespace crypto3
+        }    // namespace blueprint
+    }    // namespace crypto3
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_CURVE_ELEMENT_ADDITION_COMPONENT_HPP

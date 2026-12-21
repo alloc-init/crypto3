@@ -68,7 +68,7 @@ BOOST_AUTO_TEST_CASE(minimal_math) {
     max_sizes.max_copy_events = 70;
     max_sizes.max_copy = 100;
     max_sizes.max_zkevm_rows = 400;
-    max_sizes.max_zkevm_small_field_rows = 250; // Used also for rw8, rw256
+    max_sizes.max_zkevm_small_field_rows = 250;    // Used also for rw8, rw256
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 100;
@@ -102,9 +102,9 @@ BOOST_AUTO_TEST_CASE(call_counter) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -130,9 +130,9 @@ BOOST_AUTO_TEST_CASE(delegatecall_counter) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -158,9 +158,9 @@ BOOST_AUTO_TEST_CASE(staticcall) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -186,9 +186,9 @@ BOOST_AUTO_TEST_CASE(counter) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -209,15 +209,15 @@ BOOST_AUTO_TEST_CASE(keccak) {
     max_sizes.max_rw = 5000;
     max_sizes.max_copy_events = 70;
     max_sizes.max_copy = 1000;
-    max_sizes.max_copy_small_field_rows = 500; // For multicolumn copy testing
+    max_sizes.max_copy_small_field_rows = 500;    // For multicolumn copy testing
     max_sizes.max_zkevm_rows = 2000;
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -273,9 +273,9 @@ BOOST_AUTO_TEST_CASE(indexed_log) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -301,9 +301,9 @@ BOOST_AUTO_TEST_CASE(cold_sstore) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -329,9 +329,9 @@ BOOST_AUTO_TEST_CASE(try_catch) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -357,9 +357,9 @@ BOOST_AUTO_TEST_CASE(try_catch2) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -385,9 +385,9 @@ BOOST_AUTO_TEST_CASE(try_catch_cold) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -413,9 +413,9 @@ BOOST_AUTO_TEST_CASE(sar) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -441,9 +441,9 @@ BOOST_AUTO_TEST_CASE(scmp) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -469,9 +469,9 @@ BOOST_AUTO_TEST_CASE(exp) {
     max_sizes.max_exp_rows = 3000;
     max_sizes.max_state = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -497,9 +497,9 @@ BOOST_AUTO_TEST_CASE(modular) {
     max_sizes.max_exponentiations = 10;
     max_sizes.max_exp_rows = 100;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -525,9 +525,9 @@ BOOST_AUTO_TEST_CASE(precompiles) {
     max_sizes.max_exponentiations = 10;
     max_sizes.max_exp_rows = 100;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -552,9 +552,9 @@ BOOST_AUTO_TEST_CASE(mem) {
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -579,9 +579,9 @@ BOOST_AUTO_TEST_CASE(codecopy) {
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -606,9 +606,9 @@ BOOST_AUTO_TEST_CASE(codecopy_zerolength) {
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         // circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         // circuits_to_run.insert("rw");
         // circuits_to_run.insert("bytecode");
         // circuits_to_run.insert("copy");
@@ -634,9 +634,9 @@ BOOST_AUTO_TEST_CASE(codecopy_overflow) {
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         // circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         // circuits_to_run.insert("rw");
         // circuits_to_run.insert("bytecode");
         // circuits_to_run.insert("copy");
@@ -662,9 +662,9 @@ BOOST_AUTO_TEST_CASE(transient_storage) {
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        //circuits_to_run.insert("zkevm-wide");
+        // circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -689,7 +689,7 @@ BOOST_AUTO_TEST_CASE(transient_storage_revert) {
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
@@ -716,7 +716,7 @@ BOOST_AUTO_TEST_CASE(large_calldata_key) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_zkevm_small_field_rows = 1000;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         // circuits_to_run.insert("zkevm"); //Previous version doesn't support large calldata keys
         // circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
@@ -743,7 +743,7 @@ BOOST_AUTO_TEST_CASE(call_large_memory_key) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_zkevm_small_field_rows = 6500;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         // circuits_to_run.insert("zkevm");       // Previous version doesn't support large memory keys
         // circuits_to_run.insert("rw");
         // circuits_to_run.insert("bytecode");    // Doesn't work for now
@@ -771,7 +771,7 @@ BOOST_AUTO_TEST_CASE(call_large_mstore_key) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_zkevm_small_field_rows = 6000;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         // circuits_to_run.insert("zkevm");       // Previous version doesn't support large memory keys
         // circuits_to_run.insert("rw");
         // circuits_to_run.insert("bytecode");    // Doesn't work for now
@@ -799,7 +799,7 @@ BOOST_AUTO_TEST_CASE(call_large_mstore8_key) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_zkevm_small_field_rows = 6000;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         // circuits_to_run.insert("zkevm");       // Previous version doesn't support large memory keys
         // circuits_to_run.insert("rw");
         // circuits_to_run.insert("bytecode");    // Doesn't work for now

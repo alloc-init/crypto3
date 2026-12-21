@@ -45,8 +45,7 @@ namespace nil {
             class lookup_verifier;
 
             template<typename BlueprintFieldType>
-            class lookup_verifier<
-                crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+            class lookup_verifier<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
 
                 constexpr static const std::uint32_t ConstantsAmount = 1;
@@ -64,8 +63,7 @@ namespace nil {
                     std::size_t lu_value_size = 0;
                     for (std::size_t i = 0; i < lookup_tables_size; i++) {
                         for (std::size_t j = 0; j < lookup_table_lookup_options_sizes[i]; j++) {
-                            row +=
-                                2 * gate_component::get_rows_amount(witness_amount, lookup_table_columns_numbers[i]);
+                            row += 2 * gate_component::get_rows_amount(witness_amount, lookup_table_columns_numbers[i]);
                             row += 2 * mul::get_rows_amount(witness_amount);
                             lu_value_size++;
                         }
@@ -94,20 +92,20 @@ namespace nil {
                 using var = typename component_type::var;
                 using manifest_type = nil::blueprint::plonk_component_manifest;
 
-                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>
-                    ArithmetizationType;
+                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
                 using gate_component = detail::gate_component<ArithmetizationType>;
                 using f1_loop = detail::f1_loop<ArithmetizationType>;
                 using f3_loop = detail::f3_loop<ArithmetizationType>;
                 using mul = multiplication<ArithmetizationType, BlueprintFieldType,
                                            basic_non_native_policy<BlueprintFieldType>>;
 
-                constexpr static std::size_t get_rows_amount(
-                    std::size_t witness_amount, std::size_t lookup_gates_size,
-                    std::vector<std::size_t> &lookup_gate_constraints_sizes,
-                    std::vector<std::size_t> &lookup_gate_constraints_lookup_input_sizes,
-                    std::size_t lookup_tables_size, std::vector<std::size_t> &lookup_table_lookup_options_sizes,
-                    std::vector<std::size_t> &lookup_table_columns_numbers) {
+                constexpr static std::size_t
+                    get_rows_amount(std::size_t witness_amount, std::size_t lookup_gates_size,
+                                    std::vector<std::size_t> &lookup_gate_constraints_sizes,
+                                    std::vector<std::size_t> &lookup_gate_constraints_lookup_input_sizes,
+                                    std::size_t lookup_tables_size,
+                                    std::vector<std::size_t> &lookup_table_lookup_options_sizes,
+                                    std::vector<std::size_t> &lookup_table_columns_numbers) {
 
                     return rows_amount_internal(witness_amount, lookup_gates_size, lookup_gate_constraints_sizes,
                                                 lookup_gate_constraints_lookup_input_sizes, lookup_tables_size,
@@ -135,35 +133,33 @@ namespace nil {
                     }
                 };
 
-                static gate_manifest get_gate_manifest(
-                    std::size_t witness_amount, std::size_t lookup_gates_size,
-                    std::vector<std::size_t> &lookup_gate_constraints_sizes,
-                    std::vector<std::size_t> &lookup_gate_constraints_lookup_input_sizes,
-                    std::size_t lookup_tables_size, std::vector<std::size_t> &lookup_table_lookup_options_sizes,
-                    std::vector<std::size_t> &lookup_table_columns_numbers) {
+                static gate_manifest
+                    get_gate_manifest(std::size_t witness_amount, std::size_t lookup_gates_size,
+                                      std::vector<std::size_t> &lookup_gate_constraints_sizes,
+                                      std::vector<std::size_t> &lookup_gate_constraints_lookup_input_sizes,
+                                      std::size_t lookup_tables_size,
+                                      std::vector<std::size_t> &lookup_table_lookup_options_sizes,
+                                      std::vector<std::size_t> &lookup_table_columns_numbers) {
 
-                    gate_manifest manifest =
-                        gate_manifest(gate_manifest_type())
-                            .merge_with(mul::get_gate_manifest(witness_amount))
-                            // depends only on witness amount, so we skip proper calculation
-                            .merge_with(f1_loop::get_gate_manifest(witness_amount, 1))
-                            // depends only on witness amount, so we skip proper calculation
-                            .merge_with(f3_loop::get_gate_manifest(witness_amount, 1))
-                            // incorrect, but the manifest doesn't depend on the degree
-                            // because all gates are instantiated anyways
-                            .merge_with(gate_component::get_gate_manifest(witness_amount, 1));
+                    gate_manifest manifest = gate_manifest(gate_manifest_type())
+                                                 .merge_with(mul::get_gate_manifest(witness_amount))
+                                                 // depends only on witness amount, so we skip proper calculation
+                                                 .merge_with(f1_loop::get_gate_manifest(witness_amount, 1))
+                                                 // depends only on witness amount, so we skip proper calculation
+                                                 .merge_with(f3_loop::get_gate_manifest(witness_amount, 1))
+                                                 // incorrect, but the manifest doesn't depend on the degree
+                                                 // because all gates are instantiated anyways
+                                                 .merge_with(gate_component::get_gate_manifest(witness_amount, 1));
 
                     return manifest;
                 }
 
-                static manifest_type get_manifest(
-                    std::size_t lookup_gates_size,
-                    std::vector<std::size_t> &lookup_gate_constraints_sizes,
-                    std::vector<std::size_t> &lookup_gate_constraints_lookup_input_sizes,
-                    std::size_t lookup_tables_size,
-                    std::vector<std::size_t> &lookup_table_lookup_options_sizes,
-                    std::vector<std::size_t> &lookup_table_columns_numbers
-                ) {
+                static manifest_type get_manifest(std::size_t lookup_gates_size,
+                                                  std::vector<std::size_t> &lookup_gate_constraints_sizes,
+                                                  std::vector<std::size_t> &lookup_gate_constraints_lookup_input_sizes,
+                                                  std::size_t lookup_tables_size,
+                                                  std::vector<std::size_t> &lookup_table_lookup_options_sizes,
+                                                  std::vector<std::size_t> &lookup_table_columns_numbers) {
                     static manifest_type manifest =
                         manifest_type(std::shared_ptr<manifest_param>(new manifest_range_param(4, 15)), false)
                             .merge_with(mul::get_manifest())
@@ -255,12 +251,12 @@ namespace nil {
                                    get_manifest(lookup_gates_size_, lookup_gate_constraints_sizes_,
                                                 lookup_gate_constraints_lookup_input_sizes_, lookup_tables_size_,
                                                 lookup_table_lookup_options_sizes_, lookup_table_columns_numbers_)),
-                    lookup_gates_size(lookup_gates_size_),
-                    lookup_tables_size(lookup_tables_size_),
+                    lookup_gates_size(lookup_gates_size_), lookup_tables_size(lookup_tables_size_),
                     lookup_table_lookup_options_sizes(lookup_table_lookup_options_sizes_),
                     lookup_table_columns_numbers(lookup_table_columns_numbers_),
                     lookup_gate_constraints_sizes(lookup_gate_constraints_sizes_),
-                    lookup_gate_constraints_lookup_input_sizes(lookup_gate_constraints_lookup_input_sizes_) {}
+                    lookup_gate_constraints_lookup_input_sizes(lookup_gate_constraints_lookup_input_sizes_) {
+                }
 
                 template<typename WitnessContainerType, typename ConstantContainerType,
                          typename PublicInputContainerType>
@@ -272,15 +268,15 @@ namespace nil {
                                 std::vector<std::size_t> &lookup_table_lookup_options_sizes_,
                                 std::vector<std::size_t> &lookup_table_columns_numbers_) :
                     component_type(witness, constant, public_input,
-                                get_manifest(lookup_gates_size_, lookup_gate_constraints_sizes_,
-                                             lookup_gate_constraints_lookup_input_sizes_, lookup_tables_size_,
-                                             lookup_table_lookup_options_sizes_, lookup_table_columns_numbers_)),
-                    lookup_gates_size(lookup_gates_size_),
-                    lookup_tables_size(lookup_tables_size_),
+                                   get_manifest(lookup_gates_size_, lookup_gate_constraints_sizes_,
+                                                lookup_gate_constraints_lookup_input_sizes_, lookup_tables_size_,
+                                                lookup_table_lookup_options_sizes_, lookup_table_columns_numbers_)),
+                    lookup_gates_size(lookup_gates_size_), lookup_tables_size(lookup_tables_size_),
                     lookup_table_lookup_options_sizes(lookup_table_lookup_options_sizes_),
                     lookup_table_columns_numbers(lookup_table_columns_numbers_),
                     lookup_gate_constraints_sizes(lookup_gate_constraints_sizes_),
-                    lookup_gate_constraints_lookup_input_sizes(lookup_gate_constraints_lookup_input_sizes_) {}
+                    lookup_gate_constraints_lookup_input_sizes(lookup_gate_constraints_lookup_input_sizes_) {
+                }
 
                 lookup_verifier(
                     std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
@@ -293,14 +289,14 @@ namespace nil {
                     std::vector<std::size_t> &lookup_table_columns_numbers_) :
                     component_type(witnesses, constants, public_inputs,
                                    get_manifest(lookup_gates_size_, lookup_gate_constraints_sizes_,
-                                             lookup_gate_constraints_lookup_input_sizes_, lookup_tables_size_,
-                                             lookup_table_lookup_options_sizes_, lookup_table_columns_numbers_)),
-                    lookup_gates_size(lookup_gates_size_),
-                    lookup_tables_size(lookup_tables_size_),
+                                                lookup_gate_constraints_lookup_input_sizes_, lookup_tables_size_,
+                                                lookup_table_lookup_options_sizes_, lookup_table_columns_numbers_)),
+                    lookup_gates_size(lookup_gates_size_), lookup_tables_size(lookup_tables_size_),
                     lookup_table_lookup_options_sizes(lookup_table_lookup_options_sizes_),
                     lookup_table_columns_numbers(lookup_table_columns_numbers_),
                     lookup_gate_constraints_sizes(lookup_gate_constraints_sizes_),
-                    lookup_gate_constraints_lookup_input_sizes(lookup_gate_constraints_lookup_input_sizes_) {}
+                    lookup_gate_constraints_lookup_input_sizes(lookup_gate_constraints_lookup_input_sizes_) {
+                }
             };
 
             template<typename BlueprintFieldType>
@@ -311,10 +307,8 @@ namespace nil {
             void generate_assignments_constant(
                 const plonk_lookup_verifier<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_lookup_verifier<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_lookup_verifier<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
                 typename BlueprintFieldType::value_type one = BlueprintFieldType::value_type::one();
@@ -326,10 +320,8 @@ namespace nil {
             template<typename BlueprintFieldType>
             typename plonk_lookup_verifier<BlueprintFieldType>::result_type generate_assignments(
                 const plonk_lookup_verifier<BlueprintFieldType> &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_lookup_verifier<BlueprintFieldType>::input_type
-                    instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_lookup_verifier<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
 
                 std::size_t row = start_row_index;
@@ -337,8 +329,7 @@ namespace nil {
 
                 using var = typename plonk_lookup_verifier<BlueprintFieldType>::var;
 
-                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>
-                    ArithmetizationType;
+                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                 using f1_loop = detail::f1_loop<ArithmetizationType>;
                 using f3_loop = detail::f3_loop<ArithmetizationType>;
@@ -583,18 +574,15 @@ namespace nil {
                 }
                 row += r;
 
-                return typename plonk_lookup_verifier<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_lookup_verifier<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
             template<typename BlueprintFieldType>
-            std::vector<std::size_t> generate_gates(
-                const plonk_lookup_verifier<BlueprintFieldType> &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_lookup_verifier<BlueprintFieldType>::input_type
-                    instance_input) {
+            std::vector<std::size_t>
+                generate_gates(const plonk_lookup_verifier<BlueprintFieldType> &component,
+                               circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                               assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                               const typename plonk_lookup_verifier<BlueprintFieldType>::input_type instance_input) {
 
                 using var = typename plonk_lookup_verifier<BlueprintFieldType>::var;
                 std::size_t witness_amount = component.witness_amount();
@@ -648,18 +636,15 @@ namespace nil {
             void generate_copy_constraints(
                 const plonk_lookup_verifier<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_lookup_verifier<BlueprintFieldType>::input_type
-                    instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_lookup_verifier<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
 
                 std::size_t row = start_row_index;
                 std::size_t witness_amount = component.witness_amount();
 
                 using var = typename plonk_lookup_verifier<BlueprintFieldType>::var;
-                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>
-                    ArithmetizationType;
+                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                 using f1_loop = detail::f1_loop<ArithmetizationType>;
                 using f3_loop = detail::f3_loop<ArithmetizationType>;
@@ -701,7 +686,7 @@ namespace nil {
                     h_output_col = witness_amount - 1;
                 }
                 std::size_t h_row_offset = 1;
-                if(3*m + 1 <= witness_amount){
+                if (3 * m + 1 <= witness_amount) {
                     h_row_offset = 2;
                 }
                 var h_var = var(component.W(h_output_col), row - h_row_offset, false);
@@ -728,10 +713,8 @@ namespace nil {
             typename plonk_lookup_verifier<BlueprintFieldType>::result_type generate_circuit(
                 const plonk_lookup_verifier<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_lookup_verifier<BlueprintFieldType>::input_type
-                    instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_lookup_verifier<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
 
                 generate_assignments_constant(component, bp, assignment, instance_input, start_row_index);
@@ -741,8 +724,7 @@ namespace nil {
 
                 using var = typename plonk_lookup_verifier<BlueprintFieldType>::var;
 
-                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>
-                    ArithmetizationType;
+                typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                 using f1_loop = detail::f1_loop<ArithmetizationType>;
                 using f3_loop = detail::f3_loop<ArithmetizationType>;
@@ -931,12 +913,11 @@ namespace nil {
 
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
-                return typename plonk_lookup_verifier<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_lookup_verifier<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_LOOKUP_ARGUMENT_VERIFIER_HPP

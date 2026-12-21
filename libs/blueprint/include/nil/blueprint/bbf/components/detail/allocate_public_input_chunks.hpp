@@ -30,38 +30,37 @@
 
 namespace nil::blueprint::bbf::components {
 
-template <typename FieldType, GenerationStage stage>
-class AllocatePublicInputChunks {
- public:
-  using Context = context<FieldType, stage>;
-  using Value = generic_component<FieldType, stage>::TYPE;
+    template<typename FieldType, GenerationStage stage>
+    class AllocatePublicInputChunks {
+    public:
+        using Context = context<FieldType, stage>;
+        using Value = generic_component<FieldType, stage>::TYPE;
 
-  AllocatePublicInputChunks(Context &context, size_t num_chunks)
-      : context_(context), num_chunks_(num_chunks) {}
+        AllocatePublicInputChunks(Context &context, size_t num_chunks) : context_(context), num_chunks_(num_chunks) {
+        }
 
-  void operator()(std::vector<Value> &chunks, size_t col, size_t start_row) {
-    if constexpr (stage == GenerationStage::ASSIGNMENT) {
-      assert(chunks.size() == num_chunks_);
-    } else {
-      chunks.resize(num_chunks_);
-    }
+        void operator()(std::vector<Value> &chunks, size_t col, size_t start_row) {
+            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                assert(chunks.size() == num_chunks_);
+            } else {
+                chunks.resize(num_chunks_);
+            }
 
-    for (size_t i = 0; i < num_chunks_; ++i)
-      context_.allocate(chunks[i], col, start_row + i,
-                        column_type::public_input);
-  }
+            for (size_t i = 0; i < num_chunks_; ++i)
+                context_.allocate(chunks[i], col, start_row + i, column_type::public_input);
+        }
 
-  // Helper that advances the start_row
-  void operator()(std::vector<Value> &chunks, size_t col, size_t *start_row) {
-    operator()(chunks, col, *start_row);
-    *start_row += num_chunks_;
-  }
+        // Helper that advances the start_row
+        void operator()(std::vector<Value> &chunks, size_t col, size_t *start_row) {
+            operator()(chunks, col, *start_row);
+            *start_row += num_chunks_;
+        }
 
- private:
-  Context &context_;
-  const size_t num_chunks_;
-};
+    private:
+        Context &context_;
+        const size_t num_chunks_;
+    };
 
-}  // namespace nil::blueprint::bbf::components
+}    // namespace nil::blueprint::bbf::components
 
-#endif  // CRYPTO3_BBF_COMPONENTS_DETAIL_ALLOCATE_PUBLIC_INPUT_CHUNKS_HPP_
+#endif    // CRYPTO3_BBF_COMPONENTS_DETAIL_ALLOCATE_PUBLIC_INPUT_CHUNKS_HPP_

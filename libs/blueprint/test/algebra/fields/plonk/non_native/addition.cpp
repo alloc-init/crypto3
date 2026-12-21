@@ -50,7 +50,7 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType, typename NonNativeFieldType>
+template<typename BlueprintFieldType, typename NonNativeFieldType>
 void test_field_add(const std::vector<typename BlueprintFieldType::value_type> &public_input,
                     const std::array<typename BlueprintFieldType::value_type, 4> &expected_res) {
 
@@ -67,8 +67,8 @@ void test_field_add(const std::vector<typename BlueprintFieldType::value_type> &
 
     using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
-    using component_type = blueprint::components::addition<ArithmetizationType,
-        NonNativeFieldType, blueprint::basic_non_native_policy<BlueprintFieldType>>;
+    using component_type = blueprint::components::
+        addition<ArithmetizationType, NonNativeFieldType, blueprint::basic_non_native_policy<BlueprintFieldType>>;
 
     std::array<var, 4> input_var_a = {
         var(0, 0, false, var::column_type::public_input), var(0, 1, false, var::column_type::public_input),
@@ -80,8 +80,7 @@ void test_field_add(const std::vector<typename BlueprintFieldType::value_type> &
     typename component_type::input_type instance_input = {input_var_a, input_var_b};
 
     auto result_check = [&expected_res, public_input](AssignmentType &assignment,
-        typename component_type::result_type &real_res) {
-
+                                                      typename component_type::result_type &real_res) {
         for (std::size_t i = 0; i < 4; i++) {
             assert(expected_res[i] == var_value(assignment, real_res.output[i]));
         }
@@ -95,18 +94,19 @@ void test_field_add(const std::vector<typename BlueprintFieldType::value_type> &
         component_instance, desc, public_input, result_check, instance_input);
 }
 
-template <typename FieldType, typename NonNativeFieldType>
-void test_field_add_useable(typename NonNativeFieldType::value_type a, typename NonNativeFieldType::value_type b){
+template<typename FieldType, typename NonNativeFieldType>
+void test_field_add_useable(typename NonNativeFieldType::value_type a, typename NonNativeFieldType::value_type b) {
     using chunked_non_native_type = std::array<typename FieldType::value_type, 4>;
-    chunked_non_native_type first  = chop_non_native<FieldType, NonNativeFieldType>(a);
+    chunked_non_native_type first = chop_non_native<FieldType, NonNativeFieldType>(a);
     chunked_non_native_type second = chop_non_native<FieldType, NonNativeFieldType>(b);
     chunked_non_native_type expected_result = chop_non_native<FieldType, NonNativeFieldType>(a + b);
-    std::vector<typename FieldType::value_type> public_input = create_public_input<FieldType, NonNativeFieldType>(first, second);
+    std::vector<typename FieldType::value_type> public_input =
+        create_public_input<FieldType, NonNativeFieldType>(first, second);
     test_field_add<FieldType, NonNativeFieldType>(public_input, expected_result);
 }
 
-template <typename FieldType, typename NonNativeFieldType>
-void test_field_add_all_cases(){
+template<typename FieldType, typename NonNativeFieldType>
+void test_field_add_all_cases() {
     nil::crypto3::random::algebraic_engine<NonNativeFieldType> rand;
     boost::random::mt19937 seed_seq;
     rand.seed(seed_seq);
@@ -120,7 +120,6 @@ void test_field_add_all_cases(){
         test_field_add_useable<FieldType, NonNativeFieldType>(f, f);
     }
 
-
     test_field_add_useable<FieldType, NonNativeFieldType>(0, 0);
     test_field_add_useable<FieldType, NonNativeFieldType>(1, 1);
     test_field_add_useable<FieldType, NonNativeFieldType>(-1, -1);
@@ -131,14 +130,12 @@ void test_field_add_all_cases(){
         glue_non_native<FieldType, NonNativeFieldType>({45524, 52353, 68769, 5431}),
         glue_non_native<FieldType, NonNativeFieldType>({3724, 342453, 5425, 54222}));
 
-    test_field_add_useable<FieldType, NonNativeFieldType>(
-        glue_non_native<FieldType, NonNativeFieldType>({1,1,1,1}),
-        glue_non_native<FieldType, NonNativeFieldType>({1,1,1,1}));
+    test_field_add_useable<FieldType, NonNativeFieldType>(glue_non_native<FieldType, NonNativeFieldType>({1, 1, 1, 1}),
+                                                          glue_non_native<FieldType, NonNativeFieldType>({1, 1, 1, 1}));
 
     for (std::size_t i = 0; i < 10; i++) {
         test_field_add_useable<FieldType, NonNativeFieldType>(rand(), rand());
     }
-
 }
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
 

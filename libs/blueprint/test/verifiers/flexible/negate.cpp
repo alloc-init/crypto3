@@ -45,13 +45,13 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType, std::size_t WitnessColumns, std::size_t ArraySize>
-void test_flexible_negate(const std::vector<typename BlueprintFieldType::value_type> &array){
+template<typename BlueprintFieldType, std::size_t WitnessColumns, std::size_t ArraySize>
+void test_flexible_negate(const std::vector<typename BlueprintFieldType::value_type> &array) {
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 1;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 40;
@@ -73,15 +73,15 @@ void test_flexible_negate(const std::vector<typename BlueprintFieldType::value_t
         public_input.push_back(array[i]);
     }
 
-    auto result_check = [&array](AssignmentType &assignment,
-	    typename component_type::result_type &real_res) {
+    auto result_check = [&array](AssignmentType &assignment, typename component_type::result_type &real_res) {
         BOOST_ASSERT(real_res.output.size() == ArraySize);
         for (std::size_t i = 0; i < ArraySize; i++) {
-            if(var_value(assignment, real_res.output[i]) + array[i] != 0){
-                std::cout << "Block " << i << ": var = " << real_res.output[i] << " values = " << var_value(assignment, real_res.output[i]) << " != "
-                    << (0-array[i]) << std::endl;
+            if (var_value(assignment, real_res.output[i]) + array[i] != 0) {
+                std::cout << "Block " << i << ": var = " << real_res.output[i]
+                          << " values = " << var_value(assignment, real_res.output[i]) << " != " << (0 - array[i])
+                          << std::endl;
             }
-            BOOST_ASSERT(var_value(assignment, real_res.output[i]) +array[i] == 0);
+            BOOST_ASSERT(var_value(assignment, real_res.output[i]) + array[i] == 0);
         }
     };
 
@@ -90,29 +90,28 @@ void test_flexible_negate(const std::vector<typename BlueprintFieldType::value_t
         witnesses[i] = i;
     }
 
-    component_type component_instance = component_type(witnesses, std::array<std::uint32_t, 1>{0},
-                                                       std::array<std::uint32_t, 1>{0}, ArraySize);
-    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>
-        (component_instance, desc, public_input, result_check, instance_input,
-         nil::blueprint::connectedness_check_type::type::WEAK, ArraySize);
+    component_type component_instance =
+        component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, ArraySize);
+    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
+        component_instance, desc, public_input, result_check, instance_input,
+        nil::blueprint::connectedness_check_type::type::WEAK, ArraySize);
 }
 
-template <typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
 void flexible_negate_tests() {
     static boost::random::mt19937 seed_seq;
     static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
     boost::random::uniform_int_distribution<> t_dist(0, 1);
 
     for (std::size_t i = 0; i < RandomTestsAmount; i++) {
-        test_flexible_negate<BlueprintFieldType, WitnessAmount, 6>(
-            {generate_random(), generate_random(), generate_random(), generate_random(), generate_random(), generate_random()}
-        );
+        test_flexible_negate<BlueprintFieldType, WitnessAmount, 6>({generate_random(), generate_random(),
+                                                                    generate_random(), generate_random(),
+                                                                    generate_random(), generate_random()});
         test_flexible_negate<BlueprintFieldType, WitnessAmount, 16>(
-            {generate_random(), generate_random(),generate_random(), generate_random(),
-            generate_random(), generate_random(), generate_random(), generate_random(),
-            generate_random(), generate_random(), generate_random(), generate_random(),
-            generate_random(), generate_random(), generate_random(), generate_random()}
-        );
+            {generate_random(), generate_random(), generate_random(), generate_random(), generate_random(),
+             generate_random(), generate_random(), generate_random(), generate_random(), generate_random(),
+             generate_random(), generate_random(), generate_random(), generate_random(), generate_random(),
+             generate_random()});
     }
 }
 

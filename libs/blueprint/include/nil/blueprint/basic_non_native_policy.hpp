@@ -50,7 +50,9 @@ namespace nil {
                 constexpr static const std::uint32_t ratio = 4;    // 66,66,66,66 bits
                 using non_native_field_type = typename crypto3::algebra::curves::ed25519::base_field_type;
                 using native_field_type = typename crypto3::algebra::curves::pallas::base_field_type;
-                using extended_integral_type = boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<2 * native_field_type::policy_type::modulus_bits>>;
+                using extended_integral_type =
+                    boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<
+                        2 * native_field_type::policy_type::modulus_bits>>;
 
                 using var = crypto3::zk::snark::plonk_variable<typename native_field_type::value_type>;
 
@@ -59,12 +61,11 @@ namespace nil {
 
                 constexpr static const std::array<std::size_t, ratio> chunk_sizes = {66, 66, 66, 66};
 
-
                 static native_field_type::value_type get_i_th_chunk(non_native_field_type::value_type input,
-                                        std::size_t i_th) {
+                                                                    std::size_t i_th) {
                     assert(i_th < ratio && "non-native type does not have that much chunks!");
-                    extended_integral_type result = extended_integral_type(
-                        non_native_field_type::integral_type(input.to_integral()));
+                    extended_integral_type result =
+                        extended_integral_type(non_native_field_type::integral_type(input.to_integral()));
                     native_field_type::integral_type base = 1;
                     native_field_type::integral_type mask = (base << chunk_sizes[i_th]) - 1;
                     std::size_t shift = 0;
@@ -74,7 +75,6 @@ namespace nil {
 
                     return (result >> shift) & mask;
                 }
-
 
                 static chopped_value_type chop_non_native(non_native_field_type::value_type input) {
                     chopped_value_type result;
@@ -86,20 +86,18 @@ namespace nil {
 
                 static non_native_field_type::value_type glue_non_native(chopped_value_type input) {
                     non_native_field_type::value_type result;
-                    result = non_native_field_type::value_type(
-                        native_field_type::integral_type(input[0].to_integral()));
+                    result =
+                        non_native_field_type::value_type(native_field_type::integral_type(input[0].to_integral()));
                     for (std::size_t i = 1; i < ratio; i++) {
                         std::size_t shift = 0;
                         for (std::size_t j = 0; j < i; j++) {
                             shift += chunk_sizes[j];
                         }
                         result += non_native_field_type::value_type(
-                            native_field_type::integral_type(input[i].to_integral())
-                            << shift);
+                            native_field_type::integral_type(input[i].to_integral()) << shift);
                     }
                     return result;
                 }
-
             };
 
             /*
@@ -111,8 +109,9 @@ namespace nil {
 
                 constexpr static const std::uint32_t ratio = 1;
 
-                typedef crypto3::zk::snark::plonk_variable<typename crypto3::algebra::curves::pallas::base_field_type::value_type>
-                non_native_var_type;
+                typedef crypto3::zk::snark::plonk_variable<
+                    typename crypto3::algebra::curves::pallas::base_field_type::value_type>
+                    non_native_var_type;
             };
 
             /*
@@ -125,7 +124,9 @@ namespace nil {
                 constexpr static const std::uint32_t ratio = 2;    // 254, 1 bits
                 using non_native_field_type = typename crypto3::algebra::curves::pallas::scalar_field_type;
                 using native_field_type = typename crypto3::algebra::curves::pallas::base_field_type;
-                using extended_integral_type = boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<2 * native_field_type::policy_type::modulus_bits>>;
+                using extended_integral_type =
+                    boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<
+                        2 * native_field_type::policy_type::modulus_bits>>;
                 using var = crypto3::zk::snark::plonk_variable<native_field_type>;
 
                 typedef std::array<var, ratio> non_native_var_type;
@@ -133,9 +134,8 @@ namespace nil {
 
                 constexpr static const std::array<std::size_t, ratio> chunk_sizes = {254, 1};
 
-
                 static native_field_type::value_type get_i_th_chunk(non_native_field_type::value_type input,
-                                        std::size_t i_th) {
+                                                                    std::size_t i_th) {
                     assert(i_th < ratio && "non-native type does not have that much chunks!");
                     extended_integral_type result = input.to_integral();
                     native_field_type::integral_type base = 1;
@@ -148,7 +148,6 @@ namespace nil {
                     return (result >> shift) & mask;
                 }
 
-
                 static chopped_value_type chop_non_native(non_native_field_type::value_type input) {
                     chopped_value_type result;
                     for (std::size_t i = 0; i < ratio; i++) {
@@ -159,20 +158,18 @@ namespace nil {
 
                 static non_native_field_type::value_type glue_non_native(chopped_value_type input) {
                     non_native_field_type::value_type result;
-                    result = non_native_field_type::value_type(
-                        native_field_type::integral_type(input[0].to_integral()));
+                    result =
+                        non_native_field_type::value_type(native_field_type::integral_type(input[0].to_integral()));
                     for (std::size_t i = 1; i < ratio; i++) {
                         std::size_t shift = 0;
                         for (std::size_t j = 0; j < i; j++) {
                             shift += chunk_sizes[j];
                         }
                         result += non_native_field_type::value_type(
-                            native_field_type::integral_type(input[i].to_integral())
-                            << shift);
+                            native_field_type::integral_type(input[i].to_integral()) << shift);
                     }
                     return result;
                 }
-
             };
 
             /*
@@ -184,10 +181,10 @@ namespace nil {
 
                 constexpr static const std::uint32_t ratio = 1;
 
-                typedef crypto3::zk::snark::plonk_variable<typename crypto3::algebra::fields::bls12_base_field<381>::value_type>
-                non_native_var_type;
+                typedef crypto3::zk::snark::plonk_variable<
+                    typename crypto3::algebra::fields::bls12_base_field<381>::value_type>
+                    non_native_var_type;
             };
-
 
             /*
              * Specialization for non-native bls12381 scalar field element on bls12381 base field
@@ -198,10 +195,10 @@ namespace nil {
 
                 constexpr static const std::uint32_t ratio = 1;
 
-                typedef crypto3::zk::snark::plonk_variable<typename crypto3::algebra::fields::bls12_base_field<381>::value_type>
-                non_native_var_type;
+                typedef crypto3::zk::snark::plonk_variable<
+                    typename crypto3::algebra::fields::bls12_base_field<381>::value_type>
+                    non_native_var_type;
             };
-
 
             /*
              * Specialization for non-native bls12-381 base field element on Pallas base field
@@ -209,8 +206,9 @@ namespace nil {
             template<>
             struct basic_non_native_policy_field_type<typename crypto3::algebra::curves::pallas::base_field_type,
                                                       typename crypto3::algebra::fields::bls12_base_field<381>> {
-                constexpr static const std::uint32_t ratio = 0; // not implemented yet
-                using var = crypto3::zk::snark::plonk_variable<typename crypto3::algebra::curves::pallas::base_field_type>;
+                constexpr static const std::uint32_t ratio = 0;    // not implemented yet
+                using var =
+                    crypto3::zk::snark::plonk_variable<typename crypto3::algebra::curves::pallas::base_field_type>;
                 typedef std::array<var, ratio> non_native_var_type;
             };
 
@@ -221,8 +219,9 @@ namespace nil {
             struct basic_non_native_policy_field_type<typename crypto3::algebra::fields::bls12_base_field<381>,
                                                       typename crypto3::algebra::curves::pallas::base_field_type> {
 
-                constexpr static const std::uint32_t ratio = 0; // not implemented yet
-                using var = crypto3::zk::snark::plonk_variable<typename crypto3::algebra::fields::bls12_base_field<381>>;
+                constexpr static const std::uint32_t ratio = 0;    // not implemented yet
+                using var =
+                    crypto3::zk::snark::plonk_variable<typename crypto3::algebra::fields::bls12_base_field<381>>;
                 typedef std::array<var, ratio> non_native_var_type;
             };
 
@@ -233,8 +232,9 @@ namespace nil {
             struct basic_non_native_policy_field_type<typename crypto3::algebra::fields::bls12_base_field<381>,
                                                       typename crypto3::algebra::curves::pallas::scalar_field_type> {
 
-                constexpr static const std::uint32_t ratio = 0; // not implemented yet
-                using var = crypto3::zk::snark::plonk_variable<typename crypto3::algebra::fields::bls12_base_field<381>>;
+                constexpr static const std::uint32_t ratio = 0;    // not implemented yet
+                using var =
+                    crypto3::zk::snark::plonk_variable<typename crypto3::algebra::fields::bls12_base_field<381>>;
                 typedef std::array<var, ratio> non_native_var_type;
             };
 
@@ -244,8 +244,9 @@ namespace nil {
             template<>
             struct basic_non_native_policy_field_type<typename crypto3::algebra::fields::bls12_base_field<381>,
                                                       typename crypto3::algebra::curves::ed25519::base_field_type> {
-                constexpr static const std::uint32_t ratio = 0; // not implemented yet
-                using var = crypto3::zk::snark::plonk_variable<typename crypto3::algebra::fields::bls12_base_field<381>>;
+                constexpr static const std::uint32_t ratio = 0;    // not implemented yet
+                using var =
+                    crypto3::zk::snark::plonk_variable<typename crypto3::algebra::fields::bls12_base_field<381>>;
                 typedef std::array<var, ratio> non_native_var_type;
             };
 
@@ -255,8 +256,9 @@ namespace nil {
             template<>
             struct basic_non_native_policy_field_type<typename crypto3::algebra::fields::bls12_base_field<381>,
                                                       typename crypto3::algebra::curves::ed25519::scalar_field_type> {
-                constexpr static const std::uint32_t ratio = 0; // not implemented yet
-                using var = crypto3::zk::snark::plonk_variable<typename crypto3::algebra::fields::bls12_base_field<381>>;
+                constexpr static const std::uint32_t ratio = 0;    // not implemented yet
+                using var =
+                    crypto3::zk::snark::plonk_variable<typename crypto3::algebra::fields::bls12_base_field<381>>;
                 typedef std::array<var, ratio> non_native_var_type;
             };
 
@@ -273,16 +275,20 @@ namespace nil {
 
             /*
              * Big unsigned numbers
-            */
+             */
             template<typename BlueprintFieldType>
-            struct basic_non_native_policy_field_type<BlueprintFieldType,
-                    boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<256>>> {
+            struct basic_non_native_policy_field_type<
+                BlueprintFieldType,
+                boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<256>>> {
 
-                constexpr static const std::uint32_t ratio = 2; // 128, 128 bits
+                constexpr static const std::uint32_t ratio = 2;    // 128, 128 bits
                 // not actually a field, but we preserve the interface
-                using non_native_field_type = typename boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<256>>;
+                using non_native_field_type = typename boost::multiprecision::number<
+                    boost::multiprecision::backends::cpp_int_modular_backend<256>>;
                 using native_field_type = typename crypto3::algebra::curves::pallas::base_field_type;
-                using extended_integral_type = boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<2 * native_field_type::policy_type::modulus_bits>>;
+                using extended_integral_type =
+                    boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<
+                        2 * native_field_type::policy_type::modulus_bits>>;
                 using var = crypto3::zk::snark::plonk_variable<typename native_field_type::value_type>;
 
                 typedef std::array<var, ratio> non_native_var_type;
@@ -290,12 +296,9 @@ namespace nil {
 
                 constexpr static const std::array<std::size_t, ratio> chunk_sizes = {128, 128};
 
-
-                static native_field_type::value_type get_i_th_chunk(non_native_field_type input,
-                                        std::size_t i_th) {
+                static native_field_type::value_type get_i_th_chunk(non_native_field_type input, std::size_t i_th) {
                     assert(i_th < ratio && "non-native type does not have that much chunks!");
-                    extended_integral_type result = extended_integral_type(
-                        input);
+                    extended_integral_type result = extended_integral_type(input);
 
                     native_field_type::integral_type base = 1;
                     native_field_type::integral_type mask = (base << chunk_sizes[i_th]) - 1;
@@ -307,7 +310,6 @@ namespace nil {
                     return (result >> shift) & mask;
                 }
 
-
                 static chopped_value_type chop_non_native(non_native_field_type input) {
                     chopped_value_type result;
                     for (std::size_t i = 0; i < ratio; i++) {
@@ -318,16 +320,14 @@ namespace nil {
 
                 static non_native_field_type glue_non_native(chopped_value_type input) {
                     non_native_field_type result;
-                    result = non_native_field_type(
-                        native_field_type::integral_type(input[0].to_integral()));
+                    result = non_native_field_type(native_field_type::integral_type(input[0].to_integral()));
                     for (std::size_t i = 1; i < ratio; i++) {
                         std::size_t shift = 0;
                         for (std::size_t j = 0; j < i; j++) {
                             shift += chunk_sizes[j];
                         }
-                        result += non_native_field_type(
-                            native_field_type::integral_type(input[i].to_integral())
-                            << shift);
+                        result +=
+                            non_native_field_type(native_field_type::integral_type(input[i].to_integral()) << shift);
                     }
                     return result;
                 }
@@ -356,9 +356,6 @@ namespace nil {
             template<typename OperatingFieldType>
             using field = typename detail::basic_non_native_policy_field_type<BlueprintFieldType, OperatingFieldType>;
         };
-
-
-
 
     }    // namespace blueprint
 }    // namespace nil

@@ -39,7 +39,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         using generic_component<FieldType, stage>::constrain;
 
         using value_type = typename FieldType::value_type;
-      public:
+
+    public:
         using typename generic_component<FieldType, stage>::TYPE;
         using typename generic_component<FieldType, stage>::context_type;
 
@@ -53,12 +54,12 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         TYPE ge;
         TYPE max;
         TYPE min;
-      public:
+
+    public:
         // a and b are 16-bit chunks
         // 1st cell is range checked. 2nd and 3rd cell may be not range checked. 4th cell shouldn't be range checked
-        max_chunk(context_type &context_object, TYPE a, TYPE b)
-            : generic_component<FieldType, stage>(context_object, false)
-        {
+        max_chunk(context_type &context_object, TYPE a, TYPE b) :
+            generic_component<FieldType, stage>(context_object, false) {
             TYPE diff;
             TYPE diff_inv;
 
@@ -87,12 +88,11 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             constrain(diff * diff_inv - (1 - eq));
             constrain(eq * diff);
             constrain(diff_inv * eq);
-            constrain(gt*eq);
+            constrain(gt * eq);
 
             max = gt * a + (1 - gt) * b;
             min = (1 - gt) * a + gt * b;
             ge = gt + eq;
         };
     };
-}  // namespace nil::blueprint::bbf::zkevm_small_field
-
+}    // namespace nil::blueprint::bbf::zkevm_small_field

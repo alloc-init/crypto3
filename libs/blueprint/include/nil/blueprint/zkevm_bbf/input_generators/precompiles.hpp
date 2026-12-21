@@ -77,9 +77,9 @@ namespace nil::blueprint::bbf {
 
     template<Precompile precompile>
     PrecompileResult evaluate_precompile(size_t gas, std::span<const uint8_t> input) {
-        BOOST_LOG_TRIVIAL(error) << "precompile 0x" << std::hex << size_t(precompile)
-                                 << std::dec << " not implemented" << std::endl;
-        throw std::logic_error{"precompile not implemented"};
+        BOOST_LOG_TRIVIAL(error) << "precompile 0x" << std::hex << size_t(precompile) << std::dec << " not implemented"
+                                 << std::endl;
+        throw std::logic_error {"precompile not implemented"};
     }
 
     namespace detail {
@@ -92,7 +92,7 @@ namespace nil::blueprint::bbf {
 
         template<size_t N>
         std::array<uint8_t, N> read_bytes(std::span<const uint8_t> &input) {
-            std::array<uint8_t, N> result{};
+            std::array<uint8_t, N> result {};
 
             size_t n_read = std::min(N, input.size());
             std::memcpy(result.data(), input.data(), n_read);
@@ -120,8 +120,7 @@ namespace nil::blueprint::bbf {
             return size_t(word);
         }
 
-        inline boost::multiprecision::cpp_int read_cpp_int(
-            std::span<const uint8_t> &input, size_t size) {
+        inline boost::multiprecision::cpp_int read_cpp_int(std::span<const uint8_t> &input, size_t size) {
             using namespace boost::multiprecision;
 
             size_t padding = input.size() < size ? size - input.size() : 0;
@@ -135,7 +134,7 @@ namespace nil::blueprint::bbf {
         }
 
         std::optional<crypto3::algebra::curves::alt_bn128_254::g1_type<>::value_type>
-        read_alt_bn128_g1_point(std::span<const uint8_t> &input) {
+            read_alt_bn128_g1_point(std::span<const uint8_t> &input) {
             using Curve = crypto3::algebra::curves::alt_bn128_254;
             using Field = Curve::base_field_type;
             using Point = Curve::g1_type<>::value_type;
@@ -143,7 +142,8 @@ namespace nil::blueprint::bbf {
             std::array<Field::value_type, 2> coordinates;
             for (auto &c : coordinates) {
                 auto value = read_zkevm_word(input);
-                if (value >= Curve::base_field_type::modulus) return std::nullopt;
+                if (value >= Curve::base_field_type::modulus)
+                    return std::nullopt;
                 c = Field::value_type(value);
             }
 
@@ -151,13 +151,14 @@ namespace nil::blueprint::bbf {
                 return Point::zero();
 
             Point point(coordinates[0], coordinates[1]);
-            if (!point.is_well_formed()) return std::nullopt;
+            if (!point.is_well_formed())
+                return std::nullopt;
 
             return point;
         }
 
         std::optional<crypto3::algebra::curves::alt_bn128_254::g2_type<>::value_type>
-        read_alt_bn128_g2_point(std::span<const uint8_t> &input) {
+            read_alt_bn128_g2_point(std::span<const uint8_t> &input) {
             using Curve = crypto3::algebra::curves::alt_bn128_254;
             using BaseField = Curve::base_field_type;
             using Field = Curve::g2_type<>::field_type;
@@ -178,13 +179,14 @@ namespace nil::blueprint::bbf {
                 return Point::zero();
 
             Point p(coordinates[0], coordinates[1]);
-            if (!p.is_well_formed() || !subgroup_check(p)) return std::nullopt;
+            if (!p.is_well_formed() || !subgroup_check(p))
+                return std::nullopt;
             return p;
         }
 
         // https://github.com/supranational/blst/blob/master/README.md#serialization-format
         std::optional<crypto3::algebra::curves::bls12_381::g1_type<>::value_type>
-        read_kzg_g1_point(std::span<const uint8_t> &input) {
+            read_kzg_g1_point(std::span<const uint8_t> &input) {
             using crypto3::algebra::curves::bls12_381;
             using BaseField = bls12_381::base_field_type;
             using Params = bls12_381::g1_type<>::params_type;
@@ -198,14 +200,16 @@ namespace nil::blueprint::bbf {
             auto raw_x = read_big_uint<384>(input);
 
             // first bit: is compressed
-            if (!bit_test(raw_x, 383)) return std::nullopt;
+            if (!bit_test(raw_x, 383))
+                return std::nullopt;
             bit_unset(raw_x, 383);
 
             // second bit: is point at infinity (everything else must be 0);
             // it is permmitted to be used in KZG by EIP!
             if (bit_test(raw_x, 382)) {
                 bit_unset(raw_x, 382);
-                if (!raw_x.is_zero()) return std::nullopt;
+                if (!raw_x.is_zero())
+                    return std::nullopt;
                 return Point::zero();
             }
 
@@ -213,11 +217,13 @@ namespace nil::blueprint::bbf {
             bool pick_bigger_root = bit_test(raw_x, 381);
             bit_unset(raw_x, 381);
 
-            if (raw_x >= BaseField::modulus) return std::nullopt;
+            if (raw_x >= BaseField::modulus)
+                return std::nullopt;
             BaseField::value_type x = raw_x;
 
-            auto y_square = x * x * x + Params::b;  // a = 0
-            if (!y_square.is_square()) return std::nullopt;
+            auto y_square = x * x * x + Params::b;    // a = 0
+            if (!y_square.is_square())
+                return std::nullopt;
 
             auto y1 = y_square.sqrt();
             auto y2 = -y1;
@@ -225,15 +231,15 @@ namespace nil::blueprint::bbf {
             auto y = (y1_is_bigger == pick_bigger_root) ? y1 : y2;
 
             Point p(x, y);
-            if (!subgroup_check(p)) return std::nullopt;
+            if (!subgroup_check(p))
+                return std::nullopt;
             return p;
         }
 
-    }  // namespace detail
+    }    // namespace detail
 
     template<>
-    PrecompileResult evaluate_precompile<Precompile::kEcRecover>(
-        size_t gas, std::span<const uint8_t> input) {
+    PrecompileResult evaluate_precompile<Precompile::kEcRecover>(size_t gas, std::span<const uint8_t> input) {
         using namespace detail;
         using Keccak = crypto3::hashes::keccak_1600<256>;
         using crypto3::algebra::curves::secp256k1;
@@ -245,7 +251,8 @@ namespace nil::blueprint::bbf {
         const auto n = secp256k1::scalar_field_type::modulus;
 
         size_t gas_fee = 3000;
-        if (gas < gas_fee) return {0, 0, {}};
+        if (gas < gas_fee)
+            return {0, 0, {}};
 
         auto hash = read_zkevm_word(input);
         auto v = read_zkevm_word(input);
@@ -259,8 +266,9 @@ namespace nil::blueprint::bbf {
         // (provided x is not too large for the field of the curve)
         // NOTE: py-evm and evmnone check only x = r.
         Field x = r;
-        auto y_square = x * x * x + Params::b;  // a = 0
-        if (!y_square.is_square()) return {0, gas_fee, {}};
+        auto y_square = x * x * x + Params::b;    // a = 0
+        if (!y_square.is_square())
+            return {0, gas_fee, {}};
         auto y = y_square.sqrt();
         auto y_parity = y.to_integral() & 1;
         auto parity = (v - 27) & 1;
@@ -293,34 +301,32 @@ namespace nil::blueprint::bbf {
     }
 
     template<>
-    PrecompileResult evaluate_precompile<Precompile::kSha2>(
-        size_t gas, std::span<const uint8_t> input) {
+    PrecompileResult evaluate_precompile<Precompile::kSha2>(size_t gas, std::span<const uint8_t> input) {
         using namespace nil::crypto3;
 
         size_t data_word_size = (input.size() + 31) / 32;
         size_t gas_fee = 60 + 12 * data_word_size;
-        if (gas < gas_fee) return {0, 0, {}};
+        if (gas < gas_fee)
+            return {0, 0, {}};
 
-        PrecompileResult result{1, gas_fee};
+        PrecompileResult result {1, gas_fee};
         // TODO: span<const T> fails is_range check for shorter syntax
-        hash<hashes::sha2<256>>(input.begin(), input.end(),
-                                std::back_inserter(result.data));
+        hash<hashes::sha2<256>>(input.begin(), input.end(), std::back_inserter(result.data));
         return result;
     }
 
     template<>
-    PrecompileResult evaluate_precompile<Precompile::kIdentity>(
-        size_t gas, std::span<const uint8_t> input) {
+    PrecompileResult evaluate_precompile<Precompile::kIdentity>(size_t gas, std::span<const uint8_t> input) {
         size_t data_word_size = (input.size() + 31) / 32;
         size_t gas_fee = 15 + 3 * data_word_size;
-        if (gas < gas_fee) return {0, 0, {}};
+        if (gas < gas_fee)
+            return {0, 0, {}};
 
         return {1, gas_fee, {input.begin(), input.end()}};
     }
 
     template<>
-    PrecompileResult evaluate_precompile<Precompile::kModexp>(
-        size_t gas, std::span<const uint8_t> input) {
+    PrecompileResult evaluate_precompile<Precompile::kModexp>(size_t gas, std::span<const uint8_t> input) {
         using namespace detail;
 
         auto b_size = read_size_t(input);
@@ -333,18 +339,19 @@ namespace nil::blueprint::bbf {
         };
 
         size_t e_bits = e_size > 32 ? 8 * (e_size - 32) : 0;
-        for (size_t i = 0; i < std::min(e_size, size_t{32}); ++i) {
+        for (size_t i = 0; i < std::min(e_size, size_t {32}); ++i) {
             uint8_t e_byte = b_size + i < input.size() ? input[b_size + i] : 0;
-            if (e_byte == 0) continue;
+            if (e_byte == 0)
+                continue;
 
             e_bits += (std::bit_width(e_byte) - 1) + 8 * (e_size - i - 1);
             break;
         }
 
-        size_t dynamic_gas =
-            gas_f(std::max(b_size, m_size)) * std::max(e_bits, size_t{1}) / 3;
-        size_t gas_fee = std::max(dynamic_gas, size_t{200});
-        if (gas < gas_fee) return {0, 0, {}};
+        size_t dynamic_gas = gas_f(std::max(b_size, m_size)) * std::max(e_bits, size_t {1}) / 3;
+        size_t gas_fee = std::max(dynamic_gas, size_t {200});
+        if (gas < gas_fee)
+            return {0, 0, {}};
 
         auto b = read_cpp_int(input, b_size);
         auto e = read_cpp_int(input, e_size);
@@ -360,17 +367,18 @@ namespace nil::blueprint::bbf {
 
     // EIP-196
     template<>
-    PrecompileResult evaluate_precompile<Precompile::kEcAdd>(
-        size_t gas, std::span<const uint8_t> input) {
+    PrecompileResult evaluate_precompile<Precompile::kEcAdd>(size_t gas, std::span<const uint8_t> input) {
         using namespace detail;
         using Curve = crypto3::algebra::curves::alt_bn128_254;
 
         size_t gas_fee = 150;
-        if (gas < gas_fee) return {0, 0, {}};
+        if (gas < gas_fee)
+            return {0, 0, {}};
 
         auto x = read_alt_bn128_g1_point(input);
         auto y = read_alt_bn128_g1_point(input);
-        if (!x || !y) return {0, gas_fee, {}};
+        if (!x || !y)
+            return {0, gas_fee, {}};
 
         auto result = (*x + *y).to_affine();
         auto result_x = result.X.to_integral();
@@ -390,16 +398,17 @@ namespace nil::blueprint::bbf {
 
     // EIP-196
     template<>
-    PrecompileResult evaluate_precompile<Precompile::kEcMul>(
-        size_t gas, std::span<const uint8_t> input) {
+    PrecompileResult evaluate_precompile<Precompile::kEcMul>(size_t gas, std::span<const uint8_t> input) {
         using namespace detail;
         using Curve = crypto3::algebra::curves::alt_bn128_254;
 
         size_t gas_fee = 6000;
-        if (gas < 6000) return {0, 0, {}};
+        if (gas < 6000)
+            return {0, 0, {}};
 
         auto x = read_alt_bn128_g1_point(input);
-        if (!x) return {0, gas_fee, {}};
+        if (!x)
+            return {0, gas_fee, {}};
 
         // Generic big_mod (used for multiplication by scalar later) asserts that
         // the value is less than modulus, so let's take remainder by ourselves
@@ -424,23 +433,25 @@ namespace nil::blueprint::bbf {
 
     // EIP-197
     template<>
-    PrecompileResult evaluate_precompile<Precompile::kEcPairing>(
-        size_t gas, std::span<const uint8_t> input) {
+    PrecompileResult evaluate_precompile<Precompile::kEcPairing>(size_t gas, std::span<const uint8_t> input) {
         using namespace detail;
         namespace algebra = crypto3::algebra;
         using Curve = algebra::curves::alt_bn128_254;
 
-        if (input.size() % 192 != 0) return {0, 0, {}};
+        if (input.size() % 192 != 0)
+            return {0, 0, {}};
 
         size_t k = input.size() / 192;
         size_t gas_fee = 45000 + 34000 * k;
-        if (gas < gas_fee) return {0, 0, {}};
+        if (gas < gas_fee)
+            return {0, 0, {}};
 
         auto accum = Curve::gt_type::value_type::one();
         for (size_t i = 0; i < k; ++i) {
             auto a = read_alt_bn128_g1_point(input);
             auto b = read_alt_bn128_g2_point(input);
-            if (!a || !b) return {0, gas_fee, {}};
+            if (!a || !b)
+                return {0, gas_fee, {}};
 
             accum *= algebra::pair<Curve>(*a, *b);
         }
@@ -454,8 +465,7 @@ namespace nil::blueprint::bbf {
 
     // EIP-4844
     template<>
-    PrecompileResult evaluate_precompile<Precompile::kPointEvaluation>(
-        size_t gas, std::span<const uint8_t> input) {
+    PrecompileResult evaluate_precompile<Precompile::kPointEvaluation>(size_t gas, std::span<const uint8_t> input) {
         using namespace detail;
         using namespace crypto3;
         using Curve = algebra::curves::bls12<381>;
@@ -469,27 +479,30 @@ namespace nil::blueprint::bbf {
         const uint8_t kHashVersion = 0x01;
 
         size_t gas_fee = 50000;
-        if (gas < gas_fee) return {0, 0, {}};
+        if (gas < gas_fee)
+            return {0, 0, {}};
 
-        if (input.size() != 192)  // Explicitly checked in EIP
+        if (input.size() != 192)    // Explicitly checked in EIP
             return {0, gas_fee, {}};
 
         auto versioned_hash = read_bytes<32>(input);
 
         auto z = read_zkevm_word(input);
         auto y = read_zkevm_word(input);
-        if (z >= Field::modulus || y >= Field::modulus) return {0, gas_fee, {}};
+        if (z >= Field::modulus || y >= Field::modulus)
+            return {0, gas_fee, {}};
 
-        std::array<uint8_t, 32> commitment_hash =
-            hash<hashes::sha2<256>>(input.data(), input.data() + 48);
+        std::array<uint8_t, 32> commitment_hash = hash<hashes::sha2<256>>(input.data(), input.data() + 48);
         commitment_hash[0] = kHashVersion;
-        if (versioned_hash != commitment_hash) return {0, gas_fee, {}};
+        if (versioned_hash != commitment_hash)
+            return {0, gas_fee, {}};
 
         auto commitment = read_kzg_g1_point(input);
         auto proof = read_kzg_g1_point(input);
-        if (!commitment || !proof) return {0, gas_fee, {}};
+        if (!commitment || !proof)
+            return {0, gas_fee, {}};
 
-        static const Kzg::params_type params{
+        static const Kzg::params_type params {
             {},
             {{0x185cbfee53492714734429b7b38608e23926c911cceceac9a36851477ba4c60b087041de621000edc98edada20c1def2_cppui_modular381,
               0x15bfd7dd8cdeb128843bc287230af38926187075cbfbefa81009a2ce615ac53d2914e5870cb452d2afaaab24f3499f72_cppui_modular381},
@@ -506,8 +519,7 @@ namespace nil::blueprint::bbf {
         return {1, gas_fee, std::move(result)};
     }
 
-    inline PrecompileResult evaluate_precompile(Precompile precompile, size_t gas,
-                                                std::span<const uint8_t> input) {
+    inline PrecompileResult evaluate_precompile(Precompile precompile, size_t gas, std::span<const uint8_t> input) {
         using enum Precompile;
 
 #define ZKEVM_PRECOMPILE_EVALUATE(name, address) \
@@ -518,8 +530,8 @@ namespace nil::blueprint::bbf {
             ZKEVM_PRECOMPILE_LIST(ZKEVM_PRECOMPILE_EVALUATE)
 
             default:
-                BOOST_LOG_TRIVIAL(error) << "unknown precompile 0x" << std::hex
-                                         << size_t(precompile) << std::dec << std::endl;
+                BOOST_LOG_TRIVIAL(error) << "unknown precompile 0x" << std::hex << size_t(precompile) << std::dec
+                                         << std::endl;
                 throw std::invalid_argument("address is not a precompile");
         }
 
@@ -528,6 +540,6 @@ namespace nil::blueprint::bbf {
 
 #undef ZKEVM_PRECOMPILE_LIST
 
-}  // namespace nil::blueprint::bbf
+}    // namespace nil::blueprint::bbf
 
-#endif  // NIL_BLUEPRINT_ZKEVM_INPUT_GENERATORS_PRECOMPILES_
+#endif    // NIL_BLUEPRINT_ZKEVM_INPUT_GENERATORS_PRECOMPILES_

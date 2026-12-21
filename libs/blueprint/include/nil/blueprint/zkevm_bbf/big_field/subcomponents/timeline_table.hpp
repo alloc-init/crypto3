@@ -23,9 +23,9 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
-#include<nil/blueprint/zkevm_bbf/types/timeline_item.hpp>
+#include <nil/blueprint/zkevm_bbf/types/timeline_item.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field{
+namespace nil::blueprint::bbf::zkevm_big_field {
     // This is a table where all read/write operations are ordered by rw_id.
     // Main purpose is to prove that rw and state table contain only operations that are presented in timeline.
 
@@ -37,10 +37,13 @@ namespace nil::blueprint::bbf::zkevm_big_field{
         using generic_component<FieldType, stage>::constrain;
         using generic_component<FieldType, stage>::lookup;
         using generic_component<FieldType, stage>::lookup_table;
+
     public:
-        using typename generic_component<FieldType,stage>::TYPE;
-        using input_type = typename std::conditional<stage==GenerationStage::ASSIGNMENT, std::vector<timeline_item>, std::nullptr_t>::type;
-        using integral_type =  boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
+        using typename generic_component<FieldType, stage>::TYPE;
+        using input_type = typename std::
+            conditional<stage == GenerationStage::ASSIGNMENT, std::vector<timeline_item>, std::nullptr_t>::type;
+        using integral_type =
+            boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
 
     public:
         // timeline_table
@@ -49,48 +52,46 @@ namespace nil::blueprint::bbf::zkevm_big_field{
         std::vector<TYPE> state_table_selector;
         std::vector<TYPE> internal_counter;
 
-        static std::size_t get_witness_amount(){ return 4; }
+        static std::size_t get_witness_amount() {
+            return 4;
+        }
 
-       timeline_table(context_type &context_object, const input_type &input, std::size_t max_timeline)
-            :generic_component<FieldType,stage>(context_object),
-            rw_id(max_timeline),
-            rw_table_selector(max_timeline),
-            state_table_selector(max_timeline),
-            internal_counter(max_timeline)
-        {
-            if constexpr  (stage == GenerationStage::ASSIGNMENT) {
+        timeline_table(context_type &context_object, const input_type &input, std::size_t max_timeline) :
+            generic_component<FieldType, stage>(context_object), rw_id(max_timeline), rw_table_selector(max_timeline),
+            state_table_selector(max_timeline), internal_counter(max_timeline) {
+            if constexpr (stage == GenerationStage::ASSIGNMENT) {
                 auto timeline = input;
                 BOOST_ASSERT(timeline.size() <= max_timeline);
                 // BOOST_ASSERT(timeline[0].op == rw_operation_type::start);
 
                 BOOST_LOG_TRIVIAL(trace) << "Timeline table:";
-                for( std::size_t i = 0; i < timeline.size(); i++ ){
+                for (std::size_t i = 0; i < timeline.size(); i++) {
                     rw_id[i] = timeline[i].rw_id;
-                    rw_table_selector[i] = (
-                        timeline[i].op == rw_operation_type::stack ||
-                        timeline[i].op == rw_operation_type::memory ||
-                        timeline[i].op == rw_operation_type::calldata ||
-                        timeline[i].op == rw_operation_type::call_context ||
-                        timeline[i].op == rw_operation_type::returndata ||
-                        timeline[i].op == rw_operation_type::blobhash
-                    )? 1: 0;
-                    state_table_selector[i] = (
-                        timeline[i].op == rw_operation_type::state_call_context ||
-                        timeline[i].op == rw_operation_type::state ||
-                        timeline[i].op == rw_operation_type::transient_storage ||
-                        timeline[i].op == rw_operation_type::access_list
-                    )? 1: 0;
+                    rw_table_selector[i] =
+                        (timeline[i].op == rw_operation_type::stack || timeline[i].op == rw_operation_type::memory ||
+                         timeline[i].op == rw_operation_type::calldata ||
+                         timeline[i].op == rw_operation_type::call_context ||
+                         timeline[i].op == rw_operation_type::returndata ||
+                         timeline[i].op == rw_operation_type::blobhash) ?
+                            1 :
+                            0;
+                    state_table_selector[i] = (timeline[i].op == rw_operation_type::state_call_context ||
+                                               timeline[i].op == rw_operation_type::state ||
+                                               timeline[i].op == rw_operation_type::transient_storage ||
+                                               timeline[i].op == rw_operation_type::access_list) ?
+                                                  1 :
+                                                  0;
                     internal_counter[i] = timeline[i].internal_counter;
                 }
             }
-            for( std::size_t i = 0; i < max_timeline; i++ ){
+            for (std::size_t i = 0; i < max_timeline; i++) {
                 std::size_t current_column = 0;
                 allocate(rw_id[i], current_column++, i);
                 allocate(rw_table_selector[i], current_column++, i);
                 allocate(state_table_selector[i], current_column++, i);
                 allocate(internal_counter[i], current_column++, i);
             }
-            lookup_table("zkevm_timeline",std::vector<std::size_t>({0,1,2,3}),0,max_timeline);
+            lookup_table("zkevm_timeline", std::vector<std::size_t>({0, 1, 2, 3}), 0, max_timeline);
         }
     };
-}
+}    // namespace nil::blueprint::bbf::zkevm_big_field

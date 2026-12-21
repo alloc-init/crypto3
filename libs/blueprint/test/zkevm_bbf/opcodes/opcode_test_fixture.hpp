@@ -66,11 +66,11 @@ using namespace nil::crypto3;
 using namespace nil::blueprint;
 using namespace nil::blueprint::bbf;
 
-class zkEVMOpcodeTestFixture: public CircuitTestFixture {
+class zkEVMOpcodeTestFixture : public CircuitTestFixture {
 public:
     bool assign = true;
 
-    zkEVMOpcodeTestFixture(){
+    zkEVMOpcodeTestFixture() {
         std::size_t argc = boost::unit_test::framework::master_test_suite().argc;
         auto &argv = boost::unit_test::framework::master_test_suite().argv;
         for (std::size_t i = 0; i < argc; i++) {
@@ -82,16 +82,14 @@ public:
     }
 
     template<typename BigFieldType, typename SmallFieldType>
-    void complex_opcode_test(
-        const zkevm_opcode_tester                       &opcode_tester,
-        const l1_size_restrictions                      &max_sizes
-    ){
+    void complex_opcode_test(const zkevm_opcode_tester &opcode_tester, const l1_size_restrictions &max_sizes) {
         nil::blueprint::bbf::opcode_tester_block_loader loader(opcode_tester);
-        nil::blueprint::bbf::zkevm_basic_input_generator circuit_inputs((abstract_block_loader*)(&loader));
+        nil::blueprint::bbf::zkevm_basic_input_generator circuit_inputs((abstract_block_loader *)(&loader));
         BOOST_LOG_TRIVIAL(info) << circuit_inputs.print_statistics();
         BOOST_ASSERT(circuit_inputs.get_execution_status());
 
-        if( !assign) return;
+        if (!assign)
+            return;
 
         using integral_type = typename BigFieldType::integral_type;
         using value_type = typename BigFieldType::value_type;
@@ -124,7 +122,8 @@ public:
         std::size_t instances_rw_256 = max_sizes.instances_rw_256;
         std::size_t instances_copy = max_sizes.instances_copy;
 
-        typename zkevm_big_field::zkevm_keccak<BigFieldType,nil::blueprint::bbf::GenerationStage::ASSIGNMENT>::input_type keccak_assignment_input;
+        typename zkevm_big_field::zkevm_keccak<
+            BigFieldType, nil::blueprint::bbf::GenerationStage::ASSIGNMENT>::input_type keccak_assignment_input;
         keccak_assignment_input.rlc_challenge = 7;
         keccak_assignment_input.private_input = circuit_inputs.keccaks();
 
@@ -134,11 +133,7 @@ public:
         if (should_run_circuit(exp_circuit)) {
             auto exp_assignment_input = circuit_inputs.exponentiations();
             result = test_bbf_component<BigFieldType, zkevm_big_field::exponentiation>(
-                "exp",
-                {}, exp_assignment_input,
-                max_exp_rows,
-                max_exponentiations
-            );
+                "exp", {}, exp_assignment_input, max_exp_rows, max_exponentiations);
             BOOST_CHECK(result);
         }
 
@@ -146,15 +141,14 @@ public:
         const std::string bytecode_circuit = "bytecode";
         if (should_run_circuit(bytecode_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << bytecode_circuit << "'";
-            typename zkevm_big_field::bytecode<BigFieldType, GenerationStage::ASSIGNMENT>::input_type bytecode_assignment_input;
+            typename zkevm_big_field::bytecode<BigFieldType, GenerationStage::ASSIGNMENT>::input_type
+                bytecode_assignment_input;
             bytecode_assignment_input.rlc_challenge = 7;
             bytecode_assignment_input.bytecodes = circuit_inputs.bytecodes();
             bytecode_assignment_input.keccak_buffers = circuit_inputs.keccaks();
 
             result = test_bbf_component<BigFieldType, zkevm_big_field::bytecode>(
-                "bytecode",
-                {7}, bytecode_assignment_input, max_bytecode, max_keccak_blocks
-            );
+                "bytecode", {7}, bytecode_assignment_input, max_bytecode, max_keccak_blocks);
             BOOST_CHECK(result);
         }
 
@@ -167,9 +161,8 @@ public:
             rw_assignment_input.timeline = circuit_inputs.timeline();
             rw_assignment_input.state_trace = circuit_inputs.state_operations();
 
-            result = test_bbf_component<BigFieldType, zkevm_big_field::rw>(
-                "rw", {}, rw_assignment_input, max_rw, max_state
-            );
+            result =
+                test_bbf_component<BigFieldType, zkevm_big_field::rw>("rw", {}, rw_assignment_input, max_rw, max_state);
             BOOST_CHECK(result);
         }
 
@@ -177,13 +170,13 @@ public:
         const std::string state_circuit = "state";
         if (should_run_circuit(state_circuit)) {
             BOOST_LOG_TRIVIAL(info) << std::endl << "circuit '" << state_circuit << "'";
-            typename zkevm_big_field::state_transition<BigFieldType, GenerationStage::ASSIGNMENT>::input_type state_assignment_input;
+            typename zkevm_big_field::state_transition<BigFieldType, GenerationStage::ASSIGNMENT>::input_type
+                state_assignment_input;
             state_assignment_input.state_trace = circuit_inputs.state_operations();
             state_assignment_input.call_state_data = circuit_inputs.call_state_data();
 
             result = test_bbf_component<BigFieldType, zkevm_big_field::state_transition>(
-                "state", {}, state_assignment_input, max_state
-            );
+                "state", {}, state_assignment_input, max_state);
             BOOST_CHECK(result);
         }
 
@@ -199,16 +192,15 @@ public:
             copy_assignment_input.copy_events = circuit_inputs.copy_events();
 
             result = test_bbf_component<BigFieldType, zkevm_big_field::copy>(
-                "copy", {7}, copy_assignment_input,
-                max_copy, max_rw, max_keccak_blocks, max_bytecode
-            );
+                "copy", {7}, copy_assignment_input, max_copy, max_rw, max_keccak_blocks, max_bytecode);
             BOOST_CHECK(result);
         }
 
         const std::string zkevm_circuit = "zkevm";
         if (should_run_circuit(zkevm_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << zkevm_circuit << "'";
-            typename zkevm_big_field::zkevm<BigFieldType, GenerationStage::ASSIGNMENT>::input_type zkevm_assignment_input;
+            typename zkevm_big_field::zkevm<BigFieldType, GenerationStage::ASSIGNMENT>::input_type
+                zkevm_assignment_input;
             zkevm_assignment_input.rlc_challenge = 7;
             zkevm_assignment_input.bytecodes = circuit_inputs.bytecodes();
             zkevm_assignment_input.keccak_buffers = circuit_inputs.keccaks();
@@ -219,16 +211,16 @@ public:
             zkevm_assignment_input.state_operations = circuit_inputs.state_operations();
 
             result = test_bbf_component<BigFieldType, zkevm_big_field::zkevm>(
-                "zkevm", {}, zkevm_assignment_input,
-                max_zkevm_rows, max_copy, max_rw, max_exponentiations, max_bytecode, max_state
-            );
+                "zkevm", {}, zkevm_assignment_input, max_zkevm_rows, max_copy, max_rw, max_exponentiations,
+                max_bytecode, max_state);
             BOOST_CHECK(result);
         }
 
         const std::string zkevm_wide_circuit = "zkevm-wide";
         if (should_run_circuit(zkevm_wide_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << zkevm_wide_circuit << "'";
-            typename zkevm_big_field::zkevm_wide<BigFieldType, GenerationStage::ASSIGNMENT>::input_type zkevm_wide_assignment_input;
+            typename zkevm_big_field::zkevm_wide<BigFieldType, GenerationStage::ASSIGNMENT>::input_type
+                zkevm_wide_assignment_input;
             zkevm_wide_assignment_input.rlc_challenge = 7;
             zkevm_wide_assignment_input.bytecodes = circuit_inputs.bytecodes();
             zkevm_wide_assignment_input.keccak_buffers = circuit_inputs.keccaks();
@@ -239,9 +231,8 @@ public:
             zkevm_wide_assignment_input.state_operations = circuit_inputs.state_operations();
 
             result = test_bbf_component<BigFieldType, zkevm_big_field::zkevm_wide>(
-                "zkevm_wide", {}, zkevm_wide_assignment_input,
-                max_zkevm_rows, max_copy, max_rw, max_exponentiations, max_bytecode, max_state
-            );
+                "zkevm_wide", {}, zkevm_wide_assignment_input, max_zkevm_rows, max_copy, max_rw, max_exponentiations,
+                max_bytecode, max_state);
             BOOST_CHECK(result);
         }
 
@@ -257,30 +248,29 @@ public:
             rw_assignment_input.state_trace = circuit_inputs.state_operations();
 
             result = test_bbf_component<SmallFieldType, nil::blueprint::bbf::zkevm_small_field::rw>(
-                "rw-s", {}, rw_assignment_input, max_rw, instances_rw_8, instances_rw_256, max_state
-            );
+                "rw-s", {}, rw_assignment_input, max_rw, instances_rw_8, instances_rw_256, max_state);
             BOOST_CHECK(result);
         }
 
         const std::string small_bytecode_circuit = "bytecode-s";
         if (should_run_circuit(small_bytecode_circuit)) {
             BOOST_LOG_TRIVIAL(info) << std::endl << "circuit '" << small_bytecode_circuit << "'";
-            typename zkevm_small_field::bytecode<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type bytecode_assignment_input;
+            typename zkevm_small_field::bytecode<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+                bytecode_assignment_input;
             bytecode_assignment_input.rlc_challenge = 7;
             bytecode_assignment_input.bytecodes = circuit_inputs.bytecodes();
             bytecode_assignment_input.keccak_buffers = circuit_inputs.keccaks();
 
             result = test_bbf_component<SmallFieldType, nil::blueprint::bbf::zkevm_small_field::bytecode>(
-                "bytecode-s",
-                {7}, bytecode_assignment_input, max_bytecode, max_keccak_blocks, max_bytecodes_amount
-            );
+                "bytecode-s", {7}, bytecode_assignment_input, max_bytecode, max_keccak_blocks, max_bytecodes_amount);
             BOOST_CHECK(result);
         }
 
         const std::string zkevm_s_circuit = "zkevm-s";
         if (should_run_circuit(zkevm_s_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << zkevm_s_circuit << "'";
-            typename zkevm_small_field::zkevm<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type zkevm_assignment_input;
+            typename zkevm_small_field::zkevm<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+                zkevm_assignment_input;
             zkevm_assignment_input.rlc_challenge = 7;
             zkevm_assignment_input.bytecodes = circuit_inputs.bytecodes();
             // zkevm_assignment_input.keccak_buffers = circuit_inputs.keccaks();
@@ -291,23 +281,16 @@ public:
             // zkevm_assignment_input.state_operations = circuit_inputs.state_operations();
 
             result = test_bbf_component<SmallFieldType, nil::blueprint::bbf::zkevm_small_field::zkevm>(
-                "zkevm-s", {},
-                zkevm_assignment_input,
-                max_zkevm_rows,
-                max_copy_events,
-                instances_rw_8,
-                instances_rw_256,
-                max_exponentiations,
-                max_bytecode,
-                max_state
-            );
+                "zkevm-s", {}, zkevm_assignment_input, max_zkevm_rows, max_copy_events, instances_rw_8,
+                instances_rw_256, max_exponentiations, max_bytecode, max_state);
             BOOST_CHECK(result);
         }
 
         const std::string copy_s_circuit = "copy-s";
         if (should_run_circuit(copy_s_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << copy_s_circuit << "'";
-            typename zkevm_small_field::copy<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type copy_assignment_input;
+            typename zkevm_small_field::copy<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+                copy_assignment_input;
             copy_assignment_input.rlc_challenge = 7;
             copy_assignment_input.bytecodes = circuit_inputs.bytecodes();
             copy_assignment_input.keccak_buffers = circuit_inputs.keccaks();
@@ -315,15 +298,8 @@ public:
             copy_assignment_input.copy_events = circuit_inputs.copy_events();
 
             result = test_bbf_component<SmallFieldType, nil::blueprint::bbf::zkevm_small_field::copy>(
-                "copy-s", {7}, copy_assignment_input,
-                max_copy_events,
-                max_copy,
-                instances_copy,
-                max_rw,
-                instances_rw_8,
-                max_keccak_blocks,
-                max_bytecode
-            );
+                "copy-s", {7}, copy_assignment_input, max_copy_events, max_copy, instances_copy, max_rw, instances_rw_8,
+                max_keccak_blocks, max_bytecode);
             BOOST_CHECK(result);
         }
     }

@@ -70,10 +70,9 @@ void test_logic_component(std::map<std::array<bool, ArgsNum>, bool> expected_map
     }
 
     auto result_check = [](value_type expected_result) {
-        return [expected_result](AssignmentType &assignment,
-            typename ComponentType::result_type &real_res) {
-                assert(var_value(assignment, real_res.output) == expected_result);
-            };
+        return [expected_result](AssignmentType &assignment, typename ComponentType::result_type &real_res) {
+            assert(var_value(assignment, real_res.output) == expected_result);
+        };
     };
 
     std::vector<value_type> public_input;
@@ -95,7 +94,8 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_logic_not_test) {
     using component_type = blueprint::components::logic_not<ArithmetizationType>;
 
     std::map<std::array<bool, 1>, bool> expected_mapping = {
-        {{false}, true}, {{true}, false},
+        {{false}, true},
+        {{true}, false},
     };
     test_logic_component<field_type, component_type, 1>(expected_mapping);
 }
@@ -106,7 +106,10 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_logic_and_test) {
     using component_type = blueprint::components::logic_and<ArithmetizationType>;
 
     std::map<std::array<bool, 2>, bool> expected_mapping = {
-        {{false, false}, false}, {{false, true}, false}, {{true, false}, false}, {{true, true}, true},
+        {{false, false}, false},
+        {{false, true}, false},
+        {{true, false}, false},
+        {{true, true}, true},
     };
     test_logic_component<field_type, component_type, 2>(expected_mapping);
 }
@@ -117,7 +120,10 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_logic_or_test) {
     using component_type = blueprint::components::logic_or<ArithmetizationType>;
 
     std::map<std::array<bool, 2>, bool> expected_mapping = {
-        {{false, false}, false}, {{false, true}, true}, {{true, false}, true}, {{true, true}, true},
+        {{false, false}, false},
+        {{false, true}, true},
+        {{true, false}, true},
+        {{true, true}, true},
     };
     test_logic_component<field_type, component_type, 2>(expected_mapping);
 }
@@ -128,7 +134,10 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_logic_xor_test) {
     using component_type = blueprint::components::logic_xor<ArithmetizationType>;
 
     std::map<std::array<bool, 2>, bool> expected_mapping = {
-        {{false, false}, false}, {{false, true}, true}, {{true, false}, true}, {{true, true}, false},
+        {{false, false}, false},
+        {{false, true}, true},
+        {{true, false}, true},
+        {{true, true}, false},
     };
     test_logic_component<field_type, component_type, 2>(expected_mapping);
 }
@@ -139,7 +148,10 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_logic_nand_test) {
     using component_type = blueprint::components::logic_nand<ArithmetizationType>;
 
     std::map<std::array<bool, 2>, bool> expected_mapping = {
-        {{false, false}, true}, {{false, true}, true}, {{true, false}, true}, {{true, true}, false},
+        {{false, false}, true},
+        {{false, true}, true},
+        {{true, false}, true},
+        {{true, true}, false},
     };
     test_logic_component<field_type, component_type, 2>(expected_mapping);
 }
@@ -150,7 +162,10 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_logic_nor_test) {
     using component_type = blueprint::components::logic_nor<ArithmetizationType>;
 
     std::map<std::array<bool, 2>, bool> expected_mapping = {
-        {{false, false}, true}, {{false, true}, false}, {{true, false}, false}, {{true, true}, false},
+        {{false, false}, true},
+        {{false, true}, false},
+        {{true, false}, false},
+        {{true, true}, false},
     };
     test_logic_component<field_type, component_type, 2>(expected_mapping);
 }
@@ -182,8 +197,7 @@ void test_select(typename BlueprintFieldType::value_type &cond,
 
     component_type component_instance(std::array<std::uint32_t, 4>({0, 1, 2, 3}));
 
-    auto result_check = [&expected_result](AssignmentType &assignment,
-            typename component_type::result_type &real_res) {
+    auto result_check = [&expected_result](AssignmentType &assignment, typename component_type::result_type &real_res) {
         assert(var_value(assignment, real_res.output) == expected_result);
     };
 
@@ -204,8 +218,7 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_select_test) {
     rand.seed(seed_seq);
 
     for (std::size_t j = 0; j < random_tests_amount; j++) {
-        value_type cond = rand().to_integral() & 1u, true_branch = rand(),
-                   false_branch = rand();
+        value_type cond = rand().to_integral() & 1u, true_branch = rand(), false_branch = rand();
 
         test_select<field_type>(cond, true_branch, false_branch);
     }

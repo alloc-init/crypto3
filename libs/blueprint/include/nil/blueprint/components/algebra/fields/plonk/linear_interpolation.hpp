@@ -46,8 +46,7 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             class linear_inter_coefs<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                           BlueprintFieldType>
-                : public plonk_component<BlueprintFieldType> {
+                                     BlueprintFieldType> : public plonk_component<BlueprintFieldType> {
 
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
@@ -68,10 +67,8 @@ namespace nil {
                 }
 
                 static manifest_type get_manifest() {
-                    static manifest_type manifest = manifest_type(
-                        std::shared_ptr<manifest_param>(new manifest_single_value_param(7)),
-                        false
-                    );
+                    static manifest_type manifest =
+                        manifest_type(std::shared_ptr<manifest_param>(new manifest_single_value_param(7)), false);
                     return manifest;
                 }
 
@@ -91,11 +88,11 @@ namespace nil {
                 };
 
                 struct result_type {
-                    std::array<var,2> output;
+                    std::array<var, 2> output;
 
                     result_type(const linear_inter_coefs &component, std::uint32_t start_row_index) {
-                        output = { var(component.W(4), start_row_index, false, var::column_type::witness),
-                                   var(component.W(5), start_row_index, false, var::column_type::witness)};
+                        output = {var(component.W(4), start_row_index, false, var::column_type::witness),
+                                  var(component.W(5), start_row_index, false, var::column_type::witness)};
                     }
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
@@ -109,7 +106,7 @@ namespace nil {
                 template<typename WitnessContainerType, typename ConstantContainerType,
                          typename PublicInputContainerType>
                 linear_inter_coefs(WitnessContainerType witness, ConstantContainerType constant,
-                         PublicInputContainerType public_input) :
+                                   PublicInputContainerType public_input) :
                     component_type(witness, constant, public_input, get_manifest()) {};
 
                 linear_inter_coefs(
@@ -118,76 +115,62 @@ namespace nil {
                     std::initializer_list<typename component_type::constant_container_type::value_type>
                         constants,
                     std::initializer_list<typename component_type::public_input_container_type::value_type>
-                        public_inputs) :
-                    component_type(witnesses, constants, public_inputs, get_manifest()) {};
+                        public_inputs) : component_type(witnesses, constants, public_inputs, get_manifest()) { };
             };
 
             template<typename BlueprintFieldType>
             using plonk_linear_inter_coefs =
-                linear_inter_coefs<
-                    crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                    BlueprintFieldType>;
+                linear_inter_coefs<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>;
 
             template<typename BlueprintFieldType>
             typename plonk_linear_inter_coefs<BlueprintFieldType>::result_type generate_assignments(
                 const plonk_linear_inter_coefs<BlueprintFieldType> &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_linear_inter_coefs<BlueprintFieldType>::input_type
-                    &instance_input,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_linear_inter_coefs<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
 
                 using value_type = typename BlueprintFieldType::value_type;
-                value_type x0 = var_value(assignment, instance_input.x0),
-                           z0 = var_value(assignment, instance_input.z0),
-                           x1 = var_value(assignment, instance_input.x1),
-                           z1 = var_value(assignment, instance_input.z1);
+                value_type x0 = var_value(assignment, instance_input.x0), z0 = var_value(assignment, instance_input.z0),
+                           x1 = var_value(assignment, instance_input.x1), z1 = var_value(assignment, instance_input.z1);
 
                 assignment.witness(component.W(0), start_row_index) = x0;
                 assignment.witness(component.W(1), start_row_index) = z0;
                 assignment.witness(component.W(2), start_row_index) = x1;
                 assignment.witness(component.W(3), start_row_index) = z1;
-                if (x0 != x1) { // normal case
-                    auto diff_inversed = (x1-x0).inversed();
-                    assignment.witness(component.W(4), start_row_index) = (x1*z0 - x0*z1) * diff_inversed;
-                    assignment.witness(component.W(5), start_row_index) = (z1-z0) * diff_inversed;
+                if (x0 != x1) {    // normal case
+                    auto diff_inversed = (x1 - x0).inversed();
+                    assignment.witness(component.W(4), start_row_index) = (x1 * z0 - x0 * z1) * diff_inversed;
+                    assignment.witness(component.W(5), start_row_index) = (z1 - z0) * diff_inversed;
                     assignment.witness(component.W(6), start_row_index) = diff_inversed;
-                } else { // just make some assignments that will fail
+                } else {    // just make some assignments that will fail
                     assignment.witness(component.W(4), start_row_index) = 0;
                     assignment.witness(component.W(5), start_row_index) = 0;
                     assignment.witness(component.W(6), start_row_index) = 0;
                 }
-                return typename plonk_linear_inter_coefs<BlueprintFieldType>::result_type(
-                    component, start_row_index);
-	    }
+                return typename plonk_linear_inter_coefs<BlueprintFieldType>::result_type(component, start_row_index);
+            }
 
             template<typename BlueprintFieldType>
             std::size_t generate_gates(
                 const plonk_linear_inter_coefs<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_linear_inter_coefs<BlueprintFieldType>::input_type
-                    &instance_input) {
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_linear_inter_coefs<BlueprintFieldType>::input_type &instance_input) {
 
                 using var = typename plonk_linear_inter_coefs<BlueprintFieldType>::var;
-                var X0 = var(component.W(0), 0, true),
-                    Z0 = var(component.W(1), 0, true),
-                    X1 = var(component.W(2), 0, true),
-                    Z1 = var(component.W(3), 0, true),
-                    A0 = var(component.W(4), 0, true),
-                    A1 = var(component.W(5), 0, true),
-                    I  = var(component.W(6), 0, true);
+                var X0 = var(component.W(0), 0, true), Z0 = var(component.W(1), 0, true),
+                    X1 = var(component.W(2), 0, true), Z1 = var(component.W(3), 0, true),
+                    A0 = var(component.W(4), 0, true), A1 = var(component.W(5), 0, true),
+                    I = var(component.W(6), 0, true);
 
-                return bp.add_gate({A1*X0 + A0 - Z0, A1*X1 + A0 - Z1, (X1 - X0)*I - 1});
+                return bp.add_gate({A1 * X0 + A0 - Z0, A1 * X1 + A0 - Z1, (X1 - X0) * I - 1});
             }
 
             template<typename BlueprintFieldType>
             void generate_copy_constraints(
                 const plonk_linear_inter_coefs<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_linear_inter_coefs<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
@@ -203,8 +186,7 @@ namespace nil {
             typename plonk_linear_inter_coefs<BlueprintFieldType>::result_type generate_circuit(
                 const plonk_linear_inter_coefs<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_linear_inter_coefs<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
@@ -212,12 +194,11 @@ namespace nil {
                 assignment.enable_selector(selector_index, start_row_index);
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
-                return typename plonk_linear_inter_coefs<BlueprintFieldType>::result_type(
-                    component, start_row_index);
+                return typename plonk_linear_inter_coefs<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_LINEAR_INTER_COEFS_HPP

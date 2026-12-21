@@ -50,17 +50,17 @@
 
 using namespace nil;
 
-template <typename CurveType, typename Ed25519Type, bool Stretched = false >
+template<typename CurveType, typename Ed25519Type, bool Stretched = false>
 void test_mul(typename CurveType::base_field_type::value_type b_val,
-        typename Ed25519Type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type T){
+              typename Ed25519Type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type T) {
 
     using BlueprintFieldType = typename CurveType::base_field_type;
     constexpr std::size_t WitnessColumns = 9 * (Stretched ? 2 : 1);
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 1;
     constexpr std::size_t SelectorColumns = 6;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using hash_type = crypto3::hashes::keccak_1600<256>;
@@ -71,10 +71,7 @@ void test_mul(typename CurveType::base_field_type::value_type b_val,
     using var = crypto3::zk::snark::plonk_variable<value_type>;
 
     using component_type = blueprint::components::variable_base_multiplication<
-        ArithmetizationType,
-        CurveType,
-        Ed25519Type,
-        nil::blueprint::basic_non_native_policy<BlueprintFieldType>>;
+        ArithmetizationType, CurveType, Ed25519Type, nil::blueprint::basic_non_native_policy<BlueprintFieldType>>;
 
     std::array<var, 4> input_var_Xa = {
         var(0, 0, false, var::column_type::public_input), var(0, 1, false, var::column_type::public_input),
@@ -85,11 +82,9 @@ void test_mul(typename CurveType::base_field_type::value_type b_val,
 
     var b = var(0, 8, false, var::column_type::public_input);
 
-    typename component_type::input_type instance_input = {
-        {input_var_Xa, input_var_Xb}, b};
+    typename component_type::input_type instance_input = {{input_var_Xa, input_var_Xb}, b};
 
-    typename Ed25519Type::scalar_field_type::value_type b_val_scalar{
-        foreign_integral_type(b_val.to_integral())};
+    typename Ed25519Type::scalar_field_type::value_type b_val_scalar {foreign_integral_type(b_val.to_integral())};
     typename Ed25519Type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type P =
         T * b_val_scalar;
 
@@ -108,11 +103,12 @@ void test_mul(typename CurveType::base_field_type::value_type b_val,
     }
 
     std::vector<typename BlueprintFieldType::value_type> public_input = {
-        Tx & mask, (Tx >> 66) & mask, (Tx >> 132) & mask, (Tx >> 198) & mask,
-        Ty & mask, (Ty >> 66) & mask, (Ty >> 132) & mask, (Ty >> 198) & mask,
-        b_val};
+        Tx & mask,          (Tx >> 66) & mask,  (Tx >> 132) & mask,
+        (Tx >> 198) & mask, Ty & mask,          (Ty >> 66) & mask,
+        (Ty >> 132) & mask, (Ty >> 198) & mask, b_val};
 
-    auto result_check = [Px, Py, Tx, Ty, b_val](AssignmentType &assignment, typename component_type::result_type &real_res) {
+    auto result_check = [Px, Py, Tx, Ty, b_val](AssignmentType &assignment,
+                                                typename component_type::result_type &real_res) {
         foreign_integral_type base = 1;
         foreign_integral_type mask = (base << 66) - 1;
         for (std::size_t i = 0; i < 4; i++) {
@@ -132,33 +128,33 @@ void test_mul(typename CurveType::base_field_type::value_type b_val,
     component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8}, {0}, {});
 
     if constexpr (Stretched) {
-        using stretched_component_type = nil::blueprint::components::component_stretcher<
-            BlueprintFieldType,
-            component_type>;
+        using stretched_component_type =
+            nil::blueprint::components::component_stretcher<BlueprintFieldType, component_type>;
 
         stretched_component_type stretched_instance(component_instance, WitnessColumns / 2, WitnessColumns);
         // 253 is the default bits_amount
-        crypto3::test_component<stretched_component_type, BlueprintFieldType,
-                                hash_type, Lambda>(
+        crypto3::test_component<stretched_component_type, BlueprintFieldType, hash_type, Lambda>(
             stretched_instance, desc, public_input, result_check, instance_input,
-            nil::blueprint::connectedness_check_type::type::STRONG, 253, blueprint::components::bit_composition_mode::MSB);
+            nil::blueprint::connectedness_check_type::type::STRONG, 253,
+            blueprint::components::bit_composition_mode::MSB);
     } else {
         crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
             component_instance, desc, public_input, result_check, instance_input,
-            nil::blueprint::connectedness_check_type::type::STRONG, 253, blueprint::components::bit_composition_mode::MSB);
+            nil::blueprint::connectedness_check_type::type::STRONG, 253,
+            blueprint::components::bit_composition_mode::MSB);
     }
 }
 
-template <typename CurveType, bool Stretched = false >
-void test_mul_per_bit(){
+template<typename CurveType, bool Stretched = false>
+void test_mul_per_bit() {
     using ed25519_type = crypto3::algebra::curves::ed25519;
     using BlueprintFieldType = typename CurveType::base_field_type;
     constexpr std::size_t WitnessColumns = 9 * (Stretched ? 2 : 1);
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 1;
     constexpr std::size_t SelectorColumns = 6;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using hash_type = crypto3::hashes::keccak_1600<256>;
@@ -168,10 +164,7 @@ void test_mul_per_bit(){
     using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
     using component_type = blueprint::components::variable_base_multiplication_per_bit<
-        ArithmetizationType,
-        CurveType,
-        ed25519_type,
-        nil::blueprint::basic_non_native_policy<BlueprintFieldType>>;
+        ArithmetizationType, CurveType, ed25519_type, nil::blueprint::basic_non_native_policy<BlueprintFieldType>>;
     std::array<var, 4> input_var_Xa = {
         var(0, 0, false, var::column_type::public_input), var(0, 1, false, var::column_type::public_input),
         var(0, 2, false, var::column_type::public_input), var(0, 3, false, var::column_type::public_input)};
@@ -188,34 +181,29 @@ void test_mul_per_bit(){
 
     var b = var(0, 16, false, var::column_type::public_input);
 
-    typename component_type::input_type instance_input
-        = {
-        {input_var_Xa, input_var_Xb},
-        {input_var_Ya, input_var_Yb},
-        b};
+    typename component_type::input_type instance_input = {
+        {input_var_Xa, input_var_Xb}, {input_var_Ya, input_var_Yb}, b};
 
-    ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type T = crypto3::algebra::random_element<ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>>();
-    ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type R = crypto3::algebra::random_element<ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>>();
+    ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type T =
+        crypto3::algebra::random_element<
+            ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>>();
+    ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type R =
+        crypto3::algebra::random_element<
+            ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>>();
     typename BlueprintFieldType::value_type b_val = 1;
 
-    typename ed25519_type::scalar_field_type::value_type b_val_scalar{
-        foreign_integral_type(b_val.to_integral())};
-    ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type bool_res = T * b_val_scalar;
+    typename ed25519_type::scalar_field_type::value_type b_val_scalar {foreign_integral_type(b_val.to_integral())};
+    ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type bool_res =
+        T * b_val_scalar;
     ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type doub_res = R + R;
     ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type P = bool_res + doub_res;
 
-    ed25519_type::base_field_type::integral_type Tx =
-        ed25519_type::base_field_type::integral_type(T.X.to_integral());
-    ed25519_type::base_field_type::integral_type Ty =
-        ed25519_type::base_field_type::integral_type(T.Y.to_integral());
-    ed25519_type::base_field_type::integral_type Rx =
-        ed25519_type::base_field_type::integral_type(R.X.to_integral());
-    ed25519_type::base_field_type::integral_type Ry =
-        ed25519_type::base_field_type::integral_type(R.Y.to_integral());
-    ed25519_type::base_field_type::integral_type Px =
-        ed25519_type::base_field_type::integral_type(P.X.to_integral());
-    ed25519_type::base_field_type::integral_type Py =
-        ed25519_type::base_field_type::integral_type(P.Y.to_integral());
+    ed25519_type::base_field_type::integral_type Tx = ed25519_type::base_field_type::integral_type(T.X.to_integral());
+    ed25519_type::base_field_type::integral_type Ty = ed25519_type::base_field_type::integral_type(T.Y.to_integral());
+    ed25519_type::base_field_type::integral_type Rx = ed25519_type::base_field_type::integral_type(R.X.to_integral());
+    ed25519_type::base_field_type::integral_type Ry = ed25519_type::base_field_type::integral_type(R.Y.to_integral());
+    ed25519_type::base_field_type::integral_type Px = ed25519_type::base_field_type::integral_type(P.X.to_integral());
+    ed25519_type::base_field_type::integral_type Py = ed25519_type::base_field_type::integral_type(P.Y.to_integral());
     typename ed25519_type::base_field_type::integral_type base = 1;
     typename ed25519_type::base_field_type::integral_type mask = (base << 66) - 1;
 
@@ -230,24 +218,22 @@ void test_mul_per_bit(){
         typename ed25519_type::base_field_type::integral_type base = 1;
         typename ed25519_type::base_field_type::integral_type mask = (base << 66) - 1;
         for (std::size_t i = 0; i < 4; i++) {
-            assert(typename BlueprintFieldType::value_type((Py >> 66 * i) & mask)
-                == var_value(assignment, real_res.output.y[i]));
-            assert(typename BlueprintFieldType::value_type((Py >> 66 * i) & mask)
-                == var_value(assignment, real_res.output.y[i]));
+            assert(typename BlueprintFieldType::value_type((Py >> 66 * i) & mask) ==
+                   var_value(assignment, real_res.output.y[i]));
+            assert(typename BlueprintFieldType::value_type((Py >> 66 * i) & mask) ==
+                   var_value(assignment, real_res.output.y[i]));
         }
     };
 
     component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8}, {0}, {});
 
     if constexpr (Stretched) {
-        using stretched_component_type = nil::blueprint::components::component_stretcher<
-            BlueprintFieldType,
-            component_type>;
+        using stretched_component_type =
+            nil::blueprint::components::component_stretcher<BlueprintFieldType, component_type>;
 
         stretched_component_type stretched_instance(component_instance, WitnessColumns / 2, WitnessColumns);
 
-        crypto3::test_component<stretched_component_type, BlueprintFieldType,
-                                hash_type, Lambda>(
+        crypto3::test_component<stretched_component_type, BlueprintFieldType, hash_type, Lambda>(
             stretched_instance, desc, public_input, result_check, instance_input);
     } else {
         crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
@@ -255,7 +241,7 @@ void test_mul_per_bit(){
     }
 }
 
-template <typename CurveType, bool Stretched = false >
+template<typename CurveType, bool Stretched = false>
 void test_doubling() {
     using ed25519_type = crypto3::algebra::curves::ed25519;
     using BlueprintFieldType = typename CurveType::base_field_type;
@@ -263,8 +249,8 @@ void test_doubling() {
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 1;
     constexpr std::size_t SelectorColumns = 6;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using hash_type = crypto3::hashes::keccak_1600<256>;
@@ -272,9 +258,8 @@ void test_doubling() {
 
     using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
-    using component_type = blueprint::components::doubling<ArithmetizationType,
-        CurveType, ed25519_type,
-        nil::blueprint::basic_non_native_policy<BlueprintFieldType>>;
+    using component_type = blueprint::components::doubling<ArithmetizationType, CurveType, ed25519_type,
+                                                           nil::blueprint::basic_non_native_policy<BlueprintFieldType>>;
 
     std::array<var, 4> input_var_Xa = {
         var(0, 0, false, var::column_type::public_input), var(0, 1, false, var::column_type::public_input),
@@ -285,17 +270,15 @@ void test_doubling() {
 
     typename component_type::input_type instance_input = {{input_var_Xa, input_var_Xb}};
 
-    ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type T = crypto3::algebra::random_element<ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>>();
+    ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type T =
+        crypto3::algebra::random_element<
+            ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>>();
     ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type P = T + T;
 
-    ed25519_type::base_field_type::integral_type Tx =
-        ed25519_type::base_field_type::integral_type(T.X.to_integral());
-    ed25519_type::base_field_type::integral_type Ty =
-        ed25519_type::base_field_type::integral_type(T.Y.to_integral());
-    ed25519_type::base_field_type::integral_type Px =
-        ed25519_type::base_field_type::integral_type(P.X.to_integral());
-    ed25519_type::base_field_type::integral_type Py =
-        ed25519_type::base_field_type::integral_type(P.Y.to_integral());
+    ed25519_type::base_field_type::integral_type Tx = ed25519_type::base_field_type::integral_type(T.X.to_integral());
+    ed25519_type::base_field_type::integral_type Ty = ed25519_type::base_field_type::integral_type(T.Y.to_integral());
+    ed25519_type::base_field_type::integral_type Px = ed25519_type::base_field_type::integral_type(P.X.to_integral());
+    ed25519_type::base_field_type::integral_type Py = ed25519_type::base_field_type::integral_type(P.Y.to_integral());
     typename ed25519_type::base_field_type::integral_type base = 1;
     typename ed25519_type::base_field_type::integral_type mask = (base << 66) - 1;
 
@@ -317,14 +300,12 @@ void test_doubling() {
     component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8}, {0}, {});
 
     if constexpr (Stretched) {
-        using stretched_component_type = nil::blueprint::components::component_stretcher<
-            BlueprintFieldType,
-            component_type>;
+        using stretched_component_type =
+            nil::blueprint::components::component_stretcher<BlueprintFieldType, component_type>;
 
         stretched_component_type stretched_instance(component_instance, WitnessColumns / 2, WitnessColumns);
 
-        crypto3::test_component<stretched_component_type, BlueprintFieldType,
-                                hash_type, Lambda>(
+        crypto3::test_component<stretched_component_type, BlueprintFieldType, hash_type, Lambda>(
             stretched_instance, desc, public_input, result_check, instance_input);
     } else {
         crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
@@ -332,16 +313,16 @@ void test_doubling() {
     }
 }
 
-template <typename CurveType, bool Stretched = false >
-void test_complete_addition(){
+template<typename CurveType, bool Stretched = false>
+void test_complete_addition() {
     using ed25519_type = crypto3::algebra::curves::ed25519;
     using BlueprintFieldType = typename CurveType::base_field_type;
     constexpr std::size_t WitnessColumns = 9 * (Stretched ? 2 : 1);
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 1;
     constexpr std::size_t SelectorColumns = 6;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using hash_type = crypto3::hashes::keccak_1600<256>;
@@ -349,9 +330,9 @@ void test_complete_addition(){
 
     using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
-    using component_type = blueprint::components::complete_addition<ArithmetizationType,
-        CurveType, ed25519_type,
-        nil::blueprint::basic_non_native_policy<BlueprintFieldType>>;
+    using component_type =
+        blueprint::components::complete_addition<ArithmetizationType, CurveType, ed25519_type,
+                                                 nil::blueprint::basic_non_native_policy<BlueprintFieldType>>;
 
     std::array<var, 4> input_var_Xa = {
         var(0, 0, false, var::column_type::public_input), var(0, 1, false, var::column_type::public_input),
@@ -369,22 +350,20 @@ void test_complete_addition(){
 
     typename component_type::input_type instance_input = {{input_var_Xa, input_var_Xb}, {input_var_Ya, input_var_Yb}};
 
-    ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type T = crypto3::algebra::random_element<ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>>();
-    ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type R = crypto3::algebra::random_element<ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>>();
+    ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type T =
+        crypto3::algebra::random_element<
+            ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>>();
+    ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type R =
+        crypto3::algebra::random_element<
+            ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>>();
     ed25519_type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type P = T + R;
 
-    ed25519_type::base_field_type::integral_type Tx =
-        ed25519_type::base_field_type::integral_type(T.X.to_integral());
-    ed25519_type::base_field_type::integral_type Ty =
-        ed25519_type::base_field_type::integral_type(T.Y.to_integral());
-    ed25519_type::base_field_type::integral_type Rx =
-        ed25519_type::base_field_type::integral_type(R.X.to_integral());
-    ed25519_type::base_field_type::integral_type Ry =
-        ed25519_type::base_field_type::integral_type(R.Y.to_integral());
-    ed25519_type::base_field_type::integral_type Px =
-        ed25519_type::base_field_type::integral_type(P.X.to_integral());
-    ed25519_type::base_field_type::integral_type Py =
-        ed25519_type::base_field_type::integral_type(P.Y.to_integral());
+    ed25519_type::base_field_type::integral_type Tx = ed25519_type::base_field_type::integral_type(T.X.to_integral());
+    ed25519_type::base_field_type::integral_type Ty = ed25519_type::base_field_type::integral_type(T.Y.to_integral());
+    ed25519_type::base_field_type::integral_type Rx = ed25519_type::base_field_type::integral_type(R.X.to_integral());
+    ed25519_type::base_field_type::integral_type Ry = ed25519_type::base_field_type::integral_type(R.Y.to_integral());
+    ed25519_type::base_field_type::integral_type Px = ed25519_type::base_field_type::integral_type(P.X.to_integral());
+    ed25519_type::base_field_type::integral_type Py = ed25519_type::base_field_type::integral_type(P.Y.to_integral());
     typename ed25519_type::base_field_type::integral_type base = 1;
     typename ed25519_type::base_field_type::integral_type mask = (base << 66) - 1;
 
@@ -408,14 +387,12 @@ void test_complete_addition(){
     component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8}, {0}, {});
 
     if constexpr (Stretched) {
-        using stretched_component_type = nil::blueprint::components::component_stretcher<
-            BlueprintFieldType,
-            component_type>;
+        using stretched_component_type =
+            nil::blueprint::components::component_stretcher<BlueprintFieldType, component_type>;
 
         stretched_component_type stretched_instance(component_instance, WitnessColumns / 2, WitnessColumns);
 
-        crypto3::test_component<stretched_component_type, BlueprintFieldType,
-                                hash_type, Lambda>(
+        crypto3::test_component<stretched_component_type, BlueprintFieldType, hash_type, Lambda>(
             stretched_instance, desc, public_input, result_check, instance_input);
     } else {
         crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
@@ -449,7 +426,7 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_mul_per_bit) {
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_non_native_mul_1) {
-    //auto start = std::chrono::high_resolution_clock::now();
+    // auto start = std::chrono::high_resolution_clock::now();
 
     using CurveType = typename crypto3::algebra::curves::pallas;
     using Ed25519Type = typename crypto3::algebra::curves::ed25519;
@@ -460,14 +437,11 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_mul_1) {
         0x1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed_cppui_modular256;
     typename CurveType::base_field_type::value_type scal_zero = 0;
 
-    typename Ed25519Type::template g1_type<crypto3::algebra::curves::coordinates::affine>
-        ::value_type point_zero = Ed25519Type::template g1_type<crypto3::algebra::curves::coordinates::affine>
-        ::value_type::zero();
+    typename Ed25519Type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type point_zero =
+        Ed25519Type::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type::zero();
 
-
-    nil::crypto3::random::algebraic_engine<
-        Ed25519Type::template g1_type<crypto3::algebra::curves::coordinates::affine>>
-            random_point_generator;
+    nil::crypto3::random::algebraic_engine<Ed25519Type::template g1_type<crypto3::algebra::curves::coordinates::affine>>
+        random_point_generator;
     boost::random::mt19937 seed_seq_1;
     random_point_generator.seed(seed_seq_1);
 
@@ -475,12 +449,11 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_mul_1) {
     boost::random::mt19937 seed_seq_2;
     random_scalar_generator.seed(seed_seq_2);
 
-    // We need 2 conversions here, first convert modular type to integral type of the same size, then convert and integral
-    // type of one size to integral type of another size.
+    // We need 2 conversions here, first convert modular type to integral type of the same size, then convert and
+    // integral type of one size to integral type of another size.
     scal_integral = typename CurveType::base_field_type::integral_type(
-        Ed25519Type::scalar_field_type::integral_type(
-            random_scalar_generator().to_integral()));
-    scal_rand = typename CurveType::base_field_type::value_type (scal_integral);
+        Ed25519Type::scalar_field_type::integral_type(random_scalar_generator().to_integral()));
+    scal_rand = typename CurveType::base_field_type::value_type(scal_integral);
 
     test_mul<CurveType, Ed25519Type, false>(scal_zero, point_zero);
     test_mul<CurveType, Ed25519Type, true>(scal_zero, point_zero);
@@ -494,18 +467,17 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_mul_1) {
     test_mul<CurveType, Ed25519Type, true>(scal_max, random_point_generator());
 
     for (std::size_t i = 0; i < random_tests_amount; i++) {
-        // We need 2 conversions here, first convert modular type to integral type of the same size, then convert and integral
-        // type of one size to integral type of another size.
+        // We need 2 conversions here, first convert modular type to integral type of the same size, then convert and
+        // integral type of one size to integral type of another size.
         scal_integral = typename CurveType::base_field_type::integral_type(
-            Ed25519Type::scalar_field_type::integral_type(
-                (random_scalar_generator()).to_integral()));
-        scal_rand = typename CurveType::base_field_type::value_type (scal_integral);
+            Ed25519Type::scalar_field_type::integral_type((random_scalar_generator()).to_integral()));
+        scal_rand = typename CurveType::base_field_type::value_type(scal_integral);
 
         test_mul<CurveType, Ed25519Type, false>(scal_rand, random_point_generator());
         test_mul<CurveType, Ed25519Type, true>(scal_rand, random_point_generator());
     }
-    //auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now() - start);
-    //std::cout << "blueprint_non_native_mul_1 test duration: " << duration.count() << " ms" << std::endl;
+    // auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now() -
+    // start); std::cout << "blueprint_non_native_mul_1 test duration: " << duration.count() << " ms" << std::endl;
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -42,9 +42,10 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType>
+template<typename BlueprintFieldType>
 void test_decomposition(std::vector<typename BlueprintFieldType::value_type> public_input,
-                        std::vector<typename BlueprintFieldType::value_type> expected_res,
+                        std::vector<typename BlueprintFieldType::value_type>
+                            expected_res,
                         const bool expected_to_pass) {
 
     constexpr std::size_t WitnessColumns = 9;
@@ -62,9 +63,9 @@ void test_decomposition(std::vector<typename BlueprintFieldType::value_type> pub
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using component_type = blueprint::components::decomposition<ArithmetizationType, BlueprintFieldType>;
 
-    //check computation
+    // check computation
     auto output = component_type::calculate({public_input[0], public_input[1]});
-    for (std::size_t i = 0; i < output.size(); i++){
+    for (std::size_t i = 0; i < output.size(); i++) {
         assert(expected_res[i] == output[i]);
     }
 
@@ -73,32 +74,31 @@ void test_decomposition(std::vector<typename BlueprintFieldType::value_type> pub
 
     typename component_type::input_type instance_input = {input_state_var};
 
-    auto result_check = [&expected_res](AssignmentType &assignment,
-        typename component_type::result_type &real_res) {
-            for (std::size_t i = 0; i < real_res.output.size(); i++){
-                assert(expected_res[i] == var_value(assignment, real_res.output[i]));
-            }
+    auto result_check = [&expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
+        for (std::size_t i = 0; i < real_res.output.size(); i++) {
+            assert(expected_res[i] == var_value(assignment, real_res.output[i]));
+        }
     };
-    auto result_check_to_fail = [](AssignmentType &assignment,
-        typename component_type::result_type &real_res) { };
+    auto result_check_to_fail = [](AssignmentType &assignment, typename component_type::result_type &real_res) { };
 
-    component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8},{},{});
+    component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8}, {}, {});
 
     if (expected_to_pass) {
         crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
-        component_instance, desc, public_input, result_check, instance_input);
+            component_instance, desc, public_input, result_check, instance_input);
         crypto3::test_empty_component<component_type, BlueprintFieldType, hash_type, Lambda>(
-        component_instance, desc, public_input, result_check, instance_input);
+            component_instance, desc, public_input, result_check, instance_input);
     } else {
         crypto3::test_component_to_fail<component_type, BlueprintFieldType, hash_type, Lambda>(
-        component_instance, desc, public_input, result_check_to_fail, instance_input);
+            component_instance, desc, public_input, result_check_to_fail, instance_input);
     }
 }
 
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
 
 template<typename FieldType>
-std::vector<typename FieldType::value_type> calculate_decomposition(std::vector<typename FieldType::value_type> data_value) {
+std::vector<typename FieldType::value_type>
+    calculate_decomposition(std::vector<typename FieldType::value_type> data_value) {
     std::array<typename FieldType::integral_type, 2> data = {
         typename FieldType::integral_type(data_value[0].to_integral()),
         typename FieldType::integral_type(data_value[1].to_integral())};
@@ -109,26 +109,26 @@ std::vector<typename FieldType::value_type> calculate_decomposition(std::vector<
         range_chunks[i] = (data[0] >> shift) & ((1 << 16) - 1);
         range_chunks[i + 8] = (data[1] >> shift) & ((1 << 16) - 1);
         shift += 16;
-                }
+    }
 
-                std::array<typename FieldType::integral_type, 8> output;
+    std::array<typename FieldType::integral_type, 8> output;
 
-                output[0] = range_chunks[7] * (1 << 16) + range_chunks[6];
-                output[1] = range_chunks[5] * (1 << 16) + range_chunks[4];
-                output[2] = range_chunks[3] * (1 << 16) + range_chunks[2];
-                output[3] = range_chunks[1] * (1 << 16) + range_chunks[0];
-                output[4] = range_chunks[15] * (1 << 16) + range_chunks[14];
-                output[5] = range_chunks[13] * (1 << 16) + range_chunks[12];
-                output[6] = range_chunks[11] * (1 << 16) + range_chunks[10];
-                output[7] = range_chunks[9] * (1 << 16) + range_chunks[8];
+    output[0] = range_chunks[7] * (1 << 16) + range_chunks[6];
+    output[1] = range_chunks[5] * (1 << 16) + range_chunks[4];
+    output[2] = range_chunks[3] * (1 << 16) + range_chunks[2];
+    output[3] = range_chunks[1] * (1 << 16) + range_chunks[0];
+    output[4] = range_chunks[15] * (1 << 16) + range_chunks[14];
+    output[5] = range_chunks[13] * (1 << 16) + range_chunks[12];
+    output[6] = range_chunks[11] * (1 << 16) + range_chunks[10];
+    output[7] = range_chunks[9] * (1 << 16) + range_chunks[8];
 
-                std::vector<typename FieldType::value_type> output_value;
+    std::vector<typename FieldType::value_type> output_value;
 
-                for (std::size_t i = 0; i < output.size(); i++){
-                    output_value.push_back(typename FieldType::value_type(output[i]));
-                }
+    for (std::size_t i = 0; i < output.size(); i++) {
+        output_value.push_back(typename FieldType::value_type(output[i]));
+    }
 
-                return output_value;
+    return output_value;
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_decomposition_test0) {
@@ -136,17 +136,16 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_decomposition_test0) {
 
     test_decomposition<field_type>(
         {0x8d741211e928fdd4d33a13970d0ce7f3_cppui_modular255, 0x92f209334030f9ec8fa8a025e987a5dd_cppui_modular255},
-        calculate_decomposition<field_type>({0x8d741211e928fdd4d33a13970d0ce7f3_cppui_modular255, 0x92f209334030f9ec8fa8a025e987a5dd_cppui_modular255}),
+        calculate_decomposition<field_type>(
+            {0x8d741211e928fdd4d33a13970d0ce7f3_cppui_modular255, 0x92f209334030f9ec8fa8a025e987a5dd_cppui_modular255}),
         true);
 
-    test_decomposition<field_type>(
-        {0u, 0u},
-        calculate_decomposition<field_type>({0u, 0u}),
-        true);
+    test_decomposition<field_type>({0u, 0u}, calculate_decomposition<field_type>({0u, 0u}), true);
 
     test_decomposition<field_type>(
         {0xffffffffffffffffffffffffffffffff_cppui_modular255, 0xffffffffffffffffffffffffffffffff_cppui_modular255},
-        calculate_decomposition<field_type>({0xffffffffffffffffffffffffffffffff_cppui_modular255, 0xffffffffffffffffffffffffffffffff_cppui_modular255}),
+        calculate_decomposition<field_type>(
+            {0xffffffffffffffffffffffffffffffff_cppui_modular255, 0xffffffffffffffffffffffffffffffff_cppui_modular255}),
         true);
 }
 
@@ -155,27 +154,15 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_decomposition_must_fail) {
 
     typename field_type::value_type bad = 0x100000000000000000000000000000000_cppui_modular255;
 
-    test_decomposition<field_type>(
-        {0u, bad},
-        calculate_decomposition<field_type>({0, bad}),
-        false);
+    test_decomposition<field_type>({0u, bad}, calculate_decomposition<field_type>({0, bad}), false);
 
-    test_decomposition<field_type>(
-        {bad, 0u},
-        calculate_decomposition<field_type>({bad, 0u}),
-        false);
+    test_decomposition<field_type>({bad, 0u}, calculate_decomposition<field_type>({bad, 0u}), false);
 
-        bad = 0x4000000000000000000000000000000000000000000000000000000000000000_cppui_modular255;
+    bad = 0x4000000000000000000000000000000000000000000000000000000000000000_cppui_modular255;
 
-    test_decomposition<field_type>(
-        {0u, bad},
-        calculate_decomposition<field_type>({0u, bad}),
-        false);
+    test_decomposition<field_type>({0u, bad}, calculate_decomposition<field_type>({0u, bad}), false);
 
-    test_decomposition<field_type>(
-        {bad, 0u},
-        calculate_decomposition<field_type>({bad, 0u}),
-        false);
+    test_decomposition<field_type>({bad, 0u}, calculate_decomposition<field_type>({bad, 0u}), false);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

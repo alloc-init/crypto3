@@ -45,15 +45,15 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType, std::size_t WitnessColumns, std::size_t ArraySize>
+template<typename BlueprintFieldType, std::size_t WitnessColumns, std::size_t ArraySize>
 void test_flexible_addition(
-    const std::vector<std::pair<typename BlueprintFieldType::value_type, typename BlueprintFieldType::value_type>> &array
-){
+    const std::vector<std::pair<typename BlueprintFieldType::value_type, typename BlueprintFieldType::value_type>>
+        &array) {
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 1;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 40;
@@ -67,10 +67,8 @@ void test_flexible_addition(
     typename component_type::input_type instance_input;
     instance_input.arr.reserve(ArraySize);
     for (std::size_t i = 0; i < ArraySize; i++) {
-        instance_input.arr.emplace_back(std::make_pair(
-            var(0, 2*i, false, var::column_type::public_input),
-            var(0, 2*i+1, false, var::column_type::public_input)
-        ));
+        instance_input.arr.emplace_back(std::make_pair(var(0, 2 * i, false, var::column_type::public_input),
+                                                       var(0, 2 * i + 1, false, var::column_type::public_input)));
     }
 
     std::vector<value_type> public_input;
@@ -79,13 +77,13 @@ void test_flexible_addition(
         public_input.push_back(array[i].second);
     }
 
-    auto result_check = [&array](AssignmentType &assignment,
-	    typename component_type::result_type &real_res) {
+    auto result_check = [&array](AssignmentType &assignment, typename component_type::result_type &real_res) {
         BOOST_ASSERT(real_res.output.size() == ArraySize);
         for (std::size_t i = 0; i < ArraySize; i++) {
-            if(var_value(assignment, real_res.output[i]) != (array[i].first + array[i].second)){
-                std::cout << "Block " << i << ": var = " << real_res.output[i] << " values = " << var_value(assignment, real_res.output[i]) << " != "
-                    << (array[i].first + array[i].second) << std::endl;
+            if (var_value(assignment, real_res.output[i]) != (array[i].first + array[i].second)) {
+                std::cout << "Block " << i << ": var = " << real_res.output[i]
+                          << " values = " << var_value(assignment, real_res.output[i])
+                          << " != " << (array[i].first + array[i].second) << std::endl;
             }
             BOOST_ASSERT(var_value(assignment, real_res.output[i]) == (array[i].first + array[i].second));
         }
@@ -96,30 +94,32 @@ void test_flexible_addition(
         witnesses[i] = i;
     }
 
-    component_type component_instance = component_type(witnesses, std::array<std::uint32_t, 1>{0},
-                                                       std::array<std::uint32_t, 1>{0}, ArraySize);
-    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>
-        (component_instance, desc, public_input, result_check, instance_input,
-         // Each sum depends on its own pair, independently of the other rows.
-         nil::blueprint::connectedness_check_type::type::WEAK, ArraySize);
+    component_type component_instance =
+        component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, ArraySize);
+    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
+        component_instance, desc, public_input, result_check, instance_input,
+        // Each sum depends on its own pair, independently of the other rows.
+        nil::blueprint::connectedness_check_type::type::WEAK, ArraySize);
 }
 
-template <typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
 void flexible_addition_tests() {
     static boost::random::mt19937 seed_seq;
     static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
     boost::random::uniform_int_distribution<> t_dist(0, 1);
 
     for (std::size_t i = 0; i < RandomTestsAmount; i++) {
-        test_flexible_addition<BlueprintFieldType, WitnessAmount, 3>(
-            {{generate_random(), generate_random()},{generate_random(), generate_random()},{generate_random(), generate_random()}}
-        );
-        test_flexible_addition<BlueprintFieldType, WitnessAmount, 8>(
-            {{generate_random(), generate_random()}, {generate_random(), generate_random()},
-            {generate_random(), generate_random()}, {generate_random(), generate_random()},
-            {generate_random(), generate_random()}, {generate_random(), generate_random()},
-            {generate_random(), generate_random()}, {generate_random(), generate_random()}}
-        );
+        test_flexible_addition<BlueprintFieldType, WitnessAmount, 3>({{generate_random(), generate_random()},
+                                                                      {generate_random(), generate_random()},
+                                                                      {generate_random(), generate_random()}});
+        test_flexible_addition<BlueprintFieldType, WitnessAmount, 8>({{generate_random(), generate_random()},
+                                                                      {generate_random(), generate_random()},
+                                                                      {generate_random(), generate_random()},
+                                                                      {generate_random(), generate_random()},
+                                                                      {generate_random(), generate_random()},
+                                                                      {generate_random(), generate_random()},
+                                                                      {generate_random(), generate_random()},
+                                                                      {generate_random(), generate_random()}});
     }
 }
 

@@ -53,8 +53,8 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 1;
 
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -82,10 +82,8 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
     }
     typename component_type::input_type instance_input = {theta, constraints, selectors};
 
-    auto result_check = [expected_res](AssignmentType &assignment,
-                                       typename component_type::result_type &real_res) {
-        std::cout << "F: 0x" << std::hex << var_value(assignment, real_res.output)
-                  << std::endl;
+    auto result_check = [expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
+        std::cout << "F: 0x" << std::hex << var_value(assignment, real_res.output) << std::endl;
         assert(var_value(assignment, real_res.output) == expected_res);
         // std::cout << "expected F: " << expected_res << std::endl;
     };

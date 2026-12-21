@@ -46,14 +46,14 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType>
-void test_linear_inter_coefs(const std::vector<typename BlueprintFieldType::value_type> &public_input){
+template<typename BlueprintFieldType>
+void test_linear_inter_coefs(const std::vector<typename BlueprintFieldType::value_type> &public_input) {
     constexpr std::size_t WitnessColumns = 7;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 1;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 40;
@@ -68,23 +68,18 @@ void test_linear_inter_coefs(const std::vector<typename BlueprintFieldType::valu
         var(0, 0, false, var::column_type::public_input), var(0, 1, false, var::column_type::public_input),
         var(0, 2, false, var::column_type::public_input), var(0, 3, false, var::column_type::public_input)};
 
-    value_type x0 = public_input[0],
-               z0 = public_input[1],
-               x1 = public_input[2],
-               z1 = public_input[3];
+    value_type x0 = public_input[0], z0 = public_input[1], x1 = public_input[2], z1 = public_input[3];
 
     const bool expected_to_pass = (x0 != x1);
-    std::array<value_type,2> expected_res;
+    std::array<value_type, 2> expected_res;
 
     if (expected_to_pass) {
-        expected_res = { (x1*z0 - x0*z1) * (x1-x0).inversed(), (z1-z0) * (x1-x0).inversed() };
+        expected_res = {(x1 * z0 - x0 * z1) * (x1 - x0).inversed(), (z1 - z0) * (x1 - x0).inversed()};
     } else {
         expected_res = {0, 0};
     }
 
-    auto result_check = [&expected_res](AssignmentType &assignment,
-	    typename component_type::result_type &real_res) {
-
+    auto result_check = [&expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
         BOOST_ASSERT(var_value(assignment, real_res.output[0]) == expected_res[0]);
         BOOST_ASSERT(var_value(assignment, real_res.output[1]) == expected_res[1]);
     };
@@ -92,24 +87,24 @@ void test_linear_inter_coefs(const std::vector<typename BlueprintFieldType::valu
     component_type component_instance({0, 1, 2, 3, 4, 5, 6}, {}, {});
 
     if (expected_to_pass) {
-        nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>
-            (component_instance, desc, public_input, result_check, instance_input);
+        nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
+            component_instance, desc, public_input, result_check, instance_input);
     } else {
-        nil::crypto3::test_component_to_fail<component_type, BlueprintFieldType, hash_type, Lambda>
-            (component_instance, desc, public_input, result_check, instance_input);
+        nil::crypto3::test_component_to_fail<component_type, BlueprintFieldType, hash_type, Lambda>(
+            component_instance, desc, public_input, result_check, instance_input);
     }
 }
 
 using blueprint::components::detail::det3;
 
-template <typename BlueprintFieldType>
-void test_quadratic_inter_coefs(const std::vector<typename BlueprintFieldType::value_type> &public_input){
+template<typename BlueprintFieldType>
+void test_quadratic_inter_coefs(const std::vector<typename BlueprintFieldType::value_type> &public_input) {
     constexpr std::size_t WitnessColumns = 10;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 1;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 40;
@@ -123,39 +118,26 @@ void test_quadratic_inter_coefs(const std::vector<typename BlueprintFieldType::v
     typename component_type::input_type instance_input = {
         var(0, 0, false, var::column_type::public_input), var(0, 1, false, var::column_type::public_input),
         var(0, 2, false, var::column_type::public_input), var(0, 3, false, var::column_type::public_input),
-        var(0, 4, false, var::column_type::public_input), var(0, 5, false, var::column_type::public_input) };
+        var(0, 4, false, var::column_type::public_input), var(0, 5, false, var::column_type::public_input)};
 
-    value_type x0 = public_input[0],
-               z0 = public_input[1],
-               x1 = public_input[2],
-               z1 = public_input[3],
-               x2 = public_input[4],
-               z2 = public_input[5];
+    value_type x0 = public_input[0], z0 = public_input[1], x1 = public_input[2], z1 = public_input[3],
+               x2 = public_input[4], z2 = public_input[5];
 
-    value_type d = (x1 - x0)*(x2 - x0)*(x2 - x1),
-               one = 1;
+    value_type d = (x1 - x0) * (x2 - x0) * (x2 - x1), one = 1;
 
     const bool expected_to_pass = (d != 0);
-    std::array<value_type,3> expected_res;
+    std::array<value_type, 3> expected_res;
 
     if (expected_to_pass) {
-        expected_res = { det3(std::array<value_type,9>{ z0, x0, x0*x0,
-                                                       z1, x1, x1*x1,
-                                                       z2, x2, x2*x2 }) * d.inversed(),
-                         det3(std::array<value_type,9>{ one, z0, x0*x0,
-                                one, z1, x1*x1,
-                                one, z2, x2*x2 }) * d.inversed(),
-                         det3(std::array<value_type,9>{ one, x0, z0,
-                                one, x1, z1,
-                                one, x2, z2 }) * d.inversed()
-                       };
+        expected_res = {
+            det3(std::array<value_type, 9> {z0, x0, x0 * x0, z1, x1, x1 * x1, z2, x2, x2 * x2}) * d.inversed(),
+            det3(std::array<value_type, 9> {one, z0, x0 * x0, one, z1, x1 * x1, one, z2, x2 * x2}) * d.inversed(),
+            det3(std::array<value_type, 9> {one, x0, z0, one, x1, z1, one, x2, z2}) * d.inversed()};
     } else {
         expected_res = {0, 0, 0};
     }
 
-    auto result_check = [&expected_res](AssignmentType &assignment,
-	    typename component_type::result_type &real_res) {
-
+    auto result_check = [&expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
         BOOST_ASSERT(var_value(assignment, real_res.output[0]) == expected_res[0]);
         BOOST_ASSERT(var_value(assignment, real_res.output[1]) == expected_res[1]);
         BOOST_ASSERT(var_value(assignment, real_res.output[2]) == expected_res[2]);
@@ -164,31 +146,34 @@ void test_quadratic_inter_coefs(const std::vector<typename BlueprintFieldType::v
     component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, {}, {});
 
     if (expected_to_pass) {
-        nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>
-            (component_instance, desc, public_input, result_check, instance_input);
+        nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
+            component_instance, desc, public_input, result_check, instance_input);
     } else {
-        nil::crypto3::test_component_to_fail<component_type, BlueprintFieldType, hash_type, Lambda>
-            (component_instance, desc, public_input, result_check, instance_input);
+        nil::crypto3::test_component_to_fail<component_type, BlueprintFieldType, hash_type, Lambda>(
+            component_instance, desc, public_input, result_check, instance_input);
     }
 }
 
-template <typename BlueprintFieldType, std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t RandomTestsAmount>
 void inter_coefs_tests() {
     static boost::random::mt19937 seed_seq;
     static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
 
-    for (std::size_t i = 0; i < RandomTestsAmount; i++){
+    for (std::size_t i = 0; i < RandomTestsAmount; i++) {
         test_linear_inter_coefs<BlueprintFieldType>(
             {generate_random(), generate_random(), generate_random(), generate_random()});
-        test_quadratic_inter_coefs<BlueprintFieldType>(
-            {generate_random(), generate_random(), generate_random(), generate_random(), generate_random(), generate_random()});
+        test_quadratic_inter_coefs<BlueprintFieldType>({generate_random(), generate_random(), generate_random(),
+                                                        generate_random(), generate_random(), generate_random()});
     }
     // one explicitly failing test
     typename BlueprintFieldType::value_type x = generate_random();
     test_linear_inter_coefs<BlueprintFieldType>({x, generate_random(), x, generate_random()});
-    test_quadratic_inter_coefs<BlueprintFieldType>({x, generate_random(), x, generate_random(), generate_random(), generate_random()});
-    test_quadratic_inter_coefs<BlueprintFieldType>({generate_random(), generate_random(), x, generate_random(), x, generate_random()});
-    test_quadratic_inter_coefs<BlueprintFieldType>({x, generate_random(), generate_random(), generate_random(), x, generate_random()});
+    test_quadratic_inter_coefs<BlueprintFieldType>(
+        {x, generate_random(), x, generate_random(), generate_random(), generate_random()});
+    test_quadratic_inter_coefs<BlueprintFieldType>(
+        {generate_random(), generate_random(), x, generate_random(), x, generate_random()});
+    test_quadratic_inter_coefs<BlueprintFieldType>(
+        {x, generate_random(), generate_random(), generate_random(), x, generate_random()});
 }
 
 constexpr static const std::size_t random_tests_amount = 10;

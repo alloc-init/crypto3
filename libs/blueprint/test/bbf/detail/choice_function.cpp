@@ -39,22 +39,16 @@ using namespace nil;
 using namespace nil::blueprint;
 
 template<typename BlueprintFieldType, std::size_t num_chunks>
-void test_choice_function(
-    const std::vector<typename BlueprintFieldType::value_type> &public_input) {
+void test_choice_function(const std::vector<typename BlueprintFieldType::value_type> &public_input) {
     using FieldType = BlueprintFieldType;
     using integral_type = typename FieldType::integral_type;
     using TYPE = typename FieldType::value_type;
 
-    typename bbf::components::choice_function<
-        FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+    typename bbf::components::choice_function<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
     input.q = public_input[0];
-    input.x = std::vector<TYPE>(public_input.begin() + 1,
-                                    public_input.begin() + num_chunks + 1);
-    input.y =
-        std::vector<TYPE>(public_input.begin() + num_chunks + 1, public_input.end());
-    auto B =
-        bbf::circuit_builder<FieldType, bbf::components::choice_function, std::size_t>(
-            num_chunks);
+    input.x = std::vector<TYPE>(public_input.begin() + 1, public_input.begin() + num_chunks + 1);
+    input.y = std::vector<TYPE>(public_input.begin() + num_chunks + 1, public_input.end());
+    auto B = bbf::circuit_builder<FieldType, bbf::components::choice_function, std::size_t>(num_chunks);
 
     auto [at, A, desc] = B.assign(input);
     bool pass = B.is_satisfied(at);
@@ -64,8 +58,7 @@ void test_choice_function(
 
     TYPE expected_res[num_chunks];
     for (std::size_t i = 0; i < num_chunks; i++) {
-        expected_res[i] =
-            (1 - input.q) * input.x[i] + input.q * input.y[i];
+        expected_res[i] = (1 - input.q) * input.x[i] + input.q * input.y[i];
     }
 
     for (std::size_t i = 0; i < num_chunks; i++) {
@@ -77,17 +70,15 @@ void test_choice_function(
     }
 }
 
-template<typename BlueprintFieldType, std::size_t num_chunks,
-         std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t RandomTestsAmount>
 void choice_function_tests() {
     static boost::random::mt19937 seed_seq;
-    static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(
-        seed_seq);
+    static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
     boost::random::uniform_int_distribution<> t_dist(0, 1);
 
     for (std::size_t i = 0; i < RandomTestsAmount; i++) {
         std::vector<typename BlueprintFieldType::value_type> public_input = {
-            t_dist(seed_seq)};  // q is the first arg (0 or 1)
+            t_dist(seed_seq)};    // q is the first arg (0 or 1)
         for (std::size_t j = 0; j < 2 * num_chunks; j++) {
             public_input.push_back(generate_random());
         }

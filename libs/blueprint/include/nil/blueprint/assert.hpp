@@ -33,7 +33,7 @@ namespace nil {
     namespace blueprint {
         namespace detail {
             template<typename T1, typename T2, typename T3>
-            static void blueprint_assert(T1 line, T2 file, T3 expr){
+            static void blueprint_assert(T1 line, T2 file, T3 expr) {
                 std::stringstream errMsg;
                 errMsg << "Assertion " << expr << " failed on line " << line << " in file " << file;
                 throw std::runtime_error(errMsg.str().c_str());
@@ -42,14 +42,13 @@ namespace nil {
     }    // namespace blueprint
 }    // namespace nil
 
-#define BLUEPRINT_RELEASE_ASSERT( expr ) \
-    ( (expr) ? (void)0 : nil::blueprint::detail::blueprint_assert( __LINE__, __FILE__, #expr))
+#define BLUEPRINT_RELEASE_ASSERT(expr) \
+    ((expr) ? (void)0 : nil::blueprint::detail::blueprint_assert(__LINE__, __FILE__, #expr))
 
 #ifdef BLUEPRINT_DEBUG_ENABLED
-#define BLUEPRINT_ASSERT( expr ) \
-    BLUEPRINT_RELEASE_ASSERT( expr )
+#define BLUEPRINT_ASSERT(expr) BLUEPRINT_RELEASE_ASSERT(expr)
 #else
-#define BLUEPRINT_ASSERT( expr ) ((void)0)
+#define BLUEPRINT_ASSERT(expr) ((void)0)
 #endif
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_ASSERT_HPP

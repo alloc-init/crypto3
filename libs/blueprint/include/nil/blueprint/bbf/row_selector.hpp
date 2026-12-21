@@ -34,17 +34,16 @@ namespace nil {
     namespace blueprint {
         namespace bbf {
 
-            // This class stores a selector for rows. It uses boost::dynamic_bitset to store which row is selected and which
-            // is not, but provides an const_iterator that pretends to be similar to set<std::size_t>, so it's possible
-            // to iterate over the indices.
+            // This class stores a selector for rows. It uses boost::dynamic_bitset to store which row is selected and
+            // which is not, but provides an const_iterator that pretends to be similar to set<std::size_t>, so it's
+            // possible to iterate over the indices.
             template<typename BLOCK = unsigned int>
             class row_selector {
             public:
                 // Using boost::dynamic_bitset to store presence of indices
                 using BitSet = boost::dynamic_bitset<BLOCK>;
 
-                row_selector(std::size_t max_rows)
-                    : used_rows_(max_rows) {
+                row_selector(std::size_t max_rows) : used_rows_(max_rows) {
                 }
 
                 void set_row(std::size_t row) {
@@ -54,10 +53,10 @@ namespace nil {
                 }
 
                 void set_interval(std::size_t start_row, std::size_t end_row) {
-                    BOOST_ASSERT( end_row < used_rows_.size());
-                    BOOST_ASSERT( start_row < end_row );
-                    if (start_row  < end_row && end_row < used_rows_.size()) {
-                        used_rows_.set(start_row, end_row-start_row + 1, true);
+                    BOOST_ASSERT(end_row < used_rows_.size());
+                    BOOST_ASSERT(start_row < end_row);
+                    if (start_row < end_row && end_row < used_rows_.size()) {
+                        used_rows_.set(start_row, end_row - start_row + 1, true);
                     }
                 }
 
@@ -76,14 +75,13 @@ namespace nil {
                 // Iterator class
                 class const_iterator {
                 public:
-                    using value_type = size_t;  // Type of value returned by const_iterator
+                    using value_type = size_t;    // Type of value returned by const_iterator
                     using difference_type = std::ptrdiff_t;
                     using pointer = value_type*;
                     using reference = value_type&;
                     using iterator_category = std::forward_iterator_tag;
 
-                    const_iterator(const BitSet& v, size_t pos)
-                        : bitset(v) {
+                    const_iterator(const BitSet& v, size_t pos) : bitset(v) {
                         if (pos < bitset.size() && bitset[pos])
                             index = pos;
                         else
@@ -111,8 +109,8 @@ namespace nil {
                     }
 
                 private:
-                    const BitSet& bitset;   // Reference to the underlying bitset.
-                    size_t index;        // Current index
+                    const BitSet& bitset;    // Reference to the underlying bitset.
+                    size_t index;            // Current index
                 };
 
                 // Begin and end functions returning custom const_iterators
@@ -161,7 +159,6 @@ namespace nil {
                     return *this;
                 }*/
 
-
                 row_selector& operator<<=(size_t bitcount) {
                     used_rows_ <<= bitcount;
                     return *this;
@@ -200,10 +197,9 @@ namespace nil {
                 return os;
             }
 
-        } // namespace bbf
-    } // namespace blueprint
-} // namespace nil
-
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil
 
 // Make our row_selector hashable, in the most efficient way, buy accessing the internal storage of the bitset.
 namespace std {
@@ -214,6 +210,6 @@ namespace std {
             return hasher(bitset);
         }
     };
-}
+}    // namespace std
 
-#endif // CRYPTO3_BLUEPRINT_PLONK_BBF_ROW_SELECTOR_HPP
+#endif    // CRYPTO3_BLUEPRINT_PLONK_BBF_ROW_SELECTOR_HPP

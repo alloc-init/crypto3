@@ -37,7 +37,7 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-            // 
+            //
             // Input: theta, x, {xi}, {y_i}, {z_ij}
             // Output: sum theta^l (yi - z_ij)/(x - xi_j)
             // DOES NOT CHECK THAT x = xi
@@ -56,6 +56,7 @@ namespace nil {
 
                 class gate_manifest_type : public component_gate_manifest {
                     std::uint32_t num_gates;
+
                 public:
                     std::size_t m;
                     std::size_t witness_amount;
@@ -63,13 +64,14 @@ namespace nil {
                         return num_gates;
                     }
 
-                    gate_manifest_type(std::size_t witness_amount_, std::size_t m_) :m(m_), witness_amount(witness_amount_) {
+                    gate_manifest_type(std::size_t witness_amount_, std::size_t m_) :
+                        m(m_), witness_amount(witness_amount_) {
                         num_gates = dfri_linear_check::get_gates_amount(witness_amount, m);
                     };
 
                     bool operator<(const component_gate_manifest *other) const override {
-                        return witness_amount < dynamic_cast<const gate_manifest_type*>(other)->witness_amount && 
-                                m < dynamic_cast<const gate_manifest_type*>(other)->m;
+                        return witness_amount < dynamic_cast<const gate_manifest_type *>(other)->witness_amount &&
+                               m < dynamic_cast<const gate_manifest_type *>(other)->m;
                     }
                 };
 
@@ -87,15 +89,17 @@ namespace nil {
                 const std::size_t m;
                 const std::vector<std::pair<std::size_t, std::size_t>> eval_map;
 
-                const std::vector<std::pair<std::size_t, std::size_t>> optimal_layout = search_optimal_layout(this->witness_amount(), m);
+                const std::vector<std::pair<std::size_t, std::size_t>> optimal_layout =
+                    search_optimal_layout(this->witness_amount(), m);
 
-                const std::vector<std::array<std::pair<std::size_t, std::size_t>, 9>> fullconfig = full_configuration(this->witness_amount(), 0, m, optimal_layout);
+                const std::vector<std::array<std::pair<std::size_t, std::size_t>, 9>> fullconfig =
+                    full_configuration(this->witness_amount(), 0, m, optimal_layout);
 
                 static std::size_t get_rows_amount(std::size_t witness_amount, std::size_t m) {
 
                     auto optimal_layout = search_optimal_layout(witness_amount, m);
                     std::size_t rows = 0;
-                    for(const auto &[k, w] : optimal_layout){
+                    for (const auto &[k, w] : optimal_layout) {
                         rows = std::max(rows, k * static_cast<std::size_t>(std::ceil(9.0 / w)));
                     }
                     return rows;
@@ -107,45 +111,46 @@ namespace nil {
                     return optimal_layout.size();
                 }
 
-                static std::vector<std::pair<std::size_t, std::size_t>> search_optimal_layout(std::size_t witness_amount, std::size_t m, bool optimized = true){
-                    
+                static std::vector<std::pair<std::size_t, std::size_t>>
+                    search_optimal_layout(std::size_t witness_amount, std::size_t m, bool optimized = true) {
+
                     std::vector<std::pair<std::size_t, std::size_t>> trace;
-                    if(optimized){
+                    if (optimized) {
                         std::vector<std::vector<std::size_t>> best_rows;
                         std::vector<std::vector<std::size_t>> gate_amounts;
-                        best_rows.resize(m+1);
-                        gate_amounts.resize(m+1);
+                        best_rows.resize(m + 1);
+                        gate_amounts.resize(m + 1);
                         std::size_t nine = 9;
-                        for(std::size_t i = 0; i <= m; i++){
+                        for (std::size_t i = 0; i <= m; i++) {
                             best_rows[i] = std::vector<std::size_t>(witness_amount + 1);
                             gate_amounts[i] = std::vector<std::size_t>(witness_amount + 1);
                             std::fill(best_rows[i].begin(), best_rows[i].end(), 9999);
                             std::fill(gate_amounts[i].begin(), gate_amounts[i].end(), 0);
-                            if(i > 0){
-                                for(std::size_t j = 3; j <= std::min(witness_amount, nine); j++){
-                                    best_rows[i][j] =  i * (std::size_t) std::ceil(9.0 / j);    
+                            if (i > 0) {
+                                for (std::size_t j = 3; j <= std::min(witness_amount, nine); j++) {
+                                    best_rows[i][j] = i * (std::size_t)std::ceil(9.0 / j);
                                     gate_amounts[i][j] = 1;
                                 }
                             }
                         }
                         std::fill(best_rows[0].begin(), best_rows[0].end(), 0);
-                        
-                        
-                        std::map<std::pair<std::size_t, std::size_t>,std::pair<std::size_t, std::size_t>> config;
-                        
-                        for(std::size_t i = 1; i < witness_amount; i++){
+
+                        std::map<std::pair<std::size_t, std::size_t>, std::pair<std::size_t, std::size_t>> config;
+
+                        for (std::size_t i = 1; i < witness_amount; i++) {
                             config[{0, i}] = std::make_pair(0, i);
                         }
-                        for(std::size_t k = 1; k <= m; k++){
-                            for(std::size_t i = 1; i < 10; i++){
+                        for (std::size_t k = 1; k <= m; k++) {
+                            for (std::size_t i = 1; i < 10; i++) {
                                 config[{k, i}] = std::make_pair(k, i);
                             }
-                            for(std::size_t i = 10; i <= witness_amount; i++){
-                                for(std::size_t j = 1; j <= 9; j++){
-                                    for(std::size_t l = 0; l <= k; l++){
+                            for (std::size_t i = 10; i <= witness_amount; i++) {
+                                for (std::size_t j = 1; j <= 9; j++) {
+                                    for (std::size_t l = 0; l <= k; l++) {
                                         std::size_t row = std::max(best_rows[k - l][i - j], best_rows[l][j]);
-                                        auto gate_amount = gate_amounts[k-l][i - j] + gate_amounts[l][j];
-                                        if(row < best_rows[k][i] || (row == best_rows[k][i] && gate_amount <= gate_amounts[k][i])){
+                                        auto gate_amount = gate_amounts[k - l][i - j] + gate_amounts[l][j];
+                                        if (row < best_rows[k][i] ||
+                                            (row == best_rows[k][i] && gate_amount <= gate_amounts[k][i])) {
                                             config[{k, i}] = std::make_pair(l, j);
                                             best_rows[k][i] = row;
                                             gate_amounts[k][i] = gate_amount;
@@ -154,21 +159,21 @@ namespace nil {
                                 }
                             }
                         }
-                        
-                        
+
                         trace.resize(0);
                         auto _m = m;
                         auto _w = witness_amount;
-                        while(_m > 0){
+                        while (_m > 0) {
                             trace.push_back(config[{_m, _w}]);
                             _m = _m - trace.back().first;
                             _w = _w - trace.back().second;
-                        } 
-                        std::sort(trace.begin(), trace.end(), [](const std::pair<std::size_t,std::size_t> &left, const std::pair<std::size_t,std::size_t> &right) {
-                            return left.second > right.second;
-                        });
-                    }
-                    else{
+                        }
+                        std::sort(trace.begin(), trace.end(),
+                                  [](const std::pair<std::size_t, std::size_t> &left,
+                                     const std::pair<std::size_t, std::size_t> &right) {
+                                      return left.second > right.second;
+                                  });
+                    } else {
                         trace.push_back({m, witness_amount});
                     }
                     return trace;
@@ -203,8 +208,9 @@ namespace nil {
 
                     result_type(const dfri_linear_check &component, std::uint32_t start_row_index) {
                         // BOOST_ASSERT(component.fullconfig.size() == component.m);
-                        output = var(component.W(component.fullconfig[component.m-1][8].first),
-                                     start_row_index + component.fullconfig[component.m-1][8].second, false, var::column_type::witness);
+                        output = var(component.W(component.fullconfig[component.m - 1][8].first),
+                                     start_row_index + component.fullconfig[component.m - 1][8].second, false,
+                                     var::column_type::witness);
                     }
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
@@ -212,8 +218,8 @@ namespace nil {
                     }
                 };
 
-                static std::array<std::pair<std::size_t, std::size_t>, 9> configure_blocks(std::size_t witness_amount, std::size_t col,
-                                                                                           std::size_t row) {
+                static std::array<std::pair<std::size_t, std::size_t>, 9>
+                    configure_blocks(std::size_t witness_amount, std::size_t col, std::size_t row) {
 
                     std::array<std::pair<std::size_t, std::size_t>, 9> locations;
 
@@ -228,13 +234,14 @@ namespace nil {
                 }
 
                 static std::vector<std::array<std::pair<std::size_t, std::size_t>, 9>>
-                    full_configuration(std::size_t witness_amount, std::size_t row, std::size_t m, const std::vector<std::pair<std::size_t, std::size_t>> &optimal_layout) {
+                    full_configuration(std::size_t witness_amount, std::size_t row, std::size_t m,
+                                       const std::vector<std::pair<std::size_t, std::size_t>> &optimal_layout) {
 
                     std::vector<std::array<std::pair<std::size_t, std::size_t>, 9>> configs;
                     std::size_t single_block_rows;
                     std::size_t last_col = 0;
 
-                    for(const auto &[k, v] : optimal_layout){
+                    for (const auto &[k, v] : optimal_layout) {
                         single_block_rows = std::ceil(9.0 / v);
                         for (std::size_t i = 0; i < k; i++) {
                             configs.push_back(configure_blocks(v, last_col, row + i * single_block_rows));
@@ -252,7 +259,7 @@ namespace nil {
                                   std::vector<std::pair<std::size_t, std::size_t>> &eval_map_) :
                     component_type(witness, {}, {}, get_manifest()), m(m_), eval_map(eval_map_) {
 
-                    };
+                                                                            };
 
                 template<typename WitnessContainerType, typename ConstantContainerType,
                          typename PublicInputContainerType>
@@ -261,7 +268,7 @@ namespace nil {
                                   std::vector<std::pair<std::size_t, std::size_t>> &eval_map_) :
                     component_type(witness, constant, public_input, get_manifest()), m(m_), eval_map(eval_map_) {
 
-                    };
+                                                                                            };
 
                 dfri_linear_check(
                     std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
@@ -299,21 +306,21 @@ namespace nil {
 
                 std::vector<var> reordered_z = {};
                 std::vector<std::vector<std::size_t>> z_indices(instance_input.y.size(), std::vector<std::size_t>());
-                for(std::size_t l = 0; l < component.m; l++){
+                for (std::size_t l = 0; l < component.m; l++) {
                     il = component.eval_map[l].first;
                     jl = component.eval_map[l].second;
                     z_indices[il].push_back(jl);
                 }
 
-                for(std::size_t l = 0; l < component.m; l++){
+                for (std::size_t l = 0; l < component.m; l++) {
                     il = component.eval_map[l].first;
                     jl = component.eval_map[l].second;
                     std::size_t _index = 0;
-                    for(std::size_t i = 0; i < il; i++){
+                    for (std::size_t i = 0; i < il; i++) {
                         _index += z_indices[i].size();
                     }
-                    std::size_t j=0;
-                    while(jl != z_indices[il][j]){
+                    std::size_t j = 0;
+                    while (jl != z_indices[il][j]) {
                         _index++;
                         j++;
                     }
@@ -353,7 +360,6 @@ namespace nil {
                     q_last = q_new;
                 }
 
-
                 // std::cout << "rows amount: " << component.rows_amount << std::endl;
                 return typename plonk_dfri_linear_check<BlueprintFieldType>::result_type(component, start_row_index);
             }
@@ -369,7 +375,7 @@ namespace nil {
 
                 std::vector<std::size_t> selectors;
                 std::size_t last_col = 0;
-                for(auto &[k, v] : component.optimal_layout){
+                for (auto &[k, v] : component.optimal_layout) {
 
                     int shift = (v > 4) ? 0 : -1;
                     auto single_block = plonk_dfri_linear_check<BlueprintFieldType>::configure_blocks(v, last_col, 0);
@@ -382,9 +388,12 @@ namespace nil {
                     var y = var(component.W(single_block[3].first), static_cast<int>(single_block[3].second + shift));
                     var z = var(component.W(single_block[4].first), static_cast<int>(single_block[4].second + shift));
                     var q = var(component.W(single_block[5].first), static_cast<int>(single_block[5].second + shift));
-                    var theta = var(component.W(single_block[6].first), static_cast<int>(single_block[6].second + shift));
-                    var q_last = var(component.W(single_block[7].first), static_cast<int>(single_block[7].second + shift));
-                    var q_new = var(component.W(single_block[8].first), static_cast<int>(single_block[8].second + shift));
+                    var theta =
+                        var(component.W(single_block[6].first), static_cast<int>(single_block[6].second + shift));
+                    var q_last =
+                        var(component.W(single_block[7].first), static_cast<int>(single_block[7].second + shift));
+                    var q_new =
+                        var(component.W(single_block[8].first), static_cast<int>(single_block[8].second + shift));
 
                     auto constraint_1 = (x - xi) * xsubxiinv - 1;
                     auto constraint_2 = q * (x - xi) - (y - z);
@@ -409,22 +418,22 @@ namespace nil {
                 std::size_t il, jl;
                 std::vector<var> reordered_z = {};
                 std::vector<std::vector<std::size_t>> z_indices(instance_input.y.size(), std::vector<std::size_t>());
-                for(std::size_t l = 0; l < component.m; l++){
+                for (std::size_t l = 0; l < component.m; l++) {
                     il = component.eval_map[l].first;
                     jl = component.eval_map[l].second;
                     z_indices[il].push_back(jl);
                 }
-                
+
                 std::size_t cur = 0;
-                for(std::size_t l = 0; l < component.m; l++){
+                for (std::size_t l = 0; l < component.m; l++) {
                     il = component.eval_map[l].first;
                     jl = component.eval_map[l].second;
                     std::size_t _index = 0;
-                    for(std::size_t i = 0; i < il; i++){
+                    for (std::size_t i = 0; i < il; i++) {
                         _index += z_indices[i].size();
                     }
-                    std::size_t j=0;
-                    while(jl != z_indices[il][j]){
+                    std::size_t j = 0;
+                    while (jl != z_indices[il][j]) {
                         _index++;
                         j++;
                     }
@@ -474,7 +483,6 @@ namespace nil {
                 const typename plonk_dfri_linear_check<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
 
-
                 generate_assignments_constant(component, bp, assignment, instance_input, start_row_index);
 
                 std::vector<std::size_t> selector_index = generate_gates(component, bp, assignment, instance_input);
@@ -483,12 +491,14 @@ namespace nil {
                 std::size_t shift;
 
                 std::size_t sel = 0;
-                for(auto &[k, v] : component.optimal_layout){
+                for (auto &[k, v] : component.optimal_layout) {
                     shift = (v > 4) ? 0 : 1;
                     single_block_rows = std::ceil(9.0 / v);
                     for (std::size_t l = 0; l < k; l++) {
-                        assignment.enable_selector(selector_index[sel], start_row_index + l * single_block_rows + shift);
-                        // std::cout << "enable selector " << selector_index[sel] << " at row " << start_row_index + l * single_block_rows + shift << " for config " << l << std::endl;
+                        assignment.enable_selector(selector_index[sel],
+                                                   start_row_index + l * single_block_rows + shift);
+                        // std::cout << "enable selector " << selector_index[sel] << " at row " << start_row_index + l *
+                        // single_block_rows + shift << " for config " << l << std::endl;
                     }
                     sel++;
                 }

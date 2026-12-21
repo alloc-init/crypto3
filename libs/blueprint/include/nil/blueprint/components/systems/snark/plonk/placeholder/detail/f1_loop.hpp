@@ -94,8 +94,7 @@ namespace nil {
                         }
                     };
 
-                    static gate_manifest get_gate_manifest(std::size_t witness_amount,
-                                                           std::size_t degree) {
+                    static gate_manifest get_gate_manifest(std::size_t witness_amount, std::size_t degree) {
                         gate_manifest manifest = gate_manifest(gate_manifest_type(witness_amount, degree));
                         return manifest;
                     }
@@ -151,8 +150,7 @@ namespace nil {
                              typename PublicInputContainerType>
                     f1_loop(WitnessContainerType witness, ConstantContainerType constant,
                             PublicInputContainerType public_input, std::size_t m_) :
-                        component_type(witness, constant, public_input, get_manifest(m_)),
-                        m(m_) {};
+                        component_type(witness, constant, public_input, get_manifest(m_)), m(m_) {};
 
                     f1_loop(std::initializer_list<typename component_type::witness_container_type::value_type>
                                 witnesses,
@@ -161,20 +159,17 @@ namespace nil {
                             std::initializer_list<typename component_type::public_input_container_type::value_type>
                                 public_inputs,
                             std::size_t m_) :
-                        component_type(witnesses, constants, public_inputs, get_manifest(m_)),
-                        m(m_) {};
+                        component_type(witnesses, constants, public_inputs, get_manifest(m_)), m(m_) { };
                 };
             }    // namespace detail
 
             template<typename BlueprintFieldType>
-            using plonk_f1_loop =
-                detail::f1_loop<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
+            using plonk_f1_loop = detail::f1_loop<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
 
             template<typename BlueprintFieldType>
             typename plonk_f1_loop<BlueprintFieldType>::result_type generate_assignments(
                 const plonk_f1_loop<BlueprintFieldType> &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_f1_loop<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
 
@@ -226,17 +221,15 @@ namespace nil {
                     }
                 }
 
-                return typename plonk_f1_loop<BlueprintFieldType>::result_type(component,
-                                                                                                      start_row_index);
+                return typename plonk_f1_loop<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
             template<typename BlueprintFieldType>
-            std::vector<std::size_t> generate_gates(
-                const plonk_f1_loop<BlueprintFieldType> &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_f1_loop<BlueprintFieldType>::input_type instance_input) {
+            std::vector<std::size_t>
+                generate_gates(const plonk_f1_loop<BlueprintFieldType> &component,
+                               circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                               assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                               const typename plonk_f1_loop<BlueprintFieldType>::input_type instance_input) {
 
                 using var = typename plonk_f1_loop<BlueprintFieldType>::var;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
@@ -457,8 +450,7 @@ namespace nil {
             void generate_copy_constraints(
                 const plonk_f1_loop<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_f1_loop<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
 
@@ -507,8 +499,7 @@ namespace nil {
             typename plonk_f1_loop<BlueprintFieldType>::result_type generate_circuit(
                 const plonk_f1_loop<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_f1_loop<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
 
@@ -595,12 +586,11 @@ namespace nil {
 
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
-                return typename plonk_f1_loop<BlueprintFieldType>::result_type(component,
-                                                                                                      start_row_index);
+                return typename plonk_f1_loop<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_F3_LOOP_HPP

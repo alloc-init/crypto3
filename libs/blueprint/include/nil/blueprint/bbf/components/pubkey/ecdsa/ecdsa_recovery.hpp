@@ -62,25 +62,24 @@ namespace nil {
                     using generic_component<FieldType, stage>::copy_constrain;
                     using generic_component<FieldType, stage>::constrain;
 
-                  public:
+                public:
                     using typename generic_component<FieldType, stage>::TYPE;
                     using typename generic_component<FieldType, stage>::context_type;
                     using typename generic_component<FieldType, stage>::table_params;
 
                     struct input_type {
-                      std::vector<TYPE> z;
-                      std::vector<TYPE> r;
-                      std::vector<TYPE> s;
-                      TYPE v;
+                        std::vector<TYPE> z;
+                        std::vector<TYPE> r;
+                        std::vector<TYPE> s;
+                        TYPE v;
                     };
 
-                  public:
+                public:
                     TYPE c;
                     std::vector<TYPE> xQA;
                     std::vector<TYPE> yQA;
 
-                    static table_params get_minimal_requirements(
-                        std::size_t num_chunks, std::size_t bit_size_chunk) {
+                    static table_params get_minimal_requirements(std::size_t num_chunks, std::size_t bit_size_chunk) {
                         std::size_t witness = 7 * num_chunks;
                         constexpr std::size_t public_inputs = 1;
                         constexpr std::size_t constants = 1;
@@ -88,106 +87,75 @@ namespace nil {
                         return {witness, public_inputs, constants, rows};
                     }
 
-                    static void allocate_public_inputs(
-                            context_type &ctx, input_type &input,
-                            std::size_t num_chunks, std::size_t bit_size_chunk) {
+                    static void allocate_public_inputs(context_type &ctx, input_type &input, std::size_t num_chunks,
+                                                       std::size_t bit_size_chunk) {
                         AllocatePublicInputChunks allocate_chunks(ctx, num_chunks);
 
                         std::size_t row = 0;
                         allocate_chunks(input.z, 0, &row);
                         allocate_chunks(input.r, 0, &row);
                         allocate_chunks(input.s, 0, &row);
-                        ctx.allocate(input.v, 0, row++,
-                                     column_type::public_input);
+                        ctx.allocate(input.v, 0, row++, column_type::public_input);
                     }
 
-                    ecdsa_recovery(context_type& context_object, const input_type &input,
-                                   std::size_t num_chunks, std::size_t bit_size_chunk,
-                                   bool make_links = true)
-                        : generic_component<FieldType, stage>(context_object) {
+                    ecdsa_recovery(context_type &context_object, const input_type &input, std::size_t num_chunks,
+                                   std::size_t bit_size_chunk, bool make_links = true) :
+                        generic_component<FieldType, stage>(context_object) {
                         using integral_type = typename FieldType::integral_type;
 
                         using BaseField = typename CurveType::base_field_type;
                         using BASE_TYPE = typename BaseField::value_type;
-                        using base_basic_integral_type =
-                            typename BaseField::integral_type;
+                        using base_basic_integral_type = typename BaseField::integral_type;
                         typedef boost::multiprecision::number<
                             boost::multiprecision::cpp_int_modular_backend<2 * BaseField::modulus_bits>>
                             base_integral_type;
 
                         using ScalarField = typename CurveType::scalar_field_type;
                         using SCALAR_TYPE = typename ScalarField::value_type;
-                        using scalar_basic_integral_type =
-                            typename ScalarField::integral_type;
+                        using scalar_basic_integral_type = typename ScalarField::integral_type;
                         typedef boost::multiprecision::number<
                             boost::multiprecision::cpp_int_modular_backend<2 * ScalarField::modulus_bits>>
                             scalar_integral_type;
 
                         using ec_point_value_type = typename CurveType::template g1_type<
-                            nil::crypto3::algebra::curves::coordinates::affine>::
-                            value_type;
+                            nil::crypto3::algebra::curves::coordinates::affine>::value_type;
 
-                        using Choice_Function =
-                            typename bbf::components::choice_function<FieldType, stage>;
-                        using Carry_On_addition =
-                            typename bbf::components::carry_on_addition<FieldType, stage>;
-                        using Range_Check =
-                            typename bbf::components::range_check_multi<FieldType, stage>;
-                        using Check_Mod_P =
-                            typename bbf::components::check_mod_p<FieldType, stage>;
+                        using Choice_Function = typename bbf::components::choice_function<FieldType, stage>;
+                        using Carry_On_addition = typename bbf::components::carry_on_addition<FieldType, stage>;
+                        using Range_Check = typename bbf::components::range_check_multi<FieldType, stage>;
+                        using Check_Mod_P = typename bbf::components::check_mod_p<FieldType, stage>;
 
                         using Addition_Mod_P =
-                            typename bbf::components::add_sub_mod_p<FieldType, stage,
-                                                                     BaseField, true>;
+                            typename bbf::components::add_sub_mod_p<FieldType, stage, BaseField, true>;
                         using Substitution_Mod_P =
-                            typename bbf::components::add_sub_mod_p<FieldType, stage,
-                                                                     BaseField, false>;
+                            typename bbf::components::add_sub_mod_p<FieldType, stage, BaseField, false>;
                         using Multiplication_Mod_P =
-                            typename bbf::components::flexible_multiplication<
-                                FieldType, stage, BaseField>;
+                            typename bbf::components::flexible_multiplication<FieldType, stage, BaseField>;
 
                         using Addition_Mod_N =
-                            typename bbf::components::add_sub_mod_p<FieldType, stage,
-                                                                     ScalarField, true>;
+                            typename bbf::components::add_sub_mod_p<FieldType, stage, ScalarField, true>;
                         using Substitution_Mod_N =
-                            typename bbf::components::add_sub_mod_p<FieldType, stage,
-                                                                     ScalarField, false>;
+                            typename bbf::components::add_sub_mod_p<FieldType, stage, ScalarField, false>;
                         using Multiplication_Mod_N =
-                            typename bbf::components::flexible_multiplication<
-                                FieldType, stage, ScalarField>;
+                            typename bbf::components::flexible_multiplication<FieldType, stage, ScalarField>;
 
-                        using Ec_Full_Add =
-                            typename bbf::components::ec_full_add<FieldType, stage,
-                                                                  BaseField>;
-                        using Ec_Scalar_Mult =
-                            typename bbf::components::ec_scalar_mult<FieldType, stage,
-                                                                     BaseField>;
+                        using Ec_Full_Add = typename bbf::components::ec_full_add<FieldType, stage, BaseField>;
+                        using Ec_Scalar_Mult = typename bbf::components::ec_scalar_mult<FieldType, stage, BaseField>;
 
                         // Definition of constants
-                        base_integral_type bB = base_integral_type(1) << bit_size_chunk,
-                                           p = BaseField::modulus,
-                                           b_ext_pow = base_integral_type(1)
-                                                       << num_chunks * bit_size_chunk,
+                        base_integral_type bB = base_integral_type(1) << bit_size_chunk, p = BaseField::modulus,
+                                           b_ext_pow = base_integral_type(1) << num_chunks * bit_size_chunk,
                                            pp = b_ext_pow - p;
 
-                        scalar_integral_type sB = scalar_integral_type(1)
-                                                  << bit_size_chunk,
-                                             n = ScalarField::modulus,
-                                             s_ext_pow = scalar_integral_type(1)
-                                                         << num_chunks * bit_size_chunk,
-                                             np = s_ext_pow - n, m = (n - 1) / 2 + 1,
-                                             mp = s_ext_pow - m;
+                        scalar_integral_type sB = scalar_integral_type(1) << bit_size_chunk, n = ScalarField::modulus,
+                                             s_ext_pow = scalar_integral_type(1) << num_chunks * bit_size_chunk,
+                                             np = s_ext_pow - n, m = (n - 1) / 2 + 1, mp = s_ext_pow - m;
 
                         ec_point_value_type G = ec_point_value_type::one();
-                        base_integral_type x = base_integral_type(
-                                               base_basic_integral_type(
-                                                   G.X.to_integral())),
-                                           y = base_integral_type(
-                                               base_basic_integral_type(
-                                                   G.Y.to_integral()));
+                        base_integral_type x = base_integral_type(base_basic_integral_type(G.X.to_integral())),
+                                           y = base_integral_type(base_basic_integral_type(G.Y.to_integral()));
                         BASE_TYPE a = CurveType::template g1_type<
-                            nil::crypto3::algebra::curves::coordinates::affine>::
-                            params_type::b;
+                            nil::crypto3::algebra::curves::coordinates::affine>::params_type::b;
 
                         size_t row = 0;
 
@@ -196,8 +164,7 @@ namespace nil {
                             std::vector<TYPE> X(num_chunks);
                             for (std::size_t i = 0; i < num_chunks; i++) {
                                 X[i] = TYPE(x % bB);
-                                context_object.allocate(X[i], 0, row,
-                                                        column_type::constant);
+                                context_object.allocate(X[i], 0, row, column_type::constant);
                                 x /= bB;
                                 row++;
                             }
@@ -208,8 +175,7 @@ namespace nil {
                             std::vector<TYPE> X(num_chunks);
                             for (std::size_t i = 0; i < num_chunks; i++) {
                                 X[i] = TYPE(x % sB);
-                                context_object.allocate(X[i], 0, row,
-                                                        column_type::constant);
+                                context_object.allocate(X[i], 0, row, column_type::constant);
                                 x /= sB;
                                 row++;
                             }
@@ -226,8 +192,7 @@ namespace nil {
                         std::vector<TYPE> MP = PushScalarChunks(mp);
                         std::vector<TYPE> X = PushBaseChunks(x);
                         std::vector<TYPE> Y = PushBaseChunks(y);
-                        base_basic_integral_type aBB =
-                            base_basic_integral_type(a.to_integral());
+                        base_basic_integral_type aBB = base_basic_integral_type(a.to_integral());
                         base_integral_type aB = base_integral_type(aBB);
                         std::vector<TYPE> A = PushBaseChunks(aB);
 
@@ -244,149 +209,126 @@ namespace nil {
 
                         for (std::size_t i = 0; i < num_chunks; i++) {
                             CHUNKED_ONE[i] = (i != 0) ? zero : one;
-                            CHUNKED_BIT[i] = (i != 0) ?  zero : 0;                            
+                            CHUNKED_BIT[i] = (i != 0) ? zero : 0;
                             CHUNKED_ZERO[i] = zero;
                         }
                         allocate(CHUNKED_BIT[0]);
 
                         // Helper functions for subcomponents
-                        auto RangeCheck = [&context_object, num_chunks,
-                                           bit_size_chunk](std::vector<TYPE> x) {
-                            Range_Check rc = Range_Check(context_object, x, num_chunks,
-                                                         bit_size_chunk);
+                        auto RangeCheck = [&context_object, num_chunks, bit_size_chunk](std::vector<TYPE> x) {
+                            Range_Check rc = Range_Check(context_object, x, num_chunks, bit_size_chunk);
                         };
-                        auto CheckModP = [&context_object, num_chunks, bit_size_chunk,
-                                          zero](std::vector<TYPE> x,
-                                                std::vector<TYPE> pp) {
+                        // clang-format off: clang-format 21 alternates between two lambda layouts.
+                        auto CheckModP = [&context_object, num_chunks, bit_size_chunk, zero](std::vector<TYPE> x,
+                                                                                             std::vector<TYPE> pp) {
                             Check_Mod_P rc =
-                                Check_Mod_P(context_object, {x, pp, zero}, num_chunks,
-                                            bit_size_chunk, false);
+                                Check_Mod_P(context_object, {x, pp, zero}, num_chunks, bit_size_chunk, false);
                         };
-                        auto CheckModPOut = [&context_object, num_chunks, bit_size_chunk,
-                                             zero](std::vector<TYPE> x,
-                                                   std::vector<TYPE> pp) {
+                        auto CheckModPOut = [&context_object, num_chunks, bit_size_chunk, zero](std::vector<TYPE> x,
+                                                                                                std::vector<TYPE> pp) {
                             Check_Mod_P rc =
-                                Check_Mod_P(context_object, {x, pp, zero}, num_chunks,
-                                            bit_size_chunk, true);
+                                Check_Mod_P(context_object, {x, pp, zero}, num_chunks, bit_size_chunk, true);
                             return rc.output;
                         };
-                        auto CarryOnAddition = [&context_object, num_chunks,
-                                                bit_size_chunk](std::vector<TYPE> x,
-                                                                std::vector<TYPE> y,
-                                                                bool make_link = true) {
+                        // clang-format on
+                        auto CarryOnAddition = [&context_object, num_chunks, bit_size_chunk](
+                                                   std::vector<TYPE> x, std::vector<TYPE> y, bool make_link = true) {
                             Carry_On_addition ca =
-                                Carry_On_addition(context_object, {x, y}, num_chunks,
-                                                  bit_size_chunk, make_link);
+                                Carry_On_addition(context_object, {x, y}, num_chunks, bit_size_chunk, make_link);
                             return ca;
                         };
-                        auto ChoiceFunction =
-                            [&context_object, num_chunks, bit_size_chunk](
-                                TYPE q, std::vector<TYPE> x, std::vector<TYPE> y) {
-                                Choice_Function cf = Choice_Function(
-                                    context_object, {q, x, y}, num_chunks, bit_size_chunk);
-                                return cf.r;
-                            };
+                        auto ChoiceFunction = [&context_object, num_chunks, bit_size_chunk](TYPE q, std::vector<TYPE> x,
+                                                                                            std::vector<TYPE> y) {
+                            Choice_Function cf = Choice_Function(context_object, {q, x, y}, num_chunks, bit_size_chunk);
+                            return cf.r;
+                        };
 
-                        auto CopyConstrain = [this, num_chunks](std::vector<TYPE> x,
-                                                                std::vector<TYPE> y) {
+                        auto CopyConstrain = [this, num_chunks](std::vector<TYPE> x, std::vector<TYPE> y) {
                             for (std::size_t i = 0; i < num_chunks; i++) {
                                 copy_constrain(x[i], y[i]);
                             }
                         };
 
-                        auto SingleCopyConstrain = [this, num_chunks](TYPE x, TYPE y) {
-                            copy_constrain(x, y);
-                        };
+                        auto SingleCopyConstrain = [this, num_chunks](TYPE x, TYPE y) { copy_constrain(x, y); };
 
+                        // clang-format off: clang-format 21 alternates between two lambda layouts.
                         auto SubModP = [&context_object, P, PP, zero, num_chunks,
                                         bit_size_chunk](std::vector<TYPE> x, std::vector<TYPE> y) {
                             Substitution_Mod_P t =
-                                Substitution_Mod_P(context_object, {x,y, P, PP, zero},
-                                               num_chunks, bit_size_chunk);
+                                Substitution_Mod_P(context_object, {x, y, P, PP, zero}, num_chunks, bit_size_chunk);
                             return t.r;
                         };
+                        // clang-format on
 
-                        auto AddModP = [&context_object, P, PP, zero, num_chunks,
-                                        bit_size_chunk](std::vector<TYPE> x,
-                                                        std::vector<TYPE> y) {
+                        // clang-format off: clang-format 21 alternates between two lambda layouts.
+                        auto AddModP = [&context_object, P, PP, zero, num_chunks, bit_size_chunk](std::vector<TYPE> x,
+                                                                                                  std::vector<TYPE> y) {
                             Addition_Mod_P t =
-                                Addition_Mod_P(context_object, {x, y, P, PP, zero},
-                                               num_chunks, bit_size_chunk);
+                                Addition_Mod_P(context_object, {x, y, P, PP, zero}, num_chunks, bit_size_chunk);
                             return t.r;
                         };
+                        // clang-format on
 
                         auto MultModP = [&context_object, P, PP, zero, num_chunks,
-                                         bit_size_chunk](std::vector<TYPE> x,
-                                                         std::vector<TYPE> y) {
+                                         bit_size_chunk](std::vector<TYPE> x, std::vector<TYPE> y) {
                             Multiplication_Mod_P t =
-                                Multiplication_Mod_P(context_object, {x, y, P, PP, zero},
-                                                     num_chunks, bit_size_chunk);
-                            return t.r;
-                        };
-                        
-                        auto SubModN = [&context_object, N, NP, zero, num_chunks,
-                                        bit_size_chunk](std::vector<TYPE> x, 
-                                                        std::vector<TYPE> y) {
-                            Substitution_Mod_N t =
-                                Substitution_Mod_N(context_object, {x,y, N, NP, zero},
-                                               num_chunks, bit_size_chunk);
+                                Multiplication_Mod_P(context_object, {x, y, P, PP, zero}, num_chunks, bit_size_chunk);
                             return t.r;
                         };
 
-                        auto AddModN = [&context_object, N, NP, zero, num_chunks,
-                                        bit_size_chunk](std::vector<TYPE> x,
-                                                        std::vector<TYPE> y) {
-                            Addition_Mod_N t =
-                                Addition_Mod_N(context_object, {x, y, N, NP, zero},
-                                               num_chunks, bit_size_chunk);
+                        // clang-format off: clang-format 21 alternates between two lambda layouts.
+                        auto SubModN = [&context_object, N, NP, zero, num_chunks, bit_size_chunk](std::vector<TYPE> x,
+                                                                                                  std::vector<TYPE> y) {
+                            Substitution_Mod_N t =
+                                Substitution_Mod_N(context_object, {x, y, N, NP, zero}, num_chunks, bit_size_chunk);
                             return t.r;
                         };
+                        // clang-format on
+
+                        // clang-format off: clang-format 21 alternates between two lambda layouts.
+                        auto AddModN = [&context_object, N, NP, zero, num_chunks, bit_size_chunk](std::vector<TYPE> x,
+                                                                                                  std::vector<TYPE> y) {
+                            Addition_Mod_N t =
+                                Addition_Mod_N(context_object, {x, y, N, NP, zero}, num_chunks, bit_size_chunk);
+                            return t.r;
+                        };
+                        // clang-format on
 
                         auto MultModN = [&context_object, N, NP, zero, num_chunks,
-                                         bit_size_chunk](std::vector<TYPE> x,
-                                                         std::vector<TYPE> y) {
+                                         bit_size_chunk](std::vector<TYPE> x, std::vector<TYPE> y) {
                             Multiplication_Mod_N t =
-                                Multiplication_Mod_N(context_object, {x, y, N, NP, zero},
-                                                     num_chunks, bit_size_chunk);
+                                Multiplication_Mod_N(context_object, {x, y, N, NP, zero}, num_chunks, bit_size_chunk);
                             return t.r;
                         };
 
-                        auto ECFullAdd = [&context_object, P, PP, zero,
-                                          num_chunks, bit_size_chunk](
-                                             std::vector<TYPE> xP, std::vector<TYPE> yP,
-                                             std::vector<TYPE> xQ, std::vector<TYPE> yQ) {
+                        auto ECFullAdd = [&context_object, P, PP, zero, num_chunks,
+                                          bit_size_chunk](std::vector<TYPE> xP, std::vector<TYPE> yP,
+                                                          std::vector<TYPE> xQ, std::vector<TYPE> yQ) {
                             Ec_Full_Add t =
-                                Ec_Full_Add(context_object, {xP, yP, xQ, yQ, P, PP, zero},
-                                            num_chunks, bit_size_chunk);
+                                Ec_Full_Add(context_object, {xP, yP, xQ, yQ, P, PP, zero}, num_chunks, bit_size_chunk);
                             return t;
                         };
 
-                        auto ECScalarMult = [&context_object, P, PP, N, MP, zero,
-                                             num_chunks, bit_size_chunk](
-                                                std::vector<TYPE> s, std::vector<TYPE> x,
-                                                std::vector<TYPE> y) {
-                            Ec_Scalar_Mult t =
-                                Ec_Scalar_Mult(context_object, {s, x, y, P, PP, N, MP, zero},
-                                               num_chunks, bit_size_chunk);
+                        auto ECScalarMult = [&context_object, P, PP, N, MP, zero, num_chunks, bit_size_chunk](
+                                                std::vector<TYPE> s, std::vector<TYPE> x, std::vector<TYPE> y) {
+                            Ec_Scalar_Mult t = Ec_Scalar_Mult(context_object, {s, x, y, P, PP, N, MP, zero}, num_chunks,
+                                                              bit_size_chunk);
                             return t;
                         };
 
-                        auto CopyChunks = [num_chunks](std::vector<TYPE>& from,
-                                                       std::vector<TYPE>& to) {
+                        auto CopyChunks = [num_chunks](std::vector<TYPE> &from, std::vector<TYPE> &to) {
                             for (std::size_t i = 0; i < num_chunks; i++) {
                                 to[i] = from[i];
                             }
                         };
 
-
-
-                        // Declaring intermediate values 
+                        // Declaring intermediate values
                         std::vector<TYPE> Z(num_chunks);
                         std::vector<TYPE> R(num_chunks);
                         std::vector<TYPE> S(num_chunks);
                         TYPE V;
-    
-                        std::vector<TYPE> C(9);  // the c bits, c[0] = c[1]*...*c[8]
+
+                        std::vector<TYPE> C(9);    // the c bits, c[0] = c[1]*...*c[8]
                         std::vector<TYPE> XQA(num_chunks);
                         std::vector<TYPE> YQA(num_chunks);
                         std::vector<TYPE> U1(num_chunks);
@@ -415,15 +357,9 @@ namespace nil {
                             SCALAR_TYPE z = 0, r = 0, s = 0;
 
                             for (std::size_t i = 0; i < num_chunks; ++i) {
-                                z += scalar_integral_type(
-                                         integral_type(input.z[i].to_integral())) *
-                                     pow;
-                                r += scalar_integral_type(
-                                         integral_type(input.r[i].to_integral())) *
-                                     pow;
-                                s += scalar_integral_type(
-                                         integral_type(input.s[i].to_integral())) *
-                                     pow;
+                                z += scalar_integral_type(integral_type(input.z[i].to_integral())) * pow;
+                                r += scalar_integral_type(integral_type(input.r[i].to_integral())) * pow;
+                                s += scalar_integral_type(integral_type(input.s[i].to_integral())) * pow;
                                 pow <<= bit_size_chunk;
                             }
 
@@ -434,67 +370,44 @@ namespace nil {
                             C[1] = 1 - r.is_zero();
                             i1 = r.is_zero() ? 0 : r.inversed();
 
-                            C[2] =
-                                (scalar_basic_integral_type(r.to_integral()) < n) ? 1 : 0;
+                            C[2] = (scalar_basic_integral_type(r.to_integral()) < n) ? 1 : 0;
 
                             C[3] = 1 - s.is_zero();
                             i3 = s.is_zero() ? 0 : s.inversed();
 
-                            C[4] =
-                                (scalar_basic_integral_type(s.to_integral()) < m) ? 1 : 0;
+                            C[4] = (scalar_basic_integral_type(s.to_integral()) < m) ? 1 : 0;
 
-                            BASE_TYPE x1 = scalar_basic_integral_type(
-                                r.to_integral());  // should we consider r + n also?
-                            BASE_TYPE y1 =
-                                (x1 * x1 * x1 + a).is_square()
-                                    ? (x1 * x1 * x1 + a).sqrt()
-                                    : 1;  // should be signaled as invalid signaure
+                            BASE_TYPE x1 =
+                                scalar_basic_integral_type(r.to_integral());    // should we consider r + n also?
+                            BASE_TYPE y1 = (x1 * x1 * x1 + a).is_square() ?
+                                               (x1 * x1 * x1 + a).sqrt() :
+                                               1;    // should be signaled as invalid signaure
                             if (base_basic_integral_type(y1.to_integral()) % 2 !=
-                                scalar_basic_integral_type(
-                                    integral_type(V.to_integral())) %
-                                    2) {
+                                scalar_basic_integral_type(integral_type(V.to_integral())) % 2) {
                                 y1 = -y1;
                             }
                             C[5] = (x1 * x1 * x1 + a - y1 * y1).is_zero();
-                            i5 = (x1 * x1 * x1 + a - y1 * y1).is_zero()
-                                     ? 0
-                                     : (x1 * x1 * x1 + a - y1 * y1).inversed();
+                            i5 = (x1 * x1 * x1 + a - y1 * y1).is_zero() ? 0 : (x1 * x1 * x1 + a - y1 * y1).inversed();
 
-                            C[6] =
-                                (SCALAR_TYPE(base_basic_integral_type(x1.to_integral())) -
-                                 r)
-                                    .is_zero();
-                            i6 =
-                                (SCALAR_TYPE(base_basic_integral_type(x1.to_integral())) -
-                                 r)
-                                        .is_zero()
-                                    ? 0
-                                    : (SCALAR_TYPE(
-                                           base_basic_integral_type(x1.to_integral())) -
-                                       r)
-                                          .inversed();
+                            C[6] = (SCALAR_TYPE(base_basic_integral_type(x1.to_integral())) - r).is_zero();
+                            i6 = (SCALAR_TYPE(base_basic_integral_type(x1.to_integral())) - r).is_zero() ?
+                                     0 :
+                                     (SCALAR_TYPE(base_basic_integral_type(x1.to_integral())) - r).inversed();
 
                             C[7] = ((base_basic_integral_type(y1.to_integral()) % 2) ==
-                                    (scalar_basic_integral_type(
-                                         integral_type(V.to_integral())) %
-                                     2));
-                            d2 = (base_basic_integral_type(y1.to_integral()) +
-                                  base_basic_integral_type(scalar_basic_integral_type(
-                                      integral_type(V.to_integral())))) /
-                                 2;
+                                    (scalar_basic_integral_type(integral_type(V.to_integral())) % 2));
+                            d2 =
+                                (base_basic_integral_type(y1.to_integral()) +
+                                 base_basic_integral_type(scalar_basic_integral_type(integral_type(V.to_integral())))) /
+                                2;
 
                             SCALAR_TYPE
-                            u1 = r.is_zero()
-                                     ? 2
-                                     : -z * r.inversed(),  // if r = 0, the signature
-                                                           // is invalid, but we
-                                u2 = r.is_zero()
-                                         ? 2
-                                         : s * r.inversed();  // don't wanto to break the
-                                                              // scalar multiplication
-                            ec_point_value_type R = ec_point_value_type(
-                                scalar_basic_integral_type(x1.to_integral()),
-                                scalar_basic_integral_type(y1.to_integral()));
+                            u1 = r.is_zero() ? 2 : -z * r.inversed(),       // if r = 0, the signature
+                                                                            // is invalid, but we
+                                u2 = r.is_zero() ? 2 : s * r.inversed();    // don't wanto to break the
+                                                                            // scalar multiplication
+                            ec_point_value_type R = ec_point_value_type(scalar_basic_integral_type(x1.to_integral()),
+                                                                        scalar_basic_integral_type(y1.to_integral()));
                             QA = G * u1 + R * u2;
 
                             C[8] = 1 - QA.is_zero();
@@ -503,11 +416,9 @@ namespace nil {
 
                             C[0] = C[1] * C[2] * C[3] * C[4] * C[5] * C[6] * C[7] * C[8];
 
-                            auto PushScalarValueChunks = [&context_object, &row, sB,
-                                                          num_chunks](SCALAR_TYPE x) {
+                            auto PushScalarValueChunks = [&context_object, &row, sB, num_chunks](SCALAR_TYPE x) {
                                 std::vector<TYPE> X(num_chunks);
-                                scalar_integral_type x_value =
-                                    scalar_basic_integral_type(x.to_integral());
+                                scalar_integral_type x_value = scalar_basic_integral_type(x.to_integral());
                                 for (std::size_t i = 0; i < num_chunks; i++) {
                                     X[i] = x_value % sB;
                                     x_value /= sB;
@@ -516,11 +427,9 @@ namespace nil {
                                 return X;
                             };
 
-                            auto PushBaseValueChunks = [&context_object, &row, bB,
-                                                        num_chunks](BASE_TYPE x) {
+                            auto PushBaseValueChunks = [&context_object, &row, bB, num_chunks](BASE_TYPE x) {
                                 std::vector<TYPE> X(num_chunks);
-                                base_integral_type x_value =
-                                    base_basic_integral_type(x.to_integral());
+                                base_integral_type x_value = base_basic_integral_type(x.to_integral());
                                 for (std::size_t i = 0; i < num_chunks; i++) {
                                     X[i] = x_value % bB;
                                     x_value /= bB;
@@ -572,35 +481,35 @@ namespace nil {
 
                         // c1 = [r != 0]
                         RangeCheck(I1);
-                        CheckModP(I1, NP);  // CheckModN
+                        CheckModP(I1, NP);    // CheckModN
                         auto t0 = AddModN(R, CHUNKED_ZERO);
                         auto t1 = MultModN(t0, I1);
                         auto t2 = MultModN(t0, t1);
                         CopyConstrain(t0, t2);
                         CHUNKED_BIT[0] = C[1];
-                        CopyConstrain(t1,CHUNKED_BIT);  // t1 = (0,...,0,c1)
+                        CopyConstrain(t1, CHUNKED_BIT);    // t1 = (0,...,0,c1)
 
                         // c2 = [r < n]
-                        auto t3 = CheckModPOut(R, NP);  // CheckModN
+                        auto t3 = CheckModPOut(R, NP);    // CheckModN
                         auto t3p = ChoiceFunction(C[2], CHUNKED_ONE, CHUNKED_ZERO);
                         CHUNKED_BIT[0] = t3;
-                        CopyConstrain(CHUNKED_BIT, t3p);  // (0,...,0,t3) = t3p
+                        CopyConstrain(CHUNKED_BIT, t3p);    // (0,...,0,t3) = t3p
 
                         // c3 = [s != 0]
                         RangeCheck(I3);
-                        CheckModP(I3, NP);  // CheckModN
+                        CheckModP(I3, NP);    // CheckModN
                         auto t4 = AddModN(S, CHUNKED_ZERO);
                         auto t5 = MultModN(t4, I3);
                         auto t6 = MultModN(t4, t5);
-                        CopyConstrain(t4, t6); 
+                        CopyConstrain(t4, t6);
                         CHUNKED_BIT[0] = C[3];
-                        CopyConstrain(t5,CHUNKED_BIT);  // t5 = (0,...,0,c3)
+                        CopyConstrain(t5, CHUNKED_BIT);    // t5 = (0,...,0,c3)
 
                         // c4 = [s < (n-1)/2+1]
-                        auto t7 = CheckModPOut(S, MP);  // CheckModM
+                        auto t7 = CheckModPOut(S, MP);    // CheckModM
                         auto t7p = ChoiceFunction(C[4], CHUNKED_ONE, CHUNKED_ZERO);
                         CHUNKED_BIT[0] = t7;
-                        CopyConstrain(CHUNKED_BIT, t7p);  // (0,...,0,t7) = t7p
+                        CopyConstrain(CHUNKED_BIT, t7p);    // (0,...,0,t7) = t7p
 
                         // c5 = [yR^2 = xR^3 + a]
                         RangeCheck(XR);
@@ -618,14 +527,14 @@ namespace nil {
                         auto t13 = MultModP(t12, I5);
                         auto t13p = ChoiceFunction(C[5], CHUNKED_ONE, CHUNKED_ZERO);
                         auto t14 = MultModP(t12, t13);
-                        CopyConstrain(t12, t14); 
-                        CopyConstrain(t13, t13p); 
+                        CopyConstrain(t12, t14);
+                        CopyConstrain(t13, t13p);
 
                         // c6 = [xR = r (mod n)]
                         auto t15 = AddModN(XR, CHUNKED_ZERO);
                         auto t16 = SubModN(t15, t0);
                         RangeCheck(I6);
-                        CheckModP(I6, NP);  // CheckModN
+                        CheckModP(I6, NP);    // CheckModN
                         auto t17 = MultModN(t16, I6);
                         auto t18 = MultModN(t16, t17);
                         CopyConstrain(t16, t18);
@@ -636,10 +545,10 @@ namespace nil {
                         CHUNKED_BIT[0] = V;
                         RangeCheck(CHUNKED_BIT);
                         auto d1 = CarryOnAddition(YR, CHUNKED_BIT);
-                        SingleCopyConstrain(d1.c, zero); 
+                        SingleCopyConstrain(d1.c, zero);
                         RangeCheck(D2);
                         auto d3 = CarryOnAddition(D2, CHUNKED_ONE);
-                        SingleCopyConstrain(d3.c, zero); 
+                        SingleCopyConstrain(d3.c, zero);
                         RangeCheck(d3.r);
                         auto d4 = ChoiceFunction(C[7], d3.r, D2);
                         auto t20 = CarryOnAddition(D2, d4);
@@ -648,16 +557,16 @@ namespace nil {
 
                         // u1 r = -z (mod n)
                         RangeCheck(U1);
-                        CheckModP(U1, NP);  // CheckModN
+                        CheckModP(U1, NP);    // CheckModN
                         auto t21 = MultModN(U1, t0);
                         auto t22 = AddModN(Z, CHUNKED_ZERO);
                         auto t23 = MultModN(t22, t1);
                         auto t24 = AddModN(t21, t23);
-                        CopyConstrain(t24, CHUNKED_ZERO);  // t24 = 0
+                        CopyConstrain(t24, CHUNKED_ZERO);    // t24 = 0
 
                         // u2 r = s (mod n)
                         RangeCheck(U2);
-                        CheckModP(U2, NP);  // CheckModN
+                        CheckModP(U2, NP);    // CheckModN
                         auto t25 = MultModN(U2, t0);
                         auto t26 = MultModN(S, t1);
                         CopyConstrain(t25, t26);
@@ -680,12 +589,10 @@ namespace nil {
                                 new_yQA *= sB;
                                 new_yQA += integral_type(t29.yR[i - 1].to_integral());
                             }
-                            if (QA.Y != new_yQA) {  // we also have to adjust I8, c8 and
-                                                    // c0 to agree with the updated yQA
-                                BASE_TYPE new_I8 =
-                                    new_yQA.is_zero() ? 0 : new_yQA.inversed();
-                                base_integral_type new_I8_int =
-                                    base_basic_integral_type(new_I8.to_integral());
+                            if (QA.Y != new_yQA) {    // we also have to adjust I8, c8 and
+                                                      // c0 to agree with the updated yQA
+                                BASE_TYPE new_I8 = new_yQA.is_zero() ? 0 : new_yQA.inversed();
+                                base_integral_type new_I8_int = base_basic_integral_type(new_I8.to_integral());
                                 for (std::size_t i = 0; i < num_chunks; i++) {
                                     I8[i] = new_I8_int % bB;
                                     new_I8_int /= bB;
@@ -697,7 +604,7 @@ namespace nil {
                             }
                         }
                         // copy constrain QA = t29
-                        CopyConstrain(XQA, t29.xR);  
+                        CopyConstrain(XQA, t29.xR);
                         CopyConstrain(YQA, t29.yR);
 
                         // c8 = [QA != O]
@@ -705,9 +612,9 @@ namespace nil {
                         CheckModP(I8, PP);
                         auto t30 = MultModP(YQA, I8);
                         auto t31 = MultModP(YQA, t30);
-                        CopyConstrain(YQA, t31); 
+                        CopyConstrain(YQA, t31);
                         CHUNKED_BIT[0] = C[8];
-                        CopyConstrain(t30, CHUNKED_BIT);  // t30 = (0,...,0,c8)
+                        CopyConstrain(t30, CHUNKED_BIT);    // t30 = (0,...,0,c8)
 
                         // c = c[1]*....*c[8]
                         CHUNKED_BIT[0] = C[1];
@@ -719,7 +626,7 @@ namespace nil {
                         auto t37 = ChoiceFunction(C[7], CHUNKED_ZERO, t36);
                         auto t38 = ChoiceFunction(C[8], CHUNKED_ZERO, t37);
                         CHUNKED_BIT[0] = C[0];
-                        CopyConstrain(t38, CHUNKED_BIT);  // t38 = (0,...,0,c)
+                        CopyConstrain(t38, CHUNKED_BIT);    // t38 = (0,...,0,c)
 
                         for (int i = 0; i < num_chunks; ++i) {
                             xQA.push_back(XQA[i]);
@@ -731,40 +638,33 @@ namespace nil {
 
                 template<typename FieldType, GenerationStage stage>
                 class pallas_ecdsa_recovery
-                    : public ecdsa_recovery<FieldType, stage,
-                                            crypto3::algebra::curves::pallas> {
-                    using Base = ecdsa_recovery<FieldType, stage,
-                                                crypto3::algebra::curves::pallas>;
+                    : public ecdsa_recovery<FieldType, stage, crypto3::algebra::curves::pallas> {
+                    using Base = ecdsa_recovery<FieldType, stage, crypto3::algebra::curves::pallas>;
 
-                  public:
+                public:
                     using Base::Base;
                 };
 
                 template<typename FieldType, GenerationStage stage>
-                class vesta_ecdsa_recovery
-                    : public ecdsa_recovery<FieldType, stage,
-                                            crypto3::algebra::curves::vesta> {
-                    using Base =
-                        ecdsa_recovery<FieldType, stage, crypto3::algebra::curves::vesta>;
+                class vesta_ecdsa_recovery : public ecdsa_recovery<FieldType, stage, crypto3::algebra::curves::vesta> {
+                    using Base = ecdsa_recovery<FieldType, stage, crypto3::algebra::curves::vesta>;
 
-                  public:
+                public:
                     using Base::Base;
                 };
 
                 template<typename FieldType, GenerationStage stage>
                 class secp_k1_256_ecdsa_recovery
-                    : public ecdsa_recovery<FieldType, stage,
-                                            crypto3::algebra::curves::secp_k1<256>> {
-                    using Base =
-                        ecdsa_recovery<FieldType, stage, crypto3::algebra::curves::secp_k1<256>>;
+                    : public ecdsa_recovery<FieldType, stage, crypto3::algebra::curves::secp_k1<256>> {
+                    using Base = ecdsa_recovery<FieldType, stage, crypto3::algebra::curves::secp_k1<256>>;
 
-                  public:
+                public:
                     using Base::Base;
                 };
 
-            }  // namespace components
-        }  // namespace bbf
-    }  // namespace blueprint
-}  // namespace nil
+            }    // namespace components
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil
 
-#endif  // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_ECDSA_RECOVERY_HPP
+#endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_ECDSA_RECOVERY_HPP

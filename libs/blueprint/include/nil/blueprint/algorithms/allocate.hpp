@@ -34,17 +34,16 @@ namespace nil {
             namespace components {
 
                 template<typename ComponentType, typename BlueprintType>
-                std::uint32_t allocate(
-                    ComponentType component_instance,
-                    BlueprintType &bp,
-                    const std::uint32_t components_amount = 1) {    
+                std::uint32_t allocate(ComponentType component_instance,
+                                       BlueprintType &bp,
+                                       const std::uint32_t components_amount = 1) {
 
                     return bp.allocate_rows(component_instance.rows_amount() * components_amount);
                 }
 
             }    // namespace components
         }    // namespace blueprint
-    }        // namespace crypto3
+    }    // namespace crypto3
 }    // namespace nil
 
 #endif    // CRYPTO3_ZK_COMPONENTS_ALGORITHMS_ALLOCATE_HPP

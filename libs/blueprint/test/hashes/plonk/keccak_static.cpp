@@ -140,8 +140,7 @@ std::vector<typename BlueprintFieldType::value_type>
         integral_type relay_value = integral_type(message[0].to_integral());
         for (int i = 1; i < message.size(); ++i) {
             integral_type mask = (integral_type(1) << (64 - shift)) - 1;
-            integral_type left_part =
-                integral_type(message[i].to_integral() >> (64 - shift));
+            integral_type left_part = integral_type(message[i].to_integral() >> (64 - shift));
             integral_type right_part = integral_type(message[i].to_integral()) & mask;
             result.push_back(value_type((relay_value << shift) + left_part));
             relay_value = right_part;
@@ -181,13 +180,11 @@ std::array<typename BlueprintFieldType::value_type, 25>
     integral_type RC_integral = integral_type(RC.to_integral());
     for (int x = 0; x < 5; ++x) {
         for (int y = 0; y < 5; ++y) {
-            inner_state_integral[x][y] =
-                integral_type(inner_state[x + 5 * y].to_integral());
+            inner_state_integral[x][y] = integral_type(inner_state[x + 5 * y].to_integral());
         }
     }
     for (int i = 0; i < 17; ++i) {
-        padded_message_chunk_integral[i] =
-            integral_type(padded_message_chunk[i].to_integral());
+        padded_message_chunk_integral[i] = integral_type(padded_message_chunk[i].to_integral());
     }
 
     auto rot = [](integral_type x, const int s) {
@@ -207,8 +204,7 @@ std::array<typename BlueprintFieldType::value_type, 25>
         }
         if (last_round_call) {
             value_type last_round_const = to_sparse<BlueprintFieldType>(value_type(0x8000000000000000));
-            integral_type last_round_const_integral =
-                integral_type(last_round_const.to_integral());
+            integral_type last_round_const_integral = integral_type(last_round_const.to_integral());
             inner_state_integral[1][3] =
                 inner_state_integral[1][3] ^ padded_message_chunk_integral[16] ^ last_round_const_integral;
         }
@@ -374,8 +370,8 @@ auto test_keccak_inner(std::vector<typename BlueprintFieldType::value_type> mess
 
     nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
         component_instance, desc, public_input, result_check, instance_input,
-        nil::blueprint::connectedness_check_type::type::NONE,
-        num_blocks, num_bits, range_check_input, limit_permutation_column);
+        nil::blueprint::connectedness_check_type::type::NONE, num_blocks, num_bits, range_check_input,
+        limit_permutation_column);
 }
 
 // works
@@ -409,9 +405,11 @@ void test_keccak_hello_world() {
     using integral_type = typename BlueprintFieldType::integral_type;
 
     std::vector<value_type> message = {
-        value_type(0x11111111111111), value_type(0x2222222222222222), value_type(0x3333333333333333), value_type(0x4444444444444444), value_type(0x5555555555555555),
-        value_type(0x6666666666666666), value_type(0x7777777777777777), value_type(0x8888888888888888), value_type(0x9999999999999999), value_type(0xaaaaaaaaaaaaaaaa),
-        value_type(0xbbbbbbbbbbbbbbbb), value_type(0xcccccccccccccccc), value_type(0xdddddddddddddddd), value_type(0xeeeeeeeeeeeeeeee), value_type(0xffffffffffffffff),
+        value_type(0x11111111111111),   value_type(0x2222222222222222), value_type(0x3333333333333333),
+        value_type(0x4444444444444444), value_type(0x5555555555555555), value_type(0x6666666666666666),
+        value_type(0x7777777777777777), value_type(0x8888888888888888), value_type(0x9999999999999999),
+        value_type(0xaaaaaaaaaaaaaaaa), value_type(0xbbbbbbbbbbbbbbbb), value_type(0xcccccccccccccccc),
+        value_type(0xdddddddddddddddd), value_type(0xeeeeeeeeeeeeeeee), value_type(0xffffffffffffffff),
         value_type(0xabababababababab), value_type(0x68656cffffffffff), value_type(0x6c6f20776f726c)};
     const std::size_t num_blocks = 18;
     const std::size_t num_bits = 1144;
@@ -458,7 +456,6 @@ void test_keccak_random(std::size_t message_size = 1, bool random_mask_zero = tr
                                                            range_check_input, limit_permutation_column);
 }
 
-
 /*
 BOOST_AUTO_TEST_CASE(blueprint_plonk_hashes_keccak_pallas) {
     using field_type = nil::crypto3::algebra::curves::pallas::base_field_type;
@@ -478,7 +475,7 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_hashes_keccak_round_pallas_15) {
 */
 
 BOOST_AUTO_TEST_SUITE(bn254_test_suite)
-    using field_type = nil::crypto3::algebra::curves::alt_bn128_254::base_field_type;
+using field_type = nil::crypto3::algebra::curves::alt_bn128_254::base_field_type;
 BOOST_AUTO_TEST_CASE(keccak_9_zero_1) {
     test_keccak_0<field_type, 9, 65536, 10>(1);
 }

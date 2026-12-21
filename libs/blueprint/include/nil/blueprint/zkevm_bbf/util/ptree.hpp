@@ -31,31 +31,32 @@
 
 namespace nil {
     namespace blueprint {
-        std::vector<zkevm_word_type> zkevm_word_vector_from_ptree(const boost::property_tree::ptree &ptree){
+        std::vector<zkevm_word_type> zkevm_word_vector_from_ptree(const boost::property_tree::ptree &ptree) {
             std::vector<zkevm_word_type> result;
-            for(auto it = ptree.begin(); it != ptree.end(); it++){
+            for (auto it = ptree.begin(); it != ptree.end(); it++) {
                 result.push_back(zkevm_word_from_string(it->second.data()));
             }
             return result;
         }
 
-        std::map<zkevm_word_type, zkevm_word_type> key_value_storage_from_ptree(const boost::property_tree::ptree &ptree){
+        std::map<zkevm_word_type, zkevm_word_type>
+            key_value_storage_from_ptree(const boost::property_tree::ptree &ptree) {
             std::map<zkevm_word_type, zkevm_word_type> result;
-            for(auto it = ptree.begin(); it != ptree.end(); it++){
+            for (auto it = ptree.begin(); it != ptree.end(); it++) {
                 result[zkevm_word_from_string(it->first.data())] = zkevm_word_from_string(it->second.data());
             }
             return result;
         }
 
-        std::vector<std::uint8_t> byte_vector_from_ptree(const boost::property_tree::ptree &ptree){
+        std::vector<std::uint8_t> byte_vector_from_ptree(const boost::property_tree::ptree &ptree) {
             std::vector<std::uint8_t> result;
-            for(auto it = ptree.begin(); it != ptree.end(); it++){
-                for(std::size_t i = 0; i < it->second.data().size(); i+=2){
-                    std::uint8_t byte = char_to_hex(it->second.data()[i]) * 16 + char_to_hex(it->second.data()[i+1]);
+            for (auto it = ptree.begin(); it != ptree.end(); it++) {
+                for (std::size_t i = 0; i < it->second.data().size(); i += 2) {
+                    std::uint8_t byte = char_to_hex(it->second.data()[i]) * 16 + char_to_hex(it->second.data()[i + 1]);
                     result.push_back(byte);
                 }
             }
             return result;
         }
-    }
-}
+    }    // namespace blueprint
+}    // namespace nil

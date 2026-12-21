@@ -38,60 +38,64 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-            namespace detail{
-                template <typename PlaceholderParams>
-                class placeholder_proof_input_type{
+            namespace detail {
+                template<typename PlaceholderParams>
+                class placeholder_proof_input_type {
                 public:
                     using field_type = typename PlaceholderParams::field_type;
                     using value_type = typename field_type::value_type;
                     using var = crypto3::zk::snark::plonk_variable<value_type>;
 
-                    using proof_type = nil::crypto3::zk::snark::placeholder_proof<field_type, typename PlaceholderParams::placeholder_params>;
-                    using common_data_type = typename nil::crypto3::zk::snark::placeholder_public_preprocessor<field_type, PlaceholderParams>::preprocessed_data_type::common_data_type;
+                    using proof_type =
+                        nil::crypto3::zk::snark::placeholder_proof<field_type,
+                                                                   typename PlaceholderParams::placeholder_params>;
+                    using common_data_type = typename nil::crypto3::zk::snark::placeholder_public_preprocessor<
+                        field_type,
+                        PlaceholderParams>::preprocessed_data_type::common_data_type;
                     using constraint_system_type = typename PlaceholderParams::constraint_system_type;
                     using placeholder_info_type = nil::crypto3::zk::snark::placeholder_info<PlaceholderParams>;
 
                     placeholder_proof_input_type(
-                        const common_data_type& common_data,
-                        const constraint_system_type& constraint_system,
+                        const common_data_type &common_data,
+                        const constraint_system_type &constraint_system,
                         const typename PlaceholderParams::commitment_scheme_params_type &fri_params,
-                        std::size_t start_row_index = 0
-                    ) : common_data(common_data), constraint_system(constraint_system), fri_params(fri_params)
-                    {
+                        std::size_t start_row_index = 0) :
+                        common_data(common_data), constraint_system(constraint_system), fri_params(fri_params) {
                         placeholder_info = nil::crypto3::zk::snark::prepare_placeholder_info<PlaceholderParams>(
-                            constraint_system,
-                            common_data);
+                            constraint_system, common_data);
 
                         fill_vector();
                     }
+
                 public:
-                    std::vector<var> vector(){
+                    std::vector<var> vector() {
                         return var_vector;
                     }
-                    std::vector<var> commitments() const{
+                    std::vector<var> commitments() const {
                         return _commitments;
                     }
-                    std::vector<var> fri_roots() const{
+                    std::vector<var> fri_roots() const {
                         return _fri_roots;
                     }
-                    var challenge() const{
+                    var challenge() const {
                         return _challenge;
                     }
-                    const std::vector<std::vector<var>> &merkle_tree_positions() const{
+                    const std::vector<std::vector<var>> &merkle_tree_positions() const {
                         return _merkle_tree_positions;
                     }
-                    const std::vector<std::vector<var>> &initial_proof_values() const{
+                    const std::vector<std::vector<var>> &initial_proof_values() const {
                         return _initial_proof_values;
                     }
-                    const std::vector<std::vector<var>> &initial_proof_hashes() const{
+                    const std::vector<std::vector<var>> &initial_proof_hashes() const {
                         return _initial_proof_hashes;
                     }
-                    const std::vector<std::vector<var>> &round_proof_values() const{
+                    const std::vector<std::vector<var>> &round_proof_values() const {
                         return _round_proof_values;
                     }
-                    const std::vector<std::vector<var>> &round_proof_hashes() const{
+                    const std::vector<std::vector<var>> &round_proof_hashes() const {
                         return _round_proof_hashes;
                     }
+
                 protected:
                     std::vector<var> _commitments;
                     var _challenge;
@@ -113,7 +117,7 @@ namespace nil {
                         _commitments.push_back(var(0, cur++, false, var::column_type::public_input));
                         var_vector.push_back(_commitments[2]);
 
-                        if( placeholder_info.use_lookups ){ //nil::crypto3::zk::snark::LOOKUP_BATCH
+                        if (placeholder_info.use_lookups) {    // nil::crypto3::zk::snark::LOOKUP_BATCH
                             _commitments.push_back(var(0, cur++, false, var::column_type::public_input));
                             var_vector.push_back(_commitments[3]);
                         }
@@ -126,13 +130,14 @@ namespace nil {
                         // Z-s
                         // Fixed values batch.
                         // Permutation polynomials
-                        std::cout << "placeholder_info.permutation_size = " << constraint_system.permuted_columns().size() << std::endl;
-                        for(auto &column: constraint_system.permuted_columns()){
+                        std::cout << "placeholder_info.permutation_size = "
+                                  << constraint_system.permuted_columns().size() << std::endl;
+                        for (auto &column : constraint_system.permuted_columns()) {
                             std::cout << "Permuted column " << column << std::endl;
                         }
                         std::size_t permutation_size = constraint_system.permuted_columns().size();
                         std::size_t points_num = 0;
-                        for(std::size_t i = 0; i < permutation_size * 2; i++){
+                        for (std::size_t i = 0; i < permutation_size * 2; i++) {
                             var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                             points_num++;
                         }
@@ -142,58 +147,67 @@ namespace nil {
                         var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                         var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                         points_num += 4;
-                        //Constant columns
-                        for( std::size_t i = 0; i < desc.constant_columns; i++){
-                            for( std::size_t j = 0; j < common_data.columns_rotations[desc.witness_columns + desc.public_input_columns + i].size(); j++){
+                        // Constant columns
+                        for (std::size_t i = 0; i < desc.constant_columns; i++) {
+                            for (std::size_t j = 0;
+                                 j < common_data.columns_rotations[desc.witness_columns + desc.public_input_columns + i]
+                                         .size();
+                                 j++) {
                                 var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                                 points_num++;
                             }
                         }
-                        //Selector columns
-                        for( std::size_t i = 0; i < desc.selector_columns; i++){
-                            for( std::size_t j = 0; j < common_data.columns_rotations[desc.witness_columns + desc.public_input_columns + desc.public_input_columns + i].size(); j++){
+                        // Selector columns
+                        for (std::size_t i = 0; i < desc.selector_columns; i++) {
+                            for (std::size_t j = 0;
+                                 j < common_data
+                                         .columns_rotations[desc.witness_columns + desc.public_input_columns +
+                                                            desc.public_input_columns + i]
+                                         .size();
+                                 j++) {
                                 var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                                 points_num++;
                             }
                         }
-                        //Variable values
-                        //Witness columns
-                        for( std::size_t i = 0; i < desc.witness_columns; i++){
-                            for( std::size_t j = 0; j < common_data.columns_rotations[i].size(); j++){
+                        // Variable values
+                        // Witness columns
+                        for (std::size_t i = 0; i < desc.witness_columns; i++) {
+                            for (std::size_t j = 0; j < common_data.columns_rotations[i].size(); j++) {
                                 var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                                 points_num++;
                             }
                         }
-                        //Public input columns
-                        for( std::size_t i = 0; i < desc.public_input_columns; i++){
-                            for( std::size_t j = 0; j < common_data.columns_rotations[i + desc.witness_columns].size(); j++){
+                        // Public input columns
+                        for (std::size_t i = 0; i < desc.public_input_columns; i++) {
+                            for (std::size_t j = 0; j < common_data.columns_rotations[i + desc.witness_columns].size();
+                                 j++) {
                                 var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                                 points_num++;
                             }
                         }
                         std::cout << "Proof input points num = " << points_num << std::endl;
-                        //Permutation Polynomials
+                        // Permutation Polynomials
                         var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                         var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                        if( placeholder_info.use_lookups ){ //lookup permutation polynomial
+                        if (placeholder_info.use_lookups) {    // lookup permutation polynomial
                             var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                             var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                         }
-                        //Quotient batch
-                        // TODO: place it to one single place to prevent code duplication
-                        for(std::size_t i = 0; i < placeholder_info.quotient_size; i++){
+                        // Quotient batch
+                        //  TODO: place it to one single place to prevent code duplication
+                        for (std::size_t i = 0; i < placeholder_info.quotient_size; i++) {
                             var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                         }
                         // Lookup columns
-                        if( placeholder_info.use_lookups ){ //lookup sorted columns
-                            for(std::size_t i = 0; i < constraint_system.sorted_lookup_columns_number(); i++){
+                        if (placeholder_info.use_lookups) {    // lookup sorted columns
+                            for (std::size_t i = 0; i < constraint_system.sorted_lookup_columns_number(); i++) {
                                 var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                                 var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                                 var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                             }
                         }
                         // FRI roots
-                        for(std::size_t i = 0; i < fri_params.r; i++){
+                        for (std::size_t i = 0; i < fri_params.r; i++) {
                             _fri_roots.push_back(var(0, cur++, false, var::column_type::public_input));
                             var_vector.push_back(_fri_roots[i]);
                         }
@@ -205,10 +219,10 @@ namespace nil {
                         _round_proof_values.resize(fri_params.lambda);
                         _round_proof_hashes.resize(fri_params.lambda);
                         std::cout << "Poly input num = " << placeholder_info.poly_num << std::endl;
-                        for( std::size_t i = 0; i < fri_params.lambda; i++){
+                        for (std::size_t i = 0; i < fri_params.lambda; i++) {
                             // Initial proof values
                             _initial_proof_values[i] = {};
-                            for( std::size_t j = 0; j < placeholder_info.poly_num; j++ ){
+                            for (std::size_t j = 0; j < placeholder_info.poly_num; j++) {
                                 auto val0 = var(0, cur++, false, var::column_type::public_input);
                                 auto val1 = var(0, cur++, false, var::column_type::public_input);
                                 _initial_proof_values[i].push_back(val0);
@@ -218,19 +232,20 @@ namespace nil {
                             }
                             // Initial proof positions
                             _merkle_tree_positions[i].resize(log2(fri_params.D[0]->m) - 1);
-                            for( std::size_t j = 0; j < log2(fri_params.D[0]->m) - 1; j++ ){
+                            for (std::size_t j = 0; j < log2(fri_params.D[0]->m) - 1; j++) {
                                 var pos_var = var(0, cur++, false, var::column_type::public_input);
                                 var_vector.push_back(pos_var);
                                 _merkle_tree_positions[i][j] = pos_var;
                             }
                             // Initial proof hashes
-                            for( std::size_t j = 0; j < placeholder_info.batches_num * (log2(fri_params.D[0]->m) - 1); j++ ){
+                            for (std::size_t j = 0; j < placeholder_info.batches_num * (log2(fri_params.D[0]->m) - 1);
+                                 j++) {
                                 var hash_var = var(0, cur++, false, var::column_type::public_input);
                                 var_vector.push_back(hash_var);
                                 _initial_proof_hashes[i].push_back(hash_var);
                             }
                             // Round proof values
-                            for( std::size_t j = 0; j < fri_params.r; j++){
+                            for (std::size_t j = 0; j < fri_params.r; j++) {
                                 var y0_var = var(0, cur++, false, var::column_type::public_input);
                                 var y1_var = var(0, cur++, false, var::column_type::public_input);
                                 var_vector.push_back(y0_var);
@@ -239,18 +254,20 @@ namespace nil {
                                 _round_proof_values[i].push_back(y1_var);
                             }
                             // Round proof hashes
-                            for( std::size_t j = 0; j < placeholder_info.round_proof_layers_num; j++ ){
+                            for (std::size_t j = 0; j < placeholder_info.round_proof_layers_num; j++) {
                                 var hash_var = var(0, cur++, false, var::column_type::public_input);
                                 var_vector.push_back(hash_var);
                                 _round_proof_hashes[i].push_back(hash_var);
                             }
                         }
                         // Final polynomials
-                        std::size_t final_polynomial_size = std::pow(2, std::log2(fri_params.max_degree + 1) - fri_params.r + 1) - 2;
-                        for( std::size_t i = 0; i < final_polynomial_size; i++){
+                        std::size_t final_polynomial_size =
+                            std::pow(2, std::log2(fri_params.max_degree + 1) - fri_params.r + 1) - 2;
+                        for (std::size_t i = 0; i < final_polynomial_size; i++) {
                             var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                         }
                     }
+
                 private:
                     const common_data_type &common_data;
                     const constraint_system_type &constraint_system;
@@ -258,9 +275,9 @@ namespace nil {
                     const typename PlaceholderParams::commitment_scheme_params_type &fri_params;
                     placeholder_info_type placeholder_info;
                 };
-            }
-        }
-    }
-}
+            }    // namespace detail
+        }    // namespace components
+    }    // namespace blueprint
+}    // namespace nil
 
 #endif

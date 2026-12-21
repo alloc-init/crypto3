@@ -38,8 +38,8 @@
 #include <sstream>
 #include <string>
 
-using nil::blueprint::components::detail::bit_builder_component;
 using nil::blueprint::components::bit_composition_mode;
+using nil::blueprint::components::detail::bit_builder_component;
 
 namespace nil {
     namespace blueprint {
@@ -58,20 +58,17 @@ namespace nil {
             class bit_composition;
 
             template<typename BlueprintFieldType>
-            class bit_composition<
-                crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                                 : public
-                                   bit_builder_component<crypto3::zk::snark::plonk_constraint_system<
-                                                                                            BlueprintFieldType>> {
+            class bit_composition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+                : public bit_builder_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> {
 
                 void check_params(std::size_t bits_amount, bit_composition_mode mode) const {
                     BLUEPRINT_RELEASE_ASSERT(bits_amount > 0 && bits_amount < BlueprintFieldType::modulus_bits);
                     BLUEPRINT_RELEASE_ASSERT(mode == bit_composition_mode::LSB || mode == bit_composition_mode::MSB);
                 }
+
             public:
                 using component_type =
-                    bit_builder_component<
-                    crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
+                    bit_builder_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
 
                 using var = typename component_type::var;
                 using manifest_type = nil::blueprint::plonk_component_manifest;
@@ -83,23 +80,21 @@ namespace nil {
                     }
                 };
 
-                static gate_manifest get_gate_manifest(std::size_t witness_amount,
-                                                       std::size_t bits_amount,
+                static gate_manifest get_gate_manifest(std::size_t witness_amount, std::size_t bits_amount,
                                                        bool check_input, bit_composition_mode mode) {
-                    gate_manifest manifest =
-                        gate_manifest(gate_manifest_type())
-                        .merge_with(component_type::get_gate_manifest(witness_amount, bits_amount, check_input, mode));
+                    gate_manifest manifest = gate_manifest(gate_manifest_type())
+                                                 .merge_with(component_type::get_gate_manifest(
+                                                     witness_amount, bits_amount, check_input, mode));
                     return manifest;
                 }
 
-                static manifest_type get_manifest(
-                        std::uint32_t bits_amount, bool check_input,
-                        bit_composition_mode mode) {
+                static manifest_type get_manifest(std::uint32_t bits_amount, bool check_input,
+                                                  bit_composition_mode mode) {
                     return component_type::get_manifest(bits_amount, check_input, mode);
                 }
 
-                constexpr static std::size_t get_rows_amount(std::size_t witness_amount,
-                                                             std::size_t bits_amount, bool check_input, bit_composition_mode mode) {
+                constexpr static std::size_t get_rows_amount(std::size_t witness_amount, std::size_t bits_amount,
+                                                             bool check_input, bit_composition_mode mode) {
                     return component_type::get_rows_amount(witness_amount, bits_amount, check_input);
                 }
 
@@ -116,7 +111,7 @@ namespace nil {
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         std::vector<std::reference_wrapper<var>> res;
-                        for (auto& it : bits) {
+                        for (auto &it : bits) {
                             res.push_back(it);
                         }
                         return res;
@@ -141,8 +136,9 @@ namespace nil {
                 template<typename ContainerType>
                 explicit bit_composition(ContainerType witness, std::uint32_t bits_amount, bool check_input,
                                          bit_composition_mode mode_) :
-                    component_type(witness, {}, {}, get_manifest(bits_amount, check_input, mode_),
-                                   bits_amount, check_input), mode(mode_) {
+                    component_type(witness, {}, {}, get_manifest(bits_amount, check_input, mode_), bits_amount,
+                                   check_input),
+                    mode(mode_) {
 
                     check_params(bits_amount, mode);
                 };
@@ -150,8 +146,8 @@ namespace nil {
                 template<typename WitnessContainerType, typename ConstantContainerType,
                          typename PublicInputContainerType>
                 bit_composition(WitnessContainerType witness, ConstantContainerType constant,
-                                PublicInputContainerType public_input,
-                                std::uint32_t bits_amount, bool check_input, bit_composition_mode mode_) :
+                                PublicInputContainerType public_input, std::uint32_t bits_amount, bool check_input,
+                                bit_composition_mode mode_) :
                     component_type(witness, constant, public_input, get_manifest(bits_amount, check_input, mode_),
                                    bits_amount, check_input),
                     mode(mode_) {
@@ -160,10 +156,8 @@ namespace nil {
                 };
 
                 bit_composition(
-                    std::initializer_list<typename component_type::witness_container_type::value_type>
-                        witnesses,
-                    std::initializer_list<typename component_type::constant_container_type::value_type>
-                        constants,
+                    std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
+                    std::initializer_list<typename component_type::constant_container_type::value_type> constants,
                     std::initializer_list<typename component_type::public_input_container_type::value_type>
                         public_inputs,
                     std::uint32_t bits_amount, bool check_input, bit_composition_mode mode_) :
@@ -174,8 +168,8 @@ namespace nil {
                     check_params(bits_amount, mode);
                 };
 
-                static typename BlueprintFieldType::value_type calculate(std::vector<bool> input_bits,
-                                                                         bit_composition_mode mode = bit_composition_mode::MSB) {
+                static typename BlueprintFieldType::value_type
+                    calculate(std::vector<bool> input_bits, bit_composition_mode mode = bit_composition_mode::MSB) {
                     using field_value_type = typename BlueprintFieldType::value_type;
 
                     std::vector<bool> true_input_bits(input_bits.size());
@@ -196,19 +190,15 @@ namespace nil {
             };
 
             template<typename BlueprintFieldType>
-            using plonk_bit_composition = bit_composition<crypto3::zk::snark::plonk_constraint_system<
-                        BlueprintFieldType>>;
+            using plonk_bit_composition =
+                bit_composition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
 
             template<typename BlueprintFieldType>
-            typename plonk_bit_composition<BlueprintFieldType>::result_type
-                generate_assignments(
-                    const plonk_bit_composition<BlueprintFieldType>
-                        &component,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_bit_composition<BlueprintFieldType>::input_type
-                        &instance_input,
-                    const std::uint32_t start_row_index) {
+            typename plonk_bit_composition<BlueprintFieldType>::result_type generate_assignments(
+                const plonk_bit_composition<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_bit_composition<BlueprintFieldType>::input_type &instance_input,
+                const std::uint32_t start_row_index) {
 
                 std::vector<bool> input_bits(component.bits_amount);
 
@@ -220,23 +210,17 @@ namespace nil {
                     input_bits[i] = var_value(assignment, instance_input.bits[bit_index(i)]) != 0 ? true : false;
                 }
                 // calling bit_builder_component's generate_assignments
-                generate_assignments<BlueprintFieldType>(
-                    component, assignment, input_bits, start_row_index);
+                generate_assignments<BlueprintFieldType>(component, assignment, input_bits, start_row_index);
 
-                return typename plonk_bit_composition<BlueprintFieldType>::result_type(
-                                    component, start_row_index);
+                return typename plonk_bit_composition<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_bit_composition<BlueprintFieldType>::result_type
-                generate_empty_assignments(
-                    const plonk_bit_composition<BlueprintFieldType>
-                        &component,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_bit_composition<BlueprintFieldType>::input_type
-                        &instance_input,
-                    const std::uint32_t start_row_index) {
+            typename plonk_bit_composition<BlueprintFieldType>::result_type generate_empty_assignments(
+                const plonk_bit_composition<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_bit_composition<BlueprintFieldType>::input_type &instance_input,
+                const std::uint32_t start_row_index) {
                 using component_type = plonk_bit_composition<BlueprintFieldType>;
 
                 std::vector<bool> input_bits(component.bits_amount);
@@ -245,23 +229,20 @@ namespace nil {
                     input_bits[i] = var_value(assignment, instance_input.bits[i]) != 0 ? true : false;
                 }
 
-                assignment.witness(component.W(0), start_row_index) = component_type::calculate(input_bits, component.mode);
+                assignment.witness(component.W(0), start_row_index) =
+                    component_type::calculate(input_bits, component.mode);
 
-                return typename plonk_bit_composition<BlueprintFieldType>::result_type(
-                                    component, start_row_index, true);
+                return
+                    typename plonk_bit_composition<BlueprintFieldType>::result_type(component, start_row_index, true);
             }
 
             template<typename BlueprintFieldType>
             void generate_copy_constraints(
-                    const plonk_bit_composition<BlueprintFieldType>
-                        &component,
-                    circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &bp,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_bit_composition<BlueprintFieldType>::input_type
-                        &instance_input,
-                    const std::size_t start_row_index) {
+                const plonk_bit_composition<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_bit_composition<BlueprintFieldType>::input_type &instance_input,
+                const std::size_t start_row_index) {
 
                 using var = typename plonk_bit_composition<BlueprintFieldType>::var;
 
@@ -275,49 +256,41 @@ namespace nil {
                 std::size_t padding = 0;
                 for (; padding < component.padding_bits_amount(); padding++) {
                     auto bit_pos = component.bit_position(row, padding);
-                    bp.add_copy_constraint({zero,
-                                            var(component.W(bit_pos.second), bit_pos.first, false)});
+                    bp.add_copy_constraint({zero, var(component.W(bit_pos.second), bit_pos.first, false)});
                 }
 
                 for (std::size_t i = 0; i < component.bits_amount; i++) {
                     auto bit_pos = component.bit_position(row, padding + i);
-                    bp.add_copy_constraint({instance_input.bits[bit_index(i)],
-                                            var(component.W(bit_pos.second), bit_pos.first, false)});
+                    bp.add_copy_constraint(
+                        {instance_input.bits[bit_index(i)], var(component.W(bit_pos.second), bit_pos.first, false)});
                 }
 
                 for (std::size_t i = 0; i < component.sum_bits_amount() - 1; i += 2) {
                     auto sum_bit_pos_1 = component.sum_bit_position(row, i);
                     auto sum_bit_pos_2 = component.sum_bit_position(row, i + 1);
-                    bp.add_copy_constraint(
-                        {var(component.W(sum_bit_pos_1.second), sum_bit_pos_1.first, false),
-                         var(component.W(sum_bit_pos_2.second), sum_bit_pos_2.first, false)});
+                    bp.add_copy_constraint({var(component.W(sum_bit_pos_1.second), sum_bit_pos_1.first, false),
+                                            var(component.W(sum_bit_pos_2.second), sum_bit_pos_2.first, false)});
                 }
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_bit_composition<BlueprintFieldType>::result_type
-                generate_circuit(
-                    const plonk_bit_composition<BlueprintFieldType>
-                        &component,
-                    circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &bp,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                        &assignment,
-                    const typename plonk_bit_composition<BlueprintFieldType>::input_type
-                        &instance_input,
-                    const std::size_t start_row_index) {
+            typename plonk_bit_composition<BlueprintFieldType>::result_type generate_circuit(
+                const plonk_bit_composition<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_bit_composition<BlueprintFieldType>::input_type &instance_input,
+                const std::size_t start_row_index) {
 
                 // calling bit_builder_component's generate_circuit
                 generate_circuit(component, bp, assignment, start_row_index);
                 // copy constraints are specific to this component
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
-                return typename plonk_bit_composition<BlueprintFieldType>::result_type(
-                                    component, start_row_index);
+                return typename plonk_bit_composition<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_BIT_COMPOSITION_HPP

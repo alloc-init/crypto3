@@ -30,7 +30,7 @@
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/abstract_opcode.hpp>
 #include <numeric>
 
-namespace nil::blueprint::bbf::zkevm_big_field{
+namespace nil::blueprint::bbf::zkevm_big_field {
     template<typename FieldType, GenerationStage stage>
     class zkevm_shl_bbf : public generic_component<FieldType, stage> {
         using generic_component<FieldType, stage>::allocate;
@@ -46,51 +46,45 @@ namespace nil::blueprint::bbf::zkevm_big_field{
         constexpr static const value_type two_32 = 4294967296;
         constexpr static const value_type two_48 = 281474976710656;
         constexpr static const value_type two_64 = 0x10000000000000000_cppui_modular254;
-        constexpr static const value_type two_128 =
-            0x100000000000000000000000000000000_cppui_modular254;
+        constexpr static const value_type two_128 = 0x100000000000000000000000000000000_cppui_modular254;
         constexpr static const value_type two_192 =
             0x1000000000000000000000000000000000000000000000000_cppui_modular254;
 
-        public:
+    public:
         using typename generic_component<FieldType, stage>::TYPE;
         using typename generic_component<FieldType, stage>::context_type;
 
         template<typename T, typename V = T>
         T chunk_sum_64(const std::vector<V> &chunks, const unsigned char chunk_idx) const {
             BOOST_ASSERT(chunk_idx < 4);
-            return chunks[4 * chunk_idx] + chunks[4 * chunk_idx + 1] * two_16 +
-                    chunks[4 * chunk_idx + 2] * two_32 + chunks[4 * chunk_idx + 3] * two_48;
+            return chunks[4 * chunk_idx] + chunks[4 * chunk_idx + 1] * two_16 + chunks[4 * chunk_idx + 2] * two_32 +
+                   chunks[4 * chunk_idx + 3] * two_48;
         }
 
         template<typename T>
         T first_carryless_construct(const std::vector<T> &a_64_chunks,
-                                        const std::vector<T> &b_64_chunks,
-                                        const std::vector<T> &r_64_chunks) const {
+                                    const std::vector<T> &b_64_chunks,
+                                    const std::vector<T> &r_64_chunks) const {
             return a_64_chunks[0] * b_64_chunks[0] +
-                    two_64 *
-                        (a_64_chunks[0] * b_64_chunks[1] + a_64_chunks[1] * b_64_chunks[0]) -
-                    r_64_chunks[0] - two_64 * r_64_chunks[1];
+                   two_64 * (a_64_chunks[0] * b_64_chunks[1] + a_64_chunks[1] * b_64_chunks[0]) - r_64_chunks[0] -
+                   two_64 * r_64_chunks[1];
         }
 
         template<typename T>
         T second_carryless_construct(const std::vector<T> &a_64_chunks,
-                                        const std::vector<T> &b_64_chunks,
-                                        const std::vector<T> &r_64_chunks) {
+                                     const std::vector<T> &b_64_chunks,
+                                     const std::vector<T> &r_64_chunks) {
             return (a_64_chunks[0] * b_64_chunks[2] + a_64_chunks[1] * b_64_chunks[1] +
                     a_64_chunks[2] * b_64_chunks[0] - r_64_chunks[2]) +
-                    two_64 *
-                        (a_64_chunks[0] * b_64_chunks[3] + a_64_chunks[1] * b_64_chunks[2] +
-                        a_64_chunks[2] * b_64_chunks[1] + a_64_chunks[3] * b_64_chunks[0] -
-                        r_64_chunks[3]);
+                   two_64 * (a_64_chunks[0] * b_64_chunks[3] + a_64_chunks[1] * b_64_chunks[2] +
+                             a_64_chunks[2] * b_64_chunks[1] + a_64_chunks[3] * b_64_chunks[0] - r_64_chunks[3]);
         }
 
         std::vector<TYPE> res;
 
-        public:
-        zkevm_shl_bbf(context_type &context_object,
-                        const opcode_input_type<FieldType, stage> &current_state)
-            : generic_component<FieldType, stage>(context_object, false),
-                res(chunk_amount) {
+    public:
+        zkevm_shl_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state) :
+            generic_component<FieldType, stage>(context_object, false), res(chunk_amount) {
             TYPE first_carryless;
             TYPE second_carryless;
 
@@ -154,8 +148,7 @@ namespace nil::blueprint::bbf::zkevm_big_field{
                     sum_b += input_b_chunks[i];
                 }
                 I2 = sum_b.is_zero() ? 0 : sum_b.inversed();
-                z = (1 - b0ppp * I1) *
-                    (1 - sum_b * I2);  // z is zero if input_b >= 256, otherwise it is 1
+                z = (1 - b0ppp * I1) * (1 - sum_b * I2);    // z is zero if input_b >= 256, otherwise it is 1
                 tp = z * (static_cast<unsigned int>(1) << int(input_b % 16));
 
                 // note that we don't assign 64-chunks for a/b, as we can build them from
@@ -170,11 +163,8 @@ namespace nil::blueprint::bbf::zkevm_big_field{
                 }
             }
 
-
-            first_carryless =
-                first_carryless_construct<TYPE>(a_64_chunks, b_64_chunks, r_64_chunks);
-            second_carryless =
-                    second_carryless_construct<TYPE>(a_64_chunks, b_64_chunks, r_64_chunks);
+            first_carryless = first_carryless_construct<TYPE>(a_64_chunks, b_64_chunks, r_64_chunks);
+            second_carryless = second_carryless_construct<TYPE>(a_64_chunks, b_64_chunks, r_64_chunks);
 
             if constexpr (stage == GenerationStage::ASSIGNMENT) {
                 // caluclate first row carries
@@ -184,8 +174,7 @@ namespace nil::blueprint::bbf::zkevm_big_field{
                 c_1_chunks = chunk_64_to_16<FieldType>(c_1);
                 // no need for c_2 chunks as there is only a single chunk
 
-                auto second_row_carries =
-                    (second_carryless + c_1 + c_2 * two_64) .to_integral() >> 128;
+                auto second_row_carries = (second_carryless + c_1 + c_2 * two_64).to_integral() >> 128;
                 c_3 = static_cast<value_type>(second_row_carries & (two_64 - 1).to_integral());
                 c_4 = static_cast<value_type>(second_row_carries >> 64);
                 c_3_chunks = chunk_64_to_16<FieldType>(c_3);
@@ -248,7 +237,7 @@ namespace nil::blueprint::bbf::zkevm_big_field{
             constrain(b0ppp * (1 - b0ppp * I1));
 
             TYPE op_sum_b_I2 = 1 - sum_b * I2;
-            allocate(op_sum_b_I2,36,0);
+            allocate(op_sum_b_I2, 36, 0);
             constrain(sum_b * op_sum_b_I2);
             constrain(z - (1 - b0ppp * I1) * op_sum_b_I2);
 
@@ -260,12 +249,11 @@ namespace nil::blueprint::bbf::zkevm_big_field{
             allocate(c_4, 21, 2);
 
             constrain(first_carryless - c_1_64 * two_128 - c_2 * two_192);
-            constrain(second_carryless + c_1_64 + c_2 * two_64 - c_3_64 * two_128 -
-                        c_4 * two_192);
+            constrain(second_carryless + c_1_64 + c_2 * two_64 - c_3_64 * two_128 - c_4 * two_192);
             // add constraints for c_2/c_4: c_2 is 0/1, c_4 is 0/1/2/3
             constrain(c_2 * (c_2 - 1));
             // constrain(c_4 * (c_4 - 1) * (c_4 - 2) * (c_4 - 3));
-            TYPE c_4_check = c_4 * 16384; // 16-bit range-check on c_4_check <=> c_4 < 4
+            TYPE c_4_check = c_4 * 16384;    // 16-bit range-check on c_4_check <=> c_4 < 4
             allocate(c_4_check, 22, 2);
 
             auto A_128 = chunks16_to_chunks128_reversed<TYPE>(a_chunks);
@@ -287,43 +275,34 @@ namespace nil::blueprint::bbf::zkevm_big_field{
             allocate(Res1, 42, 0);
 
             if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(2) -
-                            1);  // PC transition
-                constrain(current_state.gas(2) - current_state.gas_next() -
-                            3);  // GAS transition
+                constrain(current_state.pc_next() - current_state.pc(2) - 1);      // PC transition
+                constrain(current_state.gas(2) - current_state.gas_next() - 3);    // GAS transition
                 constrain(current_state.stack_size(2) - current_state.stack_size_next() -
-                            1);  // stack_size transition
-                constrain(current_state.memory_size(2) -
-                            current_state.memory_size_next());  // memory_size transition
+                          1);                                                                  // stack_size transition
+                constrain(current_state.memory_size(2) - current_state.memory_size_next());    // memory_size transition
                 constrain(current_state.rw_counter_next() - current_state.rw_counter(2) -
-                            3);  // rw_counter transition
+                          3);    // rw_counter transition
                 std::vector<TYPE> tmp;
-                tmp = rw_table<FieldType, stage>::stack_lookup(
-                    current_state.call_id(0),
-                    current_state.stack_size(0) - 1,
-                    current_state.rw_counter(0),
-                    TYPE(0),  // is_write
-                    B0,
-                    B1
-                );
+                tmp = rw_table<FieldType, stage>::stack_lookup(current_state.call_id(0),
+                                                               current_state.stack_size(0) - 1,
+                                                               current_state.rw_counter(0),
+                                                               TYPE(0),    // is_write
+                                                               B0,
+                                                               B1);
                 lookup(tmp, "zkevm_rw");
-                tmp = rw_table<FieldType, stage>::stack_lookup(
-                    current_state.call_id(1),
-                    current_state.stack_size(1) - 2,
-                    current_state.rw_counter(1) + 1,
-                    TYPE(0),  // is_write
-                    A0,
-                    A1
-                );
+                tmp = rw_table<FieldType, stage>::stack_lookup(current_state.call_id(1),
+                                                               current_state.stack_size(1) - 2,
+                                                               current_state.rw_counter(1) + 1,
+                                                               TYPE(0),    // is_write
+                                                               A0,
+                                                               A1);
                 lookup(tmp, "zkevm_rw");
-                tmp = rw_table<FieldType, stage>::stack_lookup(
-                    current_state.call_id(0),
-                    current_state.stack_size(0) - 2,
-                    current_state.rw_counter(0) + 2,
-                    TYPE(1),  // is_write
-                    Res0,
-                    Res1
-                );
+                tmp = rw_table<FieldType, stage>::stack_lookup(current_state.call_id(0),
+                                                               current_state.stack_size(0) - 2,
+                                                               current_state.rw_counter(0) + 2,
+                                                               TYPE(1),    // is_write
+                                                               Res0,
+                                                               Res1);
                 lookup(tmp, "zkevm_rw");
             }
         }
@@ -331,23 +310,19 @@ namespace nil::blueprint::bbf::zkevm_big_field{
 
     template<typename FieldType>
     class zkevm_shl_operation : public opcode_abstract<FieldType> {
-        public:
-        virtual void fill_context(
-            typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type
-                &context,
-            const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT>
-                &current_state) override  {
-            zkevm_shl_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context,
-                                                                            current_state);
+    public:
+        virtual void
+            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
+                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
+            zkevm_shl_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
         }
-        virtual void fill_context(
-            typename generic_component<FieldType,
-                                        GenerationStage::CONSTRAINTS>::context_type &context,
-            const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS>
-                &current_state)  override {
-            zkevm_shl_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context,
-                                                                            current_state);
+        virtual void
+            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
+                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
+            zkevm_shl_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
         }
-        virtual std::size_t rows_amount() override { return 3; }
+        virtual std::size_t rows_amount() override {
+            return 3;
+        }
     };
-}
+}    // namespace nil::blueprint::bbf::zkevm_big_field

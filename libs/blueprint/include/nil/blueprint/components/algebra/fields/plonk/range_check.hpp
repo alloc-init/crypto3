@@ -65,8 +65,8 @@ namespace nil {
             // ...
             // The last sum = x
             template<typename BlueprintFieldType>
-            class range_check<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> :
-                public plonk_component<BlueprintFieldType> {
+            class range_check<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+                : public plonk_component<BlueprintFieldType> {
 
                 static std::size_t chunks_per_row_internal(std::size_t witness_amount) {
                     return witness_amount - reserved_columns;
@@ -79,17 +79,17 @@ namespace nil {
                 static std::size_t rows_amount_internal(std::size_t witness_amount, std::size_t bits_amount) {
                     // 1 + ceil(bits_amount / bits_per_row)
                     return 1 + (bits_amount + bits_per_row_internal(witness_amount) - 1) /
-                                bits_per_row_internal(witness_amount);
+                                   bits_per_row_internal(witness_amount);
                 }
 
                 static std::size_t padded_chunks_internal(std::size_t witness_amount, std::size_t bits_amount) {
                     return (rows_amount_internal(witness_amount, bits_amount) - 1) *
-                            chunks_per_row_internal(witness_amount);
+                           chunks_per_row_internal(witness_amount);
                 }
 
                 static std::size_t padding_size_internal(std::size_t witness_amount, std::size_t bits_amount) {
                     return padded_chunks_internal(witness_amount, bits_amount) -
-                            (bits_amount + chunk_size - 1) / chunk_size;
+                           (bits_amount + chunk_size - 1) / chunk_size;
                 }
 
                 static std::size_t padding_bits_internal(std::size_t witness_amount, std::size_t bits_amount) {
@@ -111,8 +111,9 @@ namespace nil {
                     std::size_t witness_amount;
                     std::size_t bits_amount;
 
-                    gate_manifest_type(std::size_t witness_amount_, std::size_t bits_amount_)
-                        : witness_amount(witness_amount_), bits_amount(bits_amount_) {}
+                    gate_manifest_type(std::size_t witness_amount_, std::size_t bits_amount_) :
+                        witness_amount(witness_amount_), bits_amount(bits_amount_) {
+                    }
 
                     std::uint32_t gates_amount() const override {
                         return range_check::gates_amount_internal(bits_amount);
@@ -120,31 +121,27 @@ namespace nil {
 
                     bool operator<(const component_gate_manifest *other) const override {
                         std::size_t other_witness_amount =
-                            dynamic_cast<const gate_manifest_type*>(other)->witness_amount;
-                        return
-                            (witness_amount < other_witness_amount) ||
-                            (witness_amount == other_witness_amount &&
-                             bits_amount < dynamic_cast<const gate_manifest_type*>(other)->bits_amount);
+                            dynamic_cast<const gate_manifest_type *>(other)->witness_amount;
+                        return (witness_amount < other_witness_amount) ||
+                               (witness_amount == other_witness_amount &&
+                                bits_amount < dynamic_cast<const gate_manifest_type *>(other)->bits_amount);
                     }
                 };
 
-                static gate_manifest get_gate_manifest(std::size_t witness_amount,
-                                                       std::size_t bits_amount) {
+                static gate_manifest get_gate_manifest(std::size_t witness_amount, std::size_t bits_amount) {
                     gate_manifest manifest = gate_manifest(gate_manifest_type(witness_amount, bits_amount));
                     return manifest;
                 }
 
                 static manifest_type get_manifest(std::size_t bits_amount) {
-                    static manifest_type manifest = manifest_type(
-                        std::shared_ptr<manifest_param>(
-                            new manifest_range_param(2, std::max<std::size_t>(3, bits_amount / chunk_size + 2))),
-                        true
-                    );
+                    static manifest_type manifest =
+                        manifest_type(std::shared_ptr<manifest_param>(new manifest_range_param(
+                                          2, std::max<std::size_t>(3, bits_amount / chunk_size + 2))),
+                                      true);
                     return manifest;
                 }
 
-                constexpr static std::size_t get_rows_amount(std::size_t witness_amount,
-                                                             std::size_t bits_amount) {
+                constexpr static std::size_t get_rows_amount(std::size_t witness_amount, std::size_t bits_amount) {
                     return rows_amount_internal(witness_amount, bits_amount);
                 }
 
@@ -176,7 +173,8 @@ namespace nil {
                 };
 
                 struct result_type {
-                    result_type(const range_check &component, std::size_t start_row_index) {}
+                    result_type(const range_check &component, std::size_t start_row_index) {
+                    }
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         return {};
@@ -184,39 +182,34 @@ namespace nil {
                 };
 
                 template<typename WitnessContainerType, typename ConstantContainerType,
-                            typename PublicInputContainerType>
-                    range_check(WitnessContainerType witness, ConstantContainerType constant,
-                                PublicInputContainerType public_input,
-                                std::size_t bits_amount_):
-                        component_type(witness, constant, public_input, get_manifest(bits_amount_)),
-                        bits_amount(bits_amount_) {}
+                         typename PublicInputContainerType>
+                range_check(WitnessContainerType witness, ConstantContainerType constant,
+                            PublicInputContainerType public_input, std::size_t bits_amount_) :
+                    component_type(witness, constant, public_input, get_manifest(bits_amount_)),
+                    bits_amount(bits_amount_) {
+                }
 
-                range_check(
-                    std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
-                    std::initializer_list<typename component_type::constant_container_type::value_type> constants,
-                    std::initializer_list<typename component_type::public_input_container_type::value_type>
-                        public_inputs,
-                    std::size_t bits_amount_) :
-                        component_type(witnesses, constants, public_inputs, get_manifest(bits_amount_)),
-                        bits_amount(bits_amount_) {}
+                range_check(std::initializer_list<typename component_type::witness_container_type::value_type>
+                                witnesses,
+                            std::initializer_list<typename component_type::constant_container_type::value_type>
+                                constants,
+                            std::initializer_list<typename component_type::public_input_container_type::value_type>
+                                public_inputs,
+                            std::size_t bits_amount_) :
+                    component_type(witnesses, constants, public_inputs, get_manifest(bits_amount_)),
+                    bits_amount(bits_amount_) {
+                }
             };
 
+            template<typename BlueprintFieldType>
+            using plonk_range_check = range_check<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
 
             template<typename BlueprintFieldType>
-            using plonk_range_check =
-                range_check<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
-
-            template<typename BlueprintFieldType>
-            typename plonk_range_check<BlueprintFieldType>::result_type
-            generate_circuit(
-                const plonk_range_check<BlueprintFieldType>
-                    &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_range_check<BlueprintFieldType>::input_type
-                    &instance_input,
+            typename plonk_range_check<BlueprintFieldType>::result_type generate_circuit(
+                const plonk_range_check<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_range_check<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
 
                 std::vector<std::size_t> selector_index = generate_gates(component, bp, assignment, instance_input);
@@ -234,19 +227,14 @@ namespace nil {
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
                 generate_assignments_constants(component, assignment, instance_input, start_row_index);
 
-                return typename plonk_range_check<BlueprintFieldType>::result_type(
-                        component, start_row_index);
+                return typename plonk_range_check<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
             template<typename BlueprintFieldType>
-            typename plonk_range_check<BlueprintFieldType>::result_type
-            generate_assignments(
-                const plonk_range_check<BlueprintFieldType>
-                    &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_range_check<BlueprintFieldType>::input_type
-                    &instance_input,
+            typename plonk_range_check<BlueprintFieldType>::result_type generate_assignments(
+                const plonk_range_check<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_range_check<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
 
                 std::size_t row = start_row_index;
@@ -269,7 +257,7 @@ namespace nil {
                         nil::marshalling::pack<nil::marshalling::option::big_endian>(x_integral, status);
                     THROW_IF_ERROR_STATUS(status, "range_check::generate_assignments");
                     std::copy(bytes_all.end() - component.bits_amount, bytes_all.end(),
-                                bits.begin() + component.padding_bits);
+                              bits.begin() + component.padding_bits);
                 }
 
                 BOOST_ASSERT(component.chunk_size <= 8);
@@ -306,15 +294,11 @@ namespace nil {
             }
 
             template<typename BlueprintFieldType>
-            std::vector<std::size_t> generate_gates(
-                const plonk_range_check<BlueprintFieldType>
-                    &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_range_check<BlueprintFieldType>::input_type
-                    &instance_input) {
+            std::vector<std::size_t>
+                generate_gates(const plonk_range_check<BlueprintFieldType> &component,
+                               circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                               assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                               const typename plonk_range_check<BlueprintFieldType>::input_type &instance_input) {
 
                 using var = typename plonk_range_check<BlueprintFieldType>::var;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
@@ -341,18 +325,18 @@ namespace nil {
                 // assert sum
                 constraint_type sum_constraint = var(component.W(0 + component.reserved_columns), 0, true);
                 for (std::size_t i = 1; i < component.chunks_per_row; i++) {
-                    sum_constraint =
-                        base_two.pow(component.chunk_size) * sum_constraint +
-                        var(component.W(0 + component.reserved_columns + i), 0, true);
+                    sum_constraint = base_two.pow(component.chunk_size) * sum_constraint +
+                                     var(component.W(0 + component.reserved_columns + i), 0, true);
                 }
-                sum_constraint = sum_constraint +
-                                    base_two.pow(component.chunk_size * component.chunks_per_row) *
-                                                var(component.W(0), -1, true) -
-                                    var(component.W(0), 0, true);
+                sum_constraint =
+                    sum_constraint +
+                    base_two.pow(component.chunk_size * component.chunks_per_row) * var(component.W(0), -1, true) -
+                    var(component.W(0), 0, true);
                 constraints.push_back(sum_constraint);
 
                 std::size_t selector_index_1 = bp.add_gate(constraints);
-                if (component.bits_amount % component.chunk_size == 0) return {selector_index_1};
+                if (component.bits_amount % component.chunk_size == 0)
+                    return {selector_index_1};
                 // If bits_amount is not divisible by chunk size, the first chunk should be constrained to be
                 // less than 2^{bits_amount % chunk_size}
                 constraint_type first_chunk_range_constraint = generate_chunk_size_constraint(
@@ -365,14 +349,10 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             void generate_copy_constraints(
-                const plonk_range_check<BlueprintFieldType>
-                    &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_range_check<BlueprintFieldType>::input_type
-                    &instance_input,
+                const plonk_range_check<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_range_check<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
 
                 using var = typename plonk_range_check<BlueprintFieldType>::var;
@@ -384,24 +364,21 @@ namespace nil {
                     bp.add_copy_constraint({zero, var(component.W(i), start_row_index + 1, false)});
                 }
 
-                bp.add_copy_constraint({instance_input.x,
-                                        var(component.W(0), start_row_index + component.rows_amount - 1, false)});
+                bp.add_copy_constraint(
+                    {instance_input.x, var(component.W(0), start_row_index + component.rows_amount - 1, false)});
             }
 
             template<typename BlueprintFieldType>
             void generate_assignments_constants(
-                const plonk_range_check<BlueprintFieldType>
-                    &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_range_check<BlueprintFieldType>::input_type
-                    &instance_input,
+                const plonk_range_check<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_range_check<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
 
                 assignment.constant(component.C(0), start_row_index) = 0;
             }
-        }   // namespace components
-    }       // namespace blueprint
-}   // namespace nil
+        }    // namespace components
+    }    // namespace blueprint
+}    // namespace nil
 
 #endif    // CRYPTO3_ZK_BLUEPRINT_PLONK_FIELD_RANGE_CHECK_HPP

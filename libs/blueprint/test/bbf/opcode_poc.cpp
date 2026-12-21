@@ -46,27 +46,23 @@
 using namespace nil::crypto3;
 using namespace nil::blueprint::bbf;
 
-template <typename field_type>
-void test_opcode_poc(
-    std::vector<std::uint8_t> blocks,
-    std::size_t max_rows
-){
-    std::cout << "input_size = " <<  blocks.size() << std::endl;
-    auto B = circuit_builder<field_type,opcode_poc,std::size_t>(max_rows);
+template<typename field_type>
+void test_opcode_poc(std::vector<std::uint8_t> blocks, std::size_t max_rows) {
+    std::cout << "input_size = " << blocks.size() << std::endl;
+    auto B = circuit_builder<field_type, opcode_poc, std::size_t>(max_rows);
     auto [at, A, desc] = B.assign(blocks);
     BOOST_TEST(B.is_satisfied(at), "constraints are not satisfied");
 }
 
-
 BOOST_AUTO_TEST_SUITE(blueprint_opcode_poc)
-    using field_type = typename algebra::curves::pallas::base_field_type;
-    using integral_type = typename field_type::integral_type;
-    using value_type = typename field_type::value_type;
-BOOST_AUTO_TEST_CASE(test1){
+using field_type = typename algebra::curves::pallas::base_field_type;
+using integral_type = typename field_type::integral_type;
+using value_type = typename field_type::value_type;
+BOOST_AUTO_TEST_CASE(test1) {
     test_opcode_poc<field_type>({1, 2, 3, 4, 5, 1, 1, 4, 5}, 50);
 }
 
-BOOST_AUTO_TEST_CASE(test2){
+BOOST_AUTO_TEST_CASE(test2) {
     test_opcode_poc<field_type>({5, 5, 4, 4, 3, 3, 3, 5, 1, 3, 2}, 50);
 }
 

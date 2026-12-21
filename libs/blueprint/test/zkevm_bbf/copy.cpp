@@ -49,14 +49,10 @@ using namespace nil::crypto3;
 using namespace nil::blueprint;
 using namespace nil::blueprint::bbf;
 
-class zkEVMCopyTestFixture: public CircuitTestFixture {
+class zkEVMCopyTestFixture : public CircuitTestFixture {
 public:
-    template <typename field_type>
-    void test_zkevm_copy(
-        std::string                 path,
-        const l1_size_restrictions  &max_sizes,
-        bool  expected_result = true
-    ){
+    template<typename field_type>
+    void test_zkevm_copy(std::string path, const l1_size_restrictions &max_sizes, bool expected_result = true) {
         auto trace = load_debugtt_input(path);
         nil::blueprint::bbf::zkevm_debugtt_input_generator circuit_inputs(trace);
 
@@ -82,19 +78,17 @@ public:
         copy_assignment_input.call_commits = circuit_inputs.call_commits();
 
         bool result = test_bbf_component<field_type, nil::blueprint::bbf::copy>(
-            "copy", {7}, copy_assignment_input, max_copy, max_rw, max_keccak_blocks, max_bytecode, max_call_commits
-        );
+            "copy", {7}, copy_assignment_input, max_copy, max_rw, max_keccak_blocks, max_bytecode, max_call_commits);
         BOOST_ASSERT(result == expected_result);
     }
 };
 
 BOOST_FIXTURE_TEST_SUITE(zkevm_bbf_copy, zkEVMCopyTestFixture)
-    using field_type = typename algebra::curves::pallas::base_field_type;
-    using integral_type = typename field_type::integral_type;
-    using value_type = typename field_type::value_type;
+using field_type = typename algebra::curves::pallas::base_field_type;
+using integral_type = typename field_type::integral_type;
+using value_type = typename field_type::value_type;
 
-
-BOOST_AUTO_TEST_CASE(minimal_math){
+BOOST_AUTO_TEST_CASE(minimal_math) {
     using field_type = typename algebra::curves::pallas::base_field_type;
 
     l1_size_restrictions max_sizes;
@@ -161,7 +155,7 @@ BOOST_AUTO_TEST_CASE(try_catch_cold) {
     test_zkevm_copy<field_type>("try_catch_cold.json", max_sizes);
 }
 
-BOOST_AUTO_TEST_CASE(keccak){
+BOOST_AUTO_TEST_CASE(keccak) {
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 

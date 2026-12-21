@@ -45,15 +45,14 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType>
-void test_equality_flag(const std::vector<typename BlueprintFieldType::value_type> &public_input,
-                        bool inequality){
+template<typename BlueprintFieldType>
+void test_equality_flag(const std::vector<typename BlueprintFieldType::value_type> &public_input, bool inequality) {
     constexpr std::size_t WitnessColumns = 4;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 1;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 40;
@@ -63,46 +62,45 @@ void test_equality_flag(const std::vector<typename BlueprintFieldType::value_typ
 
     using component_type = blueprint::components::equality_flag<ArithmetizationType, BlueprintFieldType>;
 
-    typename component_type::input_type instance_input = {
-        var(0, 0, false, var::column_type::public_input), var(0, 1, false, var::column_type::public_input)};
+    typename component_type::input_type instance_input = {var(0, 0, false, var::column_type::public_input),
+                                                          var(0, 1, false, var::column_type::public_input)};
 
-    typename BlueprintFieldType::value_type expected_res =
-        (public_input[0] == public_input[1]) ?
-            BlueprintFieldType::value_type::one()
-          : BlueprintFieldType::value_type::zero();
+    typename BlueprintFieldType::value_type expected_res = (public_input[0] == public_input[1]) ?
+                                                               BlueprintFieldType::value_type::one() :
+                                                               BlueprintFieldType::value_type::zero();
 
     auto result_check = [&expected_res, inequality](AssignmentType &assignment,
-	    typename component_type::result_type &real_res) {
-            if (inequality) {
-                assert(expected_res != var_value(assignment, real_res.output));
-            } else {
-                assert(expected_res == var_value(assignment, real_res.output));
-            }
+                                                    typename component_type::result_type &real_res) {
+        if (inequality) {
+            assert(expected_res != var_value(assignment, real_res.output));
+        } else {
+            assert(expected_res == var_value(assignment, real_res.output));
+        }
     };
 
     component_type component_instance({0, 1, 2, 3, 4}, {}, {}, inequality);
 
-    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>
-        (component_instance, desc, public_input, result_check, instance_input,
-         nil::blueprint::connectedness_check_type::type::STRONG, inequality);
+    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
+        component_instance, desc, public_input, result_check, instance_input,
+        nil::blueprint::connectedness_check_type::type::STRONG, inequality);
 }
 
-template <typename BlueprintFieldType, std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t RandomTestsAmount>
 void equality_neq_flag_tests(bool inequality) {
     static boost::random::mt19937 seed_seq;
     static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
 
-    for (std::size_t i = 0; i < RandomTestsAmount; i++){
+    for (std::size_t i = 0; i < RandomTestsAmount; i++) {
         test_equality_flag<BlueprintFieldType>({generate_random(), generate_random()}, inequality);
     }
 }
 
-template <typename BlueprintFieldType, std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t RandomTestsAmount>
 void equality_eq_flag_tests(bool inequality) {
     static boost::random::mt19937 seed_seq;
     static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
 
-    for (std::size_t i = 0; i < RandomTestsAmount; i++){
+    for (std::size_t i = 0; i < RandomTestsAmount; i++) {
         auto random_value = generate_random();
         test_equality_flag<BlueprintFieldType>({random_value, random_value}, inequality);
     }

@@ -56,8 +56,8 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 1;
 
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -167,8 +167,7 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
 
     auto result_check = [expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
         for (int i = 0; i < 4; i++) {
-            std::cout << "F[" << i << "]: 0x" << std::hex
-                      << var_value(assignment, real_res.output[i]) << std::endl;
+            std::cout << "F[" << i << "]: 0x" << std::hex << var_value(assignment, real_res.output[i]) << std::endl;
         }
 
         for (int i = 0; i < 4; i++) {
@@ -285,19 +284,22 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_gate_argument_verifier_test) {
         0x1601b0e7bc9d588bfd28ebc94bc310654ab24669f26645d575cbfb1423cb0f90_cppui_modular255,
         0x3cd9714e6b5440733518b80c64a3aaa050516c848b3a09c456d2c99112f396c3_cppui_modular255,
         0x20e9e41aa6d693d979e31d4cd3426d1ba1138f59b18f3e354758343ba6e857d9_cppui_modular255,
-        0x3f48aa78bdb07bc9dea0e8b9c5050f653a3e883061fb3e7242975c11cfafa9bc_cppui_modular255, 0x0_cppui_modular255, 0x0_cppui_modular255,
-        0x0_cppui_modular255, 0x18582466937834d434ceff70fa27ea4a1486d5c835080ebc13cb1f7b5bbd4850_cppui_modular255,
+        0x3f48aa78bdb07bc9dea0e8b9c5050f653a3e883061fb3e7242975c11cfafa9bc_cppui_modular255, 0x0_cppui_modular255,
+        0x0_cppui_modular255, 0x0_cppui_modular255,
+        0x18582466937834d434ceff70fa27ea4a1486d5c835080ebc13cb1f7b5bbd4850_cppui_modular255,
         0x1979a1d3b8e9bfc29212140b1f38ea9120aa47febf6a0df823348102f783be15_cppui_modular255,
         0x7d60e5c26d15b2aa293d72a00194e20e533fc3f38aa259ac899b4e82b0b3a3b_cppui_modular255,
         0x3a3c06a35de362be982b6bd008c05efce84f297d4893cb61faee0e230e465502_cppui_modular255,
         0x51a74265a7a5c53a24d9d461403d93aba9c5151e77a4da184dab3c417f687f6_cppui_modular255,
-        0xae1137ab4cd9d26666d9dbc0ee2f21a1f1692730311f89f97a5f825992e0f26_cppui_modular255, 0x0_cppui_modular255, 0x0_cppui_modular255,
-        0x0_cppui_modular255, 0x2187d355d7ebd8be30402d16877e181cca486f51fad291095b33096277e13e_cppui_modular255,
+        0xae1137ab4cd9d26666d9dbc0ee2f21a1f1692730311f89f97a5f825992e0f26_cppui_modular255, 0x0_cppui_modular255,
+        0x0_cppui_modular255, 0x0_cppui_modular255,
+        0x2187d355d7ebd8be30402d16877e181cca486f51fad291095b33096277e13e_cppui_modular255,
         0x1ef8272e914c2ccd659341031794f603a21dcf3ac35d2e0a9c26bf8881c1ea18_cppui_modular255,
         0x36954d713e9209b0975b87b6b3d51d89ddf76338178177a0b5a503dad5bebd9c_cppui_modular255,
         0x169244a31230525091fa126d82a977e8a7c65705d7aacf73cc28732ed1447f71_cppui_modular255,
         0x28395c6c442a250e83922de639e4296d8925f96f2f0ac1fcd6c129391c76b423_cppui_modular255,
-        0x189d2fbb6f71ef06571eeed614cbd374257fb5205ca63b28a5414d3997c1ae4e_cppui_modular255, 0x0_cppui_modular255, 0x0_cppui_modular255};
+        0x189d2fbb6f71ef06571eeed614cbd374257fb5205ca63b28a5414d3997c1ae4e_cppui_modular255, 0x0_cppui_modular255,
+        0x0_cppui_modular255};
 
     std::array<typename BlueprintFieldType::value_type, 4> expected_res = {
         0x3fb663ded7ac8eb4b399cf60ec20e4a5e51e1d2fe3fc28759f012f13fac238a7_cppui_modular255,
@@ -458,7 +460,8 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_gate_argument_verifier_test2) {
         /*table_ids: */
         1,
         /*lookup gate constraint lookup inputs: */
-        0x3c64fd8ec24abf24f8ff563202680a359bc5d73caac1096da418e429324017db_cppui_modular255, 0x0_cppui_modular255, 0x0_cppui_modular255,
+        0x3c64fd8ec24abf24f8ff563202680a359bc5d73caac1096da418e429324017db_cppui_modular255, 0x0_cppui_modular255,
+        0x0_cppui_modular255,
         /*lookup tables selcetors: */
         0x1835a3d6c64d2cbc4854ed08838c5cb178c38be251bc63a735bc4624ef775382_cppui_modular255,
         /* lookup tables lookup option: */
@@ -534,7 +537,8 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_gate_argument_verifier_test3) {
         /*table_ids: */
         1,
         /*lookup gate constraint lookup inputs: */
-        0x2342576902db29a6082f737d90dd8ceca2aa402444b829d177859040ca028f33_cppui_modular255, 0x0_cppui_modular255, 0x0_cppui_modular255,
+        0x2342576902db29a6082f737d90dd8ceca2aa402444b829d177859040ca028f33_cppui_modular255, 0x0_cppui_modular255,
+        0x0_cppui_modular255,
         /*lookup tables selcetors: */
         0x3aafabf9cb4dee6fcf3597fa74684696bc5c1e6e64ebc113875c558ab7822c55_cppui_modular255,
         /* lookup tables lookup option: */

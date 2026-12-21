@@ -43,16 +43,15 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType, std::size_t WitnessColumns>
-void test_pow_factor(
-        const std::vector<typename BlueprintFieldType::value_type> &coefficients,
-        const typename BlueprintFieldType::value_type &theta,
-        std::size_t power){
+template<typename BlueprintFieldType, std::size_t WitnessColumns>
+void test_pow_factor(const std::vector<typename BlueprintFieldType::value_type> &coefficients,
+                     const typename BlueprintFieldType::value_type &theta,
+                     std::size_t power) {
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 1;
     constexpr std::size_t SelectorColumns = 1;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 40;
@@ -77,8 +76,7 @@ void test_pow_factor(
     BOOST_ASSERT(public_input.size() == power + 2);
 
     auto result_check = [power, &theta, &coefficients](AssignmentType &assignment,
-	    typename component_type::result_type &real_res) {
-
+                                                       typename component_type::result_type &real_res) {
         value_type poly_value = coefficients[0];
         for (std::size_t i = 1; i < power + 1; i++) {
             poly_value = poly_value * theta + coefficients[i];
@@ -89,14 +87,14 @@ void test_pow_factor(
     std::array<std::uint32_t, WitnessColumns> witnesses;
     std::iota(witnesses.begin(), witnesses.end(), 0);
 
-    component_type component_instance = component_type(witnesses, std::array<std::uint32_t, 1>{0},
-                                                       std::array<std::uint32_t, 1>{0}, power);
-    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>
-        (component_instance, desc, public_input, result_check, instance_input,
-         nil::blueprint::connectedness_check_type::type::STRONG, power);
+    component_type component_instance =
+        component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, power);
+    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
+        component_instance, desc, public_input, result_check, instance_input,
+        nil::blueprint::connectedness_check_type::type::STRONG, power);
 }
 
-template <typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
 void pow_factor_tests() {
     static boost::random::mt19937 seed_seq(1444);
     static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
@@ -113,9 +111,7 @@ void pow_factor_tests() {
         test_pow_factor<BlueprintFieldType, WitnessAmount>(coefficients, theta, power);
     }
     // zero-padding case checked separately
-    const std::size_t power = WitnessAmount == 10 ?
-        8 :
-        8 + (WitnessAmount - 10) / 8 * 7;
+    const std::size_t power = WitnessAmount == 10 ? 8 : 8 + (WitnessAmount - 10) / 8 * 7;
     std::vector<value_type> coefficients;
     coefficients.reserve(power + 1);
     for (std::size_t i = 0; i < power + 1; i++) {

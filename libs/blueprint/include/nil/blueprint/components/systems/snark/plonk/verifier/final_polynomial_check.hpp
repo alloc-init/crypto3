@@ -54,8 +54,7 @@ namespace nil {
             // (where one of the points is passed, and the other one is inferred)
             // coefficients passed highest to lowest power
             template<typename BlueprintFieldType>
-            class final_polynomial_check<
-                crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+            class final_polynomial_check<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
@@ -79,9 +78,9 @@ namespace nil {
                     }
                 };
 
-                static gate_manifest get_gate_manifest(
-                        std::size_t witness_amount, std::size_t _power, std::size_t _lambda) {
-                    return gate_manifest_type{};
+                static gate_manifest get_gate_manifest(std::size_t witness_amount, std::size_t _power,
+                                                       std::size_t _lambda) {
+                    return gate_manifest_type {};
                 }
 
                 static manifest_type get_manifest(std::size_t power, std::size_t labmda) {
@@ -90,13 +89,10 @@ namespace nil {
                     return manifest;
                 }
 
-                constexpr static std::size_t get_rows_amount(
-                    std::size_t witness_amount,
-                    std::size_t power,
-                    std::size_t lambda
-                ) {
-                    const auto points = power < chunk_size ? (witness_amount - power - 1) / 3
-                                                           : (witness_amount - chunk_size) / 5;
+                constexpr static std::size_t get_rows_amount(std::size_t witness_amount, std::size_t power,
+                                                             std::size_t lambda) {
+                    const auto points =
+                        power < chunk_size ? (witness_amount - power - 1) / 3 : (witness_amount - chunk_size) / 5;
                     return ((lambda + points - 1) / points) * (power / chunk_size + 1);
                 }
 
@@ -122,7 +118,8 @@ namespace nil {
 
                 struct result_type {
                     // fail if the check is not satisfied
-                    result_type(const final_polynomial_check &component, std::uint32_t start_row_index) {}
+                    result_type(const final_polynomial_check &component, std::uint32_t start_row_index) {
+                    }
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         return {};
@@ -132,8 +129,9 @@ namespace nil {
                 // Each row shares eight coefficients across a batch of points.
                 // Each point uses five cells: x, incoming P(x), P(-x), outgoing P(x), P(-x).
                 template<typename Assignment>
-                void evaluate_chunks(Assignment &assignment, const input_type &input, std::size_t start,
-                                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> *bp) const {
+                void evaluate_chunks(
+                    Assignment &assignment, const input_type &input, std::size_t start,
+                    circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> *bp) const {
                     using value_type = typename BlueprintFieldType::value_type;
                     const auto points = (this->witness_amount() - chunk_size) / 5;
                     const auto chunks = power / chunk_size + 1;
@@ -198,44 +196,35 @@ namespace nil {
 
                 template<typename ContainerType>
                 final_polynomial_check(ContainerType witness, std::size_t power_, std::size_t lambda_) :
-                    component_type(witness, {}, {}, get_manifest(power_, lambda_)),
-                    power(power_), lambda(lambda_), rows_amount(get_rows_amount(witness.size(), power, lambda))
-                {};
+                    component_type(witness, {}, {}, get_manifest(power_, lambda_)), power(power_), lambda(lambda_),
+                    rows_amount(get_rows_amount(witness.size(), power, lambda)) {};
 
                 template<typename WitnessContainerType, typename ConstantContainerType,
-                            typename PublicInputContainerType>
+                         typename PublicInputContainerType>
                 final_polynomial_check(WitnessContainerType witness, ConstantContainerType constant,
-                                       PublicInputContainerType public_input,
-                                       std::size_t power_, std::size_t lambda_) :
-                    component_type(witness, constant, public_input, get_manifest(power_, lambda_)),
-                    power(power_), lambda(lambda_), rows_amount(get_rows_amount(witness.size(), power_, lambda_))
-                {};
+                                       PublicInputContainerType public_input, std::size_t power_, std::size_t lambda_) :
+                    component_type(witness, constant, public_input, get_manifest(power_, lambda_)), power(power_),
+                    lambda(lambda_), rows_amount(get_rows_amount(witness.size(), power_, lambda_)) {};
 
                 final_polynomial_check(
-                    std::initializer_list<typename component_type::witness_container_type::value_type>
-                        witnesses,
-                    std::initializer_list<typename component_type::constant_container_type::value_type>
-                        constants,
+                    std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
+                    std::initializer_list<typename component_type::constant_container_type::value_type> constants,
                     std::initializer_list<typename component_type::public_input_container_type::value_type>
                         public_inputs,
                     std::size_t power_, std::size_t lambda_) :
-                    component_type(witnesses, constants, public_inputs, get_manifest(power_, lambda_)),
-                    power(power_), lambda(lambda_), rows_amount(get_rows_amount(witnesses.size(), power, lambda))
-                {};
+                    component_type(witnesses, constants, public_inputs, get_manifest(power_, lambda_)), power(power_),
+                    lambda(lambda_), rows_amount(get_rows_amount(witnesses.size(), power, lambda)) { };
             };
 
             template<typename BlueprintFieldType>
-            using plonk_final_polynomial_check = final_polynomial_check<
-                crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
+            using plonk_final_polynomial_check =
+                final_polynomial_check<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
 
             template<typename BlueprintFieldType>
             typename plonk_final_polynomial_check<BlueprintFieldType>::result_type generate_assignments(
-                const plonk_final_polynomial_check<BlueprintFieldType>
-                    &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_final_polynomial_check<BlueprintFieldType>::input_type
-                    instance_input,
+                const plonk_final_polynomial_check<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_final_polynomial_check<BlueprintFieldType>::input_type instance_input,
                 const std::size_t start_row_index) {
 
                 using component_type = plonk_final_polynomial_check<BlueprintFieldType>;
@@ -254,17 +243,22 @@ namespace nil {
                 std::size_t row = start_row_index;
                 std::size_t point = 0;
 
-                if( power < 8){
+                if (power < 8) {
                     const auto points_per_row = (component.witness_amount() - power - 1) / 3;
-                    for(std::size_t r = 0; r < rows_amount; r++){
-                        for( std::size_t i = 0; i < power + 1; i++ ){
-                            assignment.witness(component.W(i), row) = var_value(assignment, instance_input.coefficients[i]);
+                    for (std::size_t r = 0; r < rows_amount; r++) {
+                        for (std::size_t i = 0; i < power + 1; i++) {
+                            assignment.witness(component.W(i), row) =
+                                var_value(assignment, instance_input.coefficients[i]);
                         }
-                        for( std::size_t i = 0; i < points_per_row; i++){
-                            if( point >= lambda ) point = lambda - 1;
-                            assignment.witness(component.W(power + 1 + 3 * i), row) = var_value(assignment, instance_input.points[point]);
-                            assignment.witness(component.W(power + 1 + 3 * i + 1), row) = var_value(assignment, instance_input.values[2 * point]);
-                            assignment.witness(component.W(power + 1 + 3 * i + 2), row) = var_value(assignment, instance_input.values[2 * point + 1]);
+                        for (std::size_t i = 0; i < points_per_row; i++) {
+                            if (point >= lambda)
+                                point = lambda - 1;
+                            assignment.witness(component.W(power + 1 + 3 * i), row) =
+                                var_value(assignment, instance_input.points[point]);
+                            assignment.witness(component.W(power + 1 + 3 * i + 1), row) =
+                                var_value(assignment, instance_input.values[2 * point]);
+                            assignment.witness(component.W(power + 1 + 3 * i + 2), row) =
+                                var_value(assignment, instance_input.values[2 * point + 1]);
                             point++;
                         }
                         row++;
@@ -277,14 +271,10 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             typename plonk_final_polynomial_check<BlueprintFieldType>::result_type generate_circuit(
-                const plonk_final_polynomial_check<BlueprintFieldType>
-                    &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_final_polynomial_check<BlueprintFieldType>::input_type
-                    instance_input,
+                const plonk_final_polynomial_check<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_final_polynomial_check<BlueprintFieldType>::input_type instance_input,
                 const std::size_t start_row_index) {
 
                 using component_type = plonk_final_polynomial_check<BlueprintFieldType>;
@@ -292,7 +282,7 @@ namespace nil {
                 using expression_evaluator_input_type = typename expression_evaluator_type::input_type;
                 using var = typename component_type::var;
 
-                if( instance_input.coefficients.size() != component.power + 1 )
+                if (instance_input.coefficients.size() != component.power + 1)
                     std::cout << instance_input.coefficients.size() << " != " << component.power + 1 << std::endl;
                 BOOST_ASSERT(instance_input.coefficients.size() == component.power + 1);
                 BOOST_ASSERT(instance_input.points.size() == component.lambda);
@@ -306,24 +296,26 @@ namespace nil {
                 std::size_t row = start_row_index;
                 std::size_t point = 0;
 
-                if( power < 8){
+                if (power < 8) {
                     const auto points_per_row = (component.witness_amount() - power - 1) / 3;
                     std::vector<constraint_type> constraints;
 
-                    std::vector<var> coefficients; coefficients.resize(power + 1);
-                    for( std::size_t i = 0; i < power + 1; i++ ){
-                        coefficients[i] = var( component.W(i), 0);
-                        for( std::size_t r = 0; r < rows_amount; r++ ){
-                            bp.add_copy_constraint({var(component.W(i), start_row_index +r, false), instance_input.coefficients[i]});
+                    std::vector<var> coefficients;
+                    coefficients.resize(power + 1);
+                    for (std::size_t i = 0; i < power + 1; i++) {
+                        coefficients[i] = var(component.W(i), 0);
+                        for (std::size_t r = 0; r < rows_amount; r++) {
+                            bp.add_copy_constraint(
+                                {var(component.W(i), start_row_index + r, false), instance_input.coefficients[i]});
                         }
                     }
-                    for( std::size_t i = 0; i < points_per_row; i++){
-                        var xs(component.W(power + 1 + 3 * i), 0 );
-                        var y0(component.W(power + 1 + 3 * i + 1), 0 );
-                        var y1(component.W(power + 1 + 3 * i + 2), 0 );
+                    for (std::size_t i = 0; i < points_per_row; i++) {
+                        var xs(component.W(power + 1 + 3 * i), 0);
+                        var y0(component.W(power + 1 + 3 * i + 1), 0);
+                        var y1(component.W(power + 1 + 3 * i + 2), 0);
                         constraint_type y0_constr = coefficients[0];
                         constraint_type y1_constr = coefficients[0];
-                        for( std::size_t j = 1; j < power + 1; j++ ){
+                        for (std::size_t j = 1; j < power + 1; j++) {
                             y0_constr = coefficients[j] + y0_constr * xs;
                             y1_constr = coefficients[j] - y1_constr * xs;
                         }
@@ -334,18 +326,22 @@ namespace nil {
                     }
                     std::size_t point = 0;
                     row = start_row_index;
-                    for( std::size_t r = 0; r < rows_amount; r++ ){
-                        for( std::size_t i = 0; i < points_per_row; i++){
-                            bp.add_copy_constraint({var(component.W(power + 1 + 3 * i), row, false), instance_input.points[point]});
-                            bp.add_copy_constraint({var(component.W(power + 1 + 3 * i + 1), row, false), instance_input.values[2 * point]});
-                            bp.add_copy_constraint({var(component.W(power + 1 + 3 * i + 2), row, false), instance_input.values[2 * point + 1]});
+                    for (std::size_t r = 0; r < rows_amount; r++) {
+                        for (std::size_t i = 0; i < points_per_row; i++) {
+                            bp.add_copy_constraint(
+                                {var(component.W(power + 1 + 3 * i), row, false), instance_input.points[point]});
+                            bp.add_copy_constraint({var(component.W(power + 1 + 3 * i + 1), row, false),
+                                                    instance_input.values[2 * point]});
+                            bp.add_copy_constraint({var(component.W(power + 1 + 3 * i + 2), row, false),
+                                                    instance_input.values[2 * point + 1]});
                             point++;
-                            if( point >= lambda ) break; // Will break both loops because rows amount is computed correctly.
+                            if (point >= lambda)
+                                break;    // Will break both loops because rows amount is computed correctly.
                         }
                         row++;
                     }
                     std::size_t selector_id = bp.add_gate(constraints);
-                    for( std::size_t i = 0; i < rows_amount; i++){
+                    for (std::size_t i = 0; i < rows_amount; i++) {
                         assignment.enable_selector(selector_id, start_row_index + i);
                     }
                 } else {
@@ -354,5 +350,5 @@ namespace nil {
                 return typename component_type::result_type(component, start_row_index);
             }
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil

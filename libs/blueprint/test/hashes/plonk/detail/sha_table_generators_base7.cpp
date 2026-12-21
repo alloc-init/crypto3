@@ -44,9 +44,10 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_sha256_reverse_base7_generation) {
     using integral_type = typename BlueprintFieldType::integral_type;
     using value_type = typename BlueprintFieldType::value_type;
     std::cerr << "Starting sha256 reverse base7 generation" << std::endl;
-    std::unordered_set<std::pair<
-        typename BlueprintFieldType::integral_type, typename BlueprintFieldType::integral_type>,
-        nil::blueprint::components::detail::SumHash<BlueprintFieldType, 15>> output_set;
+    std::unordered_set<
+        std::pair<typename BlueprintFieldType::integral_type, typename BlueprintFieldType::integral_type>,
+        nil::blueprint::components::detail::SumHash<BlueprintFieldType, 15>>
+        output_set;
     nil::blueprint::components::detail::generate_base7_reverse_table<BlueprintFieldType, 2>(output_set, 32);
     print_sha_table_to_stream(output_set, std::cout);
 }

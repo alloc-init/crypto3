@@ -57,12 +57,11 @@ BOOST_GLOBAL_FIXTURE(zkEVMGlobalFixture);
 
 // Just for CI to pass
 BOOST_AUTO_TEST_SUITE(fake_test_suite)
-BOOST_AUTO_TEST_CASE(fake_test) {}
+BOOST_AUTO_TEST_CASE(fake_test) {
+}
 BOOST_AUTO_TEST_SUITE_END()
 
-
-BOOST_FIXTURE_TEST_SUITE(benchmarking_fixed_sizes, zkEVMDebugTTTestFixture,
-                         *boost::unit_test::disabled())
+BOOST_FIXTURE_TEST_SUITE(benchmarking_fixed_sizes, zkEVMDebugTTTestFixture, *boost::unit_test::disabled())
 
 constexpr l1_size_restrictions gen_max_sizes(std::size_t max_bits) {
     std::size_t max_rows = (1 << max_bits) - 2;
@@ -91,20 +90,17 @@ BOOST_DATA_TEST_CASE(minimal_math_bn254_fixed_size, boost::unit_test::data::xran
     complex_test<FieldType>("minimal_math.json", gen_max_sizes(sample));
 }
 
-BOOST_DATA_TEST_CASE(minimal_math_goldilocks_fixed_size,
-                     boost::unit_test::data::xrange(30)) {
+BOOST_DATA_TEST_CASE(minimal_math_goldilocks_fixed_size, boost::unit_test::data::xrange(30)) {
     using FieldType = typename algebra::fields::goldilocks;
     complex_test<FieldType>("minimal_math.json", gen_max_sizes(sample));
 }
 
-BOOST_DATA_TEST_CASE(minimal_math_goldilocks_fp2_fixed_size,
-                     boost::unit_test::data::xrange(30)) {
+BOOST_DATA_TEST_CASE(minimal_math_goldilocks_fp2_fixed_size, boost::unit_test::data::xrange(30)) {
     using FieldType = typename algebra::fields::goldilocks_fp2;
     complex_test<FieldType>("minimal_math.json", gen_max_sizes(sample));
 }
 
-BOOST_DATA_TEST_CASE(minimal_math_babybear_fixed_size,
-                     boost::unit_test::data::xrange(30)) {
+BOOST_DATA_TEST_CASE(minimal_math_babybear_fixed_size, boost::unit_test::data::xrange(30)) {
     using FieldType = typename algebra::fields::babybear;
     complex_test<FieldType>("minimal_math.json", gen_max_sizes(sample));
 }

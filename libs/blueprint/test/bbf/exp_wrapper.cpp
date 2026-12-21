@@ -50,14 +50,14 @@ using word_type = zkevm_word_type;
 template<typename BlueprintFieldType>
 void test_exp_wrapper(std::vector<std::array<word_type, 3>> &input_triplets, std::size_t max_rows,
                       std::size_t max_exps) {
-    constexpr std::size_t WitnessColumns = 48;     // TODO
-    constexpr std::size_t PublicInputColumns = 0;  // TODO
-    constexpr std::size_t ConstantColumns = 0;     // TODO
-    constexpr std::size_t SelectorColumns = 13;    // TODO
+    constexpr std::size_t WitnessColumns = 48;       // TODO
+    constexpr std::size_t PublicInputColumns = 0;    // TODO
+    constexpr std::size_t ConstantColumns = 0;       // TODO
+    constexpr std::size_t SelectorColumns = 13;      // TODO
 
     // table configuration
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns,
-                                                                ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
 
     using ArithmetizationType = zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = assignment<ArithmetizationType>;
@@ -109,8 +109,10 @@ word_type random_word_type(nil::crypto3::random::algebraic_engine<FieldType> &g)
 }
 
 word_type exp_by_squaring(word_type a, word_type n) {
-    if (n == 0x00_cppui_modular256) return 1;
-    if (n == 0x01_cppui_modular256) return a;
+    if (n == 0x00_cppui_modular256)
+        return 1;
+    if (n == 0x01_cppui_modular256)
+        return a;
 
     word_type exp = exp_by_squaring(a, n >> 1);
     word_type exp2 = exp * exp;

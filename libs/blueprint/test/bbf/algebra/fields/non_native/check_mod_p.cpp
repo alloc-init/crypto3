@@ -35,22 +35,17 @@
 using namespace nil;
 using namespace nil::blueprint;
 
-template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk,
-         bool to_pass = true, bool expect_output = false, bool overflow = false>
-void test_mod_p_check(
-    const std::vector<typename BlueprintFieldType::value_type> &public_input) {
+template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk, bool to_pass = true,
+         bool expect_output = false, bool overflow = false>
+void test_mod_p_check(const std::vector<typename BlueprintFieldType::value_type> &public_input) {
     using FieldType = BlueprintFieldType;
     using TYPE = typename FieldType::value_type;
-    typename bbf::components::check_mod_p<
-        FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
-    input.x =
-        std::vector<TYPE>(public_input.begin(), public_input.begin() + num_chunks);
-    input.pp = std::vector<TYPE>(public_input.begin() + num_chunks,
-                                     public_input.begin() + 2 * num_chunks);
+    typename bbf::components::check_mod_p<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+    input.x = std::vector<TYPE>(public_input.begin(), public_input.begin() + num_chunks);
+    input.pp = std::vector<TYPE>(public_input.begin() + num_chunks, public_input.begin() + 2 * num_chunks);
     input.zero = TYPE(0);
-    auto B = bbf::circuit_builder<FieldType, bbf::components::check_mod_p, std::size_t,
-                                  std::size_t, bool>(num_chunks, bit_size_chunk,
-                                                     expect_output);
+    auto B = bbf::circuit_builder<FieldType, bbf::components::check_mod_p, std::size_t, std::size_t, bool>(
+        num_chunks, bit_size_chunk, expect_output);
     auto [at, A, desc] = B.assign(input);
     bool pass = B.is_satisfied(at);
     std::cout << "Is_satisfied = " << pass << std::endl;
@@ -66,43 +61,38 @@ void test_mod_p_check(
     }
 }
 
-template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk,
-         std::size_t RandomTestsAmount, bool overflow = false>
+template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk, std::size_t RandomTestsAmount,
+         bool overflow = false>
 void mod_p_check_tests() {
     using integral_type = typename BlueprintFieldType::integral_type;
     using value_type = typename BlueprintFieldType::value_type;
 
     static boost::random::mt19937 seed_seq;
-    static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(
-        seed_seq);
+    static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
     boost::random::uniform_int_distribution<> t_dist(0, 1);
     const integral_type B = integral_type(1) << bit_size_chunk;
 
     for (std::size_t i = 0; i < RandomTestsAmount; i++) {
         std::vector<typename BlueprintFieldType::value_type> public_input;
         integral_type p = integral_type(generate_random().to_integral());
-        p = (p == 0) ? 1 : p;  // avoid p == 0
+        p = (p == 0) ? 1 : p;    // avoid p == 0
 
-        integral_type x =
-            overflow ? p + 1 : (integral_type(generate_random().to_integral()) % p);
+        integral_type x = overflow ? p + 1 : (integral_type(generate_random().to_integral()) % p);
 
-        for (std::size_t j = 0; j < num_chunks; j++) {  // the x's
+        for (std::size_t j = 0; j < num_chunks; j++) {    // the x's
             public_input.push_back(value_type(x % B));
             x /= B;
         }
-        for (std::size_t j = 0; j < num_chunks; j++) {  // the pp's
-            public_input.push_back(value_type(
-                B - (j > 0) - (p % B)));  // these are B-base digits of (2^{kb} - p)
+        for (std::size_t j = 0; j < num_chunks; j++) {                    // the pp's
+            public_input.push_back(value_type(B - (j > 0) - (p % B)));    // these are B-base digits of (2^{kb} - p)
             p /= B;
         }
 
         // Test with output, should always succeed
-        test_mod_p_check<BlueprintFieldType, num_chunks, bit_size_chunk, true, true,
-                         overflow>(public_input);
+        test_mod_p_check<BlueprintFieldType, num_chunks, bit_size_chunk, true, true, overflow>(public_input);
 
         // Test without output, should fail when there is an overflow
-        test_mod_p_check<BlueprintFieldType, num_chunks, bit_size_chunk, !overflow, false,
-                         overflow>(public_input);
+        test_mod_p_check<BlueprintFieldType, num_chunks, bit_size_chunk, !overflow, false, overflow>(public_input);
     }
 }
 

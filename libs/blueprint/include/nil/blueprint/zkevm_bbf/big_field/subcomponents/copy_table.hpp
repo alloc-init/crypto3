@@ -25,7 +25,7 @@
 
 #include <nil/blueprint/zkevm_bbf/types/copy_event.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field{
+namespace nil::blueprint::bbf::zkevm_big_field {
     template<typename FieldType, GenerationStage stage>
     class copy_table : public generic_component<FieldType, stage> {
         using typename generic_component<FieldType, stage>::context_type;
@@ -35,12 +35,11 @@ namespace nil::blueprint::bbf::zkevm_big_field{
         using generic_component<FieldType, stage>::lookup_table;
 
     public:
-        using typename generic_component<FieldType,stage>::TYPE;
-        using input_type = std::conditional_t<
-            stage == GenerationStage::ASSIGNMENT,
-            std::vector<copy_event>, std::monostate
-        >;
-        using integral_type =  boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
+        using typename generic_component<FieldType, stage>::TYPE;
+        using input_type =
+            std::conditional_t<stage == GenerationStage::ASSIGNMENT, std::vector<copy_event>, std::monostate>;
+        using integral_type =
+            boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
 
         // For connection with upper-level circuits
         std::vector<TYPE> is_first;
@@ -52,21 +51,19 @@ namespace nil::blueprint::bbf::zkevm_big_field{
         std::vector<TYPE> counter_2;
         std::vector<TYPE> length;
 
-        static std::size_t get_witness_amount(){
+        static std::size_t get_witness_amount() {
             return 8;
         }
 
-        copy_table(context_type &context_object, const input_type &input, std::size_t max_copy_size, bool register_dynamic_lookup)
-            :generic_component<FieldType,stage>(context_object),
-            is_first(max_copy_size), is_write(max_copy_size), cp_type(max_copy_size),
-            id_hi(max_copy_size), id_lo(max_copy_size),
-            counter_1(max_copy_size), counter_2(max_copy_size),
-            length(max_copy_size)
-        {
+        copy_table(context_type &context_object, const input_type &input, std::size_t max_copy_size,
+                   bool register_dynamic_lookup) :
+            generic_component<FieldType, stage>(context_object), is_first(max_copy_size), is_write(max_copy_size),
+            cp_type(max_copy_size), id_hi(max_copy_size), id_lo(max_copy_size), counter_1(max_copy_size),
+            counter_2(max_copy_size), length(max_copy_size) {
             if constexpr (stage == GenerationStage::ASSIGNMENT) {
                 std::cout << "Copy table assignment " << input.size() << std::endl;
                 std::size_t current_row = 0;
-                for( auto &cp: input ){
+                for (auto &cp : input) {
                     // std::cout
                     //     << "\tCopy event " << copy_op_to_num(cp.source_type)
                     //     << " => " << copy_op_to_num(cp.destination_type)
@@ -76,25 +73,25 @@ namespace nil::blueprint::bbf::zkevm_big_field{
                     std::size_t src_counter_2 = cp.src_counter_2;
                     std::size_t dst_counter_1 = cp.dst_counter_1;
                     std::size_t dst_counter_2 = cp.dst_counter_2;
-                    for( std::size_t i = 0; i < cp.size(); i++ ){
+                    for (std::size_t i = 0; i < cp.size(); i++) {
                         BOOST_ASSERT(current_row < max_copy_size);
-                        if( i== 0) {
+                        if (i == 0) {
                             is_first[current_row] = 1;
                             is_first[current_row + 1] = 1;
                         }
                         length[current_row] = cp.length - i;
-                        length[current_row+1] = cp.length - i;
+                        length[current_row + 1] = cp.length - i;
 
                         cp_type[current_row] = copy_op_to_num(cp.source_type);
-                        cp_type[current_row+1] = copy_op_to_num(cp.destination_type);
+                        cp_type[current_row + 1] = copy_op_to_num(cp.destination_type);
                         id_hi[current_row] = w_hi<FieldType>(cp.source_id);
                         id_lo[current_row] = w_lo<FieldType>(cp.source_id);
-                        id_hi[current_row+1] = w_hi<FieldType>(cp.destination_id);
-                        id_lo[current_row+1] = w_lo<FieldType>(cp.destination_id);
+                        id_hi[current_row + 1] = w_hi<FieldType>(cp.destination_id);
+                        id_lo[current_row + 1] = w_lo<FieldType>(cp.destination_id);
                         counter_1[current_row] = src_counter_1;
                         counter_2[current_row] = src_counter_2;
-                        counter_1[current_row+1] = dst_counter_1;
-                        counter_2[current_row+1] = dst_counter_2;
+                        counter_1[current_row + 1] = dst_counter_1;
+                        counter_2[current_row + 1] = dst_counter_2;
 
                         src_counter_1++;
                         src_counter_2++;
@@ -104,9 +101,9 @@ namespace nil::blueprint::bbf::zkevm_big_field{
                     }
                 }
             }
-            for( std::size_t i = 0; i < max_copy_size; i++ ){
-                if constexpr ( stage == GenerationStage::ASSIGNMENT )
-                    is_write[i] = i%2 ? 1 : 0;
+            for (std::size_t i = 0; i < max_copy_size; i++) {
+                if constexpr (stage == GenerationStage::ASSIGNMENT)
+                    is_write[i] = i % 2 ? 1 : 0;
 
                 allocate(is_first[i], 0, i);
                 allocate(is_write[i], 1, i);
@@ -117,8 +114,8 @@ namespace nil::blueprint::bbf::zkevm_big_field{
                 allocate(counter_2[i], 6, i);
                 allocate(length[i], 7, i);
             }
-            if( register_dynamic_lookup )
-                lookup_table("zkevm_copy",std::vector<std::size_t>({0,1,2,3,4,5,6,7}),0,max_copy_size);
+            if (register_dynamic_lookup)
+                lookup_table("zkevm_copy", std::vector<std::size_t>({0, 1, 2, 3, 4, 5, 6, 7}), 0, max_copy_size);
         }
     };
-}
+}    // namespace nil::blueprint::bbf::zkevm_big_field

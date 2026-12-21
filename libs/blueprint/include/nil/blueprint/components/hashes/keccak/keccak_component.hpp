@@ -49,8 +49,7 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             class keccak_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                : public plonk_component<BlueprintFieldType>
-            {
+                : public plonk_component<BlueprintFieldType> {
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
                 using var = typename component_type::var;
@@ -59,8 +58,8 @@ namespace nil {
                 using table_component_type = plonk_keccak_table<BlueprintFieldType>;
                 using dynamic_component_type = keccak_dynamic_component<BlueprintFieldType>;
 
-                table_component_type     table_component;
-                dynamic_component_type   dynamic_component;
+                table_component_type table_component;
+                dynamic_component_type dynamic_component;
                 std::size_t max_blocks;
                 std::size_t limit_permutation_columns;
 
@@ -71,22 +70,26 @@ namespace nil {
                     }
                 };
 
-                static gate_manifest get_gate_manifest(std::size_t witness_amount, std::size_t max_blocks, std::size_t limit_permutation_columns) {
+                static gate_manifest get_gate_manifest(std::size_t witness_amount, std::size_t max_blocks,
+                                                       std::size_t limit_permutation_columns) {
                     gate_manifest manifest = gate_manifest(gate_manifest_type());
                     return manifest;
                 }
 
                 static manifest_type get_manifest() {
-                    static manifest_type manifest = manifest_type(
-                        std::shared_ptr<manifest_param>(new manifest_single_value_param(15)),
-                        false
-                    );
+                    static manifest_type manifest =
+                        manifest_type(std::shared_ptr<manifest_param>(new manifest_single_value_param(15)), false);
                     return manifest;
                 }
 
-                constexpr static std::size_t get_rows_amount(std::size_t witness_amount, std::size_t max_blocks, std::size_t limit_permutation_column) {
-                    std::cout << "Whole component rows amount = " << max_blocks + dynamic_component_type::get_rows_amount(witness_amount, max_blocks, limit_permutation_column) << std::endl;
-                    return max_blocks + dynamic_component_type::get_rows_amount(witness_amount, max_blocks, limit_permutation_column);
+                constexpr static std::size_t get_rows_amount(std::size_t witness_amount, std::size_t max_blocks,
+                                                             std::size_t limit_permutation_column) {
+                    std::cout << "Whole component rows amount = "
+                              << max_blocks + dynamic_component_type::get_rows_amount(witness_amount, max_blocks,
+                                                                                      limit_permutation_column)
+                              << std::endl;
+                    return max_blocks + dynamic_component_type::get_rows_amount(witness_amount, max_blocks,
+                                                                                limit_permutation_column);
                 }
 
                 std::map<std::string, std::size_t> component_lookup_tables() {
@@ -110,14 +113,15 @@ namespace nil {
 
                 constexpr static const std::size_t gates_amount = 0;
                 constexpr static const std::size_t lookup_gates_amount = 2;
-                std::size_t rows_amount = get_rows_amount(this->witness_amount(), max_blocks, limit_permutation_columns);
+                std::size_t rows_amount =
+                    get_rows_amount(this->witness_amount(), max_blocks, limit_permutation_columns);
 
                 struct input_type {
                     var rlc_challenge;
-                    std::vector<std::pair<
-                        std::vector<std::uint8_t>,
-                        std::pair<typename BlueprintFieldType::value_type, typename BlueprintFieldType::value_type>
-                    >> input;
+                    std::vector<
+                        std::pair<std::vector<std::uint8_t>, std::pair<typename BlueprintFieldType::value_type,
+                                                                       typename BlueprintFieldType::value_type>>>
+                        input;
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         std::vector<std::reference_wrapper<var>> res;
@@ -139,34 +143,30 @@ namespace nil {
 
                 template<typename ContainerType>
                 explicit keccak_component(ContainerType witness, std::size_t _max_blocks) :
-                    component_type(witness, {}, {}, get_manifest()), max_blocks(_max_blocks)
-                    {};
+                    component_type(witness, {}, {}, get_manifest()), max_blocks(_max_blocks) {};
 
                 template<typename WitnessContainerType, typename ConstantContainerType,
                          typename PublicInputContainerType>
                 keccak_component(WitnessContainerType witness, ConstantContainerType constant,
-                    PublicInputContainerType public_input,
-                    std::size_t _max_blocks,
-                    std::size_t _limit_permuted_columns
-                ) : component_type(witness, constant, public_input, get_manifest()), max_blocks(_max_blocks),
+                                 PublicInputContainerType public_input, std::size_t _max_blocks,
+                                 std::size_t _limit_permuted_columns) :
+                    component_type(witness, constant, public_input, get_manifest()), max_blocks(_max_blocks),
                     limit_permutation_columns(_limit_permuted_columns),
                     table_component(witness, constant, public_input, _max_blocks),
-                    dynamic_component(witness, constant, public_input, _max_blocks, _limit_permuted_columns)
-                {};
+                    dynamic_component(witness, constant, public_input, _max_blocks, _limit_permuted_columns) {};
 
-                keccak_component(
-                    std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
-                    std::initializer_list<typename component_type::constant_container_type::value_type>
-                        constants,
-                    std::initializer_list<typename component_type::public_input_container_type::value_type>
-                        public_inputs,
-                    std::size_t _max_blocks,
-                    std::size_t _limit_permuted_columns
-                ) : component_type(witnesses, constants, public_inputs, get_manifest()), max_blocks(_max_blocks),
-                limit_permutation_columns(_limit_permuted_columns),
-                table_component(witnesses, constants, public_inputs, max_blocks),
-                dynamic_component(witnesses, constants, public_inputs, max_blocks, _limit_permuted_columns)
-                {};
+                keccak_component(std::initializer_list<typename component_type::witness_container_type::value_type>
+                                     witnesses,
+                                 std::initializer_list<typename component_type::constant_container_type::value_type>
+                                     constants,
+                                 std::initializer_list<typename component_type::public_input_container_type::value_type>
+                                     public_inputs,
+                                 std::size_t _max_blocks,
+                                 std::size_t _limit_permuted_columns) :
+                    component_type(witnesses, constants, public_inputs, get_manifest()), max_blocks(_max_blocks),
+                    limit_permutation_columns(_limit_permuted_columns),
+                    table_component(witnesses, constants, public_inputs, max_blocks),
+                    dynamic_component(witnesses, constants, public_inputs, max_blocks, _limit_permuted_columns) { };
             };
 
             template<typename BlueprintFieldType>
@@ -176,12 +176,9 @@ namespace nil {
             template<typename BlueprintFieldType>
             typename plonk_keccak_component<BlueprintFieldType>::result_type generate_assignments(
                 const plonk_keccak_component<BlueprintFieldType> &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_keccak_component<BlueprintFieldType>::input_type
-                    &instance_input,
-                const std::uint32_t start_row_index
-            ) {
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_keccak_component<BlueprintFieldType>::input_type &instance_input,
+                const std::uint32_t start_row_index) {
                 using component_type = plonk_keccak_component<BlueprintFieldType>;
                 using value_type = typename BlueprintFieldType::value_type;
 
@@ -193,20 +190,18 @@ namespace nil {
                 typename component_type::dynamic_component_type::input_type dynamic_input;
                 dynamic_input.input = instance_input.input;
                 dynamic_input.rlc_challenge = instance_input.rlc_challenge;
-                generate_assignments(component.dynamic_component, assignment, dynamic_input, start_row_index + component.table_component.rows_amount);
+                generate_assignments(component.dynamic_component, assignment, dynamic_input,
+                                     start_row_index + component.table_component.rows_amount);
                 return typename component_type::result_type(component, start_row_index);
-	        }
+            }
 
             template<typename BlueprintFieldType>
             typename plonk_keccak_component<BlueprintFieldType>::result_type generate_circuit(
                 const plonk_keccak_component<BlueprintFieldType> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                    &assignment,
-                const typename plonk_keccak_component<BlueprintFieldType>::input_type
-                    &instance_input,
-                const std::size_t start_row_index
-            ) {
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_keccak_component<BlueprintFieldType>::input_type &instance_input,
+                const std::size_t start_row_index) {
                 using component_type = plonk_keccak_component<BlueprintFieldType>;
                 using var = typename component_type::var;
 
@@ -218,7 +213,8 @@ namespace nil {
                 typename component_type::dynamic_component_type::input_type dynamic_input;
                 dynamic_input.input = instance_input.input;
                 dynamic_input.rlc_challenge = instance_input.rlc_challenge;
-                generate_circuit(component.dynamic_component, bp, assignment, dynamic_input, start_row_index + component.table_component.rows_amount);
+                generate_circuit(component.dynamic_component, bp, assignment, dynamic_input,
+                                 start_row_index + component.table_component.rows_amount);
 
                 std::size_t selector_id = bp.get_dynamic_lookup_table_selector();
                 typename component_type::dynamic_component_type::keccak_map m(component.dynamic_component);
@@ -226,40 +222,33 @@ namespace nil {
                 bp.register_dynamic_table("sparsed_keccak_table");
                 crypto3::zk::snark::plonk_lookup_table<BlueprintFieldType> sparsed_table;
                 sparsed_table.tag_index = selector_id;
-                sparsed_table.columns_number =  4;//
-                sparsed_table.lookup_options = {{
-                    m.h.is_last,
-                    m.h.RLC,
-                    m.h.hash_hi,
-                    m.h.hash_lo
-                }};
+                sparsed_table.columns_number = 4;    //
+                sparsed_table.lookup_options = {{m.h.is_last, m.h.RLC, m.h.hash_hi, m.h.hash_lo}};
                 bp.define_dynamic_table("sparsed_keccak_table", sparsed_table);
 
                 using lookup_constraint_type = typename crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType>;
                 auto lookup_tables_indices = bp.get_reserved_indices();
 
-                lookup_constraint_type check = {lookup_tables_indices.at("keccak_table"),{m.h.is_last, m.h.RLC, m.h.hash_hi, m.h.hash_lo}};
+                lookup_constraint_type check = {lookup_tables_indices.at("keccak_table"),
+                                                {m.h.is_last, m.h.RLC, m.h.hash_hi, m.h.hash_lo}};
                 bp.add_lookup_gate(selector_id, {check});
-                for( std::size_t i = 0; i < component.max_blocks; i++){
-                    assignment.enable_selector(
-                        selector_id,
-                        start_row_index + component.table_component.rows_amount + i * component.dynamic_component.block_rows_amount
-                    );
+                for (std::size_t i = 0; i < component.max_blocks; i++) {
+                    assignment.enable_selector(selector_id,
+                                               start_row_index + component.table_component.rows_amount +
+                                                   i * component.dynamic_component.block_rows_amount);
                 }
 
                 typename component_type::table_component_type::keccak_table_map t(component.table_component);
-                lookup_constraint_type tcheck = {lookup_tables_indices.at("sparsed_keccak_table"),{t.is_last, t.RLC, t.hash_hi, t.hash_lo}};
+                lookup_constraint_type tcheck = {lookup_tables_indices.at("sparsed_keccak_table"),
+                                                 {t.is_last, t.RLC, t.hash_hi, t.hash_lo}};
                 std::size_t tselector_id = bp.add_lookup_gate({tcheck});
-                for( std::size_t i = 0; i < component.max_blocks; i++){
-                    assignment.enable_selector(
-                        tselector_id,
-                        start_row_index + i
-                    );
+                for (std::size_t i = 0; i < component.max_blocks; i++) {
+                    assignment.enable_selector(tselector_id, start_row_index + i);
                 }
 
                 return typename component_type::result_type(component, start_row_index);
             }
-        }
-    }
-}
+        }    // namespace components
+    }    // namespace blueprint
+}    // namespace nil
 #endif

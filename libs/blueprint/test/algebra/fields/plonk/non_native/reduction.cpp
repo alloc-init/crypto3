@@ -43,9 +43,9 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType>
+template<typename BlueprintFieldType>
 void test_reduction(std::vector<typename BlueprintFieldType::value_type> public_input,
-        typename BlueprintFieldType::value_type expected_res){
+                    typename BlueprintFieldType::value_type expected_res) {
 
     constexpr std::size_t WitnessColumns = 9;
     constexpr std::size_t PublicInputColumns = 1;
@@ -60,8 +60,8 @@ void test_reduction(std::vector<typename BlueprintFieldType::value_type> public_
 
     using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
-    using component_type = blueprint::components::reduction<ArithmetizationType, BlueprintFieldType,
-        blueprint::basic_non_native_policy<BlueprintFieldType>>;
+    using component_type = blueprint::components::
+        reduction<ArithmetizationType, BlueprintFieldType, blueprint::basic_non_native_policy<BlueprintFieldType>>;
 
     std::array<var, 8> input_state_var = {
         var(0, 0, false, var::column_type::public_input), var(0, 1, false, var::column_type::public_input),
@@ -72,26 +72,28 @@ void test_reduction(std::vector<typename BlueprintFieldType::value_type> public_
     typename component_type::input_type instance_input = {input_state_var};
 
     auto result_check = [&expected_res, public_input](AssignmentType &assignment,
-        typename component_type::result_type &real_res) {
-            #ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
-            std::cout << std::hex << "___________________________________________________________________________________________________\ninput: ";
-            for (std::size_t i = 0; i < 8; i++) {
-                std::cout << public_input[7 - i] << " ";
-            }
-            std::cout << "\nexpected: " << expected_res << "\n";
-            std::cout << "real    : " << var_value(assignment, real_res.output)
-                      << std::endl;
+                                                      typename component_type::result_type &real_res) {
+#ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
+        std::cout << std::hex
+                  << "_________________________________________________________________________________________________"
+                     "__\ninput: ";
+        for (std::size_t i = 0; i < 8; i++) {
+            std::cout << public_input[7 - i] << " ";
+        }
+        std::cout << "\nexpected: " << expected_res << "\n";
+        std::cout << "real    : " << var_value(assignment, real_res.output) << std::endl;
 #endif
-            assert(expected_res == var_value(assignment, real_res.output));
+        assert(expected_res == var_value(assignment, real_res.output));
     };
 
-    component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8},{},{});
+    component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8}, {}, {});
 
     crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
         component_instance, desc, public_input, result_check, instance_input);
 }
 
-using extended_integral_type = boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<513>>;
+using extended_integral_type =
+    boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<513>>;
 
 constexpr static const extended_integral_type ed25519_scalar_modulus =
     0x1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed_cppui_modular512;
@@ -103,7 +105,7 @@ std::vector<typename FieldType::value_type> vector_from_extended_integral(extend
     std::vector<typename FieldType::value_type> pub_inp;
     for (std::size_t i = 0; i < 8; i++) {
         extended_integral_type mask = 0xffffffffffffffff_cppui_modular512;
-        typename FieldType::value_type current = typename FieldType::value_type((input >> (64*i)) & mask);
+        typename FieldType::value_type current = typename FieldType::value_type((input >> (64 * i)) & mask);
         pub_inp.push_back(current);
     }
     return pub_inp;
@@ -112,7 +114,8 @@ std::vector<typename FieldType::value_type> vector_from_extended_integral(extend
 template<typename FieldType>
 void test_reduction_input_expended_integral_calculate_expected(extended_integral_type input) {
     assert(input <= max512);
-    test_reduction<FieldType>(vector_from_extended_integral<FieldType>(input), typename FieldType::value_type(input % ed25519_scalar_modulus));
+    test_reduction<FieldType>(vector_from_extended_integral<FieldType>(input),
+                              typename FieldType::value_type(input % ed25519_scalar_modulus));
 }
 
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
@@ -125,15 +128,16 @@ BOOST_AUTO_TEST_CASE(blueprint_variable_base_decomposition_edward25519) {
     test_reduction_input_expended_integral_calculate_expected<BlueprintFieldType>(max512);
     test_reduction_input_expended_integral_calculate_expected<BlueprintFieldType>(0);
     test_reduction_input_expended_integral_calculate_expected<BlueprintFieldType>(1);
-    test_reduction_input_expended_integral_calculate_expected<BlueprintFieldType>(0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular512);
+    test_reduction_input_expended_integral_calculate_expected<BlueprintFieldType>(
+        0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular512);
     test_reduction_input_expended_integral_calculate_expected<BlueprintFieldType>(ed25519_scalar_modulus);
     test_reduction_input_expended_integral_calculate_expected<BlueprintFieldType>(ed25519_scalar_modulus * 2);
     test_reduction_input_expended_integral_calculate_expected<BlueprintFieldType>(ed25519_scalar_modulus + 1);
     test_reduction_input_expended_integral_calculate_expected<BlueprintFieldType>(ed25519_scalar_modulus - 1);
     test_reduction_input_expended_integral_calculate_expected<BlueprintFieldType>(ed25519_scalar_modulus << 256);
     test_reduction_input_expended_integral_calculate_expected<BlueprintFieldType>(
-        max512 - extended_integral_type(
-            0x399411b7c309a3dceec73d217f5be65d00e1ba768859347a40611e3449c0f00_cppui_modular512));
+        max512 -
+        extended_integral_type(0x399411b7c309a3dceec73d217f5be65d00e1ba768859347a40611e3449c0f00_cppui_modular512));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

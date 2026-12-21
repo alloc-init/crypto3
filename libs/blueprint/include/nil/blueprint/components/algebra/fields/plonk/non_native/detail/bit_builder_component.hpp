@@ -92,12 +92,11 @@ namespace nil {
                 class bit_builder_component;
 
                 template<typename BlueprintFieldType>
-                class bit_builder_component<
-                    crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                                    : public plonk_component<BlueprintFieldType> {
+                class bit_builder_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
+                    : public plonk_component<BlueprintFieldType> {
 
-                    static std::size_t rows_amount_internal(std::size_t witness_amount,
-                                                            std::size_t bits_amount, bool check_bits) {
+                    static std::size_t rows_amount_internal(std::size_t witness_amount, std::size_t bits_amount,
+                                                            bool check_bits) {
                         std::size_t total_bits = bits_amount +
                                                  sum_bits_amount_internal(witness_amount, bits_amount, check_bits) +
                                                  padding_bits_amount_internal(witness_amount, bits_amount, check_bits);
@@ -108,8 +107,8 @@ namespace nil {
                         Returns bit position inside the packing, if the packing were done by filling each row in order,
                         without skipping any cells.
                     */
-                    std::pair<std::size_t, std::size_t> straight_bit_position(
-                            std::size_t start_row_index, std::size_t bit_num) const{
+                    std::pair<std::size_t, std::size_t> straight_bit_position(std::size_t start_row_index,
+                                                                              std::size_t bit_num) const {
 
                         std::size_t row = start_row_index + bit_num / this->witness_amount();
                         std::size_t col = bit_num % this->witness_amount();
@@ -117,8 +116,8 @@ namespace nil {
                         return std::make_pair(row, col);
                     };
 
-                    static std::size_t padding_bits_amount_internal(std::size_t witness_amount,
-                                                                    std::size_t bits_amount, bool check_bits) {
+                    static std::size_t padding_bits_amount_internal(std::size_t witness_amount, std::size_t bits_amount,
+                                                                    bool check_bits) {
                         std::size_t bits_per_gate = bits_per_gate_internal(witness_amount);
                         std::size_t bits_per_first_gate = bits_per_first_gate_internal(witness_amount, check_bits);
                         if (check_bits) {
@@ -131,18 +130,18 @@ namespace nil {
                         } else {
                             // in this case, first bit of component is a normal input bit
                             if (bits_amount > bits_per_first_gate) {
-                                return (bits_per_gate -
-                                        (bits_amount - bits_per_first_gate) % bits_per_gate) % bits_per_gate;
+                                return (bits_per_gate - (bits_amount - bits_per_first_gate) % bits_per_gate) %
+                                       bits_per_gate;
                             } else {
                                 return bits_per_first_gate - bits_amount;
                             }
                         }
                     }
 
-                    static std::size_t sum_bits_amount_internal(std::size_t witness_amount,
-                                                                std::size_t bits_amount, bool check_bits) {
+                    static std::size_t sum_bits_amount_internal(std::size_t witness_amount, std::size_t bits_amount,
+                                                                bool check_bits) {
                         return 1 + (bits_amount + check_bits >= 2 ? bits_amount + check_bits - 2 : 0) /
-                                    bits_per_gate_internal(witness_amount) * 2;
+                                       bits_per_gate_internal(witness_amount) * 2;
                     }
 
                     static std::size_t bits_per_gate_internal(std::size_t witness_amount) {
@@ -168,16 +167,18 @@ namespace nil {
                     private:
                         std::size_t bits_amount;
                         bool check_bits;
+
                     public:
-                        gate_manifest_type(std::size_t bits_amount_, bool check_bits_)
-                            : bits_amount(bits_amount_), check_bits(check_bits_) {}
+                        gate_manifest_type(std::size_t bits_amount_, bool check_bits_) :
+                            bits_amount(bits_amount_), check_bits(check_bits_) {
+                        }
 
                         std::uint32_t gates_amount() const override {
                             return bit_builder_component::gates_amount;
                         }
 
                         bool operator<(const component_gate_manifest *other) const override {
-                            const gate_manifest_type* other_casted = dynamic_cast<const gate_manifest_type*>(other);
+                            const gate_manifest_type *other_casted = dynamic_cast<const gate_manifest_type *>(other);
                             return bits_amount < other_casted->bits_amount ||
                                    (bits_amount == other_casted->bits_amount && check_bits < other_casted->check_bits);
                         }
@@ -191,13 +192,11 @@ namespace nil {
                         return manifest;
                     }
 
-                    static manifest_type get_manifest(
-                            std::size_t bits_amount, bool check_bits, bit_composition_mode mode) {
-                        manifest_type manifest = manifest_type(
-                            std::shared_ptr<manifest_param>(new manifest_range_param(
-                                3, std::max<std::size_t>(4, bits_amount / 3 + 2))),
-                            false
-                        );
+                    static manifest_type get_manifest(std::size_t bits_amount, bool check_bits,
+                                                      bit_composition_mode mode) {
+                        manifest_type manifest = manifest_type(std::shared_ptr<manifest_param>(new manifest_range_param(
+                                                                   3, std::max<std::size_t>(4, bits_amount / 3 + 2))),
+                                                               false);
                         return manifest;
                     }
 
@@ -210,15 +209,16 @@ namespace nil {
                     /* Do NOT move the above variables! */
 
                     const std::size_t bits_per_gate = bits_per_gate_internal(this->witness_amount());
-                    const std::size_t bits_per_first_gate = bits_per_first_gate_internal(this->witness_amount(),
-                                                                                         check_bits);
+                    const std::size_t bits_per_first_gate =
+                        bits_per_first_gate_internal(this->witness_amount(), check_bits);
                     const std::size_t last_bit_gate_pos = last_bit_gate_pos_internal(this->witness_amount());
 
                     constexpr static const std::size_t gates_amount = 1;
-                    const std::size_t rows_amount = rows_amount_internal(this->witness_amount(), bits_amount, check_bits);
+                    const std::size_t rows_amount =
+                        rows_amount_internal(this->witness_amount(), bits_amount, check_bits);
 
-                    constexpr static std::size_t get_rows_amount(std::size_t witness_amount,
-                                                                 std::size_t bits_amount, bool check_bits) {
+                    constexpr static std::size_t get_rows_amount(std::size_t witness_amount, std::size_t bits_amount,
+                                                                 bool check_bits) {
                         return rows_amount_internal(witness_amount, bits_amount, check_bits);
                     }
 
@@ -227,32 +227,24 @@ namespace nil {
                                                    std::uint32_t bits_amount_, bool check_bits_) :
                         component_type(witness, std::array<std::uint32_t, 0>(), std::array<std::uint32_t, 0>(),
                                        manifest),
-                        bits_amount(bits_amount_),
-                        check_bits(check_bits_) {};
+                        bits_amount(bits_amount_), check_bits(check_bits_) {};
 
                     template<typename WitnessContainerType, typename ConstantContainerType,
-                            typename PublicInputContainerType>
+                             typename PublicInputContainerType>
                     bit_builder_component(WitnessContainerType witness, ConstantContainerType constant,
-                                          PublicInputContainerType public_input,
-                                          manifest_type manifest,
+                                          PublicInputContainerType public_input, manifest_type manifest,
                                           std::uint32_t bits_amount_, bool check_bits_) :
-                        component_type(witness, constant, public_input, manifest),
-                        bits_amount(bits_amount_),
+                        component_type(witness, constant, public_input, manifest), bits_amount(bits_amount_),
                         check_bits(check_bits_) {};
 
                     bit_builder_component(
-                        std::initializer_list<typename component_type::witness_container_type::value_type>
-                            witnesses,
-                        std::initializer_list<typename component_type::constant_container_type::value_type>
-                            constants,
+                        std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
+                        std::initializer_list<typename component_type::constant_container_type::value_type> constants,
                         std::initializer_list<typename component_type::public_input_container_type::value_type>
                             public_inputs,
-                        manifest_type manifest,
-                        std::uint32_t bits_amount_, bool check_bits_) :
-                            component_type(witnesses, constants, public_inputs, manifest),
-                            bits_amount(bits_amount_),
-                            check_bits(check_bits_) {};
-
+                        manifest_type manifest, std::uint32_t bits_amount_, bool check_bits_) :
+                        component_type(witnesses, constants, public_inputs, manifest), bits_amount(bits_amount_),
+                        check_bits(check_bits_) { };
 
                     std::size_t padding_bits_amount() const {
                         return padding_bits_amount_internal(this->witness_amount(), bits_amount, check_bits);
@@ -260,14 +252,15 @@ namespace nil {
 
                     /*
                         Returns row and column pair for each input bit.
-                        Packing is done MSB first; code in generate_assignments is responsible for reversing the order if necessary.
+                        Packing is done MSB first; code in generate_assignments is responsible for reversing the order
+                       if necessary.
                     */
-                    std::pair<std::size_t, std::size_t> bit_position(
-                            std::size_t start_row_index, std::size_t bit_num) const {
+                    std::pair<std::size_t, std::size_t> bit_position(std::size_t start_row_index,
+                                                                     std::size_t bit_num) const {
                         std::size_t sum_bits = 0;
 
-                        sum_bits = (bit_num >= last_bit_gate_pos) *
-                                    (2 + (bit_num - last_bit_gate_pos) / bits_per_gate * 2);
+                        sum_bits =
+                            (bit_num >= last_bit_gate_pos) * (2 + (bit_num - last_bit_gate_pos) / bits_per_gate * 2);
 
                         return straight_bit_position(start_row_index, bit_num + sum_bits);
                     }
@@ -282,30 +275,28 @@ namespace nil {
                     /*
                         Returns row and column pair for each auxillary sum bit.
                     */
-                    std::pair<std::size_t, std::size_t> sum_bit_position(
-                            std::size_t start_row_index, std::size_t sum_bit_num) const {
+                    std::pair<std::size_t, std::size_t> sum_bit_position(std::size_t start_row_index,
+                                                                         std::size_t sum_bit_num) const {
                         assert(sum_bit_num < sum_bits_amount());
                         std::size_t bit_pos = 0;
 
-                        bit_pos = last_bit_gate_pos + (sum_bit_num / 2) * (3 * this->witness_amount()) +
-                                  (sum_bit_num % 2);
+                        bit_pos =
+                            last_bit_gate_pos + (sum_bit_num / 2) * (3 * this->witness_amount()) + (sum_bit_num % 2);
 
                         return straight_bit_position(start_row_index, bit_pos);
                     }
                 };
 
                 template<typename BlueprintFieldType>
-                using plonk_bit_builder = bit_builder_component<crypto3::zk::snark::plonk_constraint_system<
-                                                                                            BlueprintFieldType>>;
+                using plonk_bit_builder =
+                    bit_builder_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
 
                 template<typename BlueprintFieldType>
                 void generate_assignments(
-                        const plonk_bit_builder<BlueprintFieldType>
-                            &component,
-                        assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                            &assignment,
-                        const std::vector<bool> &input_bits,
-                        const std::uint32_t start_row_index) {
+                    const plonk_bit_builder<BlueprintFieldType> &component,
+                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                    const std::vector<bool> &input_bits,
+                    const std::uint32_t start_row_index) {
 
                     assert(input_bits.size() == component.bits_amount);
 
@@ -319,7 +310,8 @@ namespace nil {
 
                     for (std::size_t i = 0; i < input_bits.size(); i++) {
                         auto bit_pos = component.bit_position(start_row_index, padding + i);
-                        assignment.witness(component.W(bit_pos.second), bit_pos.first) = static_cast<bool>(input_bits[i]);
+                        assignment.witness(component.W(bit_pos.second), bit_pos.first) =
+                            static_cast<bool>(input_bits[i]);
                     }
 
                     field_value_type sum = 0;
@@ -349,12 +341,9 @@ namespace nil {
                 */
                 template<typename BlueprintFieldType>
                 std::size_t generate_gates(
-                        const plonk_bit_builder<BlueprintFieldType>
-                            &component,
-                        circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                            &bp,
-                        assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                            &assignment) {
+                    const plonk_bit_builder<BlueprintFieldType> &component,
+                    circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment) {
 
                     using var = typename plonk_bit_builder<BlueprintFieldType>::var;
                     using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
@@ -385,7 +374,7 @@ namespace nil {
                         for (std::size_t bit_num = 1; bit_num < component.last_bit_gate_pos; bit_num++) {
 
                             constraints.push_back(var(component.W(col_idx), row_idx) *
-                                                      (1 - var(component.W(col_idx), row_idx)));
+                                                  (1 - var(component.W(col_idx), row_idx)));
                             col_idx++;
                             if (col_idx % component.witness_amount() == 0) {
                                 row_idx++;
@@ -398,27 +387,21 @@ namespace nil {
 
                 template<typename BlueprintFieldType>
                 void generate_assignments_constant(
-                        const plonk_bit_builder<BlueprintFieldType>
-                            &component,
-                        assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                            &assignment,
-                        const std::size_t start_row_index) {
+                    const plonk_bit_builder<BlueprintFieldType> &component,
+                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                    const std::size_t start_row_index) {
 
                     assignment.constant(component.C(0), start_row_index) = 0;
                 }
 
                 template<typename BlueprintFieldType>
                 void generate_circuit(
-                        const plonk_bit_builder<BlueprintFieldType>
-                            &component,
-                        circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                            &bp,
-                        assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
-                            &assignment,
-                        const std::size_t start_row_index) {
+                    const plonk_bit_builder<BlueprintFieldType> &component,
+                    circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                    const std::size_t start_row_index) {
 
-                    std::size_t selector_index =
-                        generate_gates<BlueprintFieldType>(component, bp, assignment);
+                    std::size_t selector_index = generate_gates<BlueprintFieldType>(component, bp, assignment);
 
                     std::size_t end_row_index = start_row_index + component.rows_amount - 2;
 
@@ -426,12 +409,11 @@ namespace nil {
 
                     // copy constraints are specific to either bit_composition or bit_decomposition
                     // they are created in generate_circuit for corresponding classes
-                    generate_assignments_constant<BlueprintFieldType>(
-                            component, assignment, start_row_index);
+                    generate_assignments_constant<BlueprintFieldType>(component, assignment, start_row_index);
                 }
-            }   // namespace detail
-        }       // namespace components
-    }           // namespace blueprint
+            }    // namespace detail
+        }    // namespace components
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_BIT_BUILDER_COMPONENT_HPP

@@ -46,17 +46,17 @@ using namespace nil;
 
 using nil::blueprint::components::bit_shift_mode;
 
-template<typename BlueprintFieldType, std::uint32_t WitnessesAmount, std::size_t BitsAmount,
-         std::uint32_t Shift, bit_shift_mode Mode>
+template<typename BlueprintFieldType, std::uint32_t WitnessesAmount, std::size_t BitsAmount, std::uint32_t Shift,
+         bit_shift_mode Mode>
 void test_bit_shift(typename BlueprintFieldType::value_type input,
-                    typename BlueprintFieldType::value_type expected_res){
+                    typename BlueprintFieldType::value_type expected_res) {
 
     constexpr std::size_t WitnessColumns = WitnessesAmount;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 1;
     constexpr std::size_t SelectorColumns = 2;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using hash_type = crypto3::hashes::keccak_1600<256>;
@@ -73,8 +73,8 @@ void test_bit_shift(typename BlueprintFieldType::value_type input,
 
     bool expected_to_pass = input < value_type(2).pow(BlueprintFieldType::modulus_bits - 1);
 
-    auto result_check = [&expected_res, expected_to_pass]
-                        (AssignmentType &assignment, typename component_type::result_type &real_res) {
+    auto result_check = [&expected_res, expected_to_pass](AssignmentType &assignment,
+                                                          typename component_type::result_type &real_res) {
         if (expected_to_pass) {
             assert(var_value(assignment, real_res.output) == expected_res);
         }
@@ -85,8 +85,8 @@ void test_bit_shift(typename BlueprintFieldType::value_type input,
         witnesses[i] = i;
     }
 
-    component_type component_instance = component_type(witnesses, std::array<std::uint32_t, 1>{0},
-                                                       std::array<std::uint32_t, 1>{0}, BitsAmount, Shift, Mode);
+    component_type component_instance = component_type(witnesses, std::array<std::uint32_t, 1> {0},
+                                                       std::array<std::uint32_t, 1> {0}, BitsAmount, Shift, Mode);
 
     if (expected_to_pass) {
         crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
@@ -103,8 +103,8 @@ BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
 
 constexpr static const std::size_t random_tests_amount = 10;
 
-template<typename BlueprintFieldType, std::uint32_t WitnessesAmount, std::size_t BitsAmount,
-         std::uint32_t Shift, bit_shift_mode Mode>
+template<typename BlueprintFieldType, std::uint32_t WitnessesAmount, std::size_t BitsAmount, std::uint32_t Shift,
+         bit_shift_mode Mode>
 void calculate_expected_and_test_bit_shift(typename BlueprintFieldType::value_type input) {
     using value_type = typename BlueprintFieldType::value_type;
     using integral_type = typename BlueprintFieldType::integral_type;
@@ -122,8 +122,8 @@ void calculate_expected_and_test_bit_shift(typename BlueprintFieldType::value_ty
     test_bit_shift<BlueprintFieldType, WitnessesAmount, BitsAmount, Shift, Mode>(input, expected_res);
 }
 
-template<typename BlueprintFieldType, std::uint32_t WitnessesAmount, std::size_t BitsAmount,
-         std::uint32_t Shift, bit_shift_mode Mode>
+template<typename BlueprintFieldType, std::uint32_t WitnessesAmount, std::size_t BitsAmount, std::uint32_t Shift,
+         bit_shift_mode Mode>
 void test_shift_specific_inputs() {
     using value_type = typename BlueprintFieldType::value_type;
     using integral_type = typename BlueprintFieldType::integral_type;
@@ -137,8 +137,8 @@ void test_shift_specific_inputs() {
     calculate_expected_and_test_bit_shift<BlueprintFieldType, WitnessesAmount, BitsAmount, Shift, Mode>(max_elem + 1);
 }
 
-template<typename BlueprintFieldType, std::uint32_t WitnessesAmount, std::size_t BitsAmount,
-         std::uint32_t Shift, bit_shift_mode Mode>
+template<typename BlueprintFieldType, std::uint32_t WitnessesAmount, std::size_t BitsAmount, std::uint32_t Shift,
+         bit_shift_mode Mode>
 void test_shift_random_input() {
     using value_type = typename BlueprintFieldType::value_type;
     using integral_type = typename BlueprintFieldType::integral_type;
@@ -159,9 +159,8 @@ void test_shift_random_input() {
     }
 }
 
-
-template<typename BlueprintFieldType, std::uint32_t WitnessesAmount, std::size_t BitsAmount,
-         std::uint32_t Shift, bit_shift_mode Mode>
+template<typename BlueprintFieldType, std::uint32_t WitnessesAmount, std::size_t BitsAmount, std::uint32_t Shift,
+         bit_shift_mode Mode>
 void test_shift() {
     test_shift_specific_inputs<BlueprintFieldType, WitnessesAmount, BitsAmount, Shift, Mode>();
     test_shift_random_input<BlueprintFieldType, WitnessesAmount, BitsAmount, Shift, Mode>();
@@ -236,7 +235,6 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_bit_shift_constant_right_test_9_254_25
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
     test_shift<field_type, 9, 254, 253, bit_shift_mode::RIGHT>();
 }
-
 
 BOOST_AUTO_TEST_CASE(blueprint_non_native_bit_shift_constant_left_test_15_254_1) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;

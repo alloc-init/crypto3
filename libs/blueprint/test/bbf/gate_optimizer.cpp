@@ -42,8 +42,8 @@ using namespace nil::blueprint;
 
 BOOST_AUTO_TEST_SUITE(blueprint_bbf_gates_optimizer_test_suite)
 
-// This test checks how the gate optizimer reduces the number of selectors by shifing constraints by +-1 and re-using another
-// selector.
+// This test checks how the gate optizimer reduces the number of selectors by shifing constraints by +-1 and re-using
+// another selector.
 BOOST_AUTO_TEST_CASE(blueprint_plonk_bbf_gates_optimizer_shifting_test) {
     using field_type = typename algebra::curves::pallas::base_field_type;
     using integral_type = typename field_type::integral_type;
@@ -58,26 +58,26 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_bbf_gates_optimizer_shifting_test) {
 
     // Create a context that can use all 6 rows.
     context_type c(desc, 6);
-    
+
     constraint_type X1, X2, X3, X4, X5, X6;
     c.allocate(X1, 0, 0, bbf::column_type::witness);
-    c.constrain(X1*(1-X1), "Left Constraint");
+    c.constrain(X1 * (1 - X1), "Left Constraint");
 
     // Same thing on row 2.
     c.allocate(X2, 0, 3, bbf::column_type::witness);
-    c.constrain(X2*(1-X2), "Left Constraint 2");
+    c.constrain(X2 * (1 - X2), "Left Constraint 2");
 
     c.allocate(X3, 0, 1, bbf::column_type::witness);
-    c.constrain(X3*(2-X3), "Middle constraint 1");
+    c.constrain(X3 * (2 - X3), "Middle constraint 1");
 
     c.allocate(X4, 0, 4, bbf::column_type::witness);
-    c.constrain(X4*(2-X4), "Middle constraint 2");
+    c.constrain(X4 * (2 - X4), "Middle constraint 2");
 
     c.allocate(X5, 0, 2, bbf::column_type::witness);
-    c.constrain(X5*(3-X5), "Right constraint 1");
+    c.constrain(X5 * (3 - X5), "Right constraint 1");
 
     c.allocate(X6, 0, 5, bbf::column_type::witness);
-    c.constrain(X6*(3-X6), "Right constraint 2");
+    c.constrain(X6 * (3 - X6), "Right constraint 2");
 
     bbf::gates_optimizer<field_type> optimizer(std::move(c));
     bbf::optimized_gates<field_type> gates = optimizer.optimize_gates();
@@ -114,7 +114,7 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_bbf_gates_optimizer_lookup_selector_groupin
     c.allocate(X, 0, 0, bbf::column_type::witness);
     c.allocate(Y, 1, 0, bbf::column_type::witness);
     c.allocate(Z, 2, 0, bbf::column_type::witness);
-    
+
     auto c1 = c.relativize(std::vector<constraint_type>({X * X, Y * Y}), 0);
     auto c2 = c.relativize(std::vector<constraint_type>({Z * Z}), 0);
     auto c3 = c.relativize(std::vector<constraint_type>({(X - 1) * (X - 1), (Y - 1) * (Y - 1)}), 0);
@@ -143,16 +143,12 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_bbf_gates_optimizer_lookup_selector_groupin
 
     size_t selector_id_for_2nd_constraint = gates.lookup_constraints.begin()->first;
     BOOST_CHECK_EQUAL(gates.selectors_[expected_selector_for_2nd], selector_id_for_2nd_constraint);
-    BOOST_CHECK(
-        gates.lookup_constraints.begin()->second ==
-        std::vector<lookup_constraint_type>({
-            std::make_pair("Squares Table", c2)
-        })
-    );
+    BOOST_CHECK(gates.lookup_constraints.begin()->second ==
+                std::vector<lookup_constraint_type>({std::make_pair("Squares Table", c2)}));
 
     // Check the grouped selectors.
     bbf::row_selector<> expected_selector_for_1st(16);
-    expected_selector_for_1st.set_interval(0 ,5);
+    expected_selector_for_1st.set_interval(0, 5);
     bbf::row_selector<> expected_selector_for_3rd(16);
     expected_selector_for_3rd.set_interval(6, 9);
 
@@ -188,7 +184,7 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_bbf_gates_optimizer_lookup_selector_larger_
     c.allocate(X, 0, 0, bbf::column_type::witness);
     c.allocate(Y, 1, 0, bbf::column_type::witness);
     c.allocate(Z, 2, 0, bbf::column_type::witness);
-    
+
     auto c1 = c.relativize(std::vector<constraint_type>({X * X, Y * Y}), 0);
     auto c2 = c.relativize(std::vector<constraint_type>({Z * Z}), 0);
     auto c3 = c.relativize(std::vector<constraint_type>({(X - 1) * (X - 1), (Y - 1) * (Y - 1)}), 0);
@@ -197,10 +193,9 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_bbf_gates_optimizer_lookup_selector_larger_
     auto c6 = c.relativize(std::vector<constraint_type>({(X - 4) * (X - 4), (Y - 4) * (Y - 4)}), 0);
     auto c7 = c.relativize(std::vector<constraint_type>({(X - 5) * (X - 5), (Y - 5) * (Y - 5)}), 0);
 
-    // We want a wheel graph, a circle with a node in the middle. selector for 'c1' will intersect every other constraint,
-    // while each other one will only intersect with the one to the left and right of it.
-    // We don't actually need to create the "Squares table" lookup table for this test, we can just create the
-    // lookups and optimize them.
+    // We want a wheel graph, a circle with a node in the middle. selector for 'c1' will intersect every other
+    // constraint, while each other one will only intersect with the one to the left and right of it. We don't actually
+    // need to create the "Squares table" lookup table for this test, we can just create the lookups and optimize them.
     c.relative_lookup(c1, "Squares Table", 0, 14);
     c.relative_lookup(c2, "Squares Table", 0, 2);
     c.relative_lookup(c3, "Squares Table", 2, 4);

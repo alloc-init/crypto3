@@ -45,9 +45,8 @@ namespace nil {
             class unified_addition;
 
             template<typename BlueprintFieldType, typename CurveType>
-            class unified_addition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                CurveType>:
-                public plonk_component<BlueprintFieldType> {
+            class unified_addition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, CurveType>
+                : public plonk_component<BlueprintFieldType> {
 
                 static_assert(std::is_same<typename CurveType::base_field_type, BlueprintFieldType>::value);
 
@@ -70,10 +69,8 @@ namespace nil {
                 }
 
                 static manifest_type get_manifest() {
-                    static manifest_type manifest = manifest_type(
-                        std::shared_ptr<manifest_param>(new manifest_single_value_param(11)),
-                        false
-                    );
+                    static manifest_type manifest =
+                        manifest_type(std::shared_ptr<manifest_param>(new manifest_single_value_param(11)), false);
                     return manifest;
                 }
 
@@ -115,23 +112,22 @@ namespace nil {
                     }
                 };
 
-                template <typename ContainerType>
-                explicit unified_addition(ContainerType witness):
-                    component_type(witness, {}, {}, get_manifest()){};
+                template<typename ContainerType>
+                explicit unified_addition(ContainerType witness) : component_type(witness, {}, {}, get_manifest()) {};
 
-                template <typename WitnessContainerType, typename ConstantContainerType,
-                    typename PublicInputContainerType>
+                template<typename WitnessContainerType, typename ConstantContainerType,
+                         typename PublicInputContainerType>
                 unified_addition(WitnessContainerType witness, ConstantContainerType constant,
-                        PublicInputContainerType public_input):
-                    component_type(witness, constant, public_input, get_manifest()){};
+                                 PublicInputContainerType public_input) :
+                    component_type(witness, constant, public_input, get_manifest()) {};
 
-                unified_addition(std::initializer_list<
-                        typename component_type::witness_container_type::value_type> witnesses,
-                               std::initializer_list<
-                        typename component_type::constant_container_type::value_type> constants,
-                               std::initializer_list<
-                        typename component_type::public_input_container_type::value_type> public_inputs):
-                    component_type(witnesses, constants, public_inputs, get_manifest()){};
+                unified_addition(std::initializer_list<typename component_type::witness_container_type::value_type>
+                                     witnesses,
+                                 std::initializer_list<typename component_type::constant_container_type::value_type>
+                                     constants,
+                                 std::initializer_list<typename component_type::public_input_container_type::value_type>
+                                     public_inputs) :
+                    component_type(witnesses, constants, public_inputs, get_manifest()) { };
             };
 
             template<typename BlueprintFieldType, typename CurveType>
@@ -139,24 +135,23 @@ namespace nil {
                 unified_addition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, CurveType>;
 
             template<typename BlueprintFieldType, typename CurveType>
-            typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::result_type
-                generate_assignments(
-                    const plonk_native_unified_addition<BlueprintFieldType, CurveType> &component,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                    const typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::input_type instance_input,
-                    const std::uint32_t start_row_index) {
+            typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::result_type generate_assignments(
+                const plonk_native_unified_addition<BlueprintFieldType, CurveType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::input_type instance_input,
+                const std::uint32_t start_row_index) {
 
                 const std::size_t j = start_row_index;
 
                 typename BlueprintFieldType::value_type p_x = var_value(assignment, instance_input.P.x);
                 typename BlueprintFieldType::value_type p_y = var_value(assignment, instance_input.P.y);
                 typename CurveType::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type P(p_x,
-                                                                                                         p_y);
+                                                                                                                  p_y);
 
                 typename BlueprintFieldType::value_type q_x = var_value(assignment, instance_input.Q.x);
                 typename BlueprintFieldType::value_type q_y = var_value(assignment, instance_input.Q.y);
                 typename CurveType::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type Q(q_x,
-                                                                                                         q_y);
+                                                                                                                  q_y);
 
                 assignment.witness(component.W(0), j) = P.X;
                 assignment.witness(component.W(1), j) = P.Y;
@@ -219,68 +214,56 @@ namespace nil {
             }
 
             template<typename BlueprintFieldType, typename CurveType>
-            std::size_t generate_gates(
-                const plonk_native_unified_addition<BlueprintFieldType, CurveType> &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::input_type &instance_input) {
+            std::size_t
+                generate_gates(const plonk_native_unified_addition<BlueprintFieldType, CurveType> &component,
+                               circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                               assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                               const typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::input_type
+                                   &instance_input) {
 
-                using var =
-                    typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::var;
+                using var = typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::var;
 
-                auto constraint_1 =
-                    (var(component.W(2), 0) - var(component.W(0), 0)) *
-                    ((var(component.W(2), 0) - var(component.W(0), 0)) *
-                     var(component.W(10), 0) - (var(component.W(3), 0) - var(component.W(1), 0)));
-                auto constraint_2 =
-                    (1u - (var(component.W(2), 0) - var(component.W(0), 0)) * var(component.W(8), 0)) *
-                    (2u * var(component.W(1), 0) * var(component.W(10), 0) -
-                     3u * var(component.W(0), 0) * var(component.W(0), 0));
+                auto constraint_1 = (var(component.W(2), 0) - var(component.W(0), 0)) *
+                                    ((var(component.W(2), 0) - var(component.W(0), 0)) * var(component.W(10), 0) -
+                                     (var(component.W(3), 0) - var(component.W(1), 0)));
+                auto constraint_2 = (1u - (var(component.W(2), 0) - var(component.W(0), 0)) * var(component.W(8), 0)) *
+                                    (2u * var(component.W(1), 0) * var(component.W(10), 0) -
+                                     3u * var(component.W(0), 0) * var(component.W(0), 0));
 
-                auto constraint_3 =
-                    (var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(2), 0) -
-                     var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(0), 0)) *
-                    (var(component.W(10), 0) * var(component.W(10), 0) - var(component.W(0), 0) -
-                     var(component.W(2), 0) - var(component.W(4), 0));
-                auto constraint_4 =
-                    (var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(2), 0) -
-                     var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(0), 0)) *
-                    (var(component.W(10), 0) * (var(component.W(0), 0) - var(component.W(4), 0)) -
-                     var(component.W(1), 0) - var(component.W(5), 0));
-                auto constraint_5 =
-                    (var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(3), 0) +
-                     var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(1), 0)) *
-                    (var(component.W(10), 0) * var(component.W(10), 0) - var(component.W(0), 0) -
-                     var(component.W(2), 0) - var(component.W(4), 0));
-                auto constraint_6 =
-                    (var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(3), 0) +
-                     var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(1), 0)) *
-                    (var(component.W(10), 0) * (var(component.W(0), 0) - var(component.W(4), 0)) -
-                     var(component.W(1), 0) - var(component.W(5), 0));
-                auto constraint_7 =
-                    (1u - var(component.W(0), 0) * var(component.W(6), 0)) *
-                        (var(component.W(4), 0) - var(component.W(2), 0));
-                auto constraint_8 =
-                    (1u - var(component.W(0), 0) * var(component.W(6), 0)) *
-                        (var(component.W(5), 0) - var(component.W(3), 0));
-                auto constraint_9 =
-                    (1u - var(component.W(2), 0) * var(component.W(7), 0)) *
-                        (var(component.W(4), 0) - var(component.W(0), 0));
-                auto constraint_10 =
-                    (1u - var(component.W(2), 0) * var(component.W(7), 0)) *
-                        (var(component.W(5), 0) - var(component.W(1), 0));
-                auto constraint_11 =
-                    (1u - (var(component.W(2), 0) - var(component.W(0), 0)) * var(component.W(8), 0) -
-                        (var(component.W(3), 0) + var(component.W(1), 0)) * var(component.W(9), 0)) *
-                    var(component.W(4), 0);
-                auto constraint_12 =
-                    (1u - (var(component.W(2), 0) - var(component.W(0), 0)) * var(component.W(8), 0) -
-                        (var(component.W(3), 0) + var(component.W(1), 0)) * var(component.W(9), 0)) *
-                    var(component.W(5), 0);
+                auto constraint_3 = (var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(2), 0) -
+                                     var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(0), 0)) *
+                                    (var(component.W(10), 0) * var(component.W(10), 0) - var(component.W(0), 0) -
+                                     var(component.W(2), 0) - var(component.W(4), 0));
+                auto constraint_4 = (var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(2), 0) -
+                                     var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(0), 0)) *
+                                    (var(component.W(10), 0) * (var(component.W(0), 0) - var(component.W(4), 0)) -
+                                     var(component.W(1), 0) - var(component.W(5), 0));
+                auto constraint_5 = (var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(3), 0) +
+                                     var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(1), 0)) *
+                                    (var(component.W(10), 0) * var(component.W(10), 0) - var(component.W(0), 0) -
+                                     var(component.W(2), 0) - var(component.W(4), 0));
+                auto constraint_6 = (var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(3), 0) +
+                                     var(component.W(0), 0) * var(component.W(2), 0) * var(component.W(1), 0)) *
+                                    (var(component.W(10), 0) * (var(component.W(0), 0) - var(component.W(4), 0)) -
+                                     var(component.W(1), 0) - var(component.W(5), 0));
+                auto constraint_7 = (1u - var(component.W(0), 0) * var(component.W(6), 0)) *
+                                    (var(component.W(4), 0) - var(component.W(2), 0));
+                auto constraint_8 = (1u - var(component.W(0), 0) * var(component.W(6), 0)) *
+                                    (var(component.W(5), 0) - var(component.W(3), 0));
+                auto constraint_9 = (1u - var(component.W(2), 0) * var(component.W(7), 0)) *
+                                    (var(component.W(4), 0) - var(component.W(0), 0));
+                auto constraint_10 = (1u - var(component.W(2), 0) * var(component.W(7), 0)) *
+                                     (var(component.W(5), 0) - var(component.W(1), 0));
+                auto constraint_11 = (1u - (var(component.W(2), 0) - var(component.W(0), 0)) * var(component.W(8), 0) -
+                                      (var(component.W(3), 0) + var(component.W(1), 0)) * var(component.W(9), 0)) *
+                                     var(component.W(4), 0);
+                auto constraint_12 = (1u - (var(component.W(2), 0) - var(component.W(0), 0)) * var(component.W(8), 0) -
+                                      (var(component.W(3), 0) + var(component.W(1), 0)) * var(component.W(9), 0)) *
+                                     var(component.W(5), 0);
 
-                return bp.add_gate(
-                    {constraint_1, constraint_2, constraint_3, constraint_4, constraint_5, constraint_6,
-                     constraint_7, constraint_8, constraint_9, constraint_10, constraint_11, constraint_12});
+                return bp.add_gate({constraint_1, constraint_2, constraint_3, constraint_4, constraint_5, constraint_6,
+                                    constraint_7, constraint_8, constraint_9, constraint_10, constraint_11,
+                                    constraint_12});
             }
 
             template<typename BlueprintFieldType, typename CurveType>
@@ -300,13 +283,12 @@ namespace nil {
             }
 
             template<typename BlueprintFieldType, typename CurveType>
-            typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::result_type
-                generate_circuit(
-                    const plonk_native_unified_addition<BlueprintFieldType, CurveType> &component,
-                    circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                    const typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::input_type &instance_input,
-                    const std::size_t start_row_index){
+            typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::result_type generate_circuit(
+                const plonk_native_unified_addition<BlueprintFieldType, CurveType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::input_type &instance_input,
+                const std::size_t start_row_index) {
 
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
 
@@ -318,7 +300,7 @@ namespace nil {
                     component, start_row_index);
             }
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_UNIFIED_ADDITION_COMPONENT_11_WIRES_HPP

@@ -43,21 +43,20 @@ namespace nil {
                     using generic_component<FieldType, stage>::copy_constrain;
                     using generic_component<FieldType, stage>::constrain;
 
-                  public:
+                public:
                     using typename generic_component<FieldType, stage>::TYPE;
                     using typename generic_component<FieldType, stage>::context_type;
                     using typename generic_component<FieldType, stage>::table_params;
 
                     struct input_type {
-                      std::vector<TYPE> x;
-                      std::vector<TYPE> y;
+                        std::vector<TYPE> x;
+                        std::vector<TYPE> y;
                     };
 
                     std::vector<TYPE> r;
                     TYPE c;
 
-                    static table_params get_minimal_requirements(
-                        std::size_t num_chunks, std::size_t bit_size_chunk) {
+                    static table_params get_minimal_requirements(std::size_t num_chunks, std::size_t bit_size_chunk) {
                         std::size_t witness = 2;
                         constexpr std::size_t public_inputs = 1;
                         constexpr std::size_t constants = 0;
@@ -65,9 +64,8 @@ namespace nil {
                         return {witness, public_inputs, constants, rows};
                     }
 
-                    static void allocate_public_inputs(
-                            context_type &ctx, input_type &input,
-                            std::size_t num_chunks, std::size_t bit_size_chunk) {
+                    static void allocate_public_inputs(context_type &ctx, input_type &input, std::size_t num_chunks,
+                                                       std::size_t bit_size_chunk) {
                         AllocatePublicInputChunks allocate_chunks(ctx, num_chunks);
 
                         std::size_t row = 0;
@@ -75,10 +73,9 @@ namespace nil {
                         allocate_chunks(input.y, 0, &row);
                     }
 
-                    carry_on_addition(context_type &context_object, const input_type &input,
-                                      std::size_t num_chunks, std::size_t bit_size_chunk,
-                                      bool make_links = true)
-                        : generic_component<FieldType, stage>(context_object) {
+                    carry_on_addition(context_type &context_object, const input_type &input, std::size_t num_chunks,
+                                      std::size_t bit_size_chunk, bool make_links = true) :
+                        generic_component<FieldType, stage>(context_object) {
                         using integral_type = typename FieldType::integral_type;
 
                         TYPE X[num_chunks], Y[num_chunks], C[num_chunks], R[num_chunks];
@@ -119,9 +116,9 @@ namespace nil {
                     }
                 };
 
-            }  // namespace components
-        }  // namespace bbf
-    }  // namespace blueprint
-}  // namespace nil
+            }    // namespace components
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil
 
-#endif  // CRYPTO3_BBF_COMPONENTS_CARRY_ON_ADDITION_HPP
+#endif    // CRYPTO3_BBF_COMPONENTS_CARRY_ON_ADDITION_HPP

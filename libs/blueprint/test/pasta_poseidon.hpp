@@ -45,7 +45,7 @@ namespace nil::blueprint::test {
         using accumulator_tag = crypto3::accumulators::tag::algebraic_hash<pasta_hash>;
 
         struct construction {
-            struct params_type {};
+            struct params_type { };
             struct type {
                 using state_type = typename pasta_permutation<Field>::state_type;
                 using word_type = typename pasta_hash::word_type;
@@ -88,14 +88,14 @@ namespace nil::blueprint::test {
                 }
 
             private:
-                state_type state{};
+                state_type state {};
                 std::size_t used = 1;
             };
         };
     };
-}
+}    // namespace nil::blueprint::test
 
 namespace nil::crypto3::hashes {
     template<typename Field>
-    struct is_poseidon<blueprint::test::pasta_hash<Field>> : std::true_type {};
-}
+    struct is_poseidon<blueprint::test::pasta_hash<Field>> : std::true_type { };
+}    // namespace nil::crypto3::hashes

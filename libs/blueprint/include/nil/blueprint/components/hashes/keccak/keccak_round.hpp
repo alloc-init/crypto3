@@ -148,9 +148,8 @@ namespace nil {
                                        bool xor_with_mes_,
                                        bool last_round_call_,
                                        std::size_t limit_permutation_column_) :
-                        witness_amount(std::min(witness_amount_, clamp)),
-                        xor_with_mes(xor_with_mes_), last_round_call(last_round_call_),
-                        limit_permutation_column(limit_permutation_column_) {
+                        witness_amount(std::min(witness_amount_, clamp)), xor_with_mes(xor_with_mes_),
+                        last_round_call(last_round_call_), limit_permutation_column(limit_permutation_column_) {
                     }
 
                     std::uint32_t gates_amount() const override {
@@ -168,12 +167,10 @@ namespace nil {
                     return manifest;
                 }
 
-                static manifest_type get_manifest(
-                    bool xor_with_mes,
-                    bool last_round_call,
-                    std::size_t limit_permutation_column,
-                    std::size_t lpc_ = 7
-                ) {
+                static manifest_type get_manifest(bool xor_with_mes,
+                                                  bool last_round_call,
+                                                  std::size_t limit_permutation_column,
+                                                  std::size_t lpc_ = 7) {
                     static manifest_type manifest =
                         manifest_type(std::shared_ptr<manifest_param>(new manifest_range_param(9, 15)), false);
                     return manifest;
@@ -551,12 +548,13 @@ namespace nil {
                                          cell_copy_from);
                 }
 
-
-                static configuration configure_additional_rot(std::size_t witness_amount, std::size_t limit_permutation_column,
-                                                   std::size_t row, std::size_t column) {
+                static configuration configure_additional_rot(std::size_t witness_amount,
+                                                              std::size_t limit_permutation_column, std::size_t row,
+                                                              std::size_t column) {
                     // regular constraints:
-                    // small_part = small_part_chunk0 + small_part_chunk1 * 2^chunk_size + ... + small_part_chunkk * 2^(k*chunk_size)
-                    // big_part = big_part_chunk0 + big_part_chunk1 * 2^chunk_size + ... + big_part_chunkk * 2^(k*chunk_size)
+                    // small_part = small_part_chunk0 + small_part_chunk1 * 2^chunk_size + ... + small_part_chunkk *
+                    // 2^(k*chunk_size) big_part = big_part_chunk0 + big_part_chunk1 * 2^chunk_size + ... +
+                    // big_part_chunkk * 2^(k*chunk_size)
 
                     std::pair<std::size_t, std::size_t> first_coordinate = {row, column};
 
@@ -682,7 +680,8 @@ namespace nil {
 
                     // rot range checks 24+5
                     for (int i = 0; i < 29; ++i) {
-                        result[cur_config] = configure_additional_rot(witness_amount, limit_permutation_column, row, column);
+                        result[cur_config] =
+                            configure_additional_rot(witness_amount, limit_permutation_column, row, column);
                         row = result[cur_config].last_coordinate.row;
                         column = result[cur_config].last_coordinate.column;
                         cur_config++;
@@ -870,8 +869,8 @@ namespace nil {
                                     configure_chi(witness_amount, limit_permutation_column, 0, config.first.second);
                                 break;
                             case 10:
-                                cur_config =
-                                    configure_additional_rot(witness_amount, limit_permutation_column, 0, config.first.second);
+                                cur_config = configure_additional_rot(witness_amount, limit_permutation_column, 0,
+                                                                      config.first.second);
                                 break;
                         }
 
@@ -909,7 +908,7 @@ namespace nil {
                         while (cur_constr < pairs.size()) {
                             configuration c;
                             while (cur_constr < pairs.size() && pairs[cur_constr].second <= cur_row + 2 &&
-                                    pairs[cur_constr].first >= cur_row) {
+                                   pairs[cur_constr].first >= cur_row) {
                                 c.constraints.push_back(cur_config.constraints[cur_constr]);
                                 c.first_coordinate = {cur_row, 0};
                                 ++cur_constr;
@@ -960,8 +959,8 @@ namespace nil {
                                     configure_chi(witness_amount, limit_permutation_column, 0, config.first.second);
                                 break;
                             case 10:
-                                cur_config =
-                                    configure_additional_rot(witness_amount, limit_permutation_column, 0, config.first.second);
+                                cur_config = configure_additional_rot(witness_amount, limit_permutation_column, 0,
+                                                                      config.first.second);
                                 break;
                         }
 
@@ -1048,7 +1047,8 @@ namespace nil {
                     std::size_t xor5_buff = calculate_buff(witness_amount, lookup_rows, 6);
                     std::size_t chi_buff = calculate_buff(witness_amount, lookup_rows, 5);
                     std::size_t rotate_buff = calculate_buff(witness_amount, lookup_rows);
-                    std::size_t additional_rotate_buff = (10 * witness_amount - additional_rotate_cells) % witness_amount;
+                    std::size_t additional_rotate_buff =
+                        (10 * witness_amount - additional_rotate_cells) % witness_amount;
 
                     std::size_t num_cells =
                         (xor3_cells + xor3_buff) * last_round_call * xor_with_mes +    // xor with last message chunk
@@ -1058,10 +1058,11 @@ namespace nil {
                         25 * (xor3_cells + xor3_buff) +                                         // theta
                         24 * (rotate_cells + rotate_buff) +                                     // rho/phi
                         25 * (chi_cells + chi_buff) +                                           // chi
-                        xor2_cells + xor2_buff +                                                            // iota
+                        xor2_cells + xor2_buff +                                                // iota
                         29 * (additional_rotate_cells + additional_rotate_buff);                // additional rotate
                     // return num_cells / witness_amount + bool(num_cells % witness_amount);
-                    auto config = configure_all(witness_amount, xor_with_mes, last_round_call, limit_permutation_column);
+                    auto config =
+                        configure_all(witness_amount, xor_with_mes, last_round_call, limit_permutation_column);
                     return config.back().last_coordinate.row + (config.back().last_coordinate.column > 0);
                 }
 
@@ -1082,18 +1083,16 @@ namespace nil {
                              bool last_round_call_ = false, std::size_t lpc_ = 7) :
                     component_type(witness, constant, public_input,
                                    get_manifest(xor_with_mes_, last_round_call_, lpc_)),
-                    xor_with_mes(xor_with_mes_), last_round_call(last_round_call_), limit_permutation_column(lpc_)
-                {
+                    xor_with_mes(xor_with_mes_), last_round_call(last_round_call_), limit_permutation_column(lpc_) {
                     // check_params();
-                    std::cout
-                        << "Keccak round witness amount = " << witness.size()
-                        << " xor_with_mes = " << xor_with_mes_
-                        << " last_round_call = " << last_round_call_
-                        << " limit_permutation_column = " << lpc_
-                        << std::endl;
-                    std::cout << "Keccak round rows amount = " << rows_amount << " gates amount = " << get_gate_manifest(
-                        witness.size(), xor_with_mes, last_round_call, limit_permutation_column
-                    ).get_gates_amount() << std::endl;
+                    std::cout << "Keccak round witness amount = " << witness.size()
+                              << " xor_with_mes = " << xor_with_mes_ << " last_round_call = " << last_round_call_
+                              << " limit_permutation_column = " << lpc_ << std::endl;
+                    std::cout << "Keccak round rows amount = " << rows_amount << " gates amount = "
+                              << get_gate_manifest(witness.size(), xor_with_mes, last_round_call,
+                                                   limit_permutation_column)
+                                     .get_gates_amount()
+                              << std::endl;
                 };
 
                 keccak_round(std::initializer_list<typename component_type::witness_container_type::value_type>
@@ -1107,19 +1106,17 @@ namespace nil {
                              std::size_t lpc_ = 7) :
                     component_type(witnesses, constants, public_inputs,
                                    get_manifest(xor_with_mes_, last_round_call_, lpc_)),
-                    xor_with_mes(xor_with_mes_), last_round_call(last_round_call_), limit_permutation_column(lpc_)
-                {
+                    xor_with_mes(xor_with_mes_), last_round_call(last_round_call_), limit_permutation_column(lpc_) {
                     // check_params();
-                    std::cout
-                        << "Keccak round witness amount amount = " << witnesses.size()
-                        << " xor_with_mes = " << xor_with_mes_
-                        << " last_round_call = " << last_round_call_
-                        << " limit_permutation_column = " << lpc_
-                        << std::endl;
+                    std::cout << "Keccak round witness amount amount = " << witnesses.size()
+                              << " xor_with_mes = " << xor_with_mes_ << " last_round_call = " << last_round_call_
+                              << " limit_permutation_column = " << lpc_ << std::endl;
                     std::cout << "Keccak round rows amount amount = " << rows_amount << std::endl;
-                    std::cout << "Keccak round gates amount = " << get_gate_manifest(
-                        witnesses.size(), xor_with_mes, last_round_call, limit_permutation_column
-                    ).get_gates_amount() << std::endl;
+                    std::cout << "Keccak round gates amount = "
+                              << get_gate_manifest(witnesses.size(), xor_with_mes, last_round_call,
+                                                   limit_permutation_column)
+                                     .get_gates_amount()
+                              << std::endl;
                 };
             };
 
@@ -1511,7 +1508,7 @@ namespace nil {
                             cur_constraints.push_back(constraint_2);
 
                             selector_indexes.push_back(bp.add_gate(cur_constraints));
-                            //std::cout << selector_indexes.back() << std::endl;
+                            // std::cout << selector_indexes.back() << std::endl;
 
                             cur_lookup_table_name = "keccak_pack_table/range_check_sparse";
                             break;
@@ -2191,8 +2188,7 @@ namespace nil {
                 for (int index = 1; index < 25; ++index) {
                     int r = 3 * component.rho_offsets[index];
                     int minus_r = 192 - r;
-                    integral_type integral_A =
-                        integral_type(A_2[perm[index - 1]].to_integral());
+                    integral_type integral_A = integral_type(A_2[perm[index - 1]].to_integral());
                     integral_type smaller_part = integral_A >> minus_r;
                     integral_type bigger_part = integral_A & ((integral_type(1) << minus_r) - 1);
                     integral_type integral_A_rot = (bigger_part << r) + smaller_part;
@@ -2336,7 +2332,6 @@ namespace nil {
                                            cur_config.constraints[2][j].row + strow) =
                             value_type(integral_normalized_chunks[j - 1]);
                     }
-
                 }
                 // std::cout << "result:\n" << A_4 << " ";
                 // for (int i = 1; i < 25; ++i) {
@@ -2361,9 +2356,11 @@ namespace nil {
 
                     auto cur_config = component.full_configuration[config_index++];
                     assignment.witness(component.W(cur_config.constraints[0][0].column),
-                                       cur_config.constraints[0][0].row + strow) = value_type(additional_rot_chunks[2 * i]);
+                                       cur_config.constraints[0][0].row + strow) =
+                        value_type(additional_rot_chunks[2 * i]);
                     assignment.witness(component.W(cur_config.constraints[1][0].column),
-                                       cur_config.constraints[1][0].row + strow) = value_type(additional_rot_chunks[2 * i + 1]);
+                                       cur_config.constraints[1][0].row + strow) =
+                        value_type(additional_rot_chunks[2 * i + 1]);
                     for (std::size_t j = 1; j < num_chunks + 1; ++j) {
                         assignment.witness(component.W(cur_config.constraints[0][j].column),
                                            cur_config.constraints[0][j].row + strow) =
@@ -2372,14 +2369,15 @@ namespace nil {
                                            cur_config.constraints[1][j].row + strow) =
                             value_type(integral_big_chunks[j - 1]);
                     }
-                    // std::cout << "last conf: " << cur_config.constraints[0][num_chunks].column << ' ' << cur_config.constraints[0][num_chunks].row << '\n';
+                    // std::cout << "last conf: " << cur_config.constraints[0][num_chunks].column << ' ' <<
+                    // cur_config.constraints[0][num_chunks].row << '\n';
                 }
 
                 return typename component_type::result_type(component, start_row_index);
             }
 
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_KECCAK_ROUND_HPP

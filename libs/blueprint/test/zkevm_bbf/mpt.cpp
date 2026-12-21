@@ -55,13 +55,13 @@ using namespace nil::crypto3;
 using namespace nil::blueprint;
 using namespace nil::blueprint::bbf;
 
-class zkEVMMPTTestFixture: public CircuitTestFixture {
+class zkEVMMPTTestFixture : public CircuitTestFixture {
 public:
-    boost::property_tree::ptree load_json_input(std::string path){
+    boost::property_tree::ptree load_json_input(std::string path) {
         std::ifstream ss;
         std::cout << "Open file " << std::string(TEST_DATA_DIR) + path << std::endl;
         ss.open(std::string(TEST_DATA_DIR) + path);
-        if( !ss.is_open() ){
+        if (!ss.is_open()) {
             std::cout << "Cannot open file " << std::string(TEST_DATA_DIR) + path << std::endl;
             exit(1);
         }
@@ -77,7 +77,7 @@ public:
         if (raw.length() % 2 == 1) {
             std::string highest_byte(1, raw[0]);
             result.push_back(zkevm_word_from_string(highest_byte));
-            raw = raw.substr(1, raw.length()-1);
+            raw = raw.substr(1, raw.length() - 1);
         }
         for (unsigned j = 0; j < raw.length(); j += 2)
             result.push_back(zkevm_word_from_string(raw.substr(j, 2)));
@@ -87,7 +87,7 @@ public:
     mpt_node read_node_from_list(boost::property_tree::ptree raw) {
         mpt_node node;
         node.hash = zkevm_word_from_string(raw.get_child("hash").data());
-        for(const auto &w : raw.get_child("inners")) {
+        for (const auto &w : raw.get_child("inners")) {
             std::string value = w.second.data();
             node.value.push_back(zkevm_word_from_string(value));
             node.len.push_back(value.length());
@@ -95,22 +95,17 @@ public:
         return node;
     }
 
-    template <typename field_type>
-    void test_zkevm_mpt(
-        std::string data_source,
-        std::size_t max_mpt_size,
-        bool expected_result = true
-    ) {
+    template<typename field_type>
+    void test_zkevm_mpt(std::string data_source, std::size_t max_mpt_size, bool expected_result = true) {
         boost::property_tree::ptree src_data = load_json_input(data_source);
 
         auto root = zkevm_word_from_string(src_data.get_child("root").data());
 
         std::vector<mpt_node> nodes;
-        
 
         boost::property_tree::ptree _nodes = src_data.get_child("nodes");
 
-        for(const auto &v : _nodes) {
+        for (const auto &v : _nodes) {
             boost::property_tree::ptree raw = v.second;
             mpt_node node = read_node_from_list(raw);
             if (node.value.size() == 17)
@@ -121,80 +116,78 @@ public:
                     node.type = leaf;
                 else if (control_nibble == '0' || control_nibble == '1')
                     node.type = extension;
-                else {}
-                    // throw
+                else {
+                }
+                // throw
             }
             nodes.push_back(node);
         }
 
-
         bool result = test_bbf_component<field_type, mpt_dynamic>(
-            "mpt_dynamic",         //  Circuit name
-            {} ,                   //  Public input
-            { 7,  nodes, root },         //  Assignment input: rlc_challenge, paths to prove
-            max_mpt_size           //  Maximum size of mpt circuit
+            "mpt_dynamic",       //  Circuit name
+            {},                  //  Public input
+            {7, nodes, root},    //  Assignment input: rlc_challenge, paths to prove
+            max_mpt_size         //  Maximum size of mpt circuit
         );
-        BOOST_CHECK((!check_satisfiability && !generate_proof) || result == expected_result); // Max_rw, Max_mpt
-
+        BOOST_CHECK((!check_satisfiability && !generate_proof) || result == expected_result);    // Max_rw, Max_mpt
     }
 
-    template <typename field_type>
-    void test_zkevm_mpt_leaf(
-        std::string data_source,
-        mpt_type type, // fix this
-        std::size_t max_mpt_leaf_size,
-        bool expected_result = true
-    ) {
+    template<typename field_type>
+    void test_zkevm_mpt_leaf(std::string data_source,
+                             mpt_type type,    // fix this
+                             std::size_t max_mpt_leaf_size,
+                             bool expected_result = true) {
         using input_type = typename mpt_leaf_node<field_type, GenerationStage::ASSIGNMENT>::input_type;
         input_type input;
         input.rlc_challenge = 68;
         boost::property_tree::ptree queries_data = load_json_input(data_source);
 
-        for(const auto &v : queries_data) {
+        for (const auto &v : queries_data) {
             boost::property_tree::ptree query = v.second;
             std::size_t offset = std::stoi(query.get_child("offset").data());
             std::size_t selector = 0;
-            if (query.get_child_optional( "selector" ))
-                selector = std::stoi(query.get_child_optional( "selector" )->data());
+            if (query.get_child_optional("selector"))
+                selector = std::stoi(query.get_child_optional("selector")->data());
             boost::property_tree::ptree node = query.get_child("node");
             auto original_key = string_to_zkevm_word(query.get_child("original_key").data());
             leaf_node_data l = {original_key, {}};
             int i = 0;
-            for(const auto &w : node) {
+            for (const auto &w : node) {
                 std::string node_value = w.second.data();
                 l.data[i++] = string_to_zkevm_word(node_value);
             }
             mpt_query single_query = {offset, selector, l};
             input.queries.push_back(single_query);
         }
-        bool result = test_bbf_component<field_type, mpt_leaf_node>(
-            "mpt_leaf_node",   //  Circuit name
-            {} ,               //  Public input
-            input,             //  Assignment input (paths to prove)
-            max_mpt_leaf_size, //  Maximum size of mpt circuit,
-            type
-        );
-        BOOST_CHECK((!check_satisfiability && !generate_proof) || result == expected_result); // Max_rw, Max_mpt
+        bool result =
+            test_bbf_component<field_type, mpt_leaf_node>("mpt_leaf_node",      //  Circuit name
+                                                          {},                   //  Public input
+                                                          input,                //  Assignment input (paths to prove)
+                                                          max_mpt_leaf_size,    //  Maximum size of mpt circuit,
+                                                          type);
+        BOOST_CHECK((!check_satisfiability && !generate_proof) || result == expected_result);    // Max_rw, Max_mpt
     }
 };
 
 BOOST_GLOBAL_FIXTURE(zkEVMGlobalFixture);
 
 BOOST_FIXTURE_TEST_SUITE(zkevm_bbf_mpt_leaf, zkEVMMPTTestFixture)
-    using field_type = nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
+using field_type = nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
 BOOST_AUTO_TEST_CASE(one_mpt_path) {
     test_zkevm_mpt<field_type>("mpt_storage_path_0.json", 500);
     test_zkevm_mpt<field_type>("mpt_storage_two_leaves_batch_0.json", 500);
     test_zkevm_mpt<field_type>("mpt_account_no_leaf_batch_0.json", 2000);
     test_zkevm_mpt<field_type>("mpt_extension_0.json", 500);
     test_zkevm_mpt<field_type>("mpt_extension_batch.json", 2000);
-    test_zkevm_mpt<field_type>("mpt_extension_long_0.json", 50); // circuit underconstrained
-    // test_zkevm_mpt<field_type>("mpt_account_batch_no_leaf_22140742.json", 25000); // uncomment only if you really want to wait three hours:)
+    test_zkevm_mpt<field_type>("mpt_extension_long_0.json", 50);    // circuit underconstrained
+    // test_zkevm_mpt<field_type>("mpt_account_batch_no_leaf_22140742.json", 25000); // uncomment only if you really
+    // want to wait three hours:)
 }
 BOOST_AUTO_TEST_CASE(mpt_leafs) {
-  test_zkevm_mpt_leaf<field_type>("mpt_leaf_storage.json", mpt_type::storage_trie, 20);
-  test_zkevm_mpt_leaf<field_type>("mpt_leaf_account.json", mpt_type::account_trie, 20);
-//   test_zkevm_mpt_leaf<field_type>("mpt_leaf_account_22140743.json", mpt_type::account_trie, 1200); // very slow!
-//   test_zkevm_mpt_leaf<field_type>("mpt_leaf_account_22140742.json", mpt_type::account_trie, 1200); // veryyy slow!
+    test_zkevm_mpt_leaf<field_type>("mpt_leaf_storage.json", mpt_type::storage_trie, 20);
+    test_zkevm_mpt_leaf<field_type>("mpt_leaf_account.json", mpt_type::account_trie, 20);
+    //   test_zkevm_mpt_leaf<field_type>("mpt_leaf_account_22140743.json", mpt_type::account_trie, 1200); // very slow!
+    //   test_zkevm_mpt_leaf<field_type>("mpt_leaf_account_22140742.json", mpt_type::account_trie, 1200); // veryyy
+    //   slow!
 }
 BOOST_AUTO_TEST_SUITE_END()

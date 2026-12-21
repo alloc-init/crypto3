@@ -47,15 +47,14 @@ namespace nil {
                 template<typename ArithmetizationType, std::size_t k, std::size_t... WireIndexes>
                 class combined_inner_product;
 
-                template<typename BlueprintFieldType, std::size_t k, std::size_t W0,
-                         std::size_t W1, std::size_t W2, std::size_t W3, std::size_t W4, std::size_t W5, std::size_t W6,
-                         std::size_t W7, std::size_t W8, std::size_t W9, std::size_t W10, std::size_t W11,
-                         std::size_t W12, std::size_t W13, std::size_t W14>
-                class combined_inner_product<snark::plonk_constraint_system<BlueprintFieldType>,
-                                             k, W0, W1, W2, W3, W4, W5, W6, W7, W8, W9, W10, W11, W12, W13, W14> {
+                template<typename BlueprintFieldType, std::size_t k, std::size_t W0, std::size_t W1, std::size_t W2,
+                         std::size_t W3, std::size_t W4, std::size_t W5, std::size_t W6, std::size_t W7, std::size_t W8,
+                         std::size_t W9, std::size_t W10, std::size_t W11, std::size_t W12, std::size_t W13,
+                         std::size_t W14>
+                class combined_inner_product<snark::plonk_constraint_system<BlueprintFieldType>, k, W0, W1, W2, W3, W4,
+                                             W5, W6, W7, W8, W9, W10, W11, W12, W13, W14> {
 
-                    typedef snark::plonk_constraint_system<BlueprintFieldType>
-                        ArithmetizationType;
+                    typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                     using var = snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
@@ -185,10 +184,12 @@ namespace nil {
                                                   std::size_t component_start_row) {
                         bp.add_copy_constraint({{W0, static_cast<int>(component_start_row), false}, params.r});
                         bp.add_copy_constraint({{W13, static_cast<int>(component_start_row), false}, params.xi});
-                        bp.add_copy_constraint({{W1, static_cast<int>(component_start_row), false},
-                                                {0, static_cast<int32_t>(component_start_row + 1), false, var::column_type::constant}});
-                        bp.add_copy_constraint({{W2, static_cast<int>(component_start_row), false},
-                                                {0, static_cast<int32_t>(component_start_row), false, var::column_type::constant}});
+                        bp.add_copy_constraint(
+                            {{W1, static_cast<int>(component_start_row), false},
+                             {0, static_cast<int32_t>(component_start_row + 1), false, var::column_type::constant}});
+                        bp.add_copy_constraint(
+                            {{W2, static_cast<int>(component_start_row), false},
+                             {0, static_cast<int32_t>(component_start_row), false, var::column_type::constant}});
 
                         for (std::size_t i = 0; i < k; i++) {
                             bp.add_copy_constraint(
@@ -212,8 +213,8 @@ namespace nil {
                     }
                 };
             }    // namespace components
-        }        // namespace blueprint
-    }            // namespace crypto3
+        }    // namespace blueprint
+    }    // namespace crypto3
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_FIELD_COMBINED_INNER_PRODUCT_HPP

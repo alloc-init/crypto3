@@ -50,14 +50,15 @@ using namespace nil::blueprint;
 
 template<typename BlueprintFieldType>
 void test_poseidon(std::vector<typename BlueprintFieldType::value_type> public_input,
-                   std::vector<typename BlueprintFieldType::value_type> expected_res) {
+                   std::vector<typename BlueprintFieldType::value_type>
+                       expected_res) {
 
     using FieldType = BlueprintFieldType;
 
-    typename bbf::components::flexible_poseidon<FieldType,bbf::GenerationStage::ASSIGNMENT>::input_type input;
+    typename bbf::components::flexible_poseidon<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
     input.state = public_input;
 
-    auto B = bbf::circuit_builder<FieldType,bbf::components::flexible_poseidon>();
+    auto B = bbf::circuit_builder<FieldType, bbf::components::flexible_poseidon>();
     auto [at, A, desc] = B.assign(input);
     BOOST_TEST(B.is_satisfied(at));
 
@@ -70,8 +71,8 @@ void test_poseidon(std::vector<typename BlueprintFieldType::value_type> public_i
 }
 
 template<typename FieldType, typename permutation_type>
-std::vector<typename FieldType::value_type> calculate_expected_poseidon(
-    const typename std::vector<typename FieldType::value_type> &a) {
+std::vector<typename FieldType::value_type>
+    calculate_expected_poseidon(const typename std::vector<typename FieldType::value_type> &a) {
     using state_type = typename permutation_type::state_type;
 
     state_type state;

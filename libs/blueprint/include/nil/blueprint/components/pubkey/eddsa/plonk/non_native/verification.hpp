@@ -300,7 +300,7 @@ namespace nil {
             };
 
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PUBKEY_EDDSA_PLONK_NON_NATIVE_VERIFICATION_HPP

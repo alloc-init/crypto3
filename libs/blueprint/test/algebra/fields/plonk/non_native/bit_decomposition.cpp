@@ -48,17 +48,18 @@ using mode = blueprint::components::bit_composition_mode;
 
 template<typename BlueprintFieldType, std::uint32_t WitnessesAmount, std::uint32_t BitsAmount, mode Mode,
          bool CustomAssignments = false>
-void test_bit_decomposition(typename BlueprintFieldType::value_type input,
-                            std::vector<typename BlueprintFieldType::value_type> expected_res,
-                            std::map<std::pair<std::size_t, std::size_t>, typename BlueprintFieldType::value_type>
-                                patches = {}) {
+void test_bit_decomposition(
+    typename BlueprintFieldType::value_type input,
+    std::vector<typename BlueprintFieldType::value_type>
+        expected_res,
+    std::map<std::pair<std::size_t, std::size_t>, typename BlueprintFieldType::value_type> patches = {}) {
 
     constexpr std::size_t WitnessColumns = WitnessesAmount;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 1;
     constexpr std::size_t SelectorColumns = 1;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using hash_type = crypto3::hashes::keccak_1600<256>;
@@ -75,9 +76,8 @@ void test_bit_decomposition(typename BlueprintFieldType::value_type input,
 
     bool expected_to_pass = input < value_type(2).pow(BitsAmount);
 
-    auto result_check = [&expected_res, input, expected_to_pass](
-                            AssignmentType &assignment,
-                            typename component_type::result_type &real_res) {
+    auto result_check = [&expected_res, input, expected_to_pass](AssignmentType &assignment,
+                                                                 typename component_type::result_type &real_res) {
 #ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
         std::cout << "input: " << std::hex << public_input[0] << "\n";
         for (std::size_t i = 0; i < expected_res.size(); i++) {
@@ -89,7 +89,7 @@ void test_bit_decomposition(typename BlueprintFieldType::value_type input,
             std::cout << var_value(assignment, real_res.output[i]);
         }
         std::cout << std::endl;
-            #endif
+#endif
         if (expected_to_pass) {
             for (std::size_t i = 0; i < real_res.output.size(); i++) {
                 assert(expected_res[i] == var_value(assignment, real_res.output[i]));
@@ -102,8 +102,8 @@ void test_bit_decomposition(typename BlueprintFieldType::value_type input,
         witnesses[i] = i;
     }
 
-    component_type component_instance = component_type(witnesses, std::array<std::uint32_t, 1>{0},
-                                                       std::array<std::uint32_t, 1>{0}, BitsAmount, Mode);
+    component_type component_instance =
+        component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, BitsAmount, Mode);
 
     assert(BitsAmount + component_instance.padding_bits_amount() + component_instance.sum_bits_amount() ==
            WitnessColumns * component_instance.rows_amount);
@@ -122,12 +122,10 @@ void test_bit_decomposition(typename BlueprintFieldType::value_type input,
                 nil::blueprint::connectedness_check_type::type::STRONG, BitsAmount, Mode);
         }
     } else {
-        auto custom_assignments = crypto3::generate_patched_assignments<BlueprintFieldType,
-            component_type>(patches);
-        crypto3::test_component_to_fail_custom_assignments<
-            component_type, BlueprintFieldType, hash_type, Lambda>
-                (component_instance, desc, public_input, result_check, custom_assignments, instance_input,
-                 nil::blueprint::connectedness_check_type::type::STRONG, BitsAmount, Mode);
+        auto custom_assignments = crypto3::generate_patched_assignments<BlueprintFieldType, component_type>(patches);
+        crypto3::test_component_to_fail_custom_assignments<component_type, BlueprintFieldType, hash_type, Lambda>(
+            component_instance, desc, public_input, result_check, custom_assignments, instance_input,
+            nil::blueprint::connectedness_check_type::type::STRONG, BitsAmount, Mode);
     }
 }
 
@@ -208,14 +206,11 @@ void test_decomposition_fail_random_inputs() {
     rand.seed(seed_seq);
 
     value_type max_value = value_type(2).pow(BitsAmount);
-    integral_type restriction_modulus =
-        BlueprintFieldType::modulus - integral_type(max_value.to_integral());
+    integral_type restriction_modulus = BlueprintFieldType::modulus - integral_type(max_value.to_integral());
 
     for (std::size_t j = 0; j < random_tests_amount; j++) {
         value_type random = rand();
-        value_type input =
-            max_value +
-            (value_type(integral_type(random.to_integral()) % restriction_modulus));
+        value_type input = max_value + (value_type(integral_type(random.to_integral()) % restriction_modulus));
         // Sanity check
         assert(input >= max_value);
 
@@ -269,7 +264,6 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_bit_decomposition_test_pallas_15_254) 
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
     test_decomposition<field_type, 15, 254>();
 }
-
 
 BOOST_AUTO_TEST_CASE(blueprint_non_native_bit_decomposition_test_pallas_9_1) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;

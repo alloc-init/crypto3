@@ -45,15 +45,13 @@
 
 using namespace nil;
 
-template <typename BlueprintFieldType, std::size_t WitnessColumns>
-void test_flexible_swap(
-    const std::array<typename BlueprintFieldType::value_type, 3> &input
-){
+template<typename BlueprintFieldType, std::size_t WitnessColumns>
+void test_flexible_swap(const std::array<typename BlueprintFieldType::value_type, 3> &input) {
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 1;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 40;
@@ -74,10 +72,8 @@ void test_flexible_swap(
     public_input.push_back(input[1]);
     public_input.push_back(input[2]);
 
-    auto result_check = [&public_input](AssignmentType &assignment,
-	    typename component_type::result_type &real_res
-    ) {
-        if( public_input[0] == 0){
+    auto result_check = [&public_input](AssignmentType &assignment, typename component_type::result_type &real_res) {
+        if (public_input[0] == 0) {
             BOOST_ASSERT(var_value(assignment, real_res.output[0]) == public_input[1]);
             BOOST_ASSERT(var_value(assignment, real_res.output[1]) == public_input[2]);
         } else {
@@ -91,14 +87,14 @@ void test_flexible_swap(
         witnesses[i] = i;
     }
 
-    component_type component_instance = component_type(witnesses, std::array<std::uint32_t, 1>{0},
-                                                       std::array<std::uint32_t, 1>{0});
-    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>
-        (component_instance, desc, public_input, result_check, instance_input,
-         nil::blueprint::connectedness_check_type::type::STRONG);
+    component_type component_instance =
+        component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0});
+    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
+        component_instance, desc, public_input, result_check, instance_input,
+        nil::blueprint::connectedness_check_type::type::STRONG);
 }
 
-template <typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
 void flexible_swap_tests() {
     static boost::random::mt19937 seed_seq;
     static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);

@@ -39,7 +39,7 @@
 
 using namespace nil;
 
-template <typename FieldType>
+template<typename FieldType>
 void test_add(const typename FieldType::value_type &a, const typename FieldType::value_type &b) {
     using BlueprintFieldType = FieldType;
     constexpr std::size_t WitnessColumns = 3;
@@ -55,36 +55,33 @@ void test_add(const typename FieldType::value_type &a, const typename FieldType:
 
     using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
-    using component_type = blueprint::components::addition<ArithmetizationType, BlueprintFieldType, nil::blueprint::basic_non_native_policy<BlueprintFieldType>>;
+    using component_type = blueprint::components::
+        addition<ArithmetizationType, BlueprintFieldType, nil::blueprint::basic_non_native_policy<BlueprintFieldType>>;
 
     const std::size_t private_index = AssignmentType::private_storage_index;
 
-    typename component_type::input_type instance_input = {
-        var(private_index, 0, false, var::column_type::public_input),
-        var(private_index, 1, false, var::column_type::public_input)
-    };
+    typename component_type::input_type instance_input = {var(private_index, 0, false, var::column_type::public_input),
+                                                          var(private_index, 1, false, var::column_type::public_input)};
 
     typename BlueprintFieldType::value_type expected_res = a + b;
 
-     std::vector<typename BlueprintFieldType::value_type> public_input = {a, b};
+    std::vector<typename BlueprintFieldType::value_type> public_input = {a, b};
 
     auto result_check = [&expected_res, public_input](AssignmentType &assignment,
-	    typename component_type::result_type &real_res) {
-            #ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
-            std::cout << "add test: " << "\n";
-            std::cout << "input   : " << public_input[0] << " " << public_input[1]
-                      << "\n";
-            std::cout << "expected: " << expected_res << "\n";
-            std::cout << "real    : " << var_value(assignment, real_res.output) << "\n\n";
+                                                      typename component_type::result_type &real_res) {
+#ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
+        std::cout << "add test: " << "\n";
+        std::cout << "input   : " << public_input[0] << " " << public_input[1] << "\n";
+        std::cout << "expected: " << expected_res << "\n";
+        std::cout << "real    : " << var_value(assignment, real_res.output) << "\n\n";
 #endif
-            assert(expected_res == var_value(assignment, real_res.output));
+        assert(expected_res == var_value(assignment, real_res.output));
     };
 
     component_type component_instance({0, 1, 2}, {}, {});
 
-    nil::crypto3::test_component_private_input<
-        component_type, BlueprintFieldType, hash_type, Lambda>
-            (component_instance, desc, public_input, result_check, instance_input);
+    nil::crypto3::test_component_private_input<component_type, BlueprintFieldType, hash_type, Lambda>(
+        component_instance, desc, public_input, result_check, instance_input);
 }
 
 constexpr static const std::size_t random_tests_amount = 10;
@@ -114,9 +111,9 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_private_input_copy_constraints) {
     blueprint::circuit<crypto3::zk::snark::plonk_constraint_system<field_type>> bp;
 
     auto private_1 = var(private_index, 0, false, var::column_type::public_input),
-        private_2 = var(private_index, 1, false, var::column_type::public_input),
-        public_1 = var(0, 0, false, var::column_type::public_input),
-        public_2 = var(0, 1, false, var::column_type::public_input);
+         private_2 = var(private_index, 1, false, var::column_type::public_input),
+         public_1 = var(0, 0, false, var::column_type::public_input),
+         public_2 = var(0, 1, false, var::column_type::public_input);
 
     bp.add_copy_constraint({private_1, private_2});
     BOOST_ASSERT(bp.copy_constraints().size() == 0);

@@ -6,11 +6,11 @@
 
 namespace nil {
     namespace blueprint {
-        namespace bbf{
-            namespace zkevm_big_field{
+        namespace bbf {
+            namespace zkevm_big_field {
                 template<typename FieldType>
                 using zkevm_balance_operation = zkevm_dummy_operation<FieldType>;
             }
-        } // namespace bbf
-    }   // namespace blueprint
-}   // namespace nil
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil

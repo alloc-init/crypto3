@@ -38,9 +38,7 @@ using namespace nil::blueprint::components::detail;
 BOOST_AUTO_TEST_SUITE(blueprint_huang_lu_test_suite)
 
 BOOST_AUTO_TEST_CASE(blueprint_huang_lu_basic) {
-    std::list<std::pair<std::size_t, std::size_t>> sizes = {
-        {0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 5}
-    };
+    std::list<std::pair<std::size_t, std::size_t>> sizes = {{0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 5}};
     std::size_t agent_amount = 2;
 
     std::unordered_map<std::size_t, std::size_t> assignment = huang_lu(sizes, agent_amount);
@@ -98,8 +96,7 @@ std::pair<std::size_t, bool> exhaustive_value_search(std::vector<std::size_t> &s
     return std::make_pair(branching_threshold, result_found);
 }
 
-void test_against_exhaustive_search(std::list<std::pair<std::size_t, std::size_t>> &sizes,
-                                    std::size_t agent_amount) {
+void test_against_exhaustive_search(std::list<std::pair<std::size_t, std::size_t>> &sizes, std::size_t agent_amount) {
     std::unordered_map<std::size_t, std::size_t> assignment = huang_lu(sizes, agent_amount);
     // Sanity check: all tasks are assigned
     for (std::size_t i = 0; i < sizes.size(); i++) {
@@ -118,11 +115,7 @@ void test_against_exhaustive_search(std::list<std::pair<std::size_t, std::size_t
         value = std::max(value, sizes_for_exhaustive_search[i]);
         sizes_for_exhaustive_search[i] = 0;
     }
-    auto [true_value, result_found] = exhaustive_value_search(
-        sizes_for_exhaustive_search,
-        tasks,
-        0,
-        value);
+    auto [true_value, result_found] = exhaustive_value_search(sizes_for_exhaustive_search, tasks, 0, value);
     BOOST_ASSERT(result_found);
     BOOST_ASSERT(9 * value <= true_value * 11);
 }

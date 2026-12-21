@@ -49,8 +49,7 @@ namespace nil {
                     hmac_component(blueprint<FieldType> &bp,
                                    const block_variable<FieldType> &key,
                                    const block_variable<FieldType> &message,
-                                   const typename Hash2::hash_variable_type &output) :
-                        component<FieldType>(bp) {
+                                   const typename Hash2::hash_variable_type &output) : component<FieldType>(bp) {
                         assert(Hash1::get_block_len() == Hash2::get_block_len());
                         assert(Hash1::get_block_len() == 0 || key.block_size <= Hash1::get_block_len());
 
@@ -168,8 +167,8 @@ namespace nil {
                     }
                 };
             }    // namespace components
-        }        // namespace blueprint
-    }            // namespace crypto3
+        }    // namespace blueprint
+    }    // namespace crypto3
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_HMAC_COMPONENT_HPP

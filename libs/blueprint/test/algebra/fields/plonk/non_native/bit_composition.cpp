@@ -47,17 +47,17 @@ using mode = blueprint::components::bit_composition_mode;
 
 template<typename BlueprintFieldType, std::uint32_t WitnessesAmount, std::uint32_t BitsAmount, mode Mode,
          bool CheckInput, bool CustomAssignments = false>
-void test_bit_composition(const std::vector<typename BlueprintFieldType::value_type> &bits,
-                          typename BlueprintFieldType::value_type expected_res,
-                          std::map<std::pair<std::size_t, std::size_t>, typename BlueprintFieldType::value_type>
-                                patches = {}){
+void test_bit_composition(
+    const std::vector<typename BlueprintFieldType::value_type> &bits,
+    typename BlueprintFieldType::value_type expected_res,
+    std::map<std::pair<std::size_t, std::size_t>, typename BlueprintFieldType::value_type> patches = {}) {
 
     constexpr std::size_t WitnessColumns = WitnessesAmount;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 1;
     constexpr std::size_t SelectorColumns = 1;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc(
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
+    zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                SelectorColumns);
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using hash_type = crypto3::hashes::keccak_1600<256>;
@@ -71,11 +71,10 @@ void test_bit_composition(const std::vector<typename BlueprintFieldType::value_t
 
     bool expected_to_pass = true;
     if (CheckInput) {
-        expected_to_pass = std::accumulate(bits.begin(), bits.end(), true,
-                [](bool acc, typename BlueprintFieldType::value_type b) {
-                    return acc && (b == 0 || b == 1);
-                }
-        );
+        expected_to_pass =
+            std::accumulate(bits.begin(), bits.end(), true, [](bool acc, typename BlueprintFieldType::value_type b) {
+                return acc && (b == 0 || b == 1);
+            });
     }
 
     typename component_type::input_type instance_input;
@@ -89,9 +88,8 @@ void test_bit_composition(const std::vector<typename BlueprintFieldType::value_t
         witnesses[i] = i;
     }
 
-    component_type component_instance = component_type(witnesses, std::array<std::uint32_t, 1>{0},
-                                                       std::array<std::uint32_t, 1>{0},
-                                                       BitsAmount, CheckInput, Mode);
+    component_type component_instance = component_type(witnesses, std::array<std::uint32_t, 1> {0},
+                                                       std::array<std::uint32_t, 1> {0}, BitsAmount, CheckInput, Mode);
     // Sanity check.
     assert(BitsAmount + component_instance.padding_bits_amount() + component_instance.sum_bits_amount() ==
            WitnessColumns * component_instance.rows_amount);
@@ -117,13 +115,10 @@ void test_bit_composition(const std::vector<typename BlueprintFieldType::value_t
                 nil::blueprint::connectedness_check_type::type::STRONG, BitsAmount, CheckInput, Mode);
         }
     } else {
-        auto custom_assignments = crypto3::generate_patched_assignments<BlueprintFieldType,
-            component_type>(patches);
-        crypto3::test_component_to_fail_custom_assignments<
-            component_type, BlueprintFieldType, hash_type, Lambda>
-                (component_instance, desc, bits, result_check,
-                 custom_assignments, instance_input,
-                 nil::blueprint::connectedness_check_type::type::STRONG, BitsAmount, CheckInput, Mode);
+        auto custom_assignments = crypto3::generate_patched_assignments<BlueprintFieldType, component_type>(patches);
+        crypto3::test_component_to_fail_custom_assignments<component_type, BlueprintFieldType, hash_type, Lambda>(
+            component_instance, desc, bits, result_check, custom_assignments, instance_input,
+            nil::blueprint::connectedness_check_type::type::STRONG, BitsAmount, CheckInput, Mode);
     }
 }
 
@@ -138,9 +133,7 @@ void calculate_expected_and_test_bit_composition(std::vector<typename BlueprintF
     assert(bits.size() == BitsAmount);
 
     value_type composed = 0;
-    auto accumulator = [](value_type acc, value_type b) {
-        return value_type(2 * acc + (b == 1 ? 1 : 0));
-    };
+    auto accumulator = [](value_type acc, value_type b) { return value_type(2 * acc + (b == 1 ? 1 : 0)); };
     if (Mode == mode::LSB) {
         composed = std::accumulate(bits.rbegin(), bits.rend(), composed, accumulator);
     } else {

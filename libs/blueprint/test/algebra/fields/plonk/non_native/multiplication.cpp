@@ -52,8 +52,7 @@ using namespace nil;
 
 template<typename BlueprintFieldType, typename NonNativeFieldType>
 void test_field_mul(const std::vector<typename BlueprintFieldType::value_type> &public_input,
-                    const std::array<typename BlueprintFieldType::value_type, 4>
-                        &expected_res) {
+                    const std::array<typename BlueprintFieldType::value_type, 4> &expected_res) {
 
     constexpr std::size_t WitnessColumns = 9;
     constexpr std::size_t PublicInputColumns = 1;
@@ -68,10 +67,8 @@ void test_field_mul(const std::vector<typename BlueprintFieldType::value_type> &
 
     using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
-    using component_type =
-        blueprint::components::multiplication<ArithmetizationType,
-                                              NonNativeFieldType,
-                                              blueprint::basic_non_native_policy<BlueprintFieldType>>;
+    using component_type = blueprint::components::
+        multiplication<ArithmetizationType, NonNativeFieldType, blueprint::basic_non_native_policy<BlueprintFieldType>>;
 
     std::array<var, 4> input_var_a = {
         var(0, 0, false, var::column_type::public_input), var(0, 1, false, var::column_type::public_input),
@@ -102,32 +99,25 @@ void test_field_mul(const std::vector<typename BlueprintFieldType::value_type> &
         for (std::size_t i = 0; i < 4; i++) {
             std::cout << x[3 - i] << " ";
         }
-        std::cout << "(" << glue_non_native<BlueprintFieldType, NonNativeFieldType>(x)
-                  << ")\n";
+        std::cout << "(" << glue_non_native<BlueprintFieldType, NonNativeFieldType>(x) << ")\n";
 
         std::cout << "          ";
         for (std::size_t i = 0; i < 4; i++) {
             std::cout << y[3 - i] << " ";
         }
-        std::cout << "(" << glue_non_native<BlueprintFieldType, NonNativeFieldType>(y)
-                  << ")\n";
+        std::cout << "(" << glue_non_native<BlueprintFieldType, NonNativeFieldType>(y) << ")\n";
 
         std::cout << "expected: ";
         for (std::size_t i = 0; i < 4; i++) {
             std::cout << expected_chunks[3 - i] << " ";
         }
-        std::cout << "("
-                  << glue_non_native<BlueprintFieldType, NonNativeFieldType>(
-                         expected_chunks)
-                  << ")\n";
+        std::cout << "(" << glue_non_native<BlueprintFieldType, NonNativeFieldType>(expected_chunks) << ")\n";
 
         std::cout << "real    : ";
         for (std::size_t i = 0; i < 4; i++) {
             std::cout << real_chunks[3 - i] << " ";
         }
-        std::cout << "("
-                  << glue_non_native<BlueprintFieldType, NonNativeFieldType>(real_chunks)
-                  << ")\n";
+        std::cout << "(" << glue_non_native<BlueprintFieldType, NonNativeFieldType>(real_chunks) << ")\n";
 #endif
 
         for (std::size_t i = 0; i < 4; i++) {
@@ -192,16 +182,18 @@ void test_field_mul_all_cases() {
                                                           glue_non_native<FieldType, NonNativeFieldType>({1, 0, 0, 0}));
 
     test_field_mul_useable<FieldType, NonNativeFieldType>(
-        glue_non_native<FieldType, NonNativeFieldType>({0x2BCA8C5A0FDF3D53E_cppui_modular253, 0x39840DDF4C421B2D5_cppui_modular253,
-                                                        0x24FCE5728D26931CA_cppui_modular253, 0xFBD6153B4CE63_cppui_modular253}),
-        glue_non_native<FieldType, NonNativeFieldType>({0x3CD7BA9506A76AA1C_cppui_modular253, 0x15C58810F101DDB2F_cppui_modular253,
-                                                        0x1AA5750251F6DA658_cppui_modular253, 0x1323F61B67242F_cppui_modular253}));
+        glue_non_native<FieldType, NonNativeFieldType>(
+            {0x2BCA8C5A0FDF3D53E_cppui_modular253, 0x39840DDF4C421B2D5_cppui_modular253,
+             0x24FCE5728D26931CA_cppui_modular253, 0xFBD6153B4CE63_cppui_modular253}),
+        glue_non_native<FieldType, NonNativeFieldType>(
+            {0x3CD7BA9506A76AA1C_cppui_modular253, 0x15C58810F101DDB2F_cppui_modular253,
+             0x1AA5750251F6DA658_cppui_modular253, 0x1323F61B67242F_cppui_modular253}));
 
     test_field_mul_useable<FieldType, NonNativeFieldType>(
-        glue_non_native<FieldType, NonNativeFieldType>(
-            {0xc801afd_cppui_modular255, 0xc801afd_cppui_modular255, 0xc801afd_cppui_modular255, 0xc801afd_cppui_modular255}),
-        glue_non_native<FieldType, NonNativeFieldType>(
-            {0xc801afd_cppui_modular255, 0xc801afd_cppui_modular255, 0xc801afd_cppui_modular255, 0xc801afd_cppui_modular255}));
+        glue_non_native<FieldType, NonNativeFieldType>({0xc801afd_cppui_modular255, 0xc801afd_cppui_modular255,
+                                                        0xc801afd_cppui_modular255, 0xc801afd_cppui_modular255}),
+        glue_non_native<FieldType, NonNativeFieldType>({0xc801afd_cppui_modular255, 0xc801afd_cppui_modular255,
+                                                        0xc801afd_cppui_modular255, 0xc801afd_cppui_modular255}));
     for (std::size_t i = 0; i < 10; i++) {
         test_field_mul_useable<FieldType, NonNativeFieldType>(rand(), rand());
     }

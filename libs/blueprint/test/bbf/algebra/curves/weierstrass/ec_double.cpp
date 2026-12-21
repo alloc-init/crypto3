@@ -35,10 +35,8 @@
 using namespace nil;
 using namespace nil::blueprint;
 
-template<typename BlueprintFieldType, typename NonNativeFieldType, std::size_t num_chunks,
-         std::size_t bit_size_chunk>
-void test_ec_double(
-    const std::vector<typename BlueprintFieldType::value_type>& public_input) {
+template<typename BlueprintFieldType, typename NonNativeFieldType, std::size_t num_chunks, std::size_t bit_size_chunk>
+void test_ec_double(const std::vector<typename BlueprintFieldType::value_type>& public_input) {
     using FieldType = BlueprintFieldType;
     using TYPE = typename FieldType::value_type;
     using NON_NATIVE_TYPE = typename NonNativeFieldType::value_type;
@@ -51,31 +49,20 @@ void test_ec_double(
     NON_NATIVE_TYPE xQ = 0, yQ = 0;
 
     for (std::size_t i = 0; i < num_chunks; ++i) {
-        xQ +=
-            non_native_integral_type(integral_type(public_input[i].to_integral())) * pow;
-        yQ += non_native_integral_type(
-                  integral_type(public_input[i + num_chunks].to_integral())) *
-              pow;
+        xQ += non_native_integral_type(integral_type(public_input[i].to_integral())) * pow;
+        yQ += non_native_integral_type(integral_type(public_input[i + num_chunks].to_integral())) * pow;
         pow <<= bit_size_chunk;
     }
 
-    NON_NATIVE_TYPE lambda = (yQ == 0)
-                                 ? 0
-                                 : 3 * xQ * xQ *
-                                       ((2 * yQ).inversed()),  // if yQ = 0, lambda = 0
-        z = (yQ == 0) ? 0 : yQ.inversed(),                     // if yQ = 0, z = 0
-        expected_xR = lambda * lambda - 2 * xQ,
-                    expected_yR = lambda * (xQ - expected_xR) - yQ;
+    NON_NATIVE_TYPE lambda = (yQ == 0) ? 0 : 3 * xQ * xQ * ((2 * yQ).inversed()),    // if yQ = 0, lambda = 0
+        z = (yQ == 0) ? 0 : yQ.inversed(),                                           // if yQ = 0, z = 0
+        expected_xR = lambda * lambda - 2 * xQ, expected_yR = lambda * (xQ - expected_xR) - yQ;
 
     auto assign_and_check = [&](auto& B, auto& input) {
-        input.xQ =
-            std::vector<TYPE>(public_input.begin(), public_input.begin() + num_chunks);
-        input.yQ = std::vector<TYPE>(public_input.begin() + num_chunks,
-                                         public_input.begin() + 2 * num_chunks);
-        input.p = std::vector<TYPE>(public_input.begin() + 2 * num_chunks,
-                                        public_input.begin() + 3 * num_chunks);
-        input.pp = std::vector<TYPE>(public_input.begin() + 3 * num_chunks,
-                                         public_input.begin() + 4 * num_chunks);
+        input.xQ = std::vector<TYPE>(public_input.begin(), public_input.begin() + num_chunks);
+        input.yQ = std::vector<TYPE>(public_input.begin() + num_chunks, public_input.begin() + 2 * num_chunks);
+        input.p = std::vector<TYPE>(public_input.begin() + 2 * num_chunks, public_input.begin() + 3 * num_chunks);
+        input.pp = std::vector<TYPE>(public_input.begin() + 3 * num_chunks, public_input.begin() + 4 * num_chunks);
         input.zero = public_input.back();
 
         auto [at, A, desc] = B.assign(input);
@@ -92,64 +79,52 @@ void test_ec_double(
             pow <<= bit_size_chunk;
         }
 #ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
-        std::cout << "Expected xR - yR: " << std::dec << expected_xR << " - "
-                  << expected_yR << std::endl;
+        std::cout << "Expected xR - yR: " << std::dec << expected_xR << " - " << expected_yR << std::endl;
         std::cout << "Real res xR - yR:  " << std::dec << xR << " - " << yR << std::endl;
 #endif
         assert(xR == expected_xR.to_integral());
         assert(yR == expected_yR.to_integral());
     };
 
-    if constexpr (std::is_same_v<NonNativeFieldType,
-                                 crypto3::algebra::curves::pallas::base_field_type>) {
-        typename bbf::components::pallas_ec_double<
-            FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+    if constexpr (std::is_same_v<NonNativeFieldType, crypto3::algebra::curves::pallas::base_field_type>) {
+        typename bbf::components::pallas_ec_double<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
 
-        auto B =
-            bbf::circuit_builder<FieldType, bbf::components::pallas_ec_double,
-                                 std::size_t, std::size_t>(num_chunks, bit_size_chunk);
+        auto B = bbf::circuit_builder<FieldType, bbf::components::pallas_ec_double, std::size_t, std::size_t>(
+            num_chunks, bit_size_chunk);
 
         assign_and_check(B, input);
-    } else if constexpr (std::is_same_v<
-                             NonNativeFieldType,
-                             crypto3::algebra::curves::vesta::base_field_type>) {
-        typename bbf::components::vesta_ec_double<
-            FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
-        auto B =
-            bbf::circuit_builder<FieldType, bbf::components::vesta_ec_double, std::size_t,
-                                 std::size_t>(num_chunks, bit_size_chunk);
+    } else if constexpr (std::is_same_v<NonNativeFieldType, crypto3::algebra::curves::vesta::base_field_type>) {
+        typename bbf::components::vesta_ec_double<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+        auto B = bbf::circuit_builder<FieldType, bbf::components::vesta_ec_double, std::size_t, std::size_t>(
+            num_chunks, bit_size_chunk);
 
         assign_and_check(B, input);
-    } else if constexpr (std::is_same_v<
-                             NonNativeFieldType,
-                             crypto3::algebra::curves::secp_k1<256>::base_field_type>) {
-        typename bbf::components::secp_k1_256_ec_double<
-            FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
-        auto B =
-            bbf::circuit_builder<FieldType, bbf::components::secp_k1_256_ec_double,
-                                 std::size_t, std::size_t>(num_chunks, bit_size_chunk);
+    } else if constexpr (std::is_same_v<NonNativeFieldType, crypto3::algebra::curves::secp_k1<256>::base_field_type>) {
+        typename bbf::components::secp_k1_256_ec_double<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+        auto B = bbf::circuit_builder<FieldType, bbf::components::secp_k1_256_ec_double, std::size_t, std::size_t>(
+            num_chunks, bit_size_chunk);
 
         assign_and_check(B, input);
     }
 }
 
-template<typename BlueprintFieldType, typename Curve, std::size_t num_chunks,
-         std::size_t bit_size_chunk, std::size_t RandomTestsAmount>
+template<typename BlueprintFieldType, typename Curve, std::size_t num_chunks, std::size_t bit_size_chunk,
+         std::size_t RandomTestsAmount>
 void ec_double_tests() {
     using NonNativeFieldType = typename Curve::base_field_type;
     using value_type = typename BlueprintFieldType::value_type;
     using integral_type = typename BlueprintFieldType::integral_type;
     using foreign_value_type = typename Curve::scalar_field_type::value_type;
     using foreign_integral_type = typename NonNativeFieldType::integral_type;
-    using ec_point_value_type = typename Curve::template g1_type<
-        nil::crypto3::algebra::curves::coordinates::affine>::value_type;
+    using ec_point_value_type =
+        typename Curve::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type;
 
-    typedef boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<2 * NonNativeFieldType::modulus_bits>>
+    typedef boost::multiprecision::number<
+        boost::multiprecision::backends::cpp_int_modular_backend<2 * NonNativeFieldType::modulus_bits>>
         extended_integral_type;
 
     static boost::random::mt19937 seed_seq;
-    static nil::crypto3::random::algebraic_engine<typename Curve::scalar_field_type>
-        generate_random(seed_seq);
+    static nil::crypto3::random::algebraic_engine<typename Curve::scalar_field_type> generate_random(seed_seq);
     boost::random::uniform_int_distribution<> t_dist(0, 1);
 
     extended_integral_type mask = (extended_integral_type(1) << bit_size_chunk) - 1;
@@ -157,8 +132,7 @@ void ec_double_tests() {
     for (std::size_t i = 0; i < RandomTestsAmount; i++) {
         std::vector<typename BlueprintFieldType::value_type> public_input;
 
-        extended_integral_type extended_base = 1,
-                               ext_pow = extended_base << (num_chunks * bit_size_chunk),
+        extended_integral_type extended_base = 1, ext_pow = extended_base << (num_chunks * bit_size_chunk),
                                p = NonNativeFieldType::modulus, pp = ext_pow - p;
 
         foreign_value_type d = generate_random();
@@ -183,8 +157,7 @@ void ec_double_tests() {
         }
         public_input[4 * num_chunks] = value_type(0);
 
-        test_ec_double<BlueprintFieldType, NonNativeFieldType, num_chunks,
-                       bit_size_chunk>(public_input);
+        test_ec_double<BlueprintFieldType, NonNativeFieldType, num_chunks, bit_size_chunk>(public_input);
     }
 }
 

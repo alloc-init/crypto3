@@ -35,8 +35,8 @@
 namespace nil::blueprint::bbf {
 
     template<typename FieldType, GenerationStage stage>
-    class optimized_selector: public generic_component<FieldType, stage> {
-      public:
+    class optimized_selector : public generic_component<FieldType, stage> {
+    public:
         using typename generic_component<FieldType, stage>::context_type;
         using generic_component<FieldType, stage>::allocate;
         using generic_component<FieldType, stage>::constrain;
@@ -47,16 +47,13 @@ namespace nil::blueprint::bbf {
         std::vector<TYPE> x;
         std::vector<TYPE> y;
 
-        optimized_selector(
-            context_type &context_object,
-            std::size_t _length
-        ): generic_component<FieldType, stage>(context_object, false)
-         , length(_length) {
+        optimized_selector(context_type &context_object, std::size_t _length) :
+            generic_component<FieldType, stage>(context_object, false), length(_length) {
             if (length == 32 || length == 33 || length == 34) {
                 x.resize(5);
                 y.resize(7);
             } else if (length == 8 || length == 9) {
-                x.resize(3); 
+                x.resize(3);
                 y.resize(3);
             } else
                 throw "Irregular data length!";
@@ -105,9 +102,9 @@ namespace nil::blueprint::bbf {
         TYPE get_selector(std::size_t index) {
             BOOST_ASSERT_MSG(index >= 0, "Selector index can't be negative!");
             if (length == 32 || length == 33 || length == 34)
-                return x[int(index/7)] * y[index % 7];
+                return x[int(index / 7)] * y[index % 7];
             else if (length == 8 || length == 9)
-                return x[int(index/3)] * y[index % 3];
+                return x[int(index / 3)] * y[index % 3];
             else
                 throw "Irregular length!";
         }
@@ -116,16 +113,17 @@ namespace nil::blueprint::bbf {
             return this->selector_accumulator(this->length - 1);
         }
 
-        void constraints(TYPE value, bool value_should_exist=true) {
+        void constraints(TYPE value, bool value_should_exist = true) {
             for (size_t i = 0; i < this->length; i++) {
                 constrain(this->get_selector(i) * (1 - this->get_selector(i)));
-                constrain(this->get_selector(i) * (value - i), "Selector either activates a wrong index or multiple indices!");
+                constrain(this->get_selector(i) * (value - i),
+                          "Selector either activates a wrong index or multiple indices!");
             }
             if (value_should_exist) {
                 constrain(1 - selector_is_found(), "Only one selector can be active!");
                 // constrain(get_value() - value, "Selector activates a wrong value!");
             } else {
-                TYPE sum = selector_accumulator(this->length - 1); 
+                TYPE sum = selector_accumulator(this->length - 1);
                 constrain(sum * (sum - 1), "At most one selector can be active!");
                 // for (size_t i = 0; i < this->length; i++)
             }
@@ -164,4 +162,4 @@ namespace nil::blueprint::bbf {
             return ss.str();
         }
     };
-}  // namespace nil::blueprint::bbf
+}    // namespace nil::blueprint::bbf

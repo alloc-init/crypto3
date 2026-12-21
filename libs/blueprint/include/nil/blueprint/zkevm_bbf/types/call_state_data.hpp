@@ -26,17 +26,17 @@
 #include <nil/crypto3/hash/type_traits.hpp>
 #include <nil/crypto3/hash/algorithm/hash.hpp>
 
-#include <nil/blueprint/components/hashes/keccak/util.hpp> //Move needed utils to bbf
+#include <nil/blueprint/components/hashes/keccak/util.hpp>    //Move needed utils to bbf
 #include <nil/blueprint/bbf/generic.hpp>
 
 namespace nil {
     namespace blueprint {
         namespace bbf {
-            struct zkevm_call_state_data{
+            struct zkevm_call_state_data {
                 std::size_t parent_id = 0;
                 std::size_t modified_items = 0;
                 std::size_t is_reverted = false;
             };
-        } // namespace bbf
-    } // namespace blueprint
-} // namespace nil
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil

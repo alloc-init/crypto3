@@ -52,8 +52,8 @@ void test_scalar_non_native_range(std::vector<typename BlueprintFieldType::value
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 2;
-    zk::snark::plonk_table_description<BlueprintFieldType> desc = {
-        WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns};
+    zk::snark::plonk_table_description<BlueprintFieldType> desc = {WitnessColumns, PublicInputColumns, ConstantColumns,
+                                                                   SelectorColumns};
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
     using hash_type = crypto3::hashes::keccak_1600<256>;
@@ -65,8 +65,7 @@ void test_scalar_non_native_range(std::vector<typename BlueprintFieldType::value
 
     typename component_type::input_type instance_input = {var(0, 0, false, var::column_type::public_input)};
 
-    auto result_check = [public_input](AssignmentType &assignment,
-                                       typename component_type::result_type &real_res) {
+    auto result_check = [public_input](AssignmentType &assignment, typename component_type::result_type &real_res) {
 #ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
         std::cout << std::hex
                   << "___________________________________________________________________"
@@ -79,10 +78,10 @@ void test_scalar_non_native_range(std::vector<typename BlueprintFieldType::value
 
     if (expected_to_pass) {
         crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
-        component_instance, desc, public_input, result_check, instance_input);
+            component_instance, desc, public_input, result_check, instance_input);
     } else {
         crypto3::test_component_to_fail<component_type, BlueprintFieldType, hash_type, Lambda>(
-        component_instance, desc, public_input, result_check, instance_input);
+            component_instance, desc, public_input, result_check, instance_input);
     }
 }
 
@@ -99,7 +98,8 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_scalar_range_test1) {
 
     typename field_type::integral_type ed25519_scalar_modulus =
         0x1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed_cppui_modular255;
-    typename field_type::value_type ones = 0x0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular255;
+    typename field_type::value_type ones =
+        0x0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular255;
 
     test_scalar_non_native_range<field_type>({typename field_type::value_type(ed25519_scalar_modulus - 1)}, true);
 
@@ -136,17 +136,16 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_scalar_range_test_must_fail) {
         0x1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed_cppui_modular255;
     typename field_type::extended_integral_type pow_bits = 1u;
     pow_bits <<= field_type::modulus_bits;
-    typename field_type::integral_type ed25519_scalar_overage = pow_bits - field_type::extended_integral_type(
-        ed25519_scalar_modulus) - 1;
+    typename field_type::integral_type ed25519_scalar_overage =
+        pow_bits - field_type::extended_integral_type(ed25519_scalar_modulus) - 1;
 
     typename field_type::integral_type overage;
 
     for (std::size_t i = 0; i < random_tests_amount; i++) {
-        overage = (typename field_type::integral_type(rand().to_integral())) %
-                  ed25519_scalar_overage;
+        overage = (typename field_type::integral_type(rand().to_integral())) % ed25519_scalar_overage;
         // Test with numbers larger than modulus must fail.
-        test_scalar_non_native_range<field_type>(
-            {typename field_type::value_type(ed25519_scalar_modulus + overage)}, false);    // false positive
+        test_scalar_non_native_range<field_type>({typename field_type::value_type(ed25519_scalar_modulus + overage)},
+                                                 false);    // false positive
     }
     test_scalar_non_native_range<field_type>({ed25519_scalar_modulus + 1u}, false);
 }

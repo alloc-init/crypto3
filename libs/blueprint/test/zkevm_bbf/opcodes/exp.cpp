@@ -45,8 +45,8 @@ using namespace nil::blueprint::bbf;
 // Here they are different for different tests just for fast and easy testing
 BOOST_GLOBAL_FIXTURE(zkEVMGlobalFixture);
 BOOST_FIXTURE_TEST_SUITE(zkevm_opcode_test_suite, zkEVMOpcodeTestFixture)
-    using big_field_type = typename nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
-    using small_field_type = typename algebra::fields::babybear;
+using big_field_type = typename nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
+using small_field_type = typename algebra::fields::babybear;
 
 BOOST_AUTO_TEST_CASE(exp) {
     zkevm_opcode_tester opcode_tester;
@@ -70,41 +70,32 @@ BOOST_AUTO_TEST_CASE(exp) {
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 3);
     opcode_tester.push_opcode(zkevm_opcode::EXP);
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 2);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular256
-    );
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::EXP);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 2);
     opcode_tester.push_opcode(zkevm_opcode::EXP);
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 255);
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 2);
     opcode_tester.push_opcode(zkevm_opcode::EXP);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular256);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::EXP);
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 1234567890);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::EXP);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::EXP);
-    opcode_tester.push_opcode(
-        zkevm_opcode::PUSH32,
-        0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+                              0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 1234567890);
     opcode_tester.push_opcode(zkevm_opcode::EXP);
     opcode_tester.push_opcode(zkevm_opcode::STOP);
@@ -118,7 +109,7 @@ BOOST_AUTO_TEST_CASE(exp) {
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 10000;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
         circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");

@@ -95,19 +95,18 @@ namespace nil {
                 }
             }
 
-            inline const value_type& get_power_helper(std::vector<value_type> &container, std::size_t index) {
+            inline const value_type &get_power_helper(std::vector<value_type> &container, std::size_t index) {
                 while (index >= container.size()) {
                     container.push_back(generate_constraint_mult());
                 }
                 return container[index];
             }
 
-            inline const value_type& get_value_helper(
-                std::map<std::tuple<std::size_t, std::size_t, std::size_t>, value_type> &container,
-                std::size_t point, std::size_t index, std::size_t rotation
-            ) {
+            inline const value_type &
+                get_value_helper(std::map<std::tuple<std::size_t, std::size_t, std::size_t>, value_type> &container,
+                                 std::size_t point, std::size_t index, std::size_t rotation) {
                 BOOST_ASSERT_MSG(point == 0 || point == 1, "Point must be either 0 or 1.");
-                if( container.find({point, index, rotation} ) == container.end() ) {
+                if (container.find({point, index, rotation}) == container.end()) {
                     container[{point, index, rotation}] = generate_constraint_mult();
                 }
                 return container[{point, index, rotation}];
@@ -115,20 +114,20 @@ namespace nil {
 
         public:
             // Singleton
-            static value_set& get_value_set() {
+            static value_set &get_value_set() {
                 static value_set instance;
                 return instance;
             }
 
-            const value_type& get_witness(std::size_t point, std::size_t index, std::size_t rotation) {
+            const value_type &get_witness(std::size_t point, std::size_t index, std::size_t rotation) {
                 return get_value_helper(witnesses, point, index, rotation);
             }
 
-            const value_type& get_constant(std::size_t point, std::size_t index, std::size_t rotation) {
+            const value_type &get_constant(std::size_t point, std::size_t index, std::size_t rotation) {
                 return get_value_helper(constants, point, index, rotation);
             }
 
-            const value_type& get_selector(std::size_t point, std::size_t index, std::size_t rotation) {
+            const value_type &get_selector(std::size_t point, std::size_t index, std::size_t rotation) {
                 return get_value_helper(selectors, point, index, rotation);
             }
 
@@ -144,7 +143,7 @@ namespace nil {
                 return get_power_helper(lookup_table_mults, index);
             }
 
-            const value_type& get_var_value(std::size_t point, const var &var) {
+            const value_type &get_var_value(std::size_t point, const var &var) {
                 BOOST_ASSERT_MSG(point == 0 || point == 1, "Index must be either 0 or 1.");
                 BOOST_ASSERT_MSG(var.relative == true, "Absolute variables should not belong to a gate.");
                 switch (var.type) {
@@ -162,11 +161,11 @@ namespace nil {
                 __builtin_unreachable();
             };
 
-            const value_type& get_first_value(const var &var) {
+            const value_type &get_first_value(const var &var) {
                 return get_var_value(0, var);
             };
 
-            const value_type& get_second_value(const var &var) {
+            const value_type &get_second_value(const var &var) {
                 return get_var_value(1, var);
             };
         };
@@ -191,37 +190,38 @@ namespace nil {
             value_type value_1, value_2;
             // We preserve this in order to be able to easily access the original gate.
             std::size_t selector_index;
+
         public:
-            std::pair<value_type, value_type> eval_constraint(const constraint_type& constraint) const {
+            std::pair<value_type, value_type> eval_constraint(const constraint_type &constraint) const {
                 nil::crypto3::zk::snark::expression_evaluator<var> evaluator_1(
                     constraint,
-                    [this](const var &var) -> const value_type& { return this->values.get_first_value(var); });
+                    [this](const var &var) -> const value_type & { return this->values.get_first_value(var); });
 
                 nil::crypto3::zk::snark::expression_evaluator<var> evaluator_2(
                     constraint,
-                    [this](const var &var) -> const value_type& { return this->values.get_second_value(var); });
+                    [this](const var &var) -> const value_type & { return this->values.get_second_value(var); });
                 return {evaluator_1.evaluate(), evaluator_2.evaluate()};
             }
 
-            // Note that constraits have to be sorted in order to enforce equality between differently ordered gates.
-            #define GATE_ID_INIT_MACRO(constraints_container) \
-                value_1 = value_2 = BlueprintFieldType::value_type::zero(); \
-                if (constraints_container.empty()) { \
-                    return; \
-                } \
-                std::vector<std::pair<value_type, value_type>> constraint_values; \
-                constraint_values.reserve(constraints_container.size()); \
-                for (std::size_t i = 0; i < constraints_container.size(); i++) { \
-                    constraint_values.emplace_back(eval_constraint(constraints_container[i])); \
-                } \
-                std::stable_sort(constraint_values.begin(), constraint_values.end(), \
-                    [](const std::pair<value_type, value_type> &a, const std::pair<value_type, value_type> &b) { \
-                        return a.first < b.first || (a.first == b.first && a.second < b.second); \
-                    }); \
-                for (std::size_t i = 0; i < constraint_values.size(); i++) { \
-                    value_1 += values.get_power(i) * constraint_values[i].first; \
-                    value_2 += values.get_power(i) * constraint_values[i].second; \
-                }
+// Note that constraits have to be sorted in order to enforce equality between differently ordered gates.
+#define GATE_ID_INIT_MACRO(constraints_container)                                                                 \
+    value_1 = value_2 = BlueprintFieldType::value_type::zero();                                                   \
+    if (constraints_container.empty()) {                                                                          \
+        return;                                                                                                   \
+    }                                                                                                             \
+    std::vector<std::pair<value_type, value_type>> constraint_values;                                             \
+    constraint_values.reserve(constraints_container.size());                                                      \
+    for (std::size_t i = 0; i < constraints_container.size(); i++) {                                              \
+        constraint_values.emplace_back(eval_constraint(constraints_container[i]));                                \
+    }                                                                                                             \
+    std::stable_sort(constraint_values.begin(), constraint_values.end(),                                          \
+                     [](const std::pair<value_type, value_type> &a, const std::pair<value_type, value_type> &b) { \
+                         return a.first < b.first || (a.first == b.first && a.second < b.second);                 \
+                     });                                                                                          \
+    for (std::size_t i = 0; i < constraint_values.size(); i++) {                                                  \
+        value_1 += values.get_power(i) * constraint_values[i].first;                                              \
+        value_2 += values.get_power(i) * constraint_values[i].second;                                             \
+    }
 
             gate_id(const gate_type &gate) : selector_index(gate.selector_index) {
                 GATE_ID_INIT_MACRO(gate.constraints);
@@ -241,7 +241,7 @@ namespace nil {
                 GATE_ID_INIT_MACRO(constraints);
             }
 
-            #undef GATE_ID_INIT_MACRO
+#undef GATE_ID_INIT_MACRO
 
             bool operator==(const gate_id &other) const {
                 return (value_1 == other.value_1) && (value_2 == other.value_2);
@@ -259,7 +259,7 @@ namespace nil {
                 return selector_index;
             }
 
-            gate_id& operator=(const gate_id& other) {
+            gate_id &operator=(const gate_id &other) {
                 value_1 = other.value_1;
                 value_2 = other.value_2;
                 selector_index = other.selector_index;
@@ -289,20 +289,18 @@ namespace nil {
             value_type value_1, value_2;
             // We preserve this in order to be able to easily access the original gate.
             std::size_t tag_index;
+
         public:
-            std::pair<value_type, value_type> eval_constraint(const constraint_type& constraint) const {
-                value_type value_1 = BlueprintFieldType::value_type::zero(), value_2 = BlueprintFieldType::value_type::zero();
+            std::pair<value_type, value_type> eval_constraint(const constraint_type &constraint) const {
+                value_type value_1 = BlueprintFieldType::value_type::zero(),
+                           value_2 = BlueprintFieldType::value_type::zero();
                 for (std::size_t i = 0; i < constraint.lookup_input.size(); i++) {
                     nil::crypto3::zk::snark::expression_evaluator<var> evaluator_1(
                         constraint.lookup_input[i],
-                        [this](const var &var) -> const value_type& {
-                            return this->values.get_first_value(var);
-                        });
+                        [this](const var &var) -> const value_type & { return this->values.get_first_value(var); });
                     nil::crypto3::zk::snark::expression_evaluator<var> evaluator_2(
                         constraint.lookup_input[i],
-                        [this](const var &var) -> const value_type& {
-                            return this->values.get_second_value(var);
-                        });
+                        [this](const var &var) -> const value_type & { return this->values.get_second_value(var); });
                     value_1 += values.get_lookup_power(i) * evaluator_1.evaluate();
                     value_2 += values.get_lookup_power(i) * evaluator_2.evaluate();
                 }
@@ -310,25 +308,25 @@ namespace nil {
                 return {table_power * value_1, table_power * value_2};
             }
 
-            // Note that constraits have to be sorted in order to enforce equality between differently ordered gates.
-            #define LOOKUP_GATE_ID_INIT_MACRO(constraints_container) \
-                value_1 = value_2 = BlueprintFieldType::value_type::zero(); \
-                if (constraints_container.empty()) { \
-                    return; \
-                } \
-                std::vector<std::pair<value_type, value_type>> constraint_values; \
-                constraint_values.reserve(constraints_container.size()); \
-                for (std::size_t i = 0; i < constraints_container.size(); i++) { \
-                    constraint_values.emplace_back(eval_constraint(constraints_container[i])); \
-                } \
-                std::stable_sort(constraint_values.begin(), constraint_values.end(), \
-                    [](const std::pair<value_type, value_type> &a, const std::pair<value_type, value_type> &b) { \
-                        return a.first < b.first || (a.first == b.first && a.second < b.second); \
-                    }); \
-                for (std::size_t i = 0; i < constraint_values.size(); i++) { \
-                    value_1 += values.get_power(i) * constraint_values[i].first; \
-                    value_2 += values.get_power(i) * constraint_values[i].second; \
-                }
+// Note that constraits have to be sorted in order to enforce equality between differently ordered gates.
+#define LOOKUP_GATE_ID_INIT_MACRO(constraints_container)                                                          \
+    value_1 = value_2 = BlueprintFieldType::value_type::zero();                                                   \
+    if (constraints_container.empty()) {                                                                          \
+        return;                                                                                                   \
+    }                                                                                                             \
+    std::vector<std::pair<value_type, value_type>> constraint_values;                                             \
+    constraint_values.reserve(constraints_container.size());                                                      \
+    for (std::size_t i = 0; i < constraints_container.size(); i++) {                                              \
+        constraint_values.emplace_back(eval_constraint(constraints_container[i]));                                \
+    }                                                                                                             \
+    std::stable_sort(constraint_values.begin(), constraint_values.end(),                                          \
+                     [](const std::pair<value_type, value_type> &a, const std::pair<value_type, value_type> &b) { \
+                         return a.first < b.first || (a.first == b.first && a.second < b.second);                 \
+                     });                                                                                          \
+    for (std::size_t i = 0; i < constraint_values.size(); i++) {                                                  \
+        value_1 += values.get_power(i) * constraint_values[i].first;                                              \
+        value_2 += values.get_power(i) * constraint_values[i].second;                                             \
+    }
 
             lookup_gate_id(const gate_type &gate) : tag_index(gate.tag_index) {
                 LOOKUP_GATE_ID_INIT_MACRO(gate.constraints);
@@ -348,7 +346,7 @@ namespace nil {
                 LOOKUP_GATE_ID_INIT_MACRO(constraints);
             }
 
-            #undef LOOKUP_GATE_ID_INIT_MACRO
+#undef LOOKUP_GATE_ID_INIT_MACRO
 
             bool operator==(const lookup_gate_id &other) const {
                 return (value_1 == other.value_1) && (value_2 == other.value_2);
@@ -366,7 +364,7 @@ namespace nil {
                 return tag_index;
             }
 
-            lookup_gate_id& operator=(const lookup_gate_id& other) {
+            lookup_gate_id &operator=(const lookup_gate_id &other) {
                 value_1 = other.value_1;
                 value_2 = other.value_2;
                 tag_index = other.tag_index;
@@ -379,7 +377,7 @@ namespace nil {
                 return ss.str();
             }
         };
-    }     // namespace blueprint
-}   // namespace nil
+    }    // namespace blueprint
+}    // namespace nil
 
-#endif   // CRYPTO3_BLUEPRINT_GATE_ID_HPP
+#endif    // CRYPTO3_BLUEPRINT_GATE_ID_HPP

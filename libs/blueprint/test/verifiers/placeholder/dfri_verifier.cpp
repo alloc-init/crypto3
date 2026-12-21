@@ -162,32 +162,40 @@ struct test_fixture {
 };
 
 template<typename ProofType, typename ParamsType, typename ValueType>
-void export_to_json(
-    ProofType const &proof,
-    ParamsType const &fri_params,
-    const std::map<std::pair<std::size_t,std::size_t>, std::vector<std::size_t>> &eval_map,
-    const std::vector<ValueType> &points,
-    std::string filename
-) {
+void export_to_json(ProofType const &proof,
+                    ParamsType const &fri_params,
+                    const std::map<std::pair<std::size_t, std::size_t>, std::vector<std::size_t>> &eval_map,
+                    const std::vector<ValueType> &points,
+                    std::string filename) {
 
     std::ofstream out(filename);
 
     bool first = true;
-    out << "{\"params\": {\"lambda\" : " << fri_params.lambda << ", \"expand_factor\": " << fri_params.expand_factor << ", \"batches_amount\": " <<  proof.z.get_batches().size();
+    out << "{\"params\": {\"lambda\" : " << fri_params.lambda << ", \"expand_factor\": " << fri_params.expand_factor
+        << ", \"batches_amount\": " << proof.z.get_batches().size();
     out << ", \"batch_size\": [";
 
-    for(const auto &[k,v] : proof.z.get_batch_info()){
-        if (!first) out << ","; else first = false;
+    for (const auto &[k, v] : proof.z.get_batch_info()) {
+        if (!first)
+            out << ",";
+        else
+            first = false;
         out << v;
     }
     out << "], \"evaluation_map\": [";
     first = true;
-    for(auto &[k, v] : eval_map){
-        if (!first) out << ","; else first = false;
+    for (auto &[k, v] : eval_map) {
+        if (!first)
+            out << ",";
+        else
+            first = false;
         out << "{\"batch_id\": " << k.first << ", \"poly_id\": " << k.second << ",\"points\": [";
         first = true;
-        for(auto &p: v) {
-            if (!first) out << ","; else first = false;
+        for (auto &p : v) {
+            if (!first)
+                out << ",";
+            else
+                first = false;
             out << p;
         }
         out << "]}";
@@ -196,22 +204,34 @@ void export_to_json(
 
     out << "]},\"evaluation_points\": [";
     first = true;
-    for(auto &p : points){
-        if (!first) out << ","; else first = false;
+    for (auto &p : points) {
+        if (!first)
+            out << ",";
+        else
+            first = false;
         out << p;
     }
     out << "], \"lpc_proof\" :{\"evaluations\": [";
     first = true;
     for (std::size_t i : proof.z.get_batches()) {
-        if (!first) out << ","; else first = false;
+        if (!first)
+            out << ",";
+        else
+            first = false;
         out << "{\"batch_id\":" << i << ", \"batch\": [";
         first = true;
         for (std::size_t j = 0; j < proof.z.get_batch_size(i); j++) {
-            if (!first) out << ","; else first = false;
+            if (!first)
+                out << ",";
+            else
+                first = false;
             out << "{\"polynomial_index\":" << j << ", \"evaluation\":[";
             first = true;
             for (auto b : proof.z.get(i, j)) {
-                if (!first) out << ","; else first = false;
+                if (!first)
+                    out << ",";
+                else
+                    first = false;
                 out << b << " ";
             }
             out << "]}";
@@ -223,28 +243,41 @@ void export_to_json(
     first = true;
     out << "], \"fri_proof\": { \"fri_roots\": [";
     for (auto &c : proof.fri_proof.fri_roots) {
-        if (!first) out << ","; else first = false;
+        if (!first)
+            out << ",";
+        else
+            first = false;
         out << c;
     }
     out << "],\"query_proofs\": [" << std::endl;
     first = true;
     for (auto &q : proof.fri_proof.query_proofs) {
         // initial round proof
-        if (!first) out << ","; else first = false;
+        if (!first)
+            out << ",";
+        else
+            first = false;
         out << "{\"initial_round_proof\": [";
         first = true;
         for (auto [k, init_proof] : q.initial_proof) {
-            if (!first) out << ",";
+            if (!first)
+                out << ",";
             out << "{\"batch_id\":" << k << ", \"y\": [";
             first = true;
             for (auto &y : init_proof.values) {
-                if (!first) out << ","; else first = false;
+                if (!first)
+                    out << ",";
+                else
+                    first = false;
                 out << "[" << y[0][0] << "," << y[0][1] << "]";
             }
             out << "],\"merkle_path\": [";
             first = true;
             for (auto &path : init_proof.p.path()) {
-                if (!first) out << ","; else first = false;
+                if (!first)
+                    out << ",";
+                else
+                    first = false;
                 out << "{\"position\":" << path[0].position() << ", \"hash\" :" << path[0].hash() << "}";
             }
             out << "]}";
@@ -254,12 +287,18 @@ void export_to_json(
         out << "], \"round_proofs\": [" << std::endl;
         first = true;
         for (auto &r : q.round_proofs) {
-            if (!first) out << ","; else first = false;
+            if (!first)
+                out << ",";
+            else
+                first = false;
             out << "{\"y\": [" << r.y[0][0] << ", " << r.y[0][1] << "]," << std::endl;
             out << "\"merkle_path\": [";
             first = true;
             for (auto &path : r.p.path()) {
-                if (!first) out << ","; else first = false;
+                if (!first)
+                    out << ",";
+                else
+                    first = false;
                 out << "{\"position\":" << path[0].position() << ", \"hash\" :" << path[0].hash() << "}";
             }
             out << "]}";
@@ -271,7 +310,10 @@ void export_to_json(
     out << "],\"final_polynomial\": [";
     first = true;
     for (auto &coeff : proof.fri_proof.final_polynomial) {
-        if (!first) out << ","; else first = false;
+        if (!first)
+            out << ",";
+        else
+            first = false;
         out << coeff;
     }
     out << "]}}}" << std::endl;
@@ -279,22 +321,22 @@ void export_to_json(
 }
 
 template<typename FieldType>
-struct test_setup_struct{
+struct test_setup_struct {
     using field_type = FieldType;
     using component_type = nil::blueprint::components::plonk_dfri_verifier<field_type>;
 
-    typename component_type::fri_params_type      component_fri_params;
-    std::map<std::size_t, std::size_t>            batches_sizes; // It's a map just for compatibility with placeholder
-    std::size_t                                   evaluation_points_amount;
+    typename component_type::fri_params_type component_fri_params;
+    std::map<std::size_t, std::size_t> batches_sizes;    // It's a map just for compatibility with placeholder
+    std::size_t evaluation_points_amount;
     std::map<std::pair<std::size_t, std::size_t>, std::vector<std::size_t>> eval_map;
 };
 
 template<typename FieldType>
 std::pair<test_setup_struct<FieldType>, nil::blueprint::components::detail::dfri_proof_wrapper<FieldType>>
-prepare_small_test(bool print_enable = false){
+    prepare_small_test(bool print_enable = false) {
     using field_type = FieldType;
     using merkle_hash_type = nil::blueprint::test::pasta_hash<FieldType>;
-    using transcript_hash_type =  nil::blueprint::test::pasta_hash<FieldType>;
+    using transcript_hash_type = nil::blueprint::test::pasta_hash<FieldType>;
 
     using val = typename field_type::value_type;
     using integral_type = typename field_type::integral_type;
@@ -306,13 +348,14 @@ prepare_small_test(bool print_enable = false){
     constexpr static const std::size_t m = 2;
 
     using fri_type = zk::commitments::fri<FieldType, merkle_hash_type, transcript_hash_type, m>;
-    using lpc_params_type = zk::commitments::list_polynomial_commitment_params<merkle_hash_type, transcript_hash_type, m>;
+    using lpc_params_type =
+        zk::commitments::list_polynomial_commitment_params<merkle_hash_type, transcript_hash_type, m>;
     using lpc_type = zk::commitments::list_polynomial_commitment<FieldType, lpc_params_type>;
 
     static_assert(zk::is_commitment<fri_type>::value);
     static_assert(zk::is_commitment<lpc_type>::value);
     static_assert(!zk::is_commitment<merkle_hash_type>::value);
-//    static_assert(!zk::is_commitment<merkle_tree_type>::value);
+    //    static_assert(!zk::is_commitment<merkle_tree_type>::value);
     static_assert(!zk::is_commitment<std::size_t>::value);
 
     constexpr static const std::size_t d_extended = d;
@@ -322,18 +365,17 @@ prepare_small_test(bool print_enable = false){
 
     // Setup params
     std::size_t degree_log = std::ceil(std::log2(d - 1));
-    typename fri_type::params_type fri_params(
-        1,       // max_step
-        degree_log,
-        lambda,
-        2,       // expand_factor
-        false    // use_grinding
+    typename fri_type::params_type fri_params(1,    // max_step
+                                              degree_log,
+                                              lambda,
+                                              2,       // expand_factor
+                                              false    // use_grinding
     );
     typename test_setup_struct<FieldType>::component_type::fri_params_type component_fri_params(fri_params);
 
-    using lpc_scheme_type = nil::crypto3::zk::commitments::lpc_commitment_scheme<
-        lpc_type, math::polynomial_dfs<typename FieldType::value_type>
-    >;
+    using lpc_scheme_type =
+        nil::crypto3::zk::commitments::lpc_commitment_scheme<lpc_type,
+                                                             math::polynomial_dfs<typename FieldType::value_type>>;
     lpc_scheme_type lpc_scheme_prover(fri_params);
     lpc_scheme_type lpc_scheme_verifier(fri_params);
 
@@ -344,34 +386,35 @@ prepare_small_test(bool print_enable = false){
     batches_sizes[4] = 2;
 
     // Generate polynomials
-    for(auto &[k,v]: batches_sizes){
-        for(std::size_t i = 0; i < v; i++){
-            lpc_scheme_prover.append_to_batch(k, generate_random_polynomial_dfs(fri_params.max_degree, test_global_alg_rnd_engine<field_type>));
+    for (auto &[k, v] : batches_sizes) {
+        for (std::size_t i = 0; i < v; i++) {
+            lpc_scheme_prover.append_to_batch(
+                k, generate_random_polynomial_dfs(fri_params.max_degree, test_global_alg_rnd_engine<field_type>));
         }
     }
     // Commit
     std::map<std::size_t, typename lpc_type::commitment_type> commitments;
-    for(auto &[k,v]: batches_sizes){
-        lpc_scheme_verifier.set_batch_size(k,v);
+    for (auto &[k, v] : batches_sizes) {
+        lpc_scheme_verifier.set_batch_size(k, v);
         commitments[k] = lpc_scheme_prover.commit(k);
     }
 
     std::size_t evaluation_points_amount = 3;
     std::vector<val> evaluation_points;
-    for( std::size_t i = 0; i < evaluation_points_amount; i++ ){
+    for (std::size_t i = 0; i < evaluation_points_amount; i++) {
         evaluation_points.push_back(test_global_alg_rnd_engine<field_type>());
     }
 
     // Generate eval_map
-    std::map<std::pair<std::size_t,std::size_t>, std::vector<std::size_t>> eval_map;
-    for(auto &[k,v]: batches_sizes){
-        for(std::size_t i = 0; i < v; i++){
-            eval_map[{k,i}] = {0};
+    std::map<std::pair<std::size_t, std::size_t>, std::vector<std::size_t>> eval_map;
+    for (auto &[k, v] : batches_sizes) {
+        for (std::size_t i = 0; i < v; i++) {
+            eval_map[{k, i}] = {0};
             lpc_scheme_prover.append_eval_point(k, i, evaluation_points[0]);
             lpc_scheme_verifier.append_eval_point(k, i, evaluation_points[0]);
-            for( std::size_t j = 1; j < evaluation_points_amount; j++ ){
-                if( test_global_rnd_engine() % 2 == 1 ) {
-                    eval_map[{k,i}].push_back(j);
+            for (std::size_t j = 1; j < evaluation_points_amount; j++) {
+                if (test_global_rnd_engine() % 2 == 1) {
+                    eval_map[{k, i}].push_back(j);
                     lpc_scheme_prover.append_eval_point(k, i, evaluation_points[j]);
                     lpc_scheme_verifier.append_eval_point(k, i, evaluation_points[j]);
                 }
@@ -392,20 +435,14 @@ prepare_small_test(bool print_enable = false){
     typename FieldType::value_type prover_next_challenge = transcript_prover.template challenge<FieldType>();
     BOOST_CHECK(verifier_next_challenge == prover_next_challenge);
 
-    test_setup_struct<FieldType> component_setup = {
-        component_fri_params,
-        batches_sizes,
-        evaluation_points_amount,
-        eval_map
-    };
-    nil::blueprint::components::detail::dfri_proof_wrapper<FieldType> public_input(
-        0, // transcript initial state
-        commitments,
-        evaluation_points,
-        proof
-    );
+    test_setup_struct<FieldType> component_setup = {component_fri_params, batches_sizes, evaluation_points_amount,
+                                                    eval_map};
+    nil::blueprint::components::detail::dfri_proof_wrapper<FieldType> public_input(0,    // transcript initial state
+                                                                                   commitments,
+                                                                                   evaluation_points,
+                                                                                   proof);
 
-    if(print_enabled){
+    if (print_enabled) {
         export_to_json(proof, fri_params, eval_map, evaluation_points, "data.json");
     }
 
@@ -413,10 +450,8 @@ prepare_small_test(bool print_enable = false){
 }
 
 template<typename FieldType, std::size_t WitnessAmount>
-void test_dfri_verifier(
-    const test_setup_struct<FieldType> &test_setup,
-    const nil::blueprint::components::detail::dfri_proof_wrapper<FieldType> &test_input
-){
+void test_dfri_verifier(const test_setup_struct<FieldType> &test_setup,
+                        const nil::blueprint::components::detail::dfri_proof_wrapper<FieldType> &test_input) {
     std::cout << "Test with " << WitnessAmount << " witnesses" << std::endl;
 
     using field_type = FieldType;
@@ -435,63 +470,57 @@ void test_dfri_verifier(
     using var = crypto3::zk::snark::plonk_variable<val>;
 
     component_type component_instance(
-        witnesses, std::array<std::uint32_t, 1>({0}), std::array<std::uint32_t, 0>(),
-        test_setup.component_fri_params, test_setup.batches_sizes,
-        test_setup.evaluation_points_amount, test_setup.eval_map //fri_params, batches_sizes, evaluation_points_num, eval_map
+        witnesses, std::array<std::uint32_t, 1>({0}), std::array<std::uint32_t, 0>(), test_setup.component_fri_params,
+        test_setup.batches_sizes, test_setup.evaluation_points_amount,
+        test_setup.eval_map    // fri_params, batches_sizes, evaluation_points_num, eval_map
     );
 
     // TODO: remove it if we don't need test_plonk_component.
     bool expected_res = true;
-    auto result_check = [&expected_res]( assignment_table_type &assignment, typename component_type::result_type &real_res) {
-            return true;
-    };
+    auto result_check = [&expected_res](assignment_table_type &assignment,
+                                        typename component_type::result_type &real_res) { return true; };
 
     nil::blueprint::components::detail::dfri_proof_input_vars<field_type> input_vars(
         test_setup.component_fri_params,
         test_setup.batches_sizes,
         test_setup.evaluation_points_amount,
-        test_setup.eval_map
-    );
-    if(input_vars.all_vars().size() != test_input.vector().size())
-        std::cout << "Wrong public input column length " << input_vars.all_vars().size() << " != " << test_input.vector().size() << std::endl;
+        test_setup.eval_map);
+    if (input_vars.all_vars().size() != test_input.vector().size())
+        std::cout << "Wrong public input column length " << input_vars.all_vars().size()
+                  << " != " << test_input.vector().size() << std::endl;
     BOOST_ASSERT(input_vars.all_vars().size() == test_input.vector().size());
 
-    table_description_type desc(WitnessAmount, 1, 1, 35); //Witness, public inputs, constants, selectors
+    table_description_type desc(WitnessAmount, 1, 1, 35);    // Witness, public inputs, constants, selectors
 
     using hash_type = nil::blueprint::test::pasta_hash<field_type>;
-    nil::crypto3::test_component<component_type, field_type, hash_type, 9> (
-        component_instance, desc, test_input.vector(), result_check,
-        input_vars, nil::blueprint::connectedness_check_type::type::NONE,
-        test_setup.component_fri_params, test_setup.batches_sizes,
-        test_setup.evaluation_points_amount, test_setup.eval_map
-    );
+    nil::crypto3::test_component<component_type, field_type, hash_type, 9>(
+        component_instance, desc, test_input.vector(), result_check, input_vars,
+        nil::blueprint::connectedness_check_type::type::NONE, test_setup.component_fri_params, test_setup.batches_sizes,
+        test_setup.evaluation_points_amount, test_setup.eval_map);
 }
 
 template<typename field_type>
 void test_multiple_arithmetizations(
     const test_setup_struct<field_type> &test_setup,
-    const nil::blueprint::components::detail::dfri_proof_wrapper<field_type> &test_input
-){
+    const nil::blueprint::components::detail::dfri_proof_wrapper<field_type> &test_input) {
     std::cout << "Load commitment params" << std::endl;
     std::cout << "Load transcript state" << std::endl;
     std::cout << "Load commitments" << std::endl;
     std::cout << "Load evaluation points" << std::endl;
     std::cout << "Load proof" << std::endl;
 
-    test_dfri_verifier<field_type,  15>(test_setup, test_input);
-    test_dfri_verifier<field_type,  42>(test_setup, test_input);
-    test_dfri_verifier<field_type,  84>(test_setup, test_input);
+    test_dfri_verifier<field_type, 15>(test_setup, test_input);
+    test_dfri_verifier<field_type, 42>(test_setup, test_input);
+    test_dfri_verifier<field_type, 84>(test_setup, test_input);
     test_dfri_verifier<field_type, 168>(test_setup, test_input);
 }
 
-
 BOOST_AUTO_TEST_SUITE(dfri_pallas_suite);
-    using curve_type = algebra::curves::pallas;
-    using field_type = curve_type::base_field_type;
-    using val = typename field_type::value_type;
+using curve_type = algebra::curves::pallas;
+using field_type = curve_type::base_field_type;
+using val = typename field_type::value_type;
 BOOST_FIXTURE_TEST_CASE(lpc_basic_test, test_fixture) {
     const auto &[test_setup, test_input] = prepare_small_test<field_type>(print_enabled);
     test_multiple_arithmetizations<field_type>(test_setup, test_input);
 }
 BOOST_AUTO_TEST_SUITE_END()
-

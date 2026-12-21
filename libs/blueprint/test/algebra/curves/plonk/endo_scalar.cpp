@@ -73,7 +73,8 @@ struct endo_scalar_params<nil::crypto3::algebra::curves::pallas> {
 };
 
 template<typename CurveType, std::size_t ScalarSize>
-typename CurveType::scalar_field_type::value_type calculate_endo_scalar(typename CurveType::scalar_field_type::value_type scalar) {
+typename CurveType::scalar_field_type::value_type
+    calculate_endo_scalar(typename CurveType::scalar_field_type::value_type scalar) {
 
     using endo_params = endo_scalar_params<CurveType>;
     using BlueprintFieldType = typename CurveType::scalar_field_type;
@@ -96,7 +97,7 @@ typename CurveType::scalar_field_type::value_type calculate_endo_scalar(typename
         BOOST_CHECK(status == nil::marshalling::status_type::success);
         std::copy(bits_msb_all.end() - ScalarSize, bits_msb_all.end(), bits_msb.begin());
 
-        for(std::size_t i = 0; i < 255 - ScalarSize; ++i) {
+        for (std::size_t i = 0; i < 255 - ScalarSize; ++i) {
             BOOST_CHECK(!bits_msb_all[i]);
         }
     }
@@ -104,7 +105,7 @@ typename CurveType::scalar_field_type::value_type calculate_endo_scalar(typename
     typename BlueprintFieldType::value_type b = 2;
     typename BlueprintFieldType::value_type n = 0;
 
-    BOOST_CHECK (ScalarSize % bits_per_row == 0);
+    BOOST_CHECK(ScalarSize % bits_per_row == 0);
     for (std::size_t chunk_start = 0; chunk_start < bits_msb.size(); chunk_start += bits_per_row) {
         for (std::size_t j = 0; j < crumbs_per_row; j++) {
             std::size_t crumb = chunk_start + j * bits_per_crumb;
@@ -116,8 +117,7 @@ typename CurveType::scalar_field_type::value_type calculate_endo_scalar(typename
             a = a.doubled();
             b = b.doubled();
 
-            typename BlueprintFieldType::value_type s =
-                (b0 == BlueprintFieldType::value_type::one()) ? 1 : -1;
+            typename BlueprintFieldType::value_type s = (b0 == BlueprintFieldType::value_type::one()) ? 1 : -1;
             if (b1 == BlueprintFieldType::value_type::zero()) {
                 b += s;
             } else {
@@ -132,9 +132,9 @@ typename CurveType::scalar_field_type::value_type calculate_endo_scalar(typename
     return res;
 }
 
-template <typename CurveType>
+template<typename CurveType>
 void test_endo_scalar(std::vector<typename CurveType::scalar_field_type::value_type> public_input,
-            typename CurveType::scalar_field_type::value_type expected_res){
+                      typename CurveType::scalar_field_type::value_type expected_res) {
     using BlueprintFieldType = typename CurveType::scalar_field_type;
     constexpr std::size_t WitnessColumns = 15;
     constexpr std::size_t PublicInputColumns = 1;
@@ -143,34 +143,34 @@ void test_endo_scalar(std::vector<typename CurveType::scalar_field_type::value_t
     zk::snark::plonk_table_description<BlueprintFieldType> desc(
         WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns);
     using ArithmetizationType = nil::crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
-    using AssignmentType = nil::blueprint::assignment<nil::crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
-	using hash_type = nil::crypto3::hashes::keccak_1600<256>;
+    using AssignmentType =
+        nil::blueprint::assignment<nil::crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
+    using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 40;
-	constexpr static const std::size_t num_bits = 128;
+    constexpr static const std::size_t num_bits = 128;
 
     using component_type = nil::blueprint::components::endo_scalar<ArithmetizationType, CurveType>;
 
-	using var = nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
+    using var = nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
     var challenge_var(0, 0, false, var::column_type::public_input);
     typename component_type::input_type instance_input = {challenge_var};
 
-    auto result_check = [&expected_res, public_input](
-                            AssignmentType &assignment,
-                            typename component_type::result_type &real_res) {
+    auto result_check = [&expected_res, public_input](AssignmentType &assignment,
+                                                      typename component_type::result_type &real_res) {
 #ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
         std::cout << "endo_scalar input: " << std::hex << public_input[0] << "\n";
         std::cout << "expected result  : " << std::hex << expected_res << "\n";
-        std::cout << "real result      : " << std::hex
-                  << var_value(assignment, real_res.output) << "\n\n";
+        std::cout << "real result      : " << std::hex << var_value(assignment, real_res.output) << "\n\n";
 #endif
 
         BOOST_CHECK_EQUAL(expected_res, var_value(assignment, real_res.output));
     };
 
-    component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14},{},{},num_bits);
+    component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14}, {}, {}, num_bits);
 
-    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda> (component_instance, desc, public_input, result_check, instance_input);
+    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
+        component_instance, desc, public_input, result_check, instance_input);
 }
 
 constexpr static const std::size_t random_tests_amount = 10;
@@ -181,53 +181,58 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_endo_scalar_vesta) {
     using curve_type = nil::crypto3::algebra::curves::vesta;
     using BlueprintFieldType = typename curve_type::scalar_field_type;
 
-    typename BlueprintFieldType::value_type challenge = 0x00000000000000000000000000000000FC93536CAE0C612C18FBE5F6D8E8EEF2_cppui_modular255;
-    typename BlueprintFieldType::value_type result = 0x004638173549A4C55A118327904B54E5F6F6314225C8C862F5AFA2506C77AC65_cppui_modular255;
+    typename BlueprintFieldType::value_type challenge =
+        0x00000000000000000000000000000000FC93536CAE0C612C18FBE5F6D8E8EEF2_cppui_modular255;
+    typename BlueprintFieldType::value_type result =
+        0x004638173549A4C55A118327904B54E5F6F6314225C8C862F5AFA2506C77AC65_cppui_modular255;
 
-	test_endo_scalar<curve_type>({challenge}, result);
-	test_endo_scalar<curve_type>({1}, calculate_endo_scalar<curve_type, 128>(1));
-	test_endo_scalar<curve_type>({0}, calculate_endo_scalar<curve_type, 128>(0));
-	test_endo_scalar<curve_type>({0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular255},
+    test_endo_scalar<curve_type>({challenge}, result);
+    test_endo_scalar<curve_type>({1}, calculate_endo_scalar<curve_type, 128>(1));
+    test_endo_scalar<curve_type>({0}, calculate_endo_scalar<curve_type, 128>(0));
+    test_endo_scalar<curve_type>(
+        {0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular255},
         calculate_endo_scalar<curve_type, 128>(0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular255));
 
     nil::crypto3::random::algebraic_engine<curve_type::scalar_field_type> generate_random;
     boost::random::mt19937 seed_seq;
     generate_random.seed(seed_seq);
 
-    for (std::size_t i = 0; i < random_tests_amount; i++){
+    for (std::size_t i = 0; i < random_tests_amount; i++) {
         typename curve_type::scalar_field_type::value_type input = generate_random();
         typename curve_type::scalar_field_type::integral_type input_integral =
             typename curve_type::scalar_field_type::integral_type(input.to_integral());
         input_integral = input_integral & 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular255;
-    	typename curve_type::scalar_field_type::value_type input_scalar =  input_integral;
+        typename curve_type::scalar_field_type::value_type input_scalar = input_integral;
         test_endo_scalar<curve_type>({input_scalar}, calculate_endo_scalar<curve_type, 128>(input_scalar));
-	}
+    }
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_endo_scalar_pallas) {
     using curve_type = nil::crypto3::algebra::curves::pallas;
     using BlueprintFieldType = typename curve_type::scalar_field_type;
 
-    typename BlueprintFieldType::value_type challenge = 0x00000000000000000000000000000000FC93536CAE0C612C18FBE5F6D8E8EEF2_cppui_modular255;
+    typename BlueprintFieldType::value_type challenge =
+        0x00000000000000000000000000000000FC93536CAE0C612C18FBE5F6D8E8EEF2_cppui_modular255;
 
-	test_endo_scalar<curve_type>({challenge}, calculate_endo_scalar<curve_type, 128>(challenge));
-	test_endo_scalar<curve_type>({1}, calculate_endo_scalar<curve_type, 128>(1));
-	test_endo_scalar<curve_type>({0}, calculate_endo_scalar<curve_type, 128>(0));
-	test_endo_scalar<curve_type>({0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular255},
+    test_endo_scalar<curve_type>({challenge}, calculate_endo_scalar<curve_type, 128>(challenge));
+    test_endo_scalar<curve_type>({1}, calculate_endo_scalar<curve_type, 128>(1));
+    test_endo_scalar<curve_type>({0}, calculate_endo_scalar<curve_type, 128>(0));
+    test_endo_scalar<curve_type>(
+        {0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular255},
         calculate_endo_scalar<curve_type, 128>(0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular255));
 
     nil::crypto3::random::algebraic_engine<curve_type::scalar_field_type> generate_random;
     boost::random::mt19937 seed_seq;
     generate_random.seed(seed_seq);
 
-    for (std::size_t i = 0; i < random_tests_amount; i++){
+    for (std::size_t i = 0; i < random_tests_amount; i++) {
         typename curve_type::scalar_field_type::value_type input = generate_random();
         typename curve_type::scalar_field_type::integral_type input_integral =
             typename curve_type::scalar_field_type::integral_type(input.to_integral());
         input_integral = input_integral & 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular255;
-    	typename curve_type::scalar_field_type::value_type input_scalar =  input_integral;
+        typename curve_type::scalar_field_type::value_type input_scalar = input_integral;
         test_endo_scalar<curve_type>({input_scalar}, calculate_endo_scalar<curve_type, 128>(input_scalar));
-	}
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

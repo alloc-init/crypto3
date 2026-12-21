@@ -36,22 +36,20 @@
 #include <array>
 #include <map>
 
-
 namespace nil {
     namespace blueprint {
         namespace components {
             namespace detail {
 
-                template <typename BlueprintFieldType>
-                std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> split_and_sparse(
-                    const std::vector<bool> &bits, const std::vector<std::size_t> &sizes, std::size_t base) {
+                template<typename BlueprintFieldType>
+                std::array<std::vector<typename BlueprintFieldType::integral_type>, 2>
+                    split_and_sparse(const std::vector<bool> &bits, const std::vector<std::size_t> &sizes,
+                                     std::size_t base) {
                     using integral_type = typename BlueprintFieldType::integral_type;
 
                     const std::size_t size = sizes.size() - 1;
-                    std::array<std::vector<integral_type>, 2> res = {
-                        std::vector<integral_type>(size + 1),
-                        std::vector<integral_type>(size + 1)
-                    };
+                    std::array<std::vector<integral_type>, 2> res = {std::vector<integral_type>(size + 1),
+                                                                     std::vector<integral_type>(size + 1)};
                     std::size_t k = 0;
                     for (int i = size; i > -1; i--) {
                         res[0][i] = int(bits[k]);
@@ -65,9 +63,9 @@ namespace nil {
                     return res;
                 }
 
-                template <typename BlueprintFieldType>
-                inline typename BlueprintFieldType::integral_type cached_pow(
-                        const std::size_t base, const std::size_t k) {
+                template<typename BlueprintFieldType>
+                inline typename BlueprintFieldType::integral_type cached_pow(const std::size_t base,
+                                                                             const std::size_t k) {
 
                     using integral_type = typename BlueprintFieldType::integral_type;
                     using value_type = typename BlueprintFieldType::value_type;
@@ -79,16 +77,14 @@ namespace nil {
                     return cache[pair];
                 }
 
-                template <typename BlueprintFieldType>
+                template<typename BlueprintFieldType>
                 std::array<std::vector<typename BlueprintFieldType::integral_type>, 2>
                     reversed_sparse_and_split(const typename BlueprintFieldType::integral_type sparse_value,
                                               const std::vector<std::size_t> &sizes, std::size_t base) {
                     using integral_type = typename BlueprintFieldType::integral_type;
                     std::size_t size = sizes.size();
                     std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> res = {
-                        std::vector<integral_type>(size),
-                        std::vector<integral_type>(size)
-                    };
+                        std::vector<integral_type>(size), std::vector<integral_type>(size)};
                     const integral_type sparse_base = base;
                     std::size_t k = -1;
                     for (int i = sizes.size() - 1; i > -1; i--) {
@@ -101,7 +97,7 @@ namespace nil {
                         for (int j = sizes[i] - 1; j > -1; j--) {
                             const integral_type k_pow = cached_pow<BlueprintFieldType>(base, k);
                             boost::multiprecision::divide_qr(tmp, k_pow, r, tmp);
-                            res[0][i] = res[0][i] * 2 + (r&1);
+                            res[0][i] = res[0][i] * 2 + (r & 1);
                             res[1][i] = res[1][i] * sparse_base + r;
                             k--;
                         }
@@ -109,22 +105,21 @@ namespace nil {
                     return res;
                 }
 
-                template <typename BlueprintFieldType>
+                template<typename BlueprintFieldType>
                 std::array<std::vector<typename BlueprintFieldType::integral_type>, 2>
                     reversed_sparse_and_split_maj(const typename BlueprintFieldType::integral_type sparse_value,
                                                   const std::vector<std::size_t> &sizes, std::size_t base) {
                     using integral_type = typename BlueprintFieldType::integral_type;
 
                     std::size_t size = sizes.size();
-                    std::array<std::vector<integral_type>, 2> res = {
-                        std::vector<integral_type>(size),
-                        std::vector<integral_type>(size)};
+                    std::array<std::vector<integral_type>, 2> res = {std::vector<integral_type>(size),
+                                                                     std::vector<integral_type>(size)};
                     integral_type sparse_base = base;
                     std::size_t k = -1;
                     for (int i = sizes.size() - 1; i > -1; i--) {
                         k = k + sizes[i];
                     }
-                    const std::array<std::size_t, 4> r_values = {0,0,1,1};
+                    const std::array<std::size_t, 4> r_values = {0, 0, 1, 1};
                     integral_type tmp = sparse_value, r;
                     for (int i = sizes.size() - 1; i > -1; i--) {
                         res[0][i] = 0;
@@ -140,16 +135,15 @@ namespace nil {
                     return res;
                 }
 
-                template <typename BlueprintFieldType>
+                template<typename BlueprintFieldType>
                 std::array<std::vector<typename BlueprintFieldType::integral_type>, 2>
                     reversed_sparse_and_split_ch(const typename BlueprintFieldType::integral_type sparse_value,
                                                  const std::vector<std::size_t> &sizes, std::size_t base) {
                     using integral_type = typename BlueprintFieldType::integral_type;
 
                     std::size_t size = sizes.size();
-                    std::array<std::vector<integral_type>, 2> res = {
-                        std::vector<integral_type>(size),
-                        std::vector<integral_type>(size)};
+                    std::array<std::vector<integral_type>, 2> res = {std::vector<integral_type>(size),
+                                                                     std::vector<integral_type>(size)};
                     integral_type sparse_base = base;
                     std::size_t k = -1;
                     for (int i = sizes.size() - 1; i > -1; i--) {
@@ -170,9 +164,9 @@ namespace nil {
                     }
                     return res;
                 }
-            }   // namespace detail
+            }    // namespace detail
         }    // namespace components
-    }        // namespace blueprint
+    }    // namespace blueprint
 }    // namespace nil
 
 #endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_SHA2_SPLIT_FUNCTIONS_HPP

@@ -26,16 +26,15 @@
 #include <nil/crypto3/hash/type_traits.hpp>
 #include <nil/crypto3/hash/algorithm/hash.hpp>
 
-#include <nil/blueprint/components/hashes/keccak/util.hpp> //Move needed utils to bbf
+#include <nil/blueprint/components/hashes/keccak/util.hpp>    //Move needed utils to bbf
 #include <nil/blueprint/bbf/generic.hpp>
 
 #include <nil/blueprint/zkevm_bbf/types/zkevm_word.hpp>
 #include <nil/blueprint/zkevm_bbf/types/opcode_enum.hpp>
 
-
 namespace nil::blueprint::bbf::zkevm_big_field {
-    template <typename FieldType, GenerationStage stage>
-    struct state_vars{
+    template<typename FieldType, GenerationStage stage>
+    struct state_vars {
         using TYPE = typename generic_component<FieldType, stage>::TYPE;
 
         TYPE call_id;
@@ -55,98 +54,104 @@ namespace nil::blueprint::bbf::zkevm_big_field {
         TYPE opcode_parity;
         TYPE is_even;
 
-        static std::size_t get_items_amout(){ return 15; }
-        static std::size_t get_wide_circuit_items_amout(){ return 10; }
+        static std::size_t get_items_amout() {
+            return 15;
+        }
+        static std::size_t get_wide_circuit_items_amout() {
+            return 10;
+        }
     };
 
-    template <typename FieldType>
-    class zkevm_state_vars{
+    template<typename FieldType>
+    class zkevm_state_vars {
     public:
         using TYPE = typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::TYPE;
 
-        zkevm_state_vars(const std::vector<state_vars<FieldType, GenerationStage::CONSTRAINTS>> &_states, std::size_t size){
-            state.assign(_states.begin()+1, _states.begin() + size + 2);
+        zkevm_state_vars(const std::vector<state_vars<FieldType, GenerationStage::CONSTRAINTS>> &_states,
+                         std::size_t size) {
+            state.assign(_states.begin() + 1, _states.begin() + size + 2);
         }
-        TYPE tx_hash(std::size_t row) const{
+        TYPE tx_hash(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].tx_hash;
-        }   // full transaction hash. Now it is not used. But it’ll be used some day
-        TYPE call_id(std::size_t row) const{
+        }    // full transaction hash. Now it is not used. But it’ll be used some day
+        TYPE call_id(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].call_id;
-        }   // call_id — number of current transaction in block
-        TYPE pc(std::size_t row) const{
-            //BOOST_ASSERT(row < state.size() - 1);
+        }    // call_id — number of current transaction in block
+        TYPE pc(std::size_t row) const {
+            // BOOST_ASSERT(row < state.size() - 1);
             return state[row].pc;
         }
-        TYPE gas(std::size_t row) const{
+        TYPE gas(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].gas_hi * 0x10000 + state[row].gas_lo;
         }
-        TYPE rw_counter(std::size_t row) const{
+        TYPE rw_counter(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].rw_counter;
         }
-        TYPE bytecode_hash_hi(std::size_t row) const{
+        TYPE bytecode_hash_hi(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].bytecode_hash_hi;
         }
-        TYPE bytecode_hash_lo(std::size_t row) const{
+        TYPE bytecode_hash_lo(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].bytecode_hash_lo;
         }
-        TYPE opcode(std::size_t row) const{
+        TYPE opcode(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].opcode;
         }
-        TYPE additional_input(std::size_t row) const{
+        TYPE additional_input(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].additional_input;
-        } // data for pushX opcode
-        TYPE stack_size(std::size_t row) const{
+        }    // data for pushX opcode
+        TYPE stack_size(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].stack_size;
-        }       // BEFORE opcode
-        TYPE memory_size(std::size_t row) const{
+        }    // BEFORE opcode
+        TYPE memory_size(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].memory_size;
-        }      // BEFORE opcode
-        TYPE tx_finish(std::size_t row) const{
+        }    // BEFORE opcode
+        TYPE tx_finish(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].tx_finish;
-        }       // convinent, but optional11.
+        }    // convinent, but optional11.
 
-        TYPE tx_hash_next() const{
-            return state[state.size()-1].tx_hash;
-        } // full transaction hash. Now it is not used. But it’ll be used some day
-        TYPE call_id_next() const{
-            return state[state.size()-1].call_id;
-        } // call_id — number of current transaction in block
-        TYPE pc_next() const{
-            return state[state.size()-1].pc;
+        TYPE tx_hash_next() const {
+            return state[state.size() - 1].tx_hash;
+        }    // full transaction hash. Now it is not used. But it’ll be used some day
+        TYPE call_id_next() const {
+            return state[state.size() - 1].call_id;
+        }    // call_id — number of current transaction in block
+        TYPE pc_next() const {
+            return state[state.size() - 1].pc;
         }
-        TYPE gas_next() const{
-            return state[state.size()-1].gas_hi * 0x10000 + state[state.size()-1].gas_lo;;
+        TYPE gas_next() const {
+            return state[state.size() - 1].gas_hi * 0x10000 + state[state.size() - 1].gas_lo;
+            ;
         }
-        TYPE rw_counter_next() const{
-            return state[state.size()-1].rw_counter;
+        TYPE rw_counter_next() const {
+            return state[state.size() - 1].rw_counter;
         }
-        TYPE bytecode_hash_hi_next() const{
-            return state[state.size()-1].bytecode_hash_hi;
+        TYPE bytecode_hash_hi_next() const {
+            return state[state.size() - 1].bytecode_hash_hi;
         }
-        TYPE bytecode_hash_lo_next() const{
-            return state[state.size()-1].bytecode_hash_lo;
+        TYPE bytecode_hash_lo_next() const {
+            return state[state.size() - 1].bytecode_hash_lo;
         }
-        TYPE opcode_next() const{
-            return state[state.size()-1].opcode;
+        TYPE opcode_next() const {
+            return state[state.size() - 1].opcode;
         }
-        TYPE stack_size_next() const{
-            return state[state.size()-1].stack_size;
-        }       // BEFORE opcode
-        TYPE memory_size_next() const{
-            return state[state.size()-1].memory_size;
-        }      // BEFORE opcode
+        TYPE stack_size_next() const {
+            return state[state.size() - 1].stack_size;
+        }    // BEFORE opcode
+        TYPE memory_size_next() const {
+            return state[state.size() - 1].memory_size;
+        }    // BEFORE opcode
     protected:
         std::vector<state_vars<FieldType, GenerationStage::CONSTRAINTS>> state;
     };
-}
+}    // namespace nil::blueprint::bbf::zkevm_big_field

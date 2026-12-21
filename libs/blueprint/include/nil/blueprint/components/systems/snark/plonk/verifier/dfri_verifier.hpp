@@ -88,11 +88,13 @@ namespace nil {
                 //              It just costs a number of copy constraints and constant columns
 
                 //              Full component input
-                fri_params_type                                                         fri_params;
-                std::map<std::size_t, std::size_t>                                      batches_sizes;
-                std::size_t                                                             evaluation_points_amount;
-                std::map<std::pair<std::size_t, std::size_t>, std::vector<std::size_t>> eval_map;    //(batch_id,poly_id) => point_id
-                std::vector<std::pair<std::size_t, std::size_t>>                        ordered_eval_map; // = order_eval_map(eval_map, batches_sizes);   
+                fri_params_type fri_params;
+                std::map<std::size_t, std::size_t> batches_sizes;
+                std::size_t evaluation_points_amount;
+                std::map<std::pair<std::size_t, std::size_t>, std::vector<std::size_t>>
+                    eval_map;    //(batch_id,poly_id) => point_id
+                std::vector<std::pair<std::size_t, std::size_t>>
+                    ordered_eval_map;    // = order_eval_map(eval_map, batches_sizes);
 
                 struct challenges_struct {
                     std::vector<var> fri_alphas;
@@ -127,9 +129,10 @@ namespace nil {
                         }
 
                         num_gates = poseidon_component_type::get_gate_manifest(witness_amount).get_gates_amount();
-                        num_gates += cosets_component_type::get_gate_manifest(
-                            coset_width(witness_amount, fri_params), std::log2(fri_params.domain_size),
-                            fri_params.omega).get_gates_amount();
+                        num_gates += cosets_component_type::get_gate_manifest(coset_width(witness_amount, fri_params),
+                                                                              std::log2(fri_params.domain_size),
+                                                                              fri_params.omega)
+                                         .get_gates_amount();
                         num_gates +=
                             x_index_component_type::get_gate_manifest(witness_amount, log2(fri_params.domain_size) - 1)
                                 .get_gates_amount();
@@ -142,7 +145,8 @@ namespace nil {
                                          .get_gates_amount();
                         num_gates +=
                             dfri_linear_check_component_type::get_gate_manifest(witness_amount, m).get_gates_amount();
-                        num_gates += negate_component_type::get_gate_manifest(witness_amount, fri_params.lambda).get_gates_amount(); 
+                        num_gates += negate_component_type::get_gate_manifest(witness_amount, fri_params.lambda)
+                                         .get_gates_amount();
                     }
                     std::uint32_t gates_amount() const override {
                         return num_gates;
@@ -196,13 +200,16 @@ namespace nil {
                     }
 
                     std::size_t poseidon_rows = poseidon_component_type::get_rows_amount(witness_amount);
-                    const auto coset_rows = _fri_params.lambda * cosets_component_type::get_rows_amount(
-                        coset_width(witness_amount, _fri_params), std::log2(_fri_params.domain_size), _fri_params.omega);
+                    const auto coset_rows =
+                        _fri_params.lambda *
+                        cosets_component_type::get_rows_amount(coset_width(witness_amount, _fri_params),
+                                                               std::log2(_fri_params.domain_size), _fri_params.omega);
                     std::size_t x_index_rows =
                         x_index_component_type::get_rows_amount(witness_amount, log2(_fri_params.domain_size) - 1);
                     std::size_t colinear_checks_rows =
                         colinear_checks_component_type::get_rows_amount(witness_amount, _fri_params.r);
-                    std::size_t negate_rows = negate_component_type::get_rows_amount(witness_amount, _fri_params.lambda);
+                    std::size_t negate_rows =
+                        negate_component_type::get_rows_amount(witness_amount, _fri_params.lambda);
                     std::size_t dfri_linear_check_rows =
                         dfri_linear_check_component_type::get_rows_amount(witness_amount, m);
                     std::size_t final_polynomial_rows = final_polynomial_component_type::get_rows_amount(
@@ -233,7 +240,7 @@ namespace nil {
                         x_index_rows_amount += x_index_rows;
                     }
 
-                    rows_amount +=  negate_rows;
+                    rows_amount += negate_rows;
                     for (std::size_t i = 0; i < _fri_params.lambda; i++) {
                         rows_amount += 2 * dfri_linear_check_rows;
                         dfri_linear_check_rows_amount += 2 * dfri_linear_check_rows;
@@ -298,7 +305,7 @@ namespace nil {
                         offsets[k] = offset;
                         offset += v;
                     }
-                    
+
                     for (const auto &[k, v] : eval_map) {
                         std::size_t polynomial_id = k.second + offsets[k.first];
                         for (const auto &point_id : v) {
@@ -327,20 +334,24 @@ namespace nil {
                     const std::map<std::pair<std::size_t, std::size_t>, std::vector<std::size_t>> &_eval_map) :
                     component_type(witnesses, constants, public_inputs, get_manifest()), fri_params(_fri_params),
                     poseidon_instance(witnesses, constants, public_inputs),
-                    cosets_instance(std::vector<std::uint32_t>(witnesses.begin(),
-                        witnesses.begin() + coset_width(witnesses.size(), fri_params)),
+                    cosets_instance(
+                        std::vector<std::uint32_t>(witnesses.begin(),
+                                                   witnesses.begin() + coset_width(witnesses.size(), fri_params)),
                         constants, public_inputs, std::log2(fri_params.domain_size), fri_params.omega),
-                    x_index_instance(witnesses, constants, public_inputs, log2(fri_params.domain_size) - 1, fri_params.omega),
+                    x_index_instance(witnesses, constants, public_inputs, log2(fri_params.domain_size) - 1,
+                                     fri_params.omega),
                     colinear_checks_instance(witnesses, constants, public_inputs, fri_params.r),
-                    final_polynomial_instance(witnesses, constants, public_inputs, std::pow(2, std::log2(fri_params.max_degree + 1) - fri_params.r + 1) - 3, fri_params.lambda),
+                    final_polynomial_instance(witnesses, constants, public_inputs,
+                                              std::pow(2, std::log2(fri_params.max_degree + 1) - fri_params.r + 1) - 3,
+                                              fri_params.lambda),
                     negate_instance(witnesses, constants, public_inputs, fri_params.lambda),
-                    batches_sizes(_batches_sizes), 
-                    evaluation_points_amount(_evaluation_points_amount),
-                    eval_map(_eval_map),
-                    ordered_eval_map(order_eval_map(_eval_map, _batches_sizes)),
-                    dfri_linear_check_instance(witnesses, constants, public_inputs, ordered_eval_map.size(), ordered_eval_map) {
+                    batches_sizes(_batches_sizes), evaluation_points_amount(_evaluation_points_amount),
+                    eval_map(_eval_map), ordered_eval_map(order_eval_map(_eval_map, _batches_sizes)),
+                    dfri_linear_check_instance(witnesses, constants, public_inputs, ordered_eval_map.size(),
+                                               ordered_eval_map) {
 
-                        rows_amount = get_rows_amount(witnesses.size(), fri_params, batches_sizes, evaluation_points_amount, eval_map);
+                    rows_amount = get_rows_amount(witnesses.size(), fri_params, batches_sizes, evaluation_points_amount,
+                                                  eval_map);
                 }
 
                 std::vector<std::uint32_t> all_witnesses() const {
@@ -448,7 +459,8 @@ namespace nil {
                 }
 
                 typename negate_component_type::input_type negate_input = {xs};
-                typename negate_component_type::result_type negate_output = generate_assignments(negate_instance, assignment, negate_input, row);
+                typename negate_component_type::result_type negate_output =
+                    generate_assignments(negate_instance, assignment, negate_input, row);
                 row += negate_instance.rows_amount;
                 BOOST_ASSERT(negate_output.output.size() == fri_params.lambda);
 
@@ -606,14 +618,14 @@ namespace nil {
 
                 typename final_polynomial_component_type::input_type final_polynomial_input = {
                     {instance_input.final_polynomial.rbegin(), instance_input.final_polynomial.rend()},
-                    xf, final_polynomial_evals};
+                    xf,
+                    final_polynomial_evals};
                 generate_assignments(final_polynomial_instance, assignment, final_polynomial_input, row);
                 row += final_polynomial_instance.rows_amount;
 
                 const typename component_type::result_type result;
                 return result;
             }
-
 
             template<typename BlueprintFieldType>
             const typename plonk_dfri_verifier<BlueprintFieldType>::result_type generate_circuit(
@@ -713,7 +725,8 @@ namespace nil {
                 }
 
                 typename negate_component_type::input_type negate_input = {xs};
-                typename negate_component_type::result_type negate_output = generate_circuit(negate_instance, bp, assignment, negate_input, row);
+                typename negate_component_type::result_type negate_output =
+                    generate_circuit(negate_instance, bp, assignment, negate_input, row);
                 row += negate_instance.rows_amount;
                 BOOST_ASSERT(negate_output.output.size() == fri_params.lambda);
 
@@ -848,7 +861,8 @@ namespace nil {
 
                 typename final_polynomial_component_type::input_type final_polynomial_input = {
                     {instance_input.final_polynomial.rbegin(), instance_input.final_polynomial.rend()},
-                    xf, final_polynomial_evals};
+                    xf,
+                    final_polynomial_evals};
                 generate_circuit(final_polynomial_instance, bp, assignment, final_polynomial_input, row);
                 row += final_polynomial_instance.rows_amount;
 

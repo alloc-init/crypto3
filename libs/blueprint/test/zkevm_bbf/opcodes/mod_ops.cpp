@@ -45,85 +45,128 @@ using namespace nil::blueprint::bbf;
 // Here they are different for different tests just for fast and easy testing
 BOOST_GLOBAL_FIXTURE(zkEVMGlobalFixture);
 BOOST_FIXTURE_TEST_SUITE(zkevm_opcode_test_suite, zkEVMOpcodeTestFixture)
-    using big_field_type = typename nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
-    using small_field_type = typename algebra::fields::babybear;
+using big_field_type = typename nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
+using small_field_type = typename algebra::fields::babybear;
 
 BOOST_AUTO_TEST_CASE(mod_ops) {
     zkevm_opcode_tester opcode_tester;
 
     l1_size_restrictions max_sizes;
 
-    opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x00")); // N
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")); // b
-    opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x02")); // a
+    opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x00"));    // N
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));    // b
+    opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x02"));                       // a
     opcode_tester.push_opcode(zkevm_opcode::ADDMOD);
     // opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x00")); // N
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")); // b
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")); // b
     // opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x02")); // a
     // opcode_tester.push_opcode(zkevm_opcode::MULMOD);
-    opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x01")); // N
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")); // b
-    opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x02")); // a
+    opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x01"));    // N
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));    // b
+    opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x02"));                       // a
     opcode_tester.push_opcode(zkevm_opcode::ADDMOD);
     // opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x01")); // N
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")); // b
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")); // b
     // opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x02")); // a
     // opcode_tester.push_opcode(zkevm_opcode::MULMOD);
-    opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x03")); // N
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")); // b
-    opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x02")); // a
+    opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x03"));    // N
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));    // b
+    opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x02"));                       // a
     opcode_tester.push_opcode(zkevm_opcode::ADDMOD);
     // opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x03")); // N
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")); // b
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")); // b
     // opcode_tester.push_opcode(zkevm_opcode::PUSH1, hex_string_to_bytes("0x02")); // a
     // opcode_tester.push_opcode(zkevm_opcode::MULMOD);
     opcode_tester.push_opcode(zkevm_opcode::PUSH5, hex_string_to_bytes("0x1234567890"));
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x12b8f010425938504d73ebc8801e2e0161b70726fb8d3a24da9ff9647225a184"));
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0x12b8f010425938504d73ebc8801e2e0161b70726fb8d3a24da9ff9647225a184"));
     opcode_tester.push_opcode(zkevm_opcode::ADDMOD);
     // opcode_tester.push_opcode(zkevm_opcode::PUSH5, hex_string_to_bytes("0x1234567890"));
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x12b8f010425938504d73ebc8801e2e0161b70726fb8d3a24da9ff9647225a184"));
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0x12b8f010425938504d73ebc8801e2e0161b70726fb8d3a24da9ff9647225a184"));
     // opcode_tester.push_opcode(zkevm_opcode::MULMOD);
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));
-    opcode_tester.push_opcode(zkevm_opcode::ADDMOD);    
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));
     opcode_tester.push_opcode(zkevm_opcode::ADDMOD);
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));
+    opcode_tester.push_opcode(zkevm_opcode::ADDMOD);
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0xFb70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"));
     // opcode_tester.push_opcode(zkevm_opcode::MULMOD);
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
     opcode_tester.push_opcode(zkevm_opcode::PUSH5, hex_string_to_bytes("0x1234567890"));
     opcode_tester.push_opcode(zkevm_opcode::PUSH5, hex_string_to_bytes("0x6789012345"));
     opcode_tester.push_opcode(zkevm_opcode::ADDMOD);
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
     // opcode_tester.push_opcode(zkevm_opcode::PUSH5, hex_string_to_bytes("0x1234567890"));
     // opcode_tester.push_opcode(zkevm_opcode::PUSH5, hex_string_to_bytes("0x6789012345"));
     // opcode_tester.push_opcode(zkevm_opcode::MULMOD);
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xfffffffffffffffffffffffffffffffffffffff"));
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x200000000000000000000000000000123456788e"));
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0xfffffffffffffffffffffffffffffffffffffff"));
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0x200000000000000000000000000000123456788e"));
     // opcode_tester.push_opcode(zkevm_opcode::MULMOD);
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xfffffffffffffffffffffffffffffffffffffff"));
-    // opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x200000000000000000000000000000123456788e"));
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0x1b70726fb8d3a24da9ff9647225a18412b8f010425938504d73ebc8801e2e016"));
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0xfffffffffffffffffffffffffffffffffffffff"));
+    // opcode_tester.push_opcode(zkevm_opcode::PUSH32,
+    // hex_string_to_bytes("0x200000000000000000000000000000123456788e"));
     // opcode_tester.push_opcode(zkevm_opcode::MULMOD);
-    opcode_tester.push_opcode(zkevm_opcode::PUSH16, hex_string_to_bytes("0xffffffffffffffffffffffffffffffff")); // N
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xfffffffffffffffffffffffffffffffeffffffffffffffffffffffffffffffff")); // b
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0xffffffffffffffffffffffffffffffff00000000000000000000000000000000")); // a
-    opcode_tester.push_opcode(zkevm_opcode::ADDMOD);    
-    opcode_tester.push_opcode(zkevm_opcode::PUSH16, hex_string_to_bytes("0x2")); // N
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x5")); // b
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x5")); // a
+    opcode_tester.push_opcode(zkevm_opcode::PUSH16, hex_string_to_bytes("0xffffffffffffffffffffffffffffffff"));    // N
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0xfffffffffffffffffffffffffffffffeffffffffffffffffffffffffffffffff"));    // b
+    opcode_tester.push_opcode(
+        zkevm_opcode::PUSH32,
+        hex_string_to_bytes("0xffffffffffffffffffffffffffffffff00000000000000000000000000000000"));    // a
     opcode_tester.push_opcode(zkevm_opcode::ADDMOD);
-    opcode_tester.push_opcode(zkevm_opcode::PUSH16, hex_string_to_bytes("0x3")); // N
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x10000")); // b
-    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x0")); // a
+    opcode_tester.push_opcode(zkevm_opcode::PUSH16, hex_string_to_bytes("0x2"));    // N
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x5"));    // b
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x5"));    // a
+    opcode_tester.push_opcode(zkevm_opcode::ADDMOD);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH16, hex_string_to_bytes("0x3"));        // N
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x10000"));    // b
+    opcode_tester.push_opcode(zkevm_opcode::PUSH32, hex_string_to_bytes("0x0"));        // a
     opcode_tester.push_opcode(zkevm_opcode::ADDMOD);
     opcode_tester.push_opcode(zkevm_opcode::STOP);
 
@@ -136,7 +179,7 @@ BOOST_AUTO_TEST_CASE(mod_ops) {
     max_sizes.max_copy = 500;
     max_sizes.max_zkevm_rows = 300;
 
-    if( circuits_to_run.empty() ) {
+    if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
         circuits_to_run.insert("zkevm-wide");
         circuits_to_run.insert("rw");

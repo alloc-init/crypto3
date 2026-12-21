@@ -29,18 +29,18 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-            struct zkevm_block{
+            struct zkevm_block {
                 zkevm_word_type hash;
-                std::size_t     number;
+                std::size_t number;
                 zkevm_word_type basefee;
                 zkevm_word_type coinbase;
                 zkevm_word_type timestamp;
                 zkevm_word_type parent_hash;
                 zkevm_word_type difficulty;
-                std::size_t     tx_amount;
+                std::size_t tx_amount;
 
                 std::map<std::size_t, zkevm_word_type> old_blocks_hashes;
             };
-        } // namespace bbf
-    } // namespace blueprint
-} // namespace nil
+        }    // namespace bbf
+    }    // namespace blueprint
+}    // namespace nil
