@@ -111,6 +111,15 @@ public:
         std::size_t max_state = max_sizes.max_state;
         std::size_t max_bytecodes_amount = max_sizes.max_bytecodes_amount;
 
+        // Bytecode capacity also sets the minimum height of the execution circuit.
+        // Allow one header per program and padding after the final byte.
+        std::size_t bytecode_rows = 2;
+        const auto bytecodes = circuit_inputs.bytecodes();
+        for (const auto &entry : bytecodes.get_data()) {
+            bytecode_rows += 1 + entry.first.size();
+        }
+        max_bytecode = std::min(max_bytecode, std::max(bytecode_rows, max_bytecodes_amount + max_keccak_blocks + 1));
+
         std::size_t instances_rw_8 = max_sizes.instances_rw_8;
         std::size_t instances_rw_256 = max_sizes.instances_rw_256;
         std::size_t instances_copy = max_sizes.instances_copy;
