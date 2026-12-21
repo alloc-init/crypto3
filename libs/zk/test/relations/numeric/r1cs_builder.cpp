@@ -32,6 +32,8 @@
 #include <limits>
 #include <span>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -294,6 +296,224 @@ BOOST_AUTO_TEST_CASE(interleaved_builders_follow_the_current_assignment_size) {
     BOOST_CHECK_EQUAL(first.materialize(first.xor_bits(x, y)).index, 3U);
     BOOST_CHECK(cs.is_valid());
     BOOST_CHECK(cs.is_satisfied({}, {1, 0, 1}));
+}
+
+BOOST_AUTO_TEST_CASE(public_allocation_preserves_existing_inputs_and_observes_growth) {
+    unsigned calls = 0;
+    const auto circuit = [&](auto &b) {
+        auto child = b.scoped("inputs");
+        variable last;
+        for (std::size_t i = 1; i <= 64; ++i) {
+            last = child.allocate_public([&] {
+                ++calls;
+                return b.value(variable {i}) + value::one();
+            });
+        }
+        return b.multiply(last, variable {1});
+    };
+
+    system_type cs;
+    cs.primary_input_size = 1;
+    builder constraints(cs);
+    const auto out = circuit(constraints);
+    BOOST_CHECK_EQUAL(calls, 0U);
+    BOOST_CHECK_EQUAL(out.index, 66U);
+    BOOST_CHECK_EQUAL(cs.primary_input_size, 65U);
+    BOOST_CHECK_EQUAL(cs.auxiliary_input_size, 1U);
+    BOOST_CHECK(cs.is_valid());
+    row_sink sink {cs.constraints, 1};
+    nil::crypto3::zk::snark::r1cs_builder<field_type, row_sink> streaming(sink);
+    BOOST_CHECK(circuit(streaming) == out);
+    BOOST_CHECK_EQUAL(sink.primary_input_size, cs.primary_input_size);
+    BOOST_CHECK_EQUAL(sink.rows, cs.num_constraints());
+
+    assignment primary {2}, auxiliary;
+    auto witness = builder::with_public_inputs(primary, auxiliary);
+    BOOST_CHECK(circuit(witness) == out);
+    BOOST_CHECK_EQUAL(calls, 64U);
+    BOOST_REQUIRE_EQUAL(primary.size(), 65U);
+    BOOST_CHECK(primary.front() == value {2});
+    BOOST_CHECK(primary.back() == value {66});
+    BOOST_CHECK(witness.value(out) == value {132});
+    BOOST_CHECK(cs.is_satisfied(primary, auxiliary));
+    primary.back() += value::one();
+    BOOST_CHECK(!cs.is_satisfied(primary, auxiliary));
+}
+
+BOOST_AUTO_TEST_CASE(witness_bits_bind_the_primary_storage_as_well_as_the_auxiliary_vector) {
+    assignment primary {1, 2}, other {2, 1}, auxiliary;
+    auto writable = builder::with_public_inputs(primary, auxiliary);
+    auto same = builder::with_public_inputs(primary, auxiliary);
+    auto different = builder::with_public_inputs(other, auxiliary);
+    const auto bit = writable.bit(1);
+    BOOST_CHECK_THROW(different.select(bit, value {9}, value {4}), std::invalid_argument);
+    BOOST_CHECK(auxiliary.empty());
+    auto scope = writable.scoped("more");
+    for (unsigned i = 0; i < 128; ++i) {
+        scope.allocate_public([] { return value::one(); });
+    }
+    BOOST_CHECK(same.value(bit));
+    BOOST_CHECK(same.bit(1) == bit);
+    BOOST_CHECK(writable.value(scope.bit(3)));
+
+    builder fixed(primary, auxiliary);
+    builder fixed_same(std::span<const value>(primary), auxiliary);
+    builder fixed_short(std::span<const value>(primary).first(1), auxiliary);
+    builder fixed_other(other, auxiliary);
+    const auto input = fixed.bit(1);
+    BOOST_CHECK(fixed_same.value(input));
+    BOOST_CHECK_THROW(fixed_short.value(input), std::invalid_argument);
+    BOOST_CHECK_THROW(fixed_other.value(input), std::invalid_argument);
+    BOOST_CHECK_THROW(fixed.value(bit), std::invalid_argument);
+}
+
+BOOST_AUTO_TEST_CASE(public_allocation_rejects_invalid_storage_order_and_exhaustion) {
+    assignment primary, auxiliary;
+    BOOST_CHECK_THROW(builder::with_public_inputs(primary, primary), std::invalid_argument);
+    unsigned calls = 0;
+    const auto assignment_fn = [&] {
+        ++calls;
+        return value::one();
+    };
+    builder fixed(primary, auxiliary);
+    BOOST_CHECK_THROW(fixed.allocate_public(assignment_fn), std::logic_error);
+    auto witness = builder::with_public_inputs(primary, auxiliary);
+    witness.fixed_bit(true);
+    BOOST_CHECK_THROW(witness.allocate_public(assignment_fn), std::logic_error);
+    BOOST_CHECK(primary.empty());
+    BOOST_CHECK_EQUAL(auxiliary.size(), 1U);
+
+    system_type cs;
+    cs.auxiliary_input_size = 1;
+    builder constraints(cs);
+    BOOST_CHECK_THROW(constraints.allocate_public(assignment_fn), std::logic_error);
+    BOOST_CHECK_EQUAL(cs.primary_input_size, 0U);
+    cs.auxiliary_input_size = 0;
+    cs.primary_input_size = std::numeric_limits<std::size_t>::max() - 2;
+    BOOST_CHECK_THROW(constraints.is_zero(variable {0}), std::length_error);
+    BOOST_CHECK_THROW(constraints.divide(variable {0}, variable {0}), std::length_error);
+    BOOST_CHECK_EQUAL(cs.auxiliary_input_size, 0U);
+    BOOST_CHECK_EQUAL(constraints.allocate_public(assignment_fn).index, std::numeric_limits<std::size_t>::max() - 1);
+    BOOST_CHECK_THROW(constraints.allocate_public(assignment_fn), std::length_error);
+    BOOST_CHECK_EQUAL(calls, 0U);
+}
+
+BOOST_AUTO_TEST_CASE(zero_predicate_and_field_selection_bind_every_intermediate) {
+    const variable x {1}, y {2};
+    const auto circuit = [&](builder &b) {
+        const auto zero = b.is_zero(x - combination {y});
+        const auto selected = b.select(zero.negated(), x + y, y * value {7});
+        return std::array {b.materialize(zero), selected};
+    };
+
+    system_type cs;
+    cs.primary_input_size = 2;
+    builder constraints(cs);
+    const auto out = circuit(constraints);
+    BOOST_REQUIRE(cs.is_valid());
+    BOOST_CHECK_EQUAL(cs.num_constraints(), 4U);
+    for (unsigned i : {0U, 1U, 2U}) {
+        const assignment primary {i, 1};
+        assignment auxiliary;
+        builder witness(primary, auxiliary);
+        BOOST_CHECK(circuit(witness) == out);
+        BOOST_CHECK(witness.value(out[0]) == value {i == 1});
+        BOOST_CHECK(witness.value(out[1]) == value {i == 1 ? 7U : i + 1});
+        BOOST_REQUIRE(cs.is_satisfied(primary, auxiliary));
+        for (auto &wire : auxiliary) {
+            wire += value::one();
+            BOOST_CHECK(!cs.is_satisfied(primary, auxiliary));
+            wire -= value::one();
+        }
+    }
+    // x * t = 1 - z alone would admit this incorrect zero predicate for a nonzero x.
+    BOOST_CHECK(!cs.is_satisfied({2, 1}, {0, 1, 7}));
+    BOOST_CHECK(!cs.is_satisfied({1, 1}, {7, 1, 7}));
+}
+
+BOOST_AUTO_TEST_CASE(checked_division_and_nonzero_assertions_reject_zero_denominators) {
+    const variable x {1}, y {2};
+    system_type cs;
+    cs.primary_input_size = 2;
+    builder constraints(cs);
+    const auto out = constraints.divide(x, y);
+    BOOST_CHECK(cs.is_valid());
+    BOOST_CHECK_EQUAL(out.index, 4U);
+    BOOST_CHECK(!cs.is_satisfied({0, 0}, {0, 0}));
+    BOOST_CHECK(!cs.is_satisfied({0, 0}, {5, 7}));
+    BOOST_CHECK(!cs.is_satisfied({3, 0}, {1, 3}));
+    const assignment zero {0, 0};
+    assignment auxiliary;
+    builder invalid(zero, auxiliary);
+    BOOST_CHECK_THROW(invalid.divide(x, y), std::domain_error);
+    BOOST_CHECK_THROW(invalid.inverse(y), std::domain_error);
+    BOOST_CHECK_THROW(invalid.assert_nonzero(y), std::domain_error);
+    BOOST_CHECK(auxiliary.empty());
+
+    const assignment primary {12, 3};
+    builder witness(primary, auxiliary);
+    BOOST_CHECK(witness.divide(x, y) == out);
+    BOOST_CHECK(witness.value(out) == value {4});
+    BOOST_CHECK(cs.is_satisfied(primary, auxiliary));
+    BOOST_CHECK(!cs.is_satisfied(primary, {0, 4}));
+    BOOST_CHECK(!cs.is_satisfied(primary, {auxiliary[0], 5}));
+    const auto check = [&](builder &b) {
+        b.assert_nonzero(x - combination {y});
+        b.assert_zero(combination {out} - value {4});
+        return b.inverse(y);
+    };
+    const auto inverse = check(constraints);
+    BOOST_CHECK(check(witness) == inverse);
+    BOOST_CHECK(witness.value(inverse) * value {3} == value::one());
+    BOOST_CHECK(cs.is_satisfied(primary, auxiliary));
+    auxiliary[2] = value::zero();
+    BOOST_CHECK(!cs.is_satisfied(primary, auxiliary));
+}
+
+BOOST_AUTO_TEST_CASE(field_operations_reject_unallocated_inputs_before_emission) {
+    const variable x {1}, missing {2};
+    system_type cs;
+    cs.primary_input_size = 1;
+    builder b(cs);
+    const auto one = builder::bit_type::constant(true);
+    BOOST_CHECK_THROW(b.select(one, x, missing), std::invalid_argument);
+    BOOST_CHECK_THROW(b.assert_zero(missing), std::invalid_argument);
+    BOOST_CHECK_THROW(b.assert_nonzero(missing), std::invalid_argument);
+    BOOST_CHECK_THROW(b.is_zero(missing), std::invalid_argument);
+    BOOST_CHECK_THROW(b.divide(missing, x), std::invalid_argument);
+    BOOST_CHECK_THROW(b.divide(x, missing), std::invalid_argument);
+    BOOST_CHECK_THROW(b.evaluate(x), std::logic_error);
+    BOOST_CHECK_EQUAL(cs.auxiliary_input_size, 0U);
+    BOOST_CHECK_EQUAL(cs.num_constraints(), 0U);
+}
+
+BOOST_AUTO_TEST_CASE(diagnostic_names_survive_nested_scopes_and_do_not_change_rows) {
+    const auto circuit = [](auto &b) {
+        auto child = b.scoped(std::string("transaction")).scoped("fees");
+        const auto a = child.bit(1, "input");
+        const auto y = child.select(a, variable {2}, value::zero(), "selected");
+        BOOST_CHECK_THROW(child.scoped("bad").assert_zero(variable {4}), std::invalid_argument);
+        child.assert_zero(y, "balance");
+        b.scoped("audit").is_zero(y);
+        b.enforce([&] { return row_type {y, y, y}; }, "final");
+    };
+    system_type cs;
+    cs.primary_input_size = 2;
+    builder plain(cs);
+    circuit(plain);
+    BOOST_REQUIRE(cs.is_valid());
+    row_sink sink {cs.constraints};
+    std::vector<std::string> names;
+    auto observer = [&, count = 0U](std::string_view path, const row_type &row) mutable {
+        BOOST_REQUIRE_EQUAL(count, sink.rows);
+        BOOST_CHECK(row == cs.constraints.at(count++));
+        names.emplace_back(path);
+    };
+    nil::crypto3::zk::snark::r1cs_builder<field_type, row_sink> stream(sink, observer);
+    circuit(stream);
+    BOOST_CHECK_EQUAL(sink.rows, cs.num_constraints());
+    BOOST_CHECK(names == (std::vector<std::string> {"transaction/fees/input", "transaction/fees/selected",
+                                                    "transaction/fees/balance", "audit", "audit", "audit", "final"}));
 }
 
 BOOST_AUTO_TEST_SUITE_END()
