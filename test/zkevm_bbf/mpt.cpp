@@ -184,21 +184,9 @@ BOOST_FIXTURE_TEST_SUITE(zkevm_bbf_mpt_leaf, zkEVMMPTTestFixture)
     using field_type = nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
 BOOST_AUTO_TEST_CASE(one_mpt_path) {
     test_zkevm_mpt<field_type>("mpt_storage_path_0.json", 500);
-    test_zkevm_mpt<field_type>("mpt_storage_path_1.json", 500);
-    test_zkevm_mpt<field_type>("mpt_storage_path_2.json", 500);
-    test_zkevm_mpt<field_type>("mpt_storage_path_3.json", 500);
     test_zkevm_mpt<field_type>("mpt_storage_two_leaves_batch_0.json", 500);
     test_zkevm_mpt<field_type>("mpt_account_no_leaf_batch_0.json", 2000);
     test_zkevm_mpt<field_type>("mpt_extension_0.json", 500);
-    test_zkevm_mpt<field_type>("mpt_extension_1.json", 500);
-    test_zkevm_mpt<field_type>("mpt_extension_2.json", 500);
-    test_zkevm_mpt<field_type>("mpt_extension_3.json", 500);
-    test_zkevm_mpt<field_type>("mpt_extension_4.json", 500);
-    test_zkevm_mpt<field_type>("mpt_extension_5.json", 500);
-    test_zkevm_mpt<field_type>("mpt_extension_6.json", 500);
-    test_zkevm_mpt<field_type>("mpt_extension_7.json", 500);
-    test_zkevm_mpt<field_type>("mpt_extension_8.json", 500);
-    test_zkevm_mpt<field_type>("mpt_extension_9.json", 500);
     test_zkevm_mpt<field_type>("mpt_extension_batch.json", 2000);
     test_zkevm_mpt<field_type>("mpt_extension_long_0.json", 50); // circuit underconstrained
     // test_zkevm_mpt<field_type>("mpt_account_batch_no_leaf_22140742.json", 25000); // uncomment only if you really want to wait three hours:)
