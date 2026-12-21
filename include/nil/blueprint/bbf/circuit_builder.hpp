@@ -265,12 +265,18 @@ namespace nil {
                                 merged_lookup_input += lookup_inputs *
                                     expression_type(var(selector_id, 0, false, var::column_type::selector));
                             }
-                            std::cout << "Adding merged lookup input to table #" << table_index << " -> ";
-                            for (const auto& li: merged_lookup_input)
-                                std::cout << li << std::endl;
-
+                            // The table-packing selector skips row zero, but component
+                            // lookups can start there. Keep the original active rows.
+                            row_selector<> active_rows(usable_rows);
+                            for (const auto &[rows, id] : gates.selectors_) {
+                                if (lookups.contains(id)) {
+                                    for (auto row : rows) {
+                                        active_rows.set_row(row);
+                                    }
+                                }
+                            }
                             merged_lookup_gate.push_back({table_index, merged_lookup_input});
-                            bp.add_lookup_gate(full_selector_id, merged_lookup_gate);
+                            bp.add_lookup_gate(gates.add_selector(active_rows), merged_lookup_gate);
                         }
                     }
 
