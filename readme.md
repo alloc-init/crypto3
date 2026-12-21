@@ -11,6 +11,16 @@ To actually include this library in a project it is required to:
 2. Add all the internal dependencies using [CMake Modules](https://github.com/NilFoundation/placeholder/tree/master/crypto3/cmake) to target project repository.
 3. Initialize parent project with [CMake Modules](https://github.com/NilFoundation/placeholder/tree/master/crypto3/cmake) (Look at [crypto3](https://github.com/NilFoundation/placeholder/tree/master/crypto3) for the example)
 
+## Blueprint tests
+
+```sh
+cmake -S . -B build -DBUILD_TESTS=ON
+cmake --build build/test -j4
+ctest --test-dir build -L '^crypto3-blueprint$' -j4 --output-on-failure
+```
+
+The tests use assertions, so choose a build without `NDEBUG`.
+
 ## Dependencies
 
 ### Internal

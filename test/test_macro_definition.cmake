@@ -16,6 +16,14 @@ macro(define_custom_blueprint_test test prefix)
 
     set_target_properties(${full_test_name} PROPERTIES CXX_STANDARD 23)
 
+    # Avoid the cost of unoptimized field arithmetic in default builds, while
+    # respecting explicit compiler flags and Debug/Release configurations.
+    if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_CXX_FLAGS
+       AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang"
+       AND full_test_name MATCHES "bbf|keccak|sha256|add_mul_zkllvm")
+        target_compile_options(${full_test_name} PRIVATE -Og)
+    endif()
+
     # file(INSTALL "${BLUEPRINT_TEST_ROOT}/zkevm_bbf/data" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
 
     target_compile_definitions(${full_test_name} PRIVATE TEST_DATA_DIR="${BLUEPRINT_TEST_ROOT}/zkevm_bbf/data/")
