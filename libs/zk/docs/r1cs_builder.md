@@ -6,7 +6,9 @@ header-only target `crypto3::zk` and include
 [`builder.hpp`](../include/nil/crypto3/zk/snark/arithmetization/r1cs/builder.hpp)
 for field and Boolean operations. The optional
 [`arithmetic.hpp`](../include/nil/crypto3/zk/snark/arithmetization/r1cs/arithmetic.hpp)
-header includes the builder and adds unsigned arithmetic.
+header includes the builder and adds unsigned arithmetic. Use
+[`word.hpp`](../include/nil/crypto3/zk/snark/arithmetization/r1cs/word.hpp)
+for fixed-width unsigned types.
 
 ## Check an eight-bit sum
 
@@ -87,6 +89,39 @@ in the witness pass. A witness bit belongs to the primary and auxiliary
 storage and the input mode used to create it. Fixed and growable primary
 inputs have distinct modes, even when they use the same vector.
 
+## Boolean reductions and conditional assertions
+
+Use `and_bits`, `or_bits`, `xor_bits` or `nand_bits` with two checked bits.
+Use `and_all`, `or_all`, `xor_all` or `nand_all` to reduce a span of bits to
+one. With an empty input, AND returns true and the other three return false.
+
+`is_equal(x, y)` and `is_not_equal(x, y)` return checked bits. To enforce a
+relation only when a bit is true, use `assert_equal_if` or
+`assert_not_equal_if`. Changing the guard's witness value preserves the circuit
+layout. If an active inequality receives equal values, witness generation
+throws `std::domain_error`. Check `is_satisfied` to detect a failed equality.
+
+This example uses `<array>` and the aliases from the byte sum. When
+`enabled` is true, the claimed score must equal `(2*x + 3*y)^2` in the
+field. The assertion leaves the claim unrestricted when the bit is false.
+
+```cpp
+void check_score(builder &b, builder::bit_type enabled, builder::variable_type x,
+                 builder::variable_type y, builder::variable_type claimed) {
+    using expression = builder::combination_type;
+    const std::array<expression, 2> inputs {x, y};
+    const std::array<expression, 2> weights {value {2}, value {3}};
+    const auto score = b.inner_product(inputs, weights);
+    const auto square = b.pow(score, 2u);
+    b.assert_equal_if(enabled, square, claimed, "squared score");
+}
+```
+
+`inner_product` accepts equal-length spans of linear combinations. An
+empty pair gives zero. The exponent in `pow` can be a nonnegative integer
+constant or a sequence of checked bits in little-endian order. A zero
+exponent, including the empty bit sequence, gives one even for a zero base.
+
 ## Unsigned arithmetic
 
 Use `r1cs_arithmetic ops(b)` with a builder that outlives `ops`. The first
@@ -122,6 +157,47 @@ Use a nonempty table of field constants and exactly
 `std::bit_width(table.size() - 1)` index bits. A one-entry table uses no
 index bits. For a three-entry table, the two bits can represent four values,
 so the circuit also constrains the index to be less than three.
+
+## Fixed-width unsigned words
+
+Include `word.hpp` to use `r1cs_uint8`, `r1cs_uint16`, `r1cs_uint32` or `r1cs_uint64`.
+For another width use `r1cs_word<Width, Field>`. The following function
+constrains its two input wires to 32 bits and returns a field expression for
+their mixed value. The final addition wraps modulo `2^32`.
+
+```cpp
+builder::combination_type mix(builder &b, builder::variable_type x, builder::variable_type y) {
+    using word = snark::r1cs_uint32<field>;
+    const auto left = word::from_field(b, x);
+    const auto right = word::from_field(b, y);
+    const auto folded = left.rotr(7) ^ (left >> 3);
+    return (folded + right).pack_le();
+}
+```
+
+Use `word::from_bits(b, bits)` to assemble a word from checked bits or
+`word::constant(b, n)` for a nonnegative integer that fits the chosen width.
+The first bit in `bits()` is the least significant. For words wider than
+the field modulus, `from_field` extends the canonical representation with
+zeros. In this case `pack_le()` rejects the width. Use the arithmetic
+helper to pack shorter chunks instead.
+
+| Operation | Behavior |
+| --- | --- |
+| `~`, `&`, `\|`, `^` | Apply NOT, AND, OR or XOR bit by bit. |
+| `<<`, `>>` or `shl`, `shr` | Shift by a public count, filling with zeros. Counts at least as large as the width give zero. |
+| `rotl`, `rotr` | Rotate by a public count modulo the width. |
+| `+`, `-`, `*` or `wrapping_add`, `wrapping_subtract`, `wrapping_multiply` | Keep the low `Width` bits. |
+| `saturating_add`, `saturating_subtract`, `saturating_multiply` | Clamp the result to the interval from zero to the maximum word value. |
+| `word::add_many(b, words)`, `word::saturating_add_many(b, words)` | Sum a span or initializer list of words with wrapping or saturation. An empty sequence gives zero. |
+| `is_equal`, `less_than`, `less_equal` | Compare two words and return a checked bit. |
+| `word::select(guard, yes, no)` | Choose a word using a checked bit. |
+
+Shifts and rotations rearrange checked bits without allocating wires.
+Arithmetic can allocate wires even when both operands are `const`. Binary
+operators use the left operand's diagnostic scope. A word can outlive its
+local builder scope. Keep the underlying constraint system or assignment
+vectors alive and use words from the same pass.
 
 ## Trace constraint names
 

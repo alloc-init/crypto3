@@ -14,7 +14,7 @@ Crypto3.ZK is a header-only C++ library. Its public API is under
 | --- | --- |
 | [Algorithms](include/nil/crypto3/zk/algorithms/) | Generic `generate`, `prove`, `verify`, and `aggregate` adapters for proof systems. |
 | [Polynomial commitments](include/nil/crypto3/zk/commitments/polynomial/) | FRI, LPC, KZG (including batched, v2, and IPP2 variants), and Pedersen commitments; Powers of Tau, proof-of-knowledge, proof-of-work, and MPC support. |
-| [R1CS builder](docs/r1cs_builder.md) | Define constraints and assign witnesses with the same circuit. Includes field operations, Boolean logic, and unsigned arithmetic. |
+| [R1CS builder](docs/r1cs_builder.md) | Define constraints and assign witnesses with the same circuit. Includes field operations, Boolean logic, conditional assertions, and fixed-width unsigned arithmetic. |
 | [R1CS proof systems](include/nil/crypto3/zk/snark/systems/ppzksnark/) | Pairing-based R1CS ppzkSNARK and Groth16-style R1CS GG-ppzkSNARK implementations. The GG implementation includes basic, proof-aggregation, and encrypted-input modes. |
 | [Modified SAP SNARK](docs/modified_sap_snark.md) | Standalone BN254 argument with an ordinary R1CS frontend, one odd canonical public scalar, circuit-specific trusted setup, and proof/key marshalling. It includes no zero-knowledge blinding. |
 | [Placeholder](include/nil/crypto3/zk/snark/systems/plonk/placeholder/) | PLONK Placeholder preprocessing, proving, verification, permutation, gate, lookup, and dFRI argument components, with LPC/FRI and KZG commitment backends. |
