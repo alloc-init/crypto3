@@ -1,34 +1,44 @@
-# Circuit Definition Library for =nil; Foundation's Cryptography Suite
+# Blueprint
 
-=nil; Foundation's Circuit Definition library which provides interfaces for generating ZK circuits used in proof generation. It holds information about the circuit itself, its gates, constraints, and other fixed expressions, public and private assignments needed by the ZK-SNARK system.
+Blueprint builds PLONK circuits and witness assignments for Crypto3's
+[zero-knowledge proof systems](../zk/). A component defines constraints and
+computes the witness values that satisfy them.
 
-## Usage
+Follow the [repository setup instructions](../../README.md#clone-and-build)
+and run the commands below from the repository root. To use Blueprint in
+a CMake project that already includes Crypto3, link the header-only target:
 
-This library uses Boost CMake build modules (https://github.com/NilFoundation/placeholder/tree/master/crypto3/cmake).
-To actually include this library in a project it is required to:
+```cmake
+target_link_libraries(my_target PRIVATE crypto3::blueprint)
+```
 
-1. Add [CMake Modules](https://github.com/NilFoundation/placeholder/tree/master/crypto3/cmake) to target project repository.
-2. Add all the internal dependencies using [CMake Modules](https://github.com/NilFoundation/placeholder/tree/master/crypto3/cmake) to target project repository.
-3. Initialize parent project with [CMake Modules](https://github.com/NilFoundation/placeholder/tree/master/crypto3/cmake) (Look at [crypto3](https://github.com/NilFoundation/placeholder/tree/master/crypto3) for the example)
+## Examples
 
-## Blueprint tests
+```sh
+cmake -S . -B build -DBUILD_EXAMPLES=ON
+cmake --build build/libs/blueprint/example --parallel 2
+build/libs/blueprint/example/blueprint_plonk_addition_component_example
+build/libs/blueprint/example/blueprint_test_component_example
+build/libs/blueprint/example/blueprint_curves_example
+```
+
+- [Field addition](example/plonk/addition_component.cpp) places two inputs
+  in a public input column and computes their sum in a witness column.
+- [Component composition](example/test_component.cpp) connects multiplication
+  and addition across four rows to evaluate `x³ + x + 5`.
+- [Curve addition](example/curves.cpp) compares a circuit's output with
+  native Pallas point addition.
+
+Each executable checks its result and the circuit constraints. These checks
+run locally and do not generate a proof.
+
+## Tests
+
+Use a build without `NDEBUG` so that assertions run. With the default Unix
+Makefiles generator, build and run only the Blueprint tests with:
 
 ```sh
 cmake -S . -B build -DBUILD_TESTS=ON
-cmake --build build/test -j4
-ctest --test-dir build -L '^crypto3-blueprint$' -j4 --output-on-failure
+cmake --build build/libs/blueprint/test --parallel 4
+ctest --test-dir build -L '^crypto3-blueprint$' --parallel 4 --output-on-failure
 ```
-
-The tests use assertions, so choose a build without `NDEBUG`.
-
-## Dependencies
-
-### Internal
-
-* [Algebra](https://github.com/NilFoundation/placeholder/tree/master/crypto3/libs/algebra).
-* [Zk](https://github.com/NilFoundation/placeholder/tree/master/crypto3/libs/zk).
-* [Random](https://github.com/NilFoundation/placeholder/tree/master/crypto3/libs/random).
-* [Hash](https://github.com/NilFoundation/placeholder/tree/master/crypto3/libs/hash).
-
-### External
-* [Boost](https://boost.org) (>= 1.73)

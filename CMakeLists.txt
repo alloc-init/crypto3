@@ -33,6 +33,7 @@ cm_setup_version(VERSION 0.3.0 PREFIX ${CMAKE_WORKSPACE_NAME})
 
 option(BUILD_TESTS "Enable tests" TRUE)# used by CMTest module; If set to false, tests are removed from crypto3::all target. User still can build individual ones.
 option(BUILD_BENCH_TESTS "Build performance benchmark tests" FALSE)
+option(BUILD_EXAMPLES "Build component examples" FALSE)
 option(BUILD_DOCS "Build with configuring Doxygen documentation compiler" FALSE)
 
 if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
