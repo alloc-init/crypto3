@@ -29,6 +29,7 @@
 #include <bit>
 #include <concepts>
 #include <cstddef>
+#include <limits>
 #include <span>
 #include <stdexcept>
 #include <type_traits>
@@ -48,6 +49,10 @@ namespace nil::crypto3::zk::snark {
             boost::multiprecision::msb(bound);
             boost::multiprecision::lsb(bound);
             boost::multiprecision::bit_test(bound, 0);
+            // Modular residues can expose bit operations without representing integer bounds.
+            requires std::numeric_limits<std::remove_cvref_t<Integer>>::is_integer ||
+                         (boost::multiprecision::is_number_expression<std::remove_cvref_t<Integer>>::value &&
+                          std::numeric_limits<typename std::remove_cvref_t<Integer>::result_type>::is_integer);
         };
     }    // namespace detail
 

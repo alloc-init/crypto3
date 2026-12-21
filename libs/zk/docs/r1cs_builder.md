@@ -114,7 +114,9 @@ field width, keep its bits or pack smaller chunks.
 
 If a witness exceeds the requested width, `unpack_le` and `assert_range`
 throw `std::out_of_range`. Use a nonnegative integer for a constant
-comparison bound. The overloads exclude `bool`.
+comparison bound. If the bound is a field constant, call
+`ops.less_than(bits, limit.to_integral())` to compare against its canonical
+integer value. The overloads exclude `bool` and internal field storage.
 
 Use a nonempty table of field constants and exactly
 `std::bit_width(table.size() - 1)` index bits. A one-entry table uses no

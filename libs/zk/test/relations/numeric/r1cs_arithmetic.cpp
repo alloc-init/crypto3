@@ -36,6 +36,7 @@
 #include <tuple>
 #include <vector>
 
+#include <boost/multiprecision/cpp_int.hpp>
 #include <boost/multiprecision/integer.hpp>
 #include <boost/test/unit_test.hpp>
 
@@ -61,6 +62,10 @@ namespace {
     };
     static_assert(accepted_bound<std::uint64_t>);
     static_assert(accepted_bound<large_field::integral_type>);
+    static_assert(accepted_bound<decltype(value {1}.to_integral())>);
+    static_assert(accepted_bound<bit[2]>);    // Uses the two-word overload.
+    static_assert(!accepted_bound<value::data_type>);
+    static_assert(!accepted_bound<large_field::value_type::data_type>);
     static_assert(!accepted_bound<bool>);
 
     template<typename Builder>
@@ -297,6 +302,12 @@ BOOST_AUTO_TEST_CASE(strict_and_inclusive_assertions) {
           [](auto x, auto y) { return x < y; });
     check([](auto &op, const auto &a, const auto &c) { op.assert_less_equal(a, c); },
           [](auto x, auto y) { return x <= y; });
+    const boost::multiprecision::cpp_int base {4};
+    static_assert(accepted_bound<decltype(base + 1)>);
+    check([&](auto &op, const auto &a, const auto &) { op.assert_less_than(a, base + 1); },
+          [](auto x, auto) { return x < 5; });
+    check([](auto &op, const auto &a, const auto &) { op.assert_less_equal(a, value {5}.to_integral()); },
+          [](auto x, auto) { return x <= 5; });
     for (auto bound : {0U, 1U, 5U, 7U, 8U}) {
         check([&](auto &op, const auto &a, const auto &) { op.assert_less_than(a, bound); },
               [&](auto x, auto) { return x < bound; });
