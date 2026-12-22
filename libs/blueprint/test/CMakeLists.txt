@@ -65,6 +65,7 @@ foreach(TEST_FILE IN ITEMS
         utils/connectedness_check
         private_input
         component_batch
+        r1cs/chacha20_poly1305
         r1cs/circuit_builder
         r1cs/keccak
         r1cs/arithmetic
