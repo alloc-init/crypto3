@@ -31,7 +31,7 @@
 #include <cstdint>
 #include <type_traits>
 #include <limits>
-#include <iterator>
+#include <stdexcept>
 
 #include <nil/marshalling/endianness.hpp>
 
@@ -61,13 +61,11 @@ namespace nil {
 
                 /// @brief Write part of integral value into the output area using big
                 ///     endian notation.
-                /// @tparam TSize Number of bytes to write.
+                /// @tparam TSize Number of bits to write.
                 /// @param[in] value Integral type value to be written.
                 /// @param[in, out] iter Output iterator.
-                /// @pre TSize <= sizeof(T).
-                /// @pre The iterator must be valid and can be successfully dereferenced
-                ///      and incremented at least TSize times.
-                /// @post The iterator is advanced.
+                /// @pre The output must have room for TSize bits, rounded up to whole chunks.
+                /// @throws std::overflow_error if the value exceeds TSize bits.
                 template<std::size_t TSize, typename T, typename TIter>
                 void write_big_endian(T value, TIter &iter) {
                     std::size_t units_bits = std::is_same_v<typename std::iterator_traits<TIter>::value_type, bool> ?
@@ -77,9 +75,11 @@ namespace nil {
                     std::size_t chunks_count = (TSize / chunk_bits) + ((TSize % chunk_bits) ? 1 : 0);
 
                     if (value > 0) {
-                        std::size_t begin_index =
-                            chunks_count - ((boost::multiprecision::msb(value) + 1) / chunk_bits +
-                                            (((boost::multiprecision::msb(value) + 1) % chunk_bits) ? 1 : 0));
+                        const std::size_t top_bit = boost::multiprecision::msb(value);
+                        if (top_bit >= TSize) {
+                            throw std::overflow_error("Integral value exceeds the output bit width");
+                        }
+                        const std::size_t begin_index = chunks_count - (top_bit / chunk_bits + 1);
 
                         std::fill(iter, iter + begin_index, 0);
 
@@ -153,13 +153,10 @@ namespace nil {
                     export_bits(value, iter, chunk_bits, false);
                 }
 
-                /// @brief Write integral value into the output area using big
-                ///     endian notation.
-                /// @param[in] value Integral type value to be written.
-                /// @param[in, out] iter Output iterator.
-                /// @pre The iterator must be valid and can be successfully dereferenced
-                ///      and incremented at least sizeof(T) times.
-                /// @post The iterator is advanced.
+                /// @brief Write a fixed-width value in little-endian order.
+                /// @tparam TSize Number of bits to write.
+                /// @pre The output must have room for TSize bits, rounded up to whole chunks.
+                /// @throws std::overflow_error if the value exceeds TSize bits.
                 template<std::size_t TSize, typename T, typename TIter>
                 void write_little_endian(T value, TIter &iter) {
                     std::size_t units_bits = std::is_same_v<typename std::iterator_traits<TIter>::value_type, bool> ?
@@ -169,8 +166,11 @@ namespace nil {
                     std::size_t chunks_count = (TSize / chunk_bits) + ((TSize % chunk_bits) ? 1 : 0);
 
                     if (value > 0) {
-                        std::size_t begin_index = ((boost::multiprecision::msb(value) + 1) / chunk_bits +
-                                                   (((boost::multiprecision::msb(value) + 1) % chunk_bits) ? 1 : 0));
+                        const std::size_t top_bit = boost::multiprecision::msb(value);
+                        if (top_bit >= TSize) {
+                            throw std::overflow_error("Integral value exceeds the output bit width");
+                        }
+                        const std::size_t begin_index = top_bit / chunk_bits + 1;
 
                         if (begin_index < chunks_count) {
                             std::fill(iter + begin_index, iter + chunks_count, 0x00);
