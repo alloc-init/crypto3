@@ -71,6 +71,7 @@ foreach(TEST_FILE IN ITEMS
         r1cs/packing
         r1cs/word
         r1cs/sha256
+        r1cs/hkdf_sha256
 )
     define_blueprint_test(${TEST_FILE})
 endforeach()
