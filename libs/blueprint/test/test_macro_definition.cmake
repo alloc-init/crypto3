@@ -21,7 +21,7 @@ macro(define_custom_blueprint_test test prefix)
     # respecting explicit compiler flags and Debug/Release configurations.
     if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_CXX_FLAGS
        AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang"
-       AND full_test_name MATCHES "bbf|keccak|sha256|add_mul_zkllvm")
+       AND full_test_name MATCHES "bbf|keccak|mlkem768|sha256|add_mul_zkllvm")
         target_compile_options(${full_test_name} PRIVATE -Og)
     endif()
 
