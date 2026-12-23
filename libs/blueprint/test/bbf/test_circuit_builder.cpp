@@ -64,10 +64,10 @@ bool check_proof(const circuit<zk::snark::plonk_constraint_system<FieldType>> &b
     using merkle_hash_type = nil::crypto3::hashes::keccak_1600<256>;
     using transcript_type =
         typename nil::crypto3::zk::transcript::fiat_shamir_heuristic_sequential<transcript_hash_type>;
-    using lpc_params_type =
-        nil::crypto3::zk::commitments::list_polynomial_commitment_params<merkle_hash_type, transcript_hash_type,
-                                                                         2    // m
-                                                                         >;
+    using lpc_params_type = nil::crypto3::zk::commitments::list_polynomial_commitment_params<merkle_hash_type,
+                                                                                             transcript_hash_type,
+                                                                                             2    // m
+                                                                                             >;
 
     using lpc_type = nil::crypto3::zk::commitments::list_polynomial_commitment<FieldType, lpc_params_type>;
     using lpc_scheme_type = typename nil::crypto3::zk::commitments::lpc_commitment_scheme<lpc_type>;
@@ -76,16 +76,16 @@ bool check_proof(const circuit<zk::snark::plonk_constraint_system<FieldType>> &b
     lpc_scheme_type lpc_scheme(fri_params);
 
     std::cout << "Public preprocessor" << std::endl;
-    typename nil::crypto3::zk::snark::placeholder_public_preprocessor<
-        FieldType, lpc_placeholder_params_type>::preprocessed_data_type lpc_preprocessed_public_data =
-        nil::crypto3::zk::snark::placeholder_public_preprocessor<FieldType, lpc_placeholder_params_type>::process(
-            bp, assignment.public_table(), desc, lpc_scheme, 10);
+    typename nil::crypto3::zk::snark::placeholder_public_preprocessor<FieldType, lpc_placeholder_params_type>::
+        preprocessed_data_type lpc_preprocessed_public_data =
+            nil::crypto3::zk::snark::placeholder_public_preprocessor<FieldType, lpc_placeholder_params_type>::process(
+                bp, assignment.public_table(), desc, lpc_scheme, 10);
 
     std::cout << "Private preprocessor" << std::endl;
-    typename nil::crypto3::zk::snark::placeholder_private_preprocessor<
-        FieldType, lpc_placeholder_params_type>::preprocessed_data_type lpc_preprocessed_private_data =
-        nil::crypto3::zk::snark::placeholder_private_preprocessor<FieldType, lpc_placeholder_params_type>::process(
-            bp, assignment.private_table(), desc);
+    typename nil::crypto3::zk::snark::placeholder_private_preprocessor<FieldType, lpc_placeholder_params_type>::
+        preprocessed_data_type lpc_preprocessed_private_data =
+            nil::crypto3::zk::snark::placeholder_private_preprocessor<FieldType, lpc_placeholder_params_type>::process(
+                bp, assignment.private_table(), desc);
 
     std::cout << "Prover" << std::endl;
     auto lpc_proof = nil::crypto3::zk::snark::placeholder_prover<FieldType, lpc_placeholder_params_type>::process(

@@ -392,8 +392,8 @@ namespace nil {
                 }
 
                 virtual void execute_opcode() override {
-                    _zkevm_states.push_back(zkevm_state(
-                        call_id, bytecode_hash, pc, current_opcode, stack.size(), memory.size(), gas, rw_counter));
+                    _zkevm_states.push_back(zkevm_state(call_id, bytecode_hash, pc, current_opcode, stack.size(),
+                                                        memory.size(), gas, rw_counter));
                     zkevm_basic_evm::execute_opcode();
                 }
 
@@ -1040,8 +1040,8 @@ namespace nil {
                         copy_event cpy =
                             codecopy_copy_event(bytecode_hash, source, call_id, destination, rw_counter, real_length);
 
-                        copy_event cpy2 = zero_memory_copy_event(
-                            call_id, destination + real_length, rw_counter + real_length, zero_length);
+                        copy_event cpy2 = zero_memory_copy_event(call_id, destination + real_length,
+                                                                 rw_counter + real_length, zero_length);
 
                         for (std::size_t i = 0; i < length; i++) {
                             _short_rw_operations.push_back(memory_rw_operation(call_id, destination + i, rw_counter++,
@@ -1073,11 +1073,11 @@ namespace nil {
                     _zkevm_states.back().load_stack(stack, s + 1);
                     _short_rw_operations.push_back(
                         stack_rw_operation(call_id, stack.size() - 1, rw_counter++, false, stack[stack.size() - 1]));
-                    _short_rw_operations.push_back(stack_rw_operation(
-                        call_id, stack.size() - s - 1, rw_counter++, false, stack[stack.size() - s - 1]));
+                    _short_rw_operations.push_back(stack_rw_operation(call_id, stack.size() - s - 1, rw_counter++,
+                                                                      false, stack[stack.size() - s - 1]));
                     zkevm_basic_evm::swapx(s);
-                    _short_rw_operations.push_back(stack_rw_operation(
-                        call_id, stack.size() - s - 1, rw_counter++, true, stack[stack.size() - s - 1]));
+                    _short_rw_operations.push_back(stack_rw_operation(call_id, stack.size() - s - 1, rw_counter++, true,
+                                                                      stack[stack.size() - s - 1]));
                     _short_rw_operations.push_back(
                         stack_rw_operation(call_id, stack.size() - 1, rw_counter++, true, stack[stack.size() - 1]));
                 }
@@ -1476,8 +1476,8 @@ namespace nil {
 
                 void append_stack_reads(std::size_t r) {
                     for (std::size_t i = 0; i < r; i++) {
-                        _short_rw_operations.push_back(stack_rw_operation(
-                            call_id, stack.size() - 1 - i, rw_counter++, false, stack[stack.size() - 1 - i]));
+                        _short_rw_operations.push_back(stack_rw_operation(call_id, stack.size() - 1 - i, rw_counter++,
+                                                                          false, stack[stack.size() - 1 - i]));
                     }
                 }
 
@@ -1494,8 +1494,8 @@ namespace nil {
 
                 void append_stack_writes(std::size_t w) {
                     for (std::size_t i = 0; i < w; i++) {
-                        _short_rw_operations.push_back(stack_rw_operation(
-                            call_id, stack.size() - w + i, rw_counter++, true, stack[stack.size() - w + i]));
+                        _short_rw_operations.push_back(stack_rw_operation(call_id, stack.size() - w + i, rw_counter++,
+                                                                          true, stack[stack.size() - w + i]));
                     }
                 }
 

@@ -309,8 +309,8 @@ static void check_selected_root(bool generate_proof, bool bind_code,
             expected[0].insert(expected[0].end(), input.receipt_logs->begin(), input.receipt_logs->end());
         BOOST_REQUIRE_EQUAL(expected[0].size(), bind_entry ? 156 + calldata.size() + (bind_sender ? 10 : 0) +
                                                                  (log_receipt ? input.receipt_logs->size() : 0) :
-                                                bind_code  ? 154 :
-                                                             137);
+                                                bind_code ? 154 :
+                                                            137);
         const auto replacement_inputs = nil_verified_storage_replacement_inputs<field>(
             previous_header, previous_hash, current_header, current_hash, shard, change);
         BOOST_REQUIRE_EQUAL(replacement_inputs[0].size(), 180);

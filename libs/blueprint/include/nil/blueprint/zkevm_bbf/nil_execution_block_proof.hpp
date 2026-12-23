@@ -180,8 +180,10 @@ namespace nil::blueprint::bbf {
 
     inline std::vector<std::uint8_t> prove_nil_execution_block(const nil_execution_block_data &data,
                                                                const nil_execution_proposal &proposal,
-                                                               std::span<const std::uint8_t, 32> parent,
-                                                               std::span<const std::uint8_t, 32> child,
+                                                               std::span<const std::uint8_t, 32>
+                                                                   parent,
+                                                               std::span<const std::uint8_t, 32>
+                                                                   child,
                                                                const nil_execution_proof::shape &trusted_shape) {
         using namespace nil_execution_proof;
         auto proof = ethereum_l1_proof_detail::prove_circuit<builder>(
@@ -192,10 +194,13 @@ namespace nil::blueprint::bbf {
     }
 
     inline bool verify_nil_execution_block(const nil_execution_proposal &proposal,
-                                           std::span<const std::uint8_t, 32> parent,
-                                           std::span<const std::uint8_t, 32> child,
+                                           std::span<const std::uint8_t, 32>
+                                               parent,
+                                           std::span<const std::uint8_t, 32>
+                                               child,
                                            const nil_execution_proof::shape &trusted_shape,
-                                           std::span<const std::uint8_t> proof) {
+                                           std::span<const std::uint8_t>
+                                               proof) {
         using namespace nil_execution_proof;
         if (has_192_tag(proof))
             return false;
@@ -205,8 +210,10 @@ namespace nil::blueprint::bbf {
 
     inline std::vector<std::uint8_t> prove_nil_execution_block_192(const nil_execution_block_data &data,
                                                                    const nil_execution_proposal &proposal,
-                                                                   std::span<const std::uint8_t, 32> parent,
-                                                                   std::span<const std::uint8_t, 32> child,
+                                                                   std::span<const std::uint8_t, 32>
+                                                                       parent,
+                                                                   std::span<const std::uint8_t, 32>
+                                                                       child,
                                                                    const nil_execution_proof::shape &trusted_shape) {
         using namespace nil_execution_proof;
         auto proof = ethereum_l1_proof_detail::prove_circuit<builder, candidate_scheme,
@@ -219,10 +226,13 @@ namespace nil::blueprint::bbf {
     }
 
     inline bool verify_nil_execution_block_192(const nil_execution_proposal &proposal,
-                                               std::span<const std::uint8_t, 32> parent,
-                                               std::span<const std::uint8_t, 32> child,
+                                               std::span<const std::uint8_t, 32>
+                                                   parent,
+                                               std::span<const std::uint8_t, 32>
+                                                   child,
                                                const nil_execution_proof::shape &trusted_shape,
-                                               std::span<const std::uint8_t> proof) {
+                                               std::span<const std::uint8_t>
+                                                   proof) {
         using namespace nil_execution_proof;
         if (proof.size() > max_proof_192_bytes || !has_192_tag(proof))
             return false;

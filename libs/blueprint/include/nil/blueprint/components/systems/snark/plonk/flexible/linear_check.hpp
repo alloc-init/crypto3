@@ -252,14 +252,14 @@ namespace nil {
                 template<typename ContainerType>
                 dfri_linear_check(ContainerType witness, std::size_t m_,
                                   std::vector<std::pair<std::size_t, std::size_t>> &eval_map_) :
-                    component_type(witness, {}, {}, get_manifest()), m(m_), eval_map(eval_map_) { };
+                    component_type(witness, {}, {}, get_manifest()), m(m_), eval_map(eval_map_) {};
 
                 template<typename WitnessContainerType, typename ConstantContainerType,
                          typename PublicInputContainerType>
                 dfri_linear_check(WitnessContainerType witness, ConstantContainerType constant,
                                   PublicInputContainerType public_input, std::size_t m_,
                                   std::vector<std::pair<std::size_t, std::size_t>> &eval_map_) :
-                    component_type(witness, constant, public_input, get_manifest()), m(m_), eval_map(eval_map_) { };
+                    component_type(witness, constant, public_input, get_manifest()), m(m_), eval_map(eval_map_) {};
 
                 dfri_linear_check(
                     std::initializer_list<typename component_type::witness_container_type::value_type>

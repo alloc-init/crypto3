@@ -229,14 +229,14 @@ namespace nil {
                 template<typename ContainerType>
                 final_polynomial_check(ContainerType witness, std::size_t power_, std::size_t lambda_) :
                     component_type(witness, {}, {}, get_manifest(power_, lambda_)), power(power_), lambda(lambda_),
-                    rows_amount(get_rows_amount(witness.size(), power, lambda)) { };
+                    rows_amount(get_rows_amount(witness.size(), power, lambda)) {};
 
                 template<typename WitnessContainerType, typename ConstantContainerType,
                          typename PublicInputContainerType>
                 final_polynomial_check(WitnessContainerType witness, ConstantContainerType constant,
                                        PublicInputContainerType public_input, std::size_t power_, std::size_t lambda_) :
                     component_type(witness, constant, public_input, get_manifest(power_, lambda_)), power(power_),
-                    lambda(lambda_), rows_amount(get_rows_amount(witness.size(), power_, lambda_)) { };
+                    lambda(lambda_), rows_amount(get_rows_amount(witness.size(), power_, lambda_)) {};
 
                 final_polynomial_check(
                     std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,

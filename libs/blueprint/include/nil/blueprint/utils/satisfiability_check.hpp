@@ -109,8 +109,8 @@ namespace nil {
                 if (verbose)
                     BOOST_LOG_TRIVIAL(info) << "Satisfiability check. Check" << std::endl;
 
-                auto gate_check_fn = [&gates, &bp, &assignments, this, verbose](
-                                         std::size_t gate_idx, std::size_t start, std::size_t end) -> bool {
+                auto gate_check_fn = [&gates, &bp, &assignments, this, verbose](std::size_t gate_idx, std::size_t start,
+                                                                                std::size_t end) -> bool {
                     Column selector;
                     if (auto index = gates[gate_idx].selector_index;
                         index <= crypto3::zk::snark::PLONK_MAX_SELECTOR_ID) {
@@ -208,9 +208,8 @@ namespace nil {
                 // Finish lookup-library reservation on the calling thread.
                 const auto &dynamic_tables = bp.get_reserved_dynamic_tables();
                 const auto &fixed_tables = bp.get_reserved_tables();
-                auto lookup_check_fn =
-                    [&lookup_gates, &assignments, &bp, &dynamic_tables, &fixed_tables, verbose, this](
-                        size_t gate_idx, size_t start, size_t end) -> bool {
+                auto lookup_check_fn = [&lookup_gates, &assignments, &bp, &dynamic_tables, &fixed_tables, verbose,
+                                        this](size_t gate_idx, size_t start, size_t end) -> bool {
                     Column selector;
                     auto index = lookup_gates[gate_idx].tag_index;
                     if (index <= crypto3::zk::snark::PLONK_MAX_SELECTOR_ID) {

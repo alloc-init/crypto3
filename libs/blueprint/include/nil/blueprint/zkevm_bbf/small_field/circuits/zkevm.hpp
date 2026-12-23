@@ -393,7 +393,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         }
 
         static table_params get_bytecode_requirements(std::size_t max_bytecode,
-                                                      std::optional<bytecode_authentication_limits> authentication) {
+                                                      std::optional<bytecode_authentication_limits>
+                                                          authentication) {
             if (authentication) {
                 return AuthenticatedBytecode::get_minimal_requirements(max_bytecode, authentication->keccak_blocks,
                                                                        authentication->bytecodes);

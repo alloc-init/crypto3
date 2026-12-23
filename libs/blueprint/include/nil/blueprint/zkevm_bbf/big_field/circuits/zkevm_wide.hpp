@@ -229,8 +229,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                         throw std::length_error("Big-field wide zkEVM trace exceeds its execution rows");
                     }
 
-                    context_type op_ct = context_object.fresh_subcontext(
-                        opcode_area, current_row, current_row + current_opcode_bare_rows_amount);
+                    context_type op_ct = context_object.fresh_subcontext(opcode_area, current_row,
+                                                                         current_row + current_opcode_bare_rows_amount);
                     BOOST_LOG_TRIVIAL(debug)
                         << std::dec << current_opcode << " op = " << opcode_id << " assigned as " << std::hex
                         << current_state.opcode() << std::dec << " on row " << current_row << " uses "

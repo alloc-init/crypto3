@@ -45,8 +45,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
         using word_type = zkevm_word_type;
 
         using input_type = std::conditional_t<stage == GenerationStage::assignment,
-                                              std::vector<std::pair<zkevm_word_type, zkevm_word_type>>,
-                                              std::monostate>;
+                                              std::vector<std::pair<zkevm_word_type, zkevm_word_type>>, std::monostate>;
 
         std::size_t max_exponentiations;
         std::vector<TYPE> selector;

@@ -88,8 +88,8 @@ namespace nil {
                     return _are_there_more_blocks;
                 }
 
-                virtual std::tuple<zkevm_transaction, std::map<zkevm_word_type, zkevm_account>,
-                                   std::set<zkevm_word_type>>
+                virtual std::
+                    tuple<zkevm_transaction, std::map<zkevm_word_type, zkevm_account>, std::set<zkevm_word_type>>
                     load_transaction(std::size_t tx_order) override {
                     current_tx = tx_order;
                     zkevm_transaction tx;

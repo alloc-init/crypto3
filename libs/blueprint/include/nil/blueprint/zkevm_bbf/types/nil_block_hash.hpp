@@ -17,7 +17,8 @@ namespace nil::blueprint::bbf {
     // Nil d67cbbe, Block.Hash(shardId) hashes canonical BlockData SSZ and replaces
     // the first two digest bytes with the big-endian shard ID.
     inline nil_block_data_roots<std::uint8_t> nil_verified_block_roots(std::span<const std::uint8_t> header,
-                                                                       std::span<const std::uint8_t> expected_hash,
+                                                                       std::span<const std::uint8_t>
+                                                                           expected_hash,
                                                                        std::uint32_t shard_id) {
         using block_data = nil_block_data_roots<std::uint8_t>;
         if (expected_hash.size() != block_data::hash_size || shard_id > std::numeric_limits<std::uint16_t>::max()) {
@@ -47,9 +48,12 @@ namespace nil::blueprint::bbf {
     };
 
     inline nil_verified_blocks nil_verified_header_pair(std::span<const std::uint8_t> pre_header,
-                                                        std::span<const std::uint8_t> expected_pre_hash,
-                                                        std::span<const std::uint8_t> post_header,
-                                                        std::span<const std::uint8_t> expected_post_hash,
+                                                        std::span<const std::uint8_t>
+                                                            expected_pre_hash,
+                                                        std::span<const std::uint8_t>
+                                                            post_header,
+                                                        std::span<const std::uint8_t>
+                                                            expected_post_hash,
                                                         std::uint32_t shard) {
         const auto pre = nil_verified_block_roots(pre_header, expected_pre_hash, shard);
         const auto post = nil_verified_block_roots(post_header, expected_post_hash, shard);

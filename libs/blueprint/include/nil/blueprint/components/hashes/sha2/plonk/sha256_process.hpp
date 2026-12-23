@@ -163,7 +163,7 @@ namespace nil {
                          typename PublicInputContainerType>
                 sha256_process(WitnessContainerType witness, ConstantContainerType constant,
                                PublicInputContainerType public_input) :
-                    component_type(witness, constant, public_input, get_manifest()) { };
+                    component_type(witness, constant, public_input, get_manifest()) {};
 
                 sha256_process(std::initializer_list<typename component_type::witness_container_type::value_type>
                                    witnesses,

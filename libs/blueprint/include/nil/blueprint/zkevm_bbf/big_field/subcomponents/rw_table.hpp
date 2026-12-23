@@ -98,8 +98,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                     value_lo};
         }
 
-        static std::vector<TYPE>
-            memory_lookup(TYPE call_id, TYPE memory_address, TYPE rw_counter, TYPE is_write, TYPE value_lo) {
+        static std::vector<TYPE> memory_lookup(TYPE call_id, TYPE memory_address, TYPE rw_counter, TYPE is_write,
+                                               TYPE value_lo) {
             return {TYPE(std::size_t(rw_operation_type::memory)),
                     call_id,
                     memory_address,
@@ -109,8 +109,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                     value_lo};
         }
 
-        static std::vector<TYPE>
-            calldata_r_lookup(TYPE call_id, TYPE calldata_address, TYPE rw_counter, TYPE value_lo) {
+        static std::vector<TYPE> calldata_r_lookup(TYPE call_id, TYPE calldata_address, TYPE rw_counter,
+                                                   TYPE value_lo) {
             return {TYPE(std::size_t(rw_operation_type::calldata)),
                     call_id,
                     calldata_address,
@@ -120,8 +120,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                     value_lo};
         }
 
-        static std::vector<TYPE>
-            calldata_lookup(TYPE call_id, TYPE calldata_address, TYPE rw_counter, TYPE is_write, TYPE value_lo) {
+        static std::vector<TYPE> calldata_lookup(TYPE call_id, TYPE calldata_address, TYPE rw_counter, TYPE is_write,
+                                                 TYPE value_lo) {
             return {TYPE(std::size_t(rw_operation_type::calldata)),
                     call_id,
                     calldata_address,
@@ -131,8 +131,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                     value_lo};
         }
 
-        static std::vector<TYPE>
-            returndata_r_lookup(TYPE call_id, TYPE returndata_address, TYPE rw_counter, TYPE value_lo) {
+        static std::vector<TYPE> returndata_r_lookup(TYPE call_id, TYPE returndata_address, TYPE rw_counter,
+                                                     TYPE value_lo) {
             return {TYPE(std::size_t(rw_operation_type::returndata)),
                     call_id,
                     returndata_address,
@@ -142,8 +142,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                     value_lo};
         }
 
-        static std::vector<TYPE>
-            returndata_lookup(TYPE call_id, TYPE returndata_address, TYPE rw_counter, TYPE is_write, TYPE value_lo) {
+        static std::vector<TYPE> returndata_lookup(TYPE call_id, TYPE returndata_address, TYPE rw_counter,
+                                                   TYPE is_write, TYPE value_lo) {
             return {TYPE(std::size_t(rw_operation_type::returndata)),
                     call_id,
                     returndata_address,

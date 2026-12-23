@@ -133,8 +133,8 @@ namespace nil::blueprint::bbf {
 
     // EIP-4844
     template<>
-    inline PrecompileResult evaluate_precompile<Precompile::kPointEvaluation>(size_t gas,
-                                                                              std::span<const uint8_t> input) {
+    inline auto evaluate_precompile<Precompile::kPointEvaluation>(size_t gas, std::span<const uint8_t> input)
+        -> PrecompileResult {
         using namespace detail;
         using namespace crypto3;
         using Curve = algebra::curves::bls12<381>;

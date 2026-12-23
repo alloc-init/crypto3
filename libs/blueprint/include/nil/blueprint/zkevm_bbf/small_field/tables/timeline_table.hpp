@@ -81,7 +81,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 }
 
                 for (std::size_t i = 0;
-                     i < (timeline.size() < start ? 0 : std::min(timeline.size() - start, max_timeline)); i++) {
+                     i < (timeline.size() < start ? 0 : std::min(timeline.size() - start, max_timeline));
+                     i++) {
                     rw_id[i] = timeline[start + i].rw_id;
                     rw_256_table_selector[i] = (timeline[start + i].op == rw_operation_type::stack ||
                                                 timeline[start + i].op == rw_operation_type::call_context) ?

@@ -74,8 +74,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             return {.witnesses = witnesses, .public_inputs = 0, .constants = 0, .rows = max_state};
         }
 
-        static void
-            allocate_public_inputs(context_type &context, input_type &input, std::size_t max_state, bool = false) {
+        static void allocate_public_inputs(context_type &context, input_type &input, std::size_t max_state,
+                                           bool = false) {
         }
 
         state_transition(context_type &context_object, const input_type &input, std::size_t max_state,

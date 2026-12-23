@@ -930,8 +930,8 @@ namespace nil::blueprint::bbf {
             h = new node_header_string(context_object);
             this->header = h;
             if (_trie_type == mpt_type::storage_trie)
-                inner = new node_inner_string(
-                    context_object, get_max_rlp_length(32), _q_type, false, padding_type::left_padding);
+                inner = new node_inner_string(context_object, get_max_rlp_length(32), _q_type, false,
+                                              padding_type::left_padding);
             else
                 inner = node_inner_array::new_node_inner_array(context_object, _trie_type, _q_type);
         }

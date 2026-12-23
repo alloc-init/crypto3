@@ -128,13 +128,13 @@ namespace nil {
                 }
 
                 template<typename ContainerType>
-                explicit poseidon(ContainerType witness) : component_type(witness, {}, {}, get_manifest()) { };
+                explicit poseidon(ContainerType witness) : component_type(witness, {}, {}, get_manifest()) {};
 
                 template<typename WitnessContainerType, typename ConstantContainerType,
                          typename PublicInputContainerType>
                 poseidon(WitnessContainerType witness, ConstantContainerType constant,
                          PublicInputContainerType public_input) :
-                    component_type(witness, constant, public_input, get_manifest()) { };
+                    component_type(witness, constant, public_input, get_manifest()) {};
 
                 poseidon(std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
                          std::initializer_list<typename component_type::constant_container_type::value_type>

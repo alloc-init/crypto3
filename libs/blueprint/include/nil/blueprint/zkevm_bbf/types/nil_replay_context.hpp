@@ -13,9 +13,12 @@ namespace nil::blueprint::bbf {
     // Match Nil d67cbbe RemoteTracer.GetBlockTraces. The live node and replay
     // tracer construct different contexts. This function binds the replay context.
     inline execution_block_context nil_verified_replay_block_context(std::span<const std::uint8_t> previous_header,
-                                                                     std::span<const std::uint8_t> previous_hash,
-                                                                     std::span<const std::uint8_t> current_header,
-                                                                     std::span<const std::uint8_t> current_hash,
+                                                                     std::span<const std::uint8_t>
+                                                                         previous_hash,
+                                                                     std::span<const std::uint8_t>
+                                                                         current_header,
+                                                                     std::span<const std::uint8_t>
+                                                                         current_hash,
                                                                      std::uint32_t shard_id) {
         const auto pair =
             nil_verified_header_pair(previous_header, previous_hash, current_header, current_hash, shard_id);

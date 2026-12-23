@@ -400,11 +400,9 @@ namespace nil {
                                  base_basic_integral_type(scalar_basic_integral_type(integral_type(V.to_integral())))) /
                                 2;
 
-                            SCALAR_TYPE
-                            u1 = r.is_zero() ? 2 : -z * r.inversed(),    // if r = 0, the signature
-                                // is invalid, but we
-                                u2 = r.is_zero() ? 2 : s * r.inversed();    // don't wanto to break the
-                            // scalar multiplication
+                            // If r is zero, the signature is invalid. Keep scalar multiplication defined.
+                            SCALAR_TYPE u1 = r.is_zero() ? 2 : -z * r.inversed();
+                            SCALAR_TYPE u2 = r.is_zero() ? 2 : s * r.inversed();
                             ec_point_value_type R = ec_point_value_type(scalar_basic_integral_type(x1.to_integral()),
                                                                         scalar_basic_integral_type(y1.to_integral()));
                             QA = G * u1 + R * u2;

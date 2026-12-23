@@ -201,7 +201,7 @@ namespace nil {
                 sha512_process(WitnessContainerType witness, ConstantContainerType constant,
                                PublicInputContainerType public_input) :
                     component_type(witness, constant, public_input, get_manifest()),
-                    word_range_check(witness, constant, public_input, 64) { };
+                    word_range_check(witness, constant, public_input, 64) {};
 
                 sha512_process(std::initializer_list<typename component_type::witness_container_type::value_type>
                                    witnesses,

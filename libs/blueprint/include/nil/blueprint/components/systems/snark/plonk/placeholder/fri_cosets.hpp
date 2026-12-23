@@ -73,8 +73,8 @@ namespace nil {
                     return (nineb_rows > 1) + (nineb_rows > 2) + 1 + (remaining_bits > 0);
                 }
 
-                static std::size_t
-                    rows_amount_internal(std::size_t witness_amount, std::size_t n, std::size_t total_bits) {
+                static std::size_t rows_amount_internal(std::size_t witness_amount, std::size_t n,
+                                                        std::size_t total_bits) {
                     std::size_t trans_9_bl_space = 9 * n % witness_amount;
                     // space occupied by 9-blocks in transition line
                     // space for 3-bit_blocks in transition line
@@ -207,7 +207,7 @@ namespace nil {
                            PublicInputContainerType public_input,
                            std::size_t n_,
                            value_type omega_) :
-                    component_type(witness, constant, public_input, get_manifest(n_, omega_)), n(n_), omega(omega_) { };
+                    component_type(witness, constant, public_input, get_manifest(n_, omega_)), n(n_), omega(omega_) {};
 
                 fri_cosets(std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
                            std::initializer_list<typename component_type::constant_container_type::value_type>

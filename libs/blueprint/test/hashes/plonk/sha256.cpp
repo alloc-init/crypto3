@@ -47,7 +47,8 @@ using namespace nil;
 
 template<typename BlueprintFieldType>
 void test_sha256(std::vector<typename BlueprintFieldType::value_type> public_input,
-                 std::array<typename BlueprintFieldType::value_type, 2> expected_res) {
+                 std::array<typename BlueprintFieldType::value_type, 2>
+                     expected_res) {
     constexpr std::size_t WitnessColumns = 9;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 33;
@@ -89,7 +90,8 @@ void test_sha256(std::vector<typename BlueprintFieldType::value_type> public_inp
 
 template<typename BlueprintFieldType>
 void test_and_print(std::vector<typename BlueprintFieldType::value_type> public_input,
-                    std::array<typename BlueprintFieldType::value_type, 2> expected_res) {
+                    std::array<typename BlueprintFieldType::value_type, 2>
+                        expected_res) {
     constexpr std::size_t WitnessColumns = 15;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 35;
