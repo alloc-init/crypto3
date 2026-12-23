@@ -4,7 +4,6 @@
 #include <limits>
 #include <nil/crypto3/algebra/curves/pallas.hpp>
 #include <nil/crypto3/hash/poseidon.hpp>
-#include <nil/crypto3/math/algorithms/unity_root.hpp>
 #include <nil/crypto3/zk/commitments/polynomial/lpc.hpp>
 #include "../../hashes/plonk/pasta_poseidon_reference.hpp"
 
@@ -112,29 +111,5 @@ namespace nil::crypto3::zk::transcript {
         blueprint::test::pasta_dfri_sponge sponge;
     };
 }    // namespace nil::crypto3::zk::transcript
-
-namespace nil::blueprint::test {
-    using pasta_dfri = crypto3::zk::commitments::list_polynomial_commitment<
-        pasta_dfri_field,
-        crypto3::zk::commitments::list_polynomial_commitment_params<pasta_dfri_hash, pasta_dfri_hash, 2>>;
-}
-
-namespace nil::crypto3::zk::algorithms::detail {
-    // Translate the circuit's subgroup projection into the domain index taken by the native FRI code.
-    template<>
-    inline auto query_challenge<blueprint::test::pasta_dfri::fri_type>(
-        blueprint::test::pasta_dfri::fri_type::transcript_type &transcript, std::size_t domain_size) {
-        using field_type = blueprint::test::pasta_dfri_field;
-        const auto x = transcript.challenge<field_type>().pow((field_type::modulus - 1) / domain_size);
-        const auto omega = math::unity_root<field_type>(domain_size);
-        auto point = field_type::value_type::one();
-        for (std::size_t i = 0; i < domain_size; ++i, point *= omega) {
-            if (point == x) {
-                return field_type::value_type(i);
-            }
-        }
-        throw std::invalid_argument("Query challenge did not project into the FRI domain");
-    }
-}    // namespace nil::crypto3::zk::algorithms::detail
 
 #endif
