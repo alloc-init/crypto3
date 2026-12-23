@@ -74,8 +74,7 @@ ctest --test-dir build --output-on-failure
 Useful CMake options include:
 
 - `BUILD_TESTS`: configure tests; defaults to `ON`
-- `BLUEPRINT_BUILD_EXPENSIVE_TESTS`: include Blueprint BBF, non-native and PLONK component tests when `BUILD_TESTS` is enabled; defaults to `OFF`
-- `BLUEPRINT_BUILD_ZKEVM_TESTS`: include Blueprint zkEVM tests when `BUILD_TESTS` is enabled; defaults to `OFF`
+- `BLUEPRINT_BUILD_OPTIONAL_TESTS`: include all optional Blueprint suites, including BBF, non-native, PLONK component and zkEVM tests; defaults to `OFF`
 - `BUILD_BENCH_TESTS`: configure performance benchmarks; defaults to `OFF`
 - `BUILD_DOCS`: configure Doxygen documentation support; defaults to `OFF`
 - `BUILD_EXAMPLES`: build component examples; defaults to `OFF`

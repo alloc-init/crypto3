@@ -68,13 +68,9 @@ foreach(TEST_FILE IN ITEMS
     define_blueprint_test(${TEST_FILE})
 endforeach()
 
-option(BLUEPRINT_BUILD_EXPENSIVE_TESTS "Build the Blueprint BBF, non-native and PLONK component tests" OFF)
-if(BLUEPRINT_BUILD_EXPENSIVE_TESTS)
+option(BLUEPRINT_BUILD_OPTIONAL_TESTS "Build all optional Blueprint test suites" OFF)
+if(BLUEPRINT_BUILD_OPTIONAL_TESTS)
     include(define_expensive_tests.cmake)
     include(define_non_native_with_proof_generation.cmake)
-endif()
-
-option(BLUEPRINT_BUILD_ZKEVM_TESTS "Build the Blueprint zkEVM circuit and opcode tests" OFF)
-if(BLUEPRINT_BUILD_ZKEVM_TESTS)
     add_subdirectory(zkevm_bbf)
 endif()

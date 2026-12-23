@@ -44,15 +44,15 @@ ctest --test-dir build -L '^crypto3-blueprint$' --parallel 4 --output-on-failure
 ```
 
 By default, Blueprint builds seven core tests to limit compiler memory use.
-Add `-DBLUEPRINT_BUILD_EXPENSIVE_TESTS=ON` to the configure command above
-to include the BBF, non-native and PLONK component suites, including hash
-and verifier tests.
+Add `-DBLUEPRINT_BUILD_OPTIONAL_TESTS=ON` to the configure command above
+to include all optional suites: BBF, non-native and PLONK components,
+including hash and verifier tests, as well as the zkEVM tests.
 
-The zkEVM circuit and opcode tests have a separate opt-in flag. To build
-and run just those tests:
+To build and run just the zkEVM circuit and opcode tests after configuring
+the optional suites:
 
 ```sh
-cmake -S . -B build -DBUILD_TESTS=ON -DBLUEPRINT_BUILD_ZKEVM_TESTS=ON
+cmake -S . -B build -DBUILD_TESTS=ON -DBLUEPRINT_BUILD_OPTIONAL_TESTS=ON
 cmake --build build/libs/blueprint/test/zkevm_bbf --parallel 4
 ctest --test-dir build -R '^blueprint_zkevm_bbf_' --parallel 4 --output-on-failure
 ```
