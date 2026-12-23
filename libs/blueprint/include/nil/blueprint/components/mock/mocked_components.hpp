@@ -41,7 +41,6 @@ namespace nil {
     namespace blueprint {
         namespace components {
             namespace detail {
-
                 template<typename BlueprintFieldType>
                 struct one_var_type {
                     using non_native_policy_type = basic_non_native_policy<BlueprintFieldType>;
@@ -59,6 +58,7 @@ namespace nil {
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         return {a};
                     }
+
                     static constexpr std::size_t result_size = 1;
                 };
 
@@ -79,6 +79,7 @@ namespace nil {
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         return {a, b};
                     }
+
                     static constexpr std::size_t result_size = 2;
                 };
 
@@ -102,6 +103,7 @@ namespace nil {
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         return {value[0], value[1]};
                     }
+
                     static constexpr std::size_t result_size = non_native_policy_type::ratio;
                 };
 
@@ -126,6 +128,7 @@ namespace nil {
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         return {a[0], a[1], b[0], b[1]};
                     }
+
                     static constexpr std::size_t result_size = 4;
                 };
 
@@ -148,6 +151,7 @@ namespace nil {
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         return {value[0], value[1]};
                     }
+
                     static constexpr std::size_t result_size = 2;
                 };
 
@@ -171,6 +175,7 @@ namespace nil {
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         return {a[0], a[1], b[0], b[1]};
                     }
+
                     static constexpr std::size_t result_size = 4;
                 };
 
@@ -194,6 +199,7 @@ namespace nil {
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         return {value[0], value[1], value[2]};
                     }
+
                     static constexpr std::size_t result_size = 3;
                 };
 
@@ -219,6 +225,7 @@ namespace nil {
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         return {a[0], a[1], a[2], b[0], b[1], b[2]};
                     }
+
                     static constexpr std::size_t result_size = 6;
                 };
             }    // namespace detail
@@ -244,7 +251,6 @@ namespace nil {
         std::initializer_list<typename component_type::constant_container_type::value_type> constants,                \
         std::initializer_list<typename component_type::public_input_container_type::value_type> public_inputs) :      \
         component_type(witnesses, constants, public_inputs) {};
-
             // for BitsAmount < 256
 #define UNSIGNED_SMALL_OP_COMPONENT(COMPONENT_NAME, OP)                                                                \
     template<typename ArithmetizationType, typename BlueprintFieldType, unsigned BitsAmount>                           \
@@ -355,12 +361,10 @@ namespace nil {
                 std::array<value_type, result_type::result_size> result_values_calculator(
                     const assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                     const input_type &instance_input) const override {
-
                     return {value_type(0), var_value(assignment, instance_input.value[1])};
                 }
 
                 result_type result_builder(const std::size_t start_row_index) const override {
-
                     return {var(0, start_row_index, false), var(1, start_row_index, false)};
                 }
             };
@@ -561,13 +565,11 @@ namespace nil {
                 std::array<value_type, result_type::result_size> result_values_calculator(
                     const assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                     const input_type &instance_input) const override {
-
                     return {value_type(0), var_value(assignment, instance_input.value[1]),
                             var_value(assignment, instance_input.value[2])};
                 }
 
                 result_type result_builder(const std::size_t start_row_index) const override {
-
                     return {var(0, start_row_index, false), var(1, start_row_index, false),
                             var(2, start_row_index, false)};
                 }
@@ -584,37 +586,59 @@ namespace nil {
 #define OP_LESS_EQUAL(a, b) (a <= b)
 
             UNSIGNED_SMALL_OP_COMPONENT(unsigned_addition_component_small, OP_ADDITION)
+
             UNSIGNED_SMALL_OP_COMPONENT(unsigned_subtraction_component_small, OP_SUBTRACTION)
+
             UNSIGNED_SMALL_OP_COMPONENT(unsigned_multiplication_component_small, OP_MULTIPLICATION)
+
             UNSIGNED_SMALL_OP_COMPONENT(unsigned_division_component_small, OP_DIVISION)
+
             UNSIGNED_SMALL_OP_COMPONENT(unsigned_remainder_component_small, OP_REMAINDER)
 
             UNSIGNED_BIG_OP_COMPONENT(unsigned_addition_component_big, OP_ADDITION)
+
             UNSIGNED_BIG_OP_COMPONENT(unsigned_subtraction_component_big, OP_SUBTRACTION)
+
             UNSIGNED_BIG_OP_COMPONENT(unsigned_multiplication_component_big, OP_MULTIPLICATION)
+
             UNSIGNED_BIG_OP_COMPONENT(unsigned_division_component_big, OP_DIVISION)
+
             UNSIGNED_BIG_OP_COMPONENT(unsigned_remainder_component_big, OP_REMAINDER)
 
             UNSIGNED_BIG_OP_BOOL_COMPONENT(unsinged_less_component_big, OP_LESS)
+
             UNSIGNED_BIG_OP_BOOL_COMPONENT(unsinged_greater_component_big, OP_GREATER)
+
             UNSIGNED_BIG_OP_BOOL_COMPONENT(unsinged_greater_equal_component_big, OP_GREATER_EQUAL)
+
             UNSIGNED_BIG_OP_BOOL_COMPONENT(unsinged_less_equal_component_big, OP_LESS_EQUAL)
 
             SIGNED_SMALL_OP_COMPONENT(signed_addition_component_small, OP_ADDITION)
+
             SIGNED_SMALL_OP_COMPONENT(signed_subtraction_component_small, OP_SUBTRACTION)
+
             SIGNED_SMALL_OP_COMPONENT(signed_multiplication_component_small, OP_MULTIPLICATION)
+
             SIGNED_SMALL_OP_COMPONENT(signed_division_component_small, OP_DIVISION)
+
             SIGNED_SMALL_OP_COMPONENT(signed_remainder_component_small, OP_REMAINDER)
 
             SIGNED_BIG_OP_COMPONENT(signed_addition_component_big, OP_ADDITION)
+
             SIGNED_BIG_OP_COMPONENT(signed_subtraction_component_big, OP_SUBTRACTION)
+
             SIGNED_BIG_OP_COMPONENT(signed_multiplication_component_big, OP_MULTIPLICATION)
+
             SIGNED_BIG_OP_COMPONENT(signed_division_component_big, OP_DIVISION)
+
             SIGNED_BIG_OP_COMPONENT(signed_remainder_component_big, OP_REMAINDER)
 
             SIGNED_BIG_BOOL_OP_COMPONENT(signed_less_component_big, OP_LESS)
+
             SIGNED_BIG_BOOL_OP_COMPONENT(signed_greater_component_big, OP_GREATER)
+
             SIGNED_BIG_BOOL_OP_COMPONENT(signed_greater_equal_component_big, OP_GREATER_EQUAL)
+
             SIGNED_BIG_BOOL_OP_COMPONENT(signed_less_equal_component_big, OP_LESS_EQUAL)
 
 #undef BOILERPLATING

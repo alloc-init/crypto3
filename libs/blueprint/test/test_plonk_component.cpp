@@ -80,7 +80,7 @@ BOOST_AUTO_TEST_CASE(bare) {
     std::vector<value_type> public_input = {x};
 
     auto result_check = [&x, &pow](AssignmentType &assignment, typename component_type::result_type &real_res) {
-        BOOST_ASSERT(var_value(assignment, real_res.y) == x.pow(pow));
+        BOOST_REQUIRE(var_value(assignment, real_res.y) == x.pow(pow));
     };
 
     std::array<std::uint32_t, WitnessColumns> witnesses;
@@ -107,7 +107,7 @@ BOOST_AUTO_TEST_CASE(print_to_file) {
     std::vector<value_type> public_input = {x};
 
     auto result_check = [&x, &pow](AssignmentType &assignment, typename component_type::result_type &real_res) {
-        BOOST_ASSERT(var_value(assignment, real_res.y) == x.pow(pow));
+        BOOST_REQUIRE(var_value(assignment, real_res.y) == x.pow(pow));
     };
 
     std::array<std::uint32_t, WitnessColumns> witnesses;
@@ -126,7 +126,7 @@ BOOST_AUTO_TEST_CASE(print_to_file) {
     auto [bp, desc, assignments] = load_circuit_and_table_from_file<BlueprintFieldType>(
         "./test_plonk_component0_circuit.crct", "./test_plonk_component0_table.tbl");
 
-    BOOST_ASSERT(check_placeholder_proof<BlueprintFieldType>(bp, desc, assignments));
+    BOOST_REQUIRE(check_placeholder_proof<BlueprintFieldType>(bp, desc, assignments));
 }
 
 BOOST_AUTO_TEST_CASE(verify_proof) {
@@ -141,7 +141,7 @@ BOOST_AUTO_TEST_CASE(verify_proof) {
     std::vector<value_type> public_input = {x};
 
     auto result_check = [&x, &pow](AssignmentType &assignment, typename component_type::result_type &real_res) {
-        BOOST_ASSERT(var_value(assignment, real_res.y) == x.pow(pow));
+        BOOST_REQUIRE(var_value(assignment, real_res.y) == x.pow(pow));
     };
 
     std::array<std::uint32_t, WitnessColumns> witnesses;
@@ -172,7 +172,7 @@ BOOST_AUTO_TEST_CASE(print_to_file_and_verify_proof) {
     std::vector<value_type> public_input = {x};
 
     auto result_check = [&x, &pow](AssignmentType &assignment, typename component_type::result_type &real_res) {
-        BOOST_ASSERT(var_value(assignment, real_res.y) == x.pow(pow));
+        BOOST_REQUIRE(var_value(assignment, real_res.y) == x.pow(pow));
     };
 
     std::array<std::uint32_t, WitnessColumns> witnesses;
@@ -195,7 +195,7 @@ BOOST_AUTO_TEST_CASE(print_to_file_and_verify_proof) {
     auto [bp, desc, assignments] = load_circuit_and_table_from_file<BlueprintFieldType>(
         "./test_plonk_component1_circuit.crct", "./test_plonk_component1_table.tbl");
 
-    BOOST_ASSERT(check_placeholder_proof<BlueprintFieldType>(bp, desc, assignments));
+    BOOST_REQUIRE(check_placeholder_proof<BlueprintFieldType>(bp, desc, assignments));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

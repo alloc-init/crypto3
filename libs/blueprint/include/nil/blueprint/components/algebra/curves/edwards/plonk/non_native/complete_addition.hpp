@@ -36,7 +36,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType, typename CurveType, typename Ed25519Type,
                      typename NonNativePolicyType>
             class complete_addition;
@@ -45,7 +44,6 @@ namespace nil {
             class complete_addition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, CurveType,
                                     Ed25519Type, basic_non_native_policy<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
                 constexpr static std::size_t rows_amount_internal(std::size_t witness_amount) {
                     return 2 * non_native_range_component::get_rows_amount(witness_amount) +
                            8 * multiplication_component::get_rows_amount(witness_amount) +
@@ -133,6 +131,7 @@ namespace nil {
                         typename non_native_policy_type::template field<
                             typename Ed25519Type::base_field_type>::non_native_var_type y;
                     };
+
                     var_ec_point output;
 
                     result_type(const complete_addition &component, std::uint32_t start_row_index) {
@@ -182,7 +181,6 @@ namespace nil {
                 const typename plonk_ed25519_complete_addition<BlueprintFieldType, CurveType>::input_type
                     instance_input,
                 const std::uint32_t start_row_index) {
-
                 using non_native_policy_type = basic_non_native_policy<BlueprintFieldType>;
 
                 typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
@@ -394,7 +392,6 @@ namespace nil {
                 const typename plonk_ed25519_complete_addition<BlueprintFieldType, CurveType>::input_type
                     instance_input,
                 const std::uint32_t start_row_index) {
-
                 using non_native_policy_type = basic_non_native_policy<BlueprintFieldType>;
 
                 typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
@@ -531,7 +528,6 @@ namespace nil {
                 const typename plonk_ed25519_complete_addition<BlueprintFieldType, CurveType>::input_type
                     instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
 
                 using component_type = plonk_ed25519_complete_addition<BlueprintFieldType, CurveType>;
@@ -565,7 +561,6 @@ namespace nil {
                 const typename plonk_ed25519_complete_addition<BlueprintFieldType, CurveType>::input_type
                     instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
                 using non_native_policy_type = basic_non_native_policy<BlueprintFieldType>;
 
@@ -610,7 +605,6 @@ namespace nil {
 
             template<typename BlueprintFieldType, typename CurveType>
             class input_type_converter<plonk_ed25519_complete_addition<BlueprintFieldType, CurveType>> {
-
                 using component_type = plonk_ed25519_complete_addition<BlueprintFieldType, CurveType>;
                 using input_type = typename component_type::input_type;
                 using var = typename nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -622,7 +616,6 @@ namespace nil {
                                 &assignment,
                             nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                                 &tmp_assignment) {
-
                     input_type new_input;
 
                     for (std::size_t i = 0; i < input.T.x.size(); i++) {
@@ -665,7 +658,6 @@ namespace nil {
 
             template<typename BlueprintFieldType, typename CurveType>
             class result_type_converter<plonk_ed25519_complete_addition<BlueprintFieldType, CurveType>> {
-
                 using component_type = plonk_ed25519_complete_addition<BlueprintFieldType, CurveType>;
                 using input_type = typename component_type::input_type;
                 using result_type = typename component_type::result_type;

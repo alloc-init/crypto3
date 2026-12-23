@@ -35,7 +35,6 @@
 #include <nil/crypto3/algebra/fields/arithmetic_params/pallas.hpp>
 
 #include <nil/crypto3/hash/keccak.hpp>
-#include "../../pasta_poseidon.hpp"
 #include <nil/crypto3/random/algebraic_engine.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
@@ -43,13 +42,15 @@
 #include <nil/blueprint/components/systems/snark/plonk/flexible/poseidon.hpp>
 
 #include "../../test_plonk_component.hpp"
+#include "../../hashes/plonk/pasta_poseidon_reference.hpp"
 
 using namespace nil;
+using blueprint::test::calculate_expected_poseidon;
+using blueprint::test::pasta_state;
 
 template<typename BlueprintFieldType, std::size_t Witnesses = 15>
-void test_poseidon(std::vector<typename BlueprintFieldType::value_type> public_input,
-                   std::vector<typename BlueprintFieldType::value_type>
-                       expected_res) {
+void test_poseidon(const pasta_state<BlueprintFieldType> &public_input,
+                   const pasta_state<BlueprintFieldType> &expected_res) {
 
     using FieldType = BlueprintFieldType;
 
@@ -73,7 +74,7 @@ void test_poseidon(std::vector<typename BlueprintFieldType::value_type> public_i
 
     auto result_check = [&expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
         for (std::uint32_t i = 0; i < component_type::state_size; i++) {
-            assert(expected_res[i] == var_value(assignment, real_res.output_state[i]));
+            BOOST_REQUIRE(expected_res[i] == var_value(assignment, real_res.output_state[i]));
         }
     };
 
@@ -91,24 +92,9 @@ void test_poseidon(std::vector<typename BlueprintFieldType::value_type> public_i
         nil::blueprint::connectedness_check_type::type::STRONG, "flexible_poseidon", true);
 }
 
-template<typename FieldType>
-std::vector<typename FieldType::value_type>
-    calculate_expected_poseidon(const typename std::vector<typename FieldType::value_type> &a) {
-    using permutation_type = nil::blueprint::test::pasta_permutation<FieldType>;
-    using state_type = typename permutation_type::state_type;
-
-    state_type state;
-    std::copy(a.begin(), a.end(), state.begin());
-    permutation_type::permute(state);
-
-    std::vector<typename FieldType::value_type> result(3);
-    std::copy(state.begin(), state.end(), result.begin());
-    return result;
-}
-
 template<typename FieldType, std::size_t Witnesses = 15>
 void test_poseidon_specfic_data() {
-    std::vector<typename FieldType::value_type> input = {0, 1, 1};
+    pasta_state<FieldType> input = {0, 1, 1};
     test_poseidon<FieldType, Witnesses>(input, calculate_expected_poseidon<FieldType>(input));
 
     input = {0, 0, 0};
@@ -132,7 +118,7 @@ void test_poseidon_random_data() {
     generator_type g;
     boost::random::mt19937 seed_seq;
     g.seed(seed_seq);
-    std::vector<typename FieldType::value_type> input;
+    pasta_state<FieldType> input;
 
     for (std::size_t i = 0; i < RandomDataTestsAmount; i++) {
         input = {g(), g(), g()};

@@ -1,0 +1,29 @@
+{
+  "block": {
+    "hash": "0x12",
+    "parentHash": "0x11",
+    "number": "0x12",
+    "timestamp": "0x01",
+    "mixHash": "0x00",
+    "baseFeePerGas": "0x01",
+    "miner": "0x30",
+    "transactions": ["0x01"]
+  },
+  "transactions": [{
+    "tx_hash": "0x01",
+    "details": {
+      "to": "0x20",
+      "from": "0x10",
+      "gasPrice": "0x01",
+      "value": "0x00",
+      "gas": "0x5212",
+      "input": "0x"
+    },
+    "execution_trace": {
+      "prestate_trace": {
+        "0x10": {"balance": "0x10000"},
+        "0x20": {"nonce": "0x01", "code": "0x602a00"}
+      }
+    }
+  }]
+}

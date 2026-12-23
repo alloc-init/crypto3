@@ -23,6 +23,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
 #include <nil/blueprint/zkevm_bbf/types/hashed_buffers.hpp>
 
@@ -37,17 +38,14 @@
 #include <nil/blueprint/zkevm_bbf/mpt_leaf.hpp>
 
 namespace nil::blueprint::bbf {
-
     enum class mpt_type { account_trie, storage_trie };
 
     // interface classes for RLP:
     template<typename T>
     class string_rlp_encoder {
     public:
-        virtual void peek_and_encode_data(std::vector<zkevm_word_type> &raw,
-                                          std::size_t &rlp_encoding_index,
-                                          T &rlc_accumulator,
-                                          bool initialize_rlc = false) {
+        virtual void peek_and_encode_data(std::vector<zkevm_word_type> &raw, std::size_t &rlp_encoding_index,
+                                          T &rlc_accumulator, bool initialize_rlc = false) {
             throw "Method not implemented!";
         }
     };
@@ -55,10 +53,8 @@ namespace nil::blueprint::bbf {
     template<typename T>
     class array_rlp_encoder {
     public:
-        virtual void peek_and_encode_data(std::size_t raw_data_length,
-                                          std::size_t &rlp_encoding_index,
-                                          T &rlc_accumulator,
-                                          bool initialize_rlc = false) {
+        virtual void peek_and_encode_data(std::size_t raw_data_length, std::size_t &rlp_encoding_index,
+                                          T &rlc_accumulator, bool initialize_rlc = false) {
             throw "Method not implemented!";
         }
     };
@@ -66,8 +62,7 @@ namespace nil::blueprint::bbf {
     template<typename T>
     class rlp_decoder {
     public:
-        virtual void peek_and_decode_data(std::vector<zkevm_word_type> &raw,
-                                          std::size_t &rlp_encoding_index,
+        virtual void peek_and_decode_data(std::vector<zkevm_word_type> &raw, std::size_t &rlp_encoding_index,
                                           T &rlc_accumulator) {
             throw "Method not implemented!";
         }
@@ -207,7 +202,7 @@ namespace nil::blueprint::bbf {
         }
 
         std::size_t get_total_length() {
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 TYPE total_len = len + get_prefix_length();
                 return static_cast<std::size_t>(total_len.to_integral());
             } else {
@@ -218,8 +213,7 @@ namespace nil::blueprint::bbf {
         virtual ~node_header() {
         }
 
-        void peek_and_decode_data(std::vector<zkevm_word_type> &_raw,
-                                  std::size_t &rlp_encoding_index,
+        void peek_and_decode_data(std::vector<zkevm_word_type> &_raw, std::size_t &rlp_encoding_index,
                                   TYPE &rlc_accumulator) {
             this->_peek_and_decode_data(_raw, rlp_encoding_index, rlc_accumulator);
             this->_set_prefix_rlc_and_index(rlp_encoding_index, rlc_accumulator);
@@ -227,14 +221,12 @@ namespace nil::blueprint::bbf {
         }
 
     protected:
-        virtual void _peek_and_decode_data(std::vector<zkevm_word_type> &_raw,
-                                           std::size_t &rlp_encoding_index,
+        virtual void _peek_and_decode_data(std::vector<zkevm_word_type> &_raw, std::size_t &rlp_encoding_index,
                                            TYPE &rlc_accumulator) {
             throw "Method not implemented!";
         }
 
-        void _peek_and_decode_data_non_single(std::vector<zkevm_word_type> &_raw,
-                                              std::size_t &rlp_encoding_index,
+        void _peek_and_decode_data_non_single(std::vector<zkevm_word_type> &_raw, std::size_t &rlp_encoding_index,
                                               TYPE &rlc_accumulator) {
             BOOST_ASSERT_MSG(_raw.size() <= 65535, "data length more than 65535 bytes!");
             BOOST_ASSERT_MSG(_raw.size() >= 1, "data length zero!");
@@ -250,9 +242,8 @@ namespace nil::blueprint::bbf {
                 this->prefix_exists[1] = 0;
                 this->prefix_exists[2] = 0;
                 this->len = this->prefix[0] - this->rlp_constant;
-            } else if (_raw[0] >= this->rlp_constant + 56 &&
-                       _raw[0] <= this->rlp_constant + 56 +
-                                      2) {    // RLP supports +7 but our values must fit in 2 bytes of length
+            } else if (_raw[0] >= this->rlp_constant + 56 && _raw[0] <= this->rlp_constant + 56 + 2) {
+                // RLP supports +7 but our values must fit in 2 bytes of length
                 zkevm_word_type len_len = _raw[0] - this->rlp_constant - 55;
                 this->prefix[0] = _raw[0];
                 _raw.erase(_raw.begin());
@@ -283,7 +274,7 @@ namespace nil::blueprint::bbf {
         context_type &ct;    // :(
 
         void _set_length_info() {
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 if (prefix_exists[2] == 0) {
                     prefix_1_flag = 1;
                     len_image = len;
@@ -310,9 +301,7 @@ namespace nil::blueprint::bbf {
             rlc_accumulator = prefix_rlc[2];
         }
 
-        void _rlp_lookup_constraints(TYPE first_element_image,
-                                     TYPE first_element,
-                                     TYPE first_element_flag,
+        void _rlp_lookup_constraints(TYPE first_element_image, TYPE first_element, TYPE first_element_flag,
                                      TYPE node_type) {
             std::vector<TYPE> node_rlp_lookup = {prefix[0],     prefix_1_image,     prefix[2],
                                                  prefix_1_flag, first_element_flag, first_element_image,
@@ -345,7 +334,6 @@ namespace nil::blueprint::bbf {
                     this->prefix[1] = raw_data_length;
                     this->prefix[2] = 0;
                     this->prefix_exists[2] = 0;
-
                 } else if (len_len == 2) {
                     this->prefix[1] = raw_data_length >> 8;
                     this->prefix[2] = raw_data_length & 0xFF;
@@ -357,8 +345,7 @@ namespace nil::blueprint::bbf {
             this->len = raw_data_length;
         }
 
-        void _after_peek_and_encode_data(std::size_t &rlp_encoding_index,
-                                         TYPE &rlc_accumulator,
+        void _after_peek_and_encode_data(std::size_t &rlp_encoding_index, TYPE &rlc_accumulator,
                                          bool initialize_rlc = false) {
             if (initialize_rlc)
                 rlc_accumulator = this->get_total_length();
@@ -374,7 +361,7 @@ namespace nil::blueprint::bbf {
 
     public:
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_header = bbf::node_header<FieldType, stage>;
+        using node_header = node_header<FieldType, stage>;
 
         node_header_array(context_type &context_object) : node_header(context_object, 0xC0) {
         }
@@ -383,9 +370,7 @@ namespace nil::blueprint::bbf {
             this->_rlp_lookup_constraints(0, 0, 0, 0);
         }
 
-        void peek_and_encode_data(std::size_t raw_data_length,
-                                  std::size_t &rlp_encoding_index,
-                                  TYPE &rlc_accumulator,
+        void peek_and_encode_data(std::size_t raw_data_length, std::size_t &rlp_encoding_index, TYPE &rlc_accumulator,
                                   bool initialize_rlc = false) {
             _peek_and_encode_data(raw_data_length);
             this->_after_peek_and_encode_data(rlp_encoding_index, rlc_accumulator, initialize_rlc);
@@ -400,8 +385,7 @@ namespace nil::blueprint::bbf {
             this->_encode_non_single(raw_data_length);
         }
 
-        void _peek_and_decode_data(std::vector<zkevm_word_type> &_raw,
-                                   std::size_t &rlp_encoding_index,
+        void _peek_and_decode_data(std::vector<zkevm_word_type> &_raw, std::size_t &rlp_encoding_index,
                                    TYPE &rlc_accumulator) {
             this->_peek_and_decode_data_non_single(_raw, rlp_encoding_index, rlc_accumulator);
         }
@@ -414,7 +398,7 @@ namespace nil::blueprint::bbf {
 
     public:
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_header = bbf::node_header<FieldType, stage>;
+        using node_header = node_header<FieldType, stage>;
 
         node_header_string(context_type &context_object) : node_header(context_object, 0x80) {
         }
@@ -424,10 +408,8 @@ namespace nil::blueprint::bbf {
             this->_rlp_lookup_constraints(first_element_image, first_element, first_element_flag, 1);
         }
 
-        void peek_and_encode_data(std::vector<zkevm_word_type> &raw,
-                                  std::size_t &rlp_encoding_index,
-                                  TYPE &rlc_accumulator,
-                                  bool initialize_rlc = false) {
+        void peek_and_encode_data(std::vector<zkevm_word_type> &raw, std::size_t &rlp_encoding_index,
+                                  TYPE &rlc_accumulator, bool initialize_rlc = false) {
             _peek_and_encode_data(raw);
             this->_after_peek_and_encode_data(rlp_encoding_index, rlc_accumulator, initialize_rlc);
         }
@@ -436,8 +418,7 @@ namespace nil::blueprint::bbf {
         }
 
     protected:
-        void _peek_and_decode_data(std::vector<zkevm_word_type> &_raw,
-                                   std::size_t &rlp_encoding_index,
+        void _peek_and_decode_data(std::vector<zkevm_word_type> &_raw, std::size_t &rlp_encoding_index,
                                    TYPE &rlc_accumulator) {
             BOOST_ASSERT_MSG(_raw.size() <= 65535, "data length more than 65535 bytes!");
             if (_raw[0] <= 0x7F) {
@@ -475,5 +456,4 @@ namespace nil::blueprint::bbf {
             }
         }
     };
-
 }    // namespace nil::blueprint::bbf

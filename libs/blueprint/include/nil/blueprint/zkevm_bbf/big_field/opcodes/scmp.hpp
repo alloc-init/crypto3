@@ -24,6 +24,10 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_transition.hpp>
+
 #include <numeric>
 #include <algorithm>
 
@@ -44,8 +48,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     public:
         using typename generic_component<FieldType, stage>::TYPE;
 
-        zkevm_scmp_bbf(context_type &context_object,
-                       const opcode_input_type<FieldType, stage> &current_state,
+        zkevm_scmp_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state,
                        scmp_type scmp_operation) : generic_component<FieldType, stage>(context_object, false) {
             std::vector<TYPE> A(16);
             std::vector<TYPE> B(16);
@@ -61,7 +64,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             TYPE sign_proof_B;
             TYPE result;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto a = w_to_16(current_state.stack_top());
                 auto b = w_to_16(current_state.stack_top(1));
                 // std::cout << "\ta = " << std::hex << current_state.stack_top() << std::dec << std::endl;
@@ -174,14 +177,9 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             auto B_128 = chunks16_to_chunks128<TYPE>(B);
             // std::cout << "A = " << std::hex << A_128.first << " " << A_128.second << std::dec << std::endl;
             // std::cout << "B = " << std::hex << B_128.first << " " << B_128.second << std::dec << std::endl;
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(1) - 1);      // PC transition
-                constrain(current_state.gas(1) - current_state.gas_next() - 3);    // GAS transition
-                constrain(current_state.stack_size(1) - current_state.stack_size_next() -
-                          1);                                                                  // stack_size transition
-                constrain(current_state.memory_size(1) - current_state.memory_size_next());    // memory_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(1) -
-                          3);    // rw_counter transition
+            if constexpr (stage == GenerationStage::constraints) {
+                zkevm_common::arithmetic_transition(context_object, current_state, 1,
+                                                    scmp_operation == C_SLT ? zkevm_opcode::SLT : zkevm_opcode::SGT);
                 std::vector<TYPE> tmp;
                 tmp = rw_table<FieldType, stage>::stack_lookup(current_state.call_id(1),
                                                                current_state.stack_size(1) - 1,
@@ -207,26 +205,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             }
         }
     };
-    template<typename FieldType>
-    class zkevm_scmp_operation : public opcode_abstract<FieldType> {
-    public:
-        zkevm_scmp_operation(scmp_type _scmp_operation) : scmp_operation(_scmp_operation) {
-        }
-        virtual std::size_t rows_amount() override {
-            return 2;
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_scmp_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state, scmp_operation);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_scmp_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state, scmp_operation);
-        }
 
-    private:
-        scmp_type scmp_operation;
-    };
+    template<typename FieldType>
+    using zkevm_scmp_operation =
+        zkevm_common::mode_component_opcode<opcode_abstract<FieldType>, zkevm_scmp_bbf, 2, scmp_type>;
 }    // namespace nil::blueprint::bbf::zkevm_big_field

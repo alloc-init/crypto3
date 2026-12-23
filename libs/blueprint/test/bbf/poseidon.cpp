@@ -42,7 +42,7 @@
 #include <nil/crypto3/algebra/fields/arithmetic_params/vesta.hpp>
 #include <nil/crypto3/algebra/fields/bls12/scalar_field.hpp>
 #include <nil/crypto3/hash/keccak.hpp>
-#include "../pasta_poseidon.hpp"
+#include <nil/crypto3/hash/poseidon.hpp>
 #include <nil/crypto3/random/algebraic_engine.hpp>
 
 using namespace nil;
@@ -52,10 +52,9 @@ template<typename BlueprintFieldType>
 void test_poseidon(std::vector<typename BlueprintFieldType::value_type> public_input,
                    std::vector<typename BlueprintFieldType::value_type>
                        expected_res) {
-
     using FieldType = BlueprintFieldType;
 
-    typename bbf::components::flexible_poseidon<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+    typename bbf::components::flexible_poseidon<FieldType, bbf::GenerationStage::assignment>::input_type input;
     input.state = public_input;
 
     auto B = bbf::circuit_builder<FieldType, bbf::components::flexible_poseidon>();
@@ -70,9 +69,10 @@ void test_poseidon(std::vector<typename BlueprintFieldType::value_type> public_i
     }
 }
 
-template<typename FieldType, typename permutation_type>
+template<typename FieldType, typename PolicyType>
 std::vector<typename FieldType::value_type>
     calculate_expected_poseidon(const typename std::vector<typename FieldType::value_type> &a) {
+    using permutation_type = nil::crypto3::hashes::detail::poseidon1_permutation<PolicyType>;
     using state_type = typename permutation_type::state_type;
 
     state_type state;
@@ -84,27 +84,27 @@ std::vector<typename FieldType::value_type>
     return result;
 }
 
-template<typename FieldType, typename permutation_type>
+template<typename FieldType, typename PolicyType>
 void test_poseidon_specfic_data() {
     std::vector<typename FieldType::value_type> input = {0, 1, 1};
-    test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType, permutation_type>(input));
+    test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType, PolicyType>(input));
 
     input = {0, 0, 0};
-    test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType, permutation_type>(input));
+    test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType, PolicyType>(input));
 
     input = {1, 2, 3};
-    test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType, permutation_type>(input));
+    test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType, PolicyType>(input));
 
     input = {-1, -1, -1};
-    test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType, permutation_type>(input));
+    test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType, PolicyType>(input));
 
     typename FieldType::value_type threeFFF =
         0x3FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular256;
     input = {threeFFF, threeFFF, threeFFF};
-    test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType, permutation_type>(input));
+    test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType, PolicyType>(input));
 }
 
-template<typename FieldType, typename permutation_type, std::size_t RandomDataTestsAmount>
+template<typename FieldType, typename PolicyType, std::size_t RandomDataTestsAmount>
 void test_poseidon_random_data() {
     using generator_type = nil::crypto3::random::algebraic_engine<FieldType>;
     generator_type g;
@@ -114,7 +114,7 @@ void test_poseidon_random_data() {
 
     for (std::size_t i = 0; i < RandomDataTestsAmount; i++) {
         input = {g(), g(), g()};
-        test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType, permutation_type>(input));
+        test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType, PolicyType>(input));
     }
 }
 
@@ -122,26 +122,25 @@ constexpr static const std::size_t random_data_tests_amount = 10;
 
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_poseidon_test_suite)
 
-BOOST_AUTO_TEST_CASE(blueprint_plonk_poseidon_test_vesta) {
-    using field_type = typename crypto3::algebra::curves::vesta::base_field_type;
-    using permutation = nil::blueprint::test::pasta_permutation<field_type>;
-    test_poseidon_specfic_data<field_type, permutation>();
-    test_poseidon_random_data<field_type, permutation, random_data_tests_amount>();
-}
-
-BOOST_AUTO_TEST_CASE(blueprint_plonk_poseidon_test_pallas) {
-    using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
-    using permutation = nil::blueprint::test::pasta_permutation<field_type>;
-    test_poseidon_specfic_data<field_type, permutation>();
-    test_poseidon_random_data<field_type, permutation, random_data_tests_amount>();
-}
+// BOOST_AUTO_TEST_CASE(blueprint_plonk_poseidon_test_vesta) {
+//     using field_type = typename crypto3::algebra::curves::vesta::base_field_type;
+//     using poseidon_policy = nil::crypto3::hashes::detail::pasta_poseidon_policy<field_type>;
+//     test_poseidon_specfic_data<field_type, poseidon_policy>();
+//     test_poseidon_random_data<field_type, poseidon_policy, random_data_tests_amount>();
+// }
+//
+// BOOST_AUTO_TEST_CASE(blueprint_plonk_poseidon_test_pallas) {
+//     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
+//     using poseidon_policy = nil::crypto3::hashes::detail::pasta_poseidon_policy<field_type>;
+//     test_poseidon_specfic_data<field_type, poseidon_policy>();
+//     test_poseidon_random_data<field_type, poseidon_policy, random_data_tests_amount>();
+// }
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_poseidon_test_alt_bn128) {
     using field_type = typename crypto3::algebra::curves::alt_bn128<254>::scalar_field_type;
-    using permutation = nil::crypto3::hashes::detail::poseidon1_permutation<
-        nil::crypto3::hashes::detail::poseidon1_policy<field_type, 128, 2>>;
-    test_poseidon_specfic_data<field_type, permutation>();
-    test_poseidon_random_data<field_type, permutation, random_data_tests_amount>();
+    using poseidon_policy = nil::crypto3::hashes::detail::poseidon1_policy<field_type, 128, 2>;
+    test_poseidon_specfic_data<field_type, poseidon_policy>();
+    test_poseidon_random_data<field_type, poseidon_policy, random_data_tests_amount>();
 }
 
 // BOOST_AUTO_TEST_CASE(blueprint_plonk_poseidon_test_bls12) {

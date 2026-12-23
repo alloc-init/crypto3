@@ -100,7 +100,6 @@ namespace nil {
                                             std::size_t bit_size_chunk,
                                             bool make_links = true) :
                         generic_component<FieldType, stage>(context_object) {
-
                         using extended_integral_type = boost::multiprecision::number<
                             boost::multiprecision::cpp_int_modular_backend<2 * NonNativeFieldType::modulus_bits>>;
 
@@ -127,7 +126,7 @@ namespace nil {
                         TYPE r_n;
                         TYPE p_n;
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             for (std::size_t i = 0; i < num_chunks; ++i) {
                                 X[i] = input.x[i];
                                 Y[i] = input.y[i];
@@ -202,7 +201,7 @@ namespace nil {
                             allocate(Z[i]);
                         }
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             A[0] = Z[0] - R[0];
                             integral_type a_integral = integral_type(A[0].to_integral()) >> bit_size_chunk;
                             A[0] = TYPE(a_integral);
@@ -313,7 +312,6 @@ namespace nil {
                 public:
                     using Base::Base;
                 };
-
             }    // namespace components
         }    // namespace bbf
     }    // namespace blueprint

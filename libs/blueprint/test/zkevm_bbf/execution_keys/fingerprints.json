@@ -1,0 +1,472 @@
+{
+  "format": {
+    "babybear": "C3EXVK01",
+    "bn254": "C3BNVK01"
+  },
+  "architecture": "64-bit platforms, big-endian marshalling",
+  "identifier": "Keccak-256 of the entire key file",
+  "protocol": {
+    "witness_field": {
+      "babybear": "BabyBear",
+      "bn254": "BN254 scalar field"
+    },
+    "challenge_field": {
+      "babybear": "BabyBear-FP8",
+      "bn254": "BN254 scalar field"
+    },
+    "merkle_hash": "Keccak-256",
+    "transcript_hash": "Keccak-256",
+    "fri_queries": 192,
+    "domain_expansion": 4,
+    "fold_step": 1,
+    "grinding_bits": 0,
+    "max_quotient_chunks": 10
+  },
+  "public_inputs": {
+    "stack": "RLC challenge",
+    "frame": "RLC followed by the static_call_result fields from the trusted self-call reference for the selected protocol",
+    "limb-sstore-rollback": "RLC challenge"
+  },
+  "backends": {
+    "babybear": {
+      "baseline": {
+        "capacities": [
+          256,
+          640
+        ],
+        "fingerprint": {
+          "key_keccak": "f75dd4563f33cd0dc82ea9a801ba169de4ca25d3e4cdc9aeadf53b35fe9f7af5",
+          "constraint_system": "bb3a16b4944f6da36c3d203cb5b0a3a0bf43458e1fa048a86ce78528bede9b91",
+          "fixed_commitment": "677e20404e3106c7b4d8fcb90adee21f0a1d25fb570c22cc024178518f0d19c9",
+          "rows": 1024,
+          "usable_rows": 1023,
+          "witness_columns": 436,
+          "public_columns": 1,
+          "constant_columns": 588,
+          "selector_columns": 12,
+          "key_bytes": 35717,
+          "sha256": "bfd27614dc5ec6298f40a5e9a7aa2f237a8d2ce69aebdfa478637798b8e69065"
+        }
+      },
+      "authenticated": {
+        "capacities": [
+          256,
+          640
+        ],
+        "fingerprint": {
+          "key_keccak": "8bbd009ee28a5b4bf2d14f6a13d7096d1791f0190b95026f0a5d7aac33610916",
+          "constraint_system": "9e0292540691c50881ef24e6ee0510e2d15a4516818dad085db2c79e59b602f3",
+          "fixed_commitment": "f6f6449f90b138c9a72ed75697f62a07a70e21553d117d38480ca496b60674b0",
+          "rows": 2048,
+          "usable_rows": 2047,
+          "witness_columns": 609,
+          "public_columns": 1,
+          "constant_columns": 310,
+          "selector_columns": 30,
+          "key_bytes": 35045,
+          "sha256": "0702709970f89e7b8e7ba7a300f9078a881b495aec3f7abeb55c65c465d647a8"
+        }
+      },
+      "static-paris": {
+        "capacities": [
+          128,
+          64
+        ],
+        "fingerprint": {
+          "key_keccak": "4c5923f0272e8774401e9fc7bf903dce1e7bab8c5c6739b117b7cb97427d3d4a",
+          "constraint_system": "9195c75857610e039769e1921fa4c715d61ff315587ba5e52db3c43396a387e7",
+          "fixed_commitment": "3fa29cc2aacf0393d4e89af4ad18124fc8ceec5c26dbbd34726e057af9a946e0",
+          "rows": 2048,
+          "usable_rows": 2047,
+          "witness_columns": 725,
+          "public_columns": 1,
+          "constant_columns": 310,
+          "selector_columns": 46,
+          "key_bytes": 42485,
+          "sha256": "530c45a5ffd31f2a024a4e9ff54f58caaf10982d6bc0b16469695f3394ba8686"
+        }
+      },
+      "static-nil": {
+        "capacities": [
+          128,
+          80
+        ],
+        "fingerprint": {
+          "key_keccak": "953f68d8d3eebdfc2185817dea735103b87dcc78a855c0198dde39e608dde47b",
+          "constraint_system": "bf42d2538e1469c8569d55c88ec5bd596f8c1bbf413bbb4837d656bb510d03d8",
+          "fixed_commitment": "5ba5657a95d792fb349dfe9daa7c946b96c43013713827737703085134ba1266",
+          "rows": 2048,
+          "usable_rows": 2047,
+          "witness_columns": 727,
+          "public_columns": 1,
+          "constant_columns": 310,
+          "selector_columns": 48,
+          "key_bytes": 42617,
+          "sha256": "df72d4e57f11f55795684e18929545f403f544b93ceffc56dce046bd02ab7036"
+        }
+      },
+      "call-paris": {
+        "capacities": [
+          128,
+          64
+        ],
+        "fingerprint": {
+          "key_keccak": "6182f910596c23f3581e9e97168f243f27e9cc8b6f5a1579c85e5e569cdc0271",
+          "constraint_system": "e7b2a7a1944c3528a3e8dd627a08c042efa692b0cfa80096aaeda72c3c7929eb",
+          "fixed_commitment": "3fa29cc2aacf0393d4e89af4ad18124fc8ceec5c26dbbd34726e057af9a946e0",
+          "rows": 2048,
+          "usable_rows": 2047,
+          "witness_columns": 725,
+          "public_columns": 1,
+          "constant_columns": 310,
+          "selector_columns": 46,
+          "key_bytes": 42485,
+          "sha256": "4f7918b40123076a8017bf9d846f75aee7669ee829170e3b295207939a1766dc"
+        }
+      },
+      "call-nil": {
+        "capacities": [
+          128,
+          80
+        ],
+        "fingerprint": {
+          "key_keccak": "352b6dd57c948f95ff25170edf8c5e1af83205bc3beb78a04fd58861959e5108",
+          "constraint_system": "fb16f1ccbaf787bf27313a66345fbdba485c9be3109205293e245102f777956f",
+          "fixed_commitment": "5ba5657a95d792fb349dfe9daa7c946b96c43013713827737703085134ba1266",
+          "rows": 2048,
+          "usable_rows": 2047,
+          "witness_columns": 727,
+          "public_columns": 1,
+          "constant_columns": 310,
+          "selector_columns": 48,
+          "key_bytes": 42617,
+          "sha256": "9b8994ab247c0fb3d0ae472f54ff9cfc482c1d28874e0e3c300e0dc481820d0e"
+        }
+      },
+      "limb-sstore-rollback": {
+        "capacities": [
+          192,
+          96
+        ],
+        "fingerprint": {
+          "key_keccak": "a9ab41f7f064eb331aab5f8bb44aed563ade8b2269c6a3cb9059c5927f012780",
+          "constraint_system": "a0cc4ad9529ee291654f19fe67337c2059e0075414a03024b87356e96b126b62",
+          "fixed_commitment": "d1ebcedf72c982d85c9f45a485e85cc3ea8ed37f4068257a13f46136f7fac814",
+          "rows": 512,
+          "usable_rows": 511,
+          "witness_columns": 707,
+          "public_columns": 1,
+          "constant_columns": 1164,
+          "selector_columns": 22,
+          "key_bytes": 67497,
+          "sha256": "3d9b5a6c9cbd77b8ade5e3526263fcc8974108242008ccd64d0b1cadbc0425eb"
+        }
+      }
+    },
+    "bn254_compact": {
+      "baseline": {
+        "capacities": [
+          256,
+          640
+        ],
+        "fingerprint": {
+          "key_keccak": "aa01f6aaf7fdc792ca2ef06d51d7874f1f02fd802f56916189b724b9e92abb54",
+          "constraint_system": "3fb89fac21006dbdbf1b1ea91f44eb27a39b1ef137ce903042539b07f7112974",
+          "fixed_commitment": "69ceb831a67c5ab4156da45e5cb44ec89eabe87d51edc8d1e2bb0de67169713c",
+          "rows": 1024,
+          "usable_rows": 1023,
+          "witness_columns": 146,
+          "public_columns": 1,
+          "constant_columns": 586,
+          "selector_columns": 11,
+          "key_bytes": 30981,
+          "sha256": "c304bed29f5024939220fe084dc9532443ff83bfdf4a2d1018377ac904078611"
+        }
+      },
+      "static-paris": {
+        "capacities": [
+          128,
+          64
+        ],
+        "fingerprint": {
+          "key_keccak": "8b9c4b577f29854018f807c4d4ec664ce1fe3d51046adeec14b70bb0ba00ddea",
+          "constraint_system": "f83a41efc45ffa1153ebddcf8163c38f7b5b7b8047c256e6c5d6b096cef289be",
+          "fixed_commitment": "3b8e005496f700f64323bdfd9bcd38fdd10742b0e600125fa486992da8ae0852",
+          "rows": 2048,
+          "usable_rows": 2047,
+          "witness_columns": 725,
+          "public_columns": 1,
+          "constant_columns": 310,
+          "selector_columns": 46,
+          "key_bytes": 42485,
+          "sha256": "2622e1470001ad9dac498010ce0a6f66f05d861e294517c057f81e71ac6471fa"
+        }
+      },
+      "static-nil": {
+        "capacities": [
+          128,
+          80
+        ],
+        "fingerprint": {
+          "key_keccak": "a6a2ba63a5ed4a85f1a43ed82ba002983ba6242c3b42e05047c13300bcf9e2b7",
+          "constraint_system": "bf0fe3592779706cced60b5a006a50ab8e356ae6cff0d3617059b335b0a24f86",
+          "fixed_commitment": "1311f6c9083a2bc30fed14f6c4f4710698cf05365cc36308ade3e8e38008dada",
+          "rows": 2048,
+          "usable_rows": 2047,
+          "witness_columns": 727,
+          "public_columns": 1,
+          "constant_columns": 310,
+          "selector_columns": 48,
+          "key_bytes": 42617,
+          "sha256": "971174ab9dcdfb4fc4851a617339015cf8f728d30c2b8e3fa89c1a7bb0004098"
+        }
+      },
+      "call-paris": {
+        "capacities": [
+          128,
+          64
+        ],
+        "fingerprint": {
+          "key_keccak": "ffefbecd8c45f0cbb9e5842232236387832fa5ec16dd381e9fa6ccdf211bfeb9",
+          "constraint_system": "15790127865101e3cc84decd3c64d1ffbe131d8a90c9b04d8e64af38bb6f52b1",
+          "fixed_commitment": "3b8e005496f700f64323bdfd9bcd38fdd10742b0e600125fa486992da8ae0852",
+          "rows": 2048,
+          "usable_rows": 2047,
+          "witness_columns": 725,
+          "public_columns": 1,
+          "constant_columns": 310,
+          "selector_columns": 46,
+          "key_bytes": 42485,
+          "sha256": "cecd27e541ef529dd451ea5c956f833603b276fe989dac9dd1e9d4194ffd3524"
+        }
+      },
+      "call-nil": {
+        "capacities": [
+          128,
+          80
+        ],
+        "fingerprint": {
+          "key_keccak": "c05abf224b61b7b662c6d3ebe9e9507a875b381ce3b40adf778e417496df250e",
+          "constraint_system": "c8d9a64833f107f0594b1c2e88225dde16804be4688d4784bd53dc23ffcca710",
+          "fixed_commitment": "1311f6c9083a2bc30fed14f6c4f4710698cf05365cc36308ade3e8e38008dada",
+          "rows": 2048,
+          "usable_rows": 2047,
+          "witness_columns": 727,
+          "public_columns": 1,
+          "constant_columns": 310,
+          "selector_columns": 48,
+          "key_bytes": 42617,
+          "sha256": "7eec0ade12b5ef52283ab9443e096d156ebb89940fa3598c0ef93360f2a982c8"
+        }
+      },
+      "limb-sstore-rollback": {
+        "capacities": [
+          192,
+          96
+        ],
+        "fingerprint": {
+          "key_keccak": "4f644b724e6a19c5e4b9150c568266225bff095292c098b024545bc72fddd4ec",
+          "constraint_system": "5ae3be5ddc2bdad20b30ddafc1c9b2e46a1b73d3f29f157ca36220f7d790ef87",
+          "fixed_commitment": "b66216ddab583d55067056daeee07a276e3d50ee846f02c6c9a5a6d37e7f45b7",
+          "rows": 512,
+          "usable_rows": 511,
+          "witness_columns": 707,
+          "public_columns": 1,
+          "constant_columns": 1164,
+          "selector_columns": 22,
+          "key_bytes": 67497,
+          "sha256": "e6ad44f8607ae944b5c54c054c8960046ca94e98d97198c181fd9124e9f8f065"
+        }
+      }
+    },
+    "bn254_wide": {
+      "baseline": {
+        "capacities": [
+          256,
+          640
+        ],
+        "fingerprint": {
+          "key_keccak": "6199095cc7b83e424e51b920968c5ceb7167c8e19a1b561c646f7e44804b150d",
+          "constraint_system": "769b2baaa08890594b7962eea3d0b09906d81ed91c35f2fb6e954ddb83b0000d",
+          "fixed_commitment": "054efeb26d42544bb2d01f23c46b8f16619cf7f32b894d6f95a93f2ece139fd9",
+          "rows": 1024,
+          "usable_rows": 1023,
+          "witness_columns": 234,
+          "public_columns": 1,
+          "constant_columns": 586,
+          "selector_columns": 11,
+          "key_bytes": 32177,
+          "sha256": "e5105efd67c172fb80c682f58c85d4c6ea3bf053d70e30cd10e7d66a41a6c48b"
+        }
+      },
+      "static-paris": {
+        "capacities": [
+          128,
+          64
+        ],
+        "fingerprint": {
+          "key_keccak": "8b9c4b577f29854018f807c4d4ec664ce1fe3d51046adeec14b70bb0ba00ddea",
+          "constraint_system": "f83a41efc45ffa1153ebddcf8163c38f7b5b7b8047c256e6c5d6b096cef289be",
+          "fixed_commitment": "3b8e005496f700f64323bdfd9bcd38fdd10742b0e600125fa486992da8ae0852",
+          "rows": 2048,
+          "usable_rows": 2047,
+          "witness_columns": 725,
+          "public_columns": 1,
+          "constant_columns": 310,
+          "selector_columns": 46,
+          "key_bytes": 42485,
+          "sha256": "2622e1470001ad9dac498010ce0a6f66f05d861e294517c057f81e71ac6471fa"
+        }
+      },
+      "static-nil": {
+        "capacities": [
+          128,
+          80
+        ],
+        "fingerprint": {
+          "key_keccak": "a6a2ba63a5ed4a85f1a43ed82ba002983ba6242c3b42e05047c13300bcf9e2b7",
+          "constraint_system": "bf0fe3592779706cced60b5a006a50ab8e356ae6cff0d3617059b335b0a24f86",
+          "fixed_commitment": "1311f6c9083a2bc30fed14f6c4f4710698cf05365cc36308ade3e8e38008dada",
+          "rows": 2048,
+          "usable_rows": 2047,
+          "witness_columns": 727,
+          "public_columns": 1,
+          "constant_columns": 310,
+          "selector_columns": 48,
+          "key_bytes": 42617,
+          "sha256": "971174ab9dcdfb4fc4851a617339015cf8f728d30c2b8e3fa89c1a7bb0004098"
+        }
+      },
+      "call-paris": {
+        "capacities": [
+          128,
+          64
+        ],
+        "fingerprint": {
+          "key_keccak": "ffefbecd8c45f0cbb9e5842232236387832fa5ec16dd381e9fa6ccdf211bfeb9",
+          "constraint_system": "15790127865101e3cc84decd3c64d1ffbe131d8a90c9b04d8e64af38bb6f52b1",
+          "fixed_commitment": "3b8e005496f700f64323bdfd9bcd38fdd10742b0e600125fa486992da8ae0852",
+          "rows": 2048,
+          "usable_rows": 2047,
+          "witness_columns": 725,
+          "public_columns": 1,
+          "constant_columns": 310,
+          "selector_columns": 46,
+          "key_bytes": 42485,
+          "sha256": "cecd27e541ef529dd451ea5c956f833603b276fe989dac9dd1e9d4194ffd3524"
+        }
+      },
+      "call-nil": {
+        "capacities": [
+          128,
+          80
+        ],
+        "fingerprint": {
+          "key_keccak": "c05abf224b61b7b662c6d3ebe9e9507a875b381ce3b40adf778e417496df250e",
+          "constraint_system": "c8d9a64833f107f0594b1c2e88225dde16804be4688d4784bd53dc23ffcca710",
+          "fixed_commitment": "1311f6c9083a2bc30fed14f6c4f4710698cf05365cc36308ade3e8e38008dada",
+          "rows": 2048,
+          "usable_rows": 2047,
+          "witness_columns": 727,
+          "public_columns": 1,
+          "constant_columns": 310,
+          "selector_columns": 48,
+          "key_bytes": 42617,
+          "sha256": "7eec0ade12b5ef52283ab9443e096d156ebb89940fa3598c0ef93360f2a982c8"
+        }
+      },
+      "limb-sstore-rollback": {
+        "capacities": [
+          192,
+          96
+        ],
+        "fingerprint": {
+          "key_keccak": "4f644b724e6a19c5e4b9150c568266225bff095292c098b024545bc72fddd4ec",
+          "constraint_system": "5ae3be5ddc2bdad20b30ddafc1c9b2e46a1b73d3f29f157ca36220f7d790ef87",
+          "fixed_commitment": "b66216ddab583d55067056daeee07a276e3d50ee846f02c6c9a5a6d37e7f45b7",
+          "rows": 512,
+          "usable_rows": 511,
+          "witness_columns": 707,
+          "public_columns": 1,
+          "constant_columns": 1164,
+          "selector_columns": 22,
+          "key_bytes": 67497,
+          "sha256": "e6ad44f8607ae944b5c54c054c8960046ca94e98d97198c181fd9124e9f8f065"
+        }
+      }
+    }
+  },
+  "babybear_stack_capacities": {
+    "execution_rows": 256,
+    "copy_events": 4,
+    "rw8_instances": 3,
+    "rw256_instances": 2,
+    "exponentiations": 4,
+    "bytecode_rows": 640,
+    "state_rows": 16,
+    "exponentiation_steps": 0,
+    "rw_rows": 0,
+    "runtime_keccak_blocks": 0,
+    "calls": {
+      "frames": 0,
+      "copy_rows": 1,
+      "identity_calls": 0,
+      "identity_input_size": 0,
+      "prove_state_rollback": false,
+      "receipt_logs": null,
+      "log_rules": "nil_evmpp",
+      "static_calls": null,
+      "static_input_bytes": 0,
+      "static_return_bytes": 0
+    },
+    "block_context": "disabled",
+    "block_hash_queries": 0,
+    "storage": "disabled",
+    "root_calldata_bytes": null
+  },
+  "bn254_stack_capacities": {
+    "execution_rows": 256,
+    "copy_rows": 64,
+    "rw_rows": 256,
+    "exponentiations": 4,
+    "bytecode_rows": 640,
+    "state_rows": 16
+  },
+  "frame_capacities": {
+    "execution_rows": 128,
+    "bytecode_rows": {
+      "paris": 64,
+      "nil": 80
+    },
+    "rw_rows": 256,
+    "state_rows": 96,
+    "copy_events": 6,
+    "copy_rows": 16,
+    "frames": 1,
+    "rw8_instances": 1,
+    "rw256_instances": 1,
+    "identity_calls": 1,
+    "identity_input_bytes": 1,
+    "keccak_blocks": 1,
+    "code_count": 2,
+    "input_bytes": 1,
+    "return_bytes": 1
+  },
+  "limb_sstore_rollback_capacities": {
+    "execution_rows": 192,
+    "bytecode_rows": 96,
+    "copy_events": 16,
+    "rw8_instances": 3,
+    "rw256_instances": 2,
+    "exponentiations": 0,
+    "state_rows": 128,
+    "exponentiation_steps": 0,
+    "rw_rows": 256,
+    "calls": {
+      "frames": 1,
+      "copy_rows": 1,
+      "prove_state_rollback": true
+    },
+    "authenticated_bytecode": false
+  }
+}

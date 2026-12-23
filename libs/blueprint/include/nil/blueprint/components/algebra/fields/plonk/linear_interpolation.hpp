@@ -47,7 +47,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class linear_inter_coefs<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
                                      BlueprintFieldType> : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
@@ -128,7 +127,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_linear_inter_coefs<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using value_type = typename BlueprintFieldType::value_type;
                 value_type x0 = var_value(assignment, instance_input.x0), z0 = var_value(assignment, instance_input.z0),
                            x1 = var_value(assignment, instance_input.x1), z1 = var_value(assignment, instance_input.z1);
@@ -137,12 +135,14 @@ namespace nil {
                 assignment.witness(component.W(1), start_row_index) = z0;
                 assignment.witness(component.W(2), start_row_index) = x1;
                 assignment.witness(component.W(3), start_row_index) = z1;
-                if (x0 != x1) {    // normal case
+                if (x0 != x1) {
+                    // normal case
                     auto diff_inversed = (x1 - x0).inversed();
                     assignment.witness(component.W(4), start_row_index) = (x1 * z0 - x0 * z1) * diff_inversed;
                     assignment.witness(component.W(5), start_row_index) = (z1 - z0) * diff_inversed;
                     assignment.witness(component.W(6), start_row_index) = diff_inversed;
-                } else {    // just make some assignments that will fail
+                } else {
+                    // just make some assignments that will fail
                     assignment.witness(component.W(4), start_row_index) = 0;
                     assignment.witness(component.W(5), start_row_index) = 0;
                     assignment.witness(component.W(6), start_row_index) = 0;
@@ -156,7 +156,6 @@ namespace nil {
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_linear_inter_coefs<BlueprintFieldType>::input_type &instance_input) {
-
                 using var = typename plonk_linear_inter_coefs<BlueprintFieldType>::var;
                 var X0 = var(component.W(0), 0, true), Z0 = var(component.W(1), 0, true),
                     X1 = var(component.W(2), 0, true), Z1 = var(component.W(3), 0, true),
@@ -173,7 +172,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_linear_inter_coefs<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_linear_inter_coefs<BlueprintFieldType>::var;
 
                 bp.add_copy_constraint({var(component.W(0), start_row_index, false), instance_input.x0});
@@ -189,14 +187,12 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_linear_inter_coefs<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
                 assignment.enable_selector(selector_index, start_row_index);
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
                 return typename plonk_linear_inter_coefs<BlueprintFieldType>::result_type(component, start_row_index);
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

@@ -46,7 +46,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class flexible_swap<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>
                 : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
@@ -135,7 +134,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_flexible_swap<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_flexible_swap<BlueprintFieldType>;
                 using value_type = typename BlueprintFieldType::value_type;
                 auto b = var_value(assignment, instance_input.inp[0]);
@@ -156,7 +154,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_flexible_swap<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_flexible_swap<BlueprintFieldType>;
                 using value_type = typename BlueprintFieldType::value_type;
                 auto b = var_value(assignment, instance_input.inp[0]);
@@ -201,7 +198,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_flexible_swap<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using component_type = plonk_flexible_swap<BlueprintFieldType>;
                 using var = typename component_type::var;
 

@@ -71,27 +71,35 @@ namespace nil {
                     std::vector<var> vector() {
                         return var_vector;
                     }
+
                     std::vector<var> commitments() const {
                         return _commitments;
                     }
+
                     std::vector<var> fri_roots() const {
                         return _fri_roots;
                     }
+
                     var challenge() const {
                         return _challenge;
                     }
+
                     const std::vector<std::vector<var>> &merkle_tree_positions() const {
                         return _merkle_tree_positions;
                     }
+
                     const std::vector<std::vector<var>> &initial_proof_values() const {
                         return _initial_proof_values;
                     }
+
                     const std::vector<std::vector<var>> &initial_proof_hashes() const {
                         return _initial_proof_hashes;
                     }
+
                     const std::vector<std::vector<var>> &round_proof_values() const {
                         return _round_proof_values;
                     }
+
                     const std::vector<std::vector<var>> &round_proof_hashes() const {
                         return _round_proof_hashes;
                     }
@@ -117,7 +125,8 @@ namespace nil {
                         _commitments.push_back(var(0, cur++, false, var::column_type::public_input));
                         var_vector.push_back(_commitments[2]);
 
-                        if (placeholder_info.use_lookups) {    // nil::crypto3::zk::snark::LOOKUP_BATCH
+                        if (placeholder_info.use_lookups) {
+                            // nil::crypto3::zk::snark::LOOKUP_BATCH
                             _commitments.push_back(var(0, cur++, false, var::column_type::public_input));
                             var_vector.push_back(_commitments[3]);
                         }
@@ -189,7 +198,8 @@ namespace nil {
                         // Permutation Polynomials
                         var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                         var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                        if (placeholder_info.use_lookups) {    // lookup permutation polynomial
+                        if (placeholder_info.use_lookups) {
+                            // lookup permutation polynomial
                             var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                             var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                         }
@@ -199,7 +209,8 @@ namespace nil {
                             var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                         }
                         // Lookup columns
-                        if (placeholder_info.use_lookups) {    // lookup sorted columns
+                        if (placeholder_info.use_lookups) {
+                            // lookup sorted columns
                             for (std::size_t i = 0; i < constraint_system.sorted_lookup_columns_number(); i++) {
                                 var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
                                 var_vector.push_back(var(0, cur++, false, var::column_type::public_input));

@@ -43,7 +43,6 @@ namespace nil {
     namespace crypto3 {
         namespace blueprint {
             namespace components {
-
                 template<typename ArithmetizationType, std::size_t k, std::size_t... WireIndexes>
                 class combined_inner_product;
 
@@ -53,7 +52,6 @@ namespace nil {
                          std::size_t W14>
                 class combined_inner_product<snark::plonk_constraint_system<BlueprintFieldType>, k, W0, W1, W2, W3, W4,
                                              W5, W6, W7, W8, W9, W10, W11, W12, W13, W14> {
-
                     typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                     using var = snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -89,7 +87,6 @@ namespace nil {
                                          blueprint_public_assignment_table<ArithmetizationType> &assignment,
                                          const params_type &params,
                                          std::size_t start_row_index) {
-
                         generate_assignments_constant(bp, assignment, params, start_row_index);
 
                         auto selector_iterator = assignment.find_selector(selector_seed);
@@ -158,7 +155,6 @@ namespace nil {
                                                blueprint_public_assignment_table<ArithmetizationType> &assignment,
                                                const params_type &params,
                                                const std::size_t first_selector_index) {
-
                         auto constraint_1 = bp.add_constraint(var(W0, 0) - var(W0, +1));
                         auto constraint_2 = bp.add_constraint(var(W13, 0) - var(W13, +1));
                         snark::plonk_constraint<BlueprintFieldType> xi_deg = var(W13, +1);

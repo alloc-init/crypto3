@@ -24,6 +24,7 @@
 #pragma once
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
@@ -162,7 +163,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             op_selector_indices[rw_operation_type::blobhash] = index++;
             op_selector_indices[rw_operation_type::padding] = index++;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 for (std::size_t i = 0; i < input.timeline.size(); i++) {
                     BOOST_LOG_TRIVIAL(trace) << "\ttime " << i << " rw_id = " << input.timeline[i].rw_id << " "
                                              << rw_operation_type_to_string(input.timeline[i].op)
@@ -260,7 +261,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             constrain(internal_counter[0]);
             constrain(tt.internal_counter[0]);
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 std::vector<TYPE> every_row_constraints;
                 std::vector<TYPE> non_first_row_constraints;
                 std::vector<TYPE> chunked_16_lookups;

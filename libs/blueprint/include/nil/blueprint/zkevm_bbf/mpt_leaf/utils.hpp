@@ -23,6 +23,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
@@ -33,7 +34,6 @@
 #include <nil/blueprint/zkevm_bbf/util.hpp>
 
 namespace nil::blueprint::bbf {
-
     template<typename FieldType, GenerationStage stage>
     class optimized_selector : public generic_component<FieldType, stage> {
     public:

@@ -34,12 +34,10 @@
 
 namespace nil {
     namespace blueprint {
-
         template<typename ArithmetizationType, std::size_t... BlueprintParams>
         class blueprint;
 
         namespace components {
-
             template<typename ArithmetizationType>
             class component { };
 
@@ -120,7 +118,6 @@ namespace nil {
                     return _PI.size();
                 }
             };
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

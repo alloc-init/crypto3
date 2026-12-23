@@ -345,7 +345,7 @@ namespace nil {
                         ec_point_value_type QA;
 
                         // Assigning intermediate values
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             for (std::size_t i = 0; i < num_chunks; i++) {
                                 Z[i] = input.z[i];
                                 R[i] = input.r[i];
@@ -379,9 +379,8 @@ namespace nil {
 
                             BASE_TYPE x1 =
                                 scalar_basic_integral_type(r.to_integral());    // should we consider r + n also?
-                            BASE_TYPE y1 = (x1 * x1 * x1 + a).is_square() ?
-                                               (x1 * x1 * x1 + a).sqrt() :
-                                               1;    // should be signaled as invalid signaure
+                            BASE_TYPE y1 = (x1 * x1 * x1 + a).is_square() ? (x1 * x1 * x1 + a).sqrt() : 1;
+                            // should be signaled as invalid signaure
                             if (base_basic_integral_type(y1.to_integral()) % 2 !=
                                 scalar_basic_integral_type(integral_type(V.to_integral())) % 2) {
                                 y1 = -y1;
@@ -401,11 +400,9 @@ namespace nil {
                                  base_basic_integral_type(scalar_basic_integral_type(integral_type(V.to_integral())))) /
                                 2;
 
-                            SCALAR_TYPE
-                            u1 = r.is_zero() ? 2 : -z * r.inversed(),       // if r = 0, the signature
-                                                                            // is invalid, but we
-                                u2 = r.is_zero() ? 2 : s * r.inversed();    // don't wanto to break the
-                                                                            // scalar multiplication
+                            // If r is zero, the signature is invalid. Keep scalar multiplication defined.
+                            SCALAR_TYPE u1 = r.is_zero() ? 2 : -z * r.inversed();
+                            SCALAR_TYPE u2 = r.is_zero() ? 2 : s * r.inversed();
                             ec_point_value_type R = ec_point_value_type(scalar_basic_integral_type(x1.to_integral()),
                                                                         scalar_basic_integral_type(y1.to_integral()));
                             QA = G * u1 + R * u2;
@@ -583,14 +580,15 @@ namespace nil {
                         // to assure the circuit doesn't break for invalid signatures we
                         // have to place the results from t29 to (xQA, yQA)
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             BASE_TYPE new_yQA = 0;
                             for (std::size_t i = num_chunks; i > 0; i--) {
                                 new_yQA *= sB;
                                 new_yQA += integral_type(t29.yR[i - 1].to_integral());
                             }
-                            if (QA.Y != new_yQA) {    // we also have to adjust I8, c8 and
-                                                      // c0 to agree with the updated yQA
+                            if (QA.Y != new_yQA) {
+                                // we also have to adjust I8, c8 and
+                                // c0 to agree with the updated yQA
                                 BASE_TYPE new_I8 = new_yQA.is_zero() ? 0 : new_yQA.inversed();
                                 base_integral_type new_I8_int = base_basic_integral_type(new_I8.to_integral());
                                 for (std::size_t i = 0; i < num_chunks; i++) {
@@ -661,7 +659,6 @@ namespace nil {
                 public:
                     using Base::Base;
                 };
-
             }    // namespace components
         }    // namespace bbf
     }    // namespace blueprint

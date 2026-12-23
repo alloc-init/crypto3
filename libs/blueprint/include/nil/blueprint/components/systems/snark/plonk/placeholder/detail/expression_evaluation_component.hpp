@@ -42,7 +42,6 @@ namespace nil {
     namespace blueprint {
         namespace components {
             namespace detail {
-
                 template<typename BlueprintFieldType, typename ArithmetizationType>
                 class expression_to_execution_simple
                     : public boost::static_visitor<
@@ -227,6 +226,7 @@ namespace nil {
 
                         result_type(var output_, std::size_t start_row_index) : output(output_) {
                         }
+
                         result_type(var output_) : output(output_) {
                         }
 
@@ -270,7 +270,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment_table,
                 const typename plonk_expression_evaluation_component<BlueprintFieldType>::input_type instance_input,
                 const std::size_t start_row_index) {
-
                 using component_type = plonk_expression_evaluation_component<BlueprintFieldType>;
                 using expression_evaluator_type = typename component_type::expression_evaluator_type;
 
@@ -285,7 +284,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment_table,
                 const typename plonk_expression_evaluation_component<BlueprintFieldType>::input_type instance_input,
                 const std::size_t start_row_index) {
-
                 using component_type = plonk_expression_evaluation_component<BlueprintFieldType>;
                 using expression_evaluator_type = typename component_type::expression_evaluator_type;
 

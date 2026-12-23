@@ -25,6 +25,10 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_words.hpp>
+
 #include <numeric>
 #include <algorithm>
 
@@ -54,7 +58,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             std::vector<TYPE> D_gt_diff(16);
             std::vector<TYPE> D_first_inv(16);    // D_inv[i] for min i s.t. D[i] != 0, else 0
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto a = w_to_16(current_state.stack_top());
                 auto d = w_to_16(current_state.stack_top(1));
                 auto r = w_to_16(exp_by_squaring(current_state.stack_top(), current_state.stack_top(1)));
@@ -132,7 +136,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
 
             // D = 1 <=> d[15] is first non-zero and d[15] = 1
             TYPE d_is_1_w;
-            if constexpr (stage == GenerationStage::ASSIGNMENT)
+            if constexpr (stage == GenerationStage::assignment)
                 d_is_1_w = D[15] == 1 ? 0 : (D[15] - 1).inversed();
             allocate(d_is_1_w, 33, 2);
             constrain((D[15] - 1) * (1 - (D[15] - 1) * d_is_1_w));
@@ -159,9 +163,10 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             constrain(d_is_1 * (R_128.first - A_128.first));
             constrain(d_is_1 * (R_128.second - A_128.second));
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(2) - 1);                    // PC transition
-                constrain(current_state.gas(2) - current_state.gas_next() - 10 - 50 * d_len);    // GAS transition
+            if constexpr (stage == GenerationStage::constraints) {
+                constrain(current_state.pc_next() - current_state.pc(2) - 1);    // PC transition
+                constrain(zkevm_common::exp_gas_balance(
+                    current_state.gas(2), current_state.gas_next(), d_len));    // GAS transition
                 constrain(current_state.stack_size(2) - current_state.stack_size_next() -
                           1);                                                                  // stack_size transition
                 constrain(current_state.memory_size(2) - current_state.memory_size_next());    // memory_size transition
@@ -202,20 +207,5 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     };
 
     template<typename FieldType>
-    class zkevm_exp_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_exp_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_exp_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-        virtual std::size_t rows_amount() override {
-            return 3;
-        }
-    };
+    using zkevm_exp_operation = zkevm_common::component_opcode<opcode_abstract<FieldType>, zkevm_exp_bbf, 3>;
 }    // namespace nil::blueprint::bbf::zkevm_big_field

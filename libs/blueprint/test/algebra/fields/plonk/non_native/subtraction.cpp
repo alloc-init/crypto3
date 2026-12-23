@@ -122,7 +122,7 @@ void test_field_sub(const std::vector<typename BlueprintFieldType::value_type> &
 #endif
 
         for (std::size_t i = 0; i < 4; i++) {
-            assert(expected_res[i] == var_value(assignment, real_res.output[i]));
+            BOOST_REQUIRE(expected_res[i] == var_value(assignment, real_res.output[i]));
         }
     };
 

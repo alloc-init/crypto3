@@ -31,7 +31,6 @@
 #include "nil/blueprint/zkevm_bbf/types/zkevm_word.hpp"
 
 namespace nil::blueprint::bbf::zkevm_small_field {
-
     template<typename FieldType, GenerationStage stage>
     class memory_cost : public generic_component<FieldType, stage> {
         using generic_component<FieldType, stage>::allocate;
@@ -71,7 +70,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             TYPE q, r;
             TYPE diff_r;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 low = mem_words.to_integral() % 512;
                 diff_low = 511 - low;
                 high = mem_words.to_integral() / 512;

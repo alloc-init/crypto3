@@ -33,7 +33,6 @@ namespace nil {
     namespace crypto3 {
         namespace blueprint {
             namespace snark {
-
                 typedef std::vector<bool> set_commitment;
 
                 struct set_membership_proof {
@@ -104,7 +103,6 @@ namespace nil {
                         return proof;
                     }
                 };
-
             }    // namespace snark
         }    // namespace blueprint
     }    // namespace crypto3

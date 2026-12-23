@@ -117,7 +117,7 @@ namespace nil {
                         std::vector<TYPE> XR(num_chunks);
                         std::vector<TYPE> YR(num_chunks);
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             non_native_integral_type pow = 1;
                             NON_NATIVE_TYPE xQ = 0, yQ = 0;
 
@@ -246,7 +246,6 @@ namespace nil {
                 public:
                     using Base::Base;
                 };
-
             }    // namespace components
         }    // namespace bbf
     }    // namespace blueprint

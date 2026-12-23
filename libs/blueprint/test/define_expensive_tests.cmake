@@ -38,13 +38,13 @@ set(NON_NATIVE_TESTS_FILES
     "algebra/fields/plonk/non_native/division_remainder"
     "non_native/plonk/bool_scalar_multiplication"
     "non_native/plonk/add_mul_zkllvm_compatible"
-    #"non_native/plonk/scalar_non_native_range"
+    "non_native/plonk/scalar_non_native_range"
     )
 
 set(PLONK_TESTS_FILES
     "algebra/curves/plonk/variable_base_scalar_mul"
     "algebra/curves/plonk/unified_addition"
-    #"algebra/curves/plonk/variable_base_endo_scalar_mul"
+    "algebra/curves/plonk/variable_base_endo_scalar_mul"
     "algebra/curves/plonk/endo_scalar"
     "hashes/plonk/poseidon"
     "hashes/plonk/sha256"
@@ -54,11 +54,11 @@ set(PLONK_TESTS_FILES
     "hashes/plonk/decomposition"
     "hashes/plonk/keccak_component"
     "hashes/plonk/keccak_dynamic"
-    #"hashes/plonk/keccak_static" fails with memory access violation
-    #"hashes/plonk/keccak_padding" fails with signal: SIGABRT
+    "hashes/plonk/keccak_static"
+    "hashes/plonk/keccak_padding"
     "hashes/plonk/keccak_round"
-    #"hashes/plonk/detail/sha_table_generators_base4"
-    #"hashes/plonk/detail/sha_table_generators_base7"
+    "hashes/plonk/detail/sha_table_generators_base4"
+    "hashes/plonk/detail/sha_table_generators_base7"
     "algebra/fields/plonk/field_operations"
     #"algebra/fields/plonk/combined_inner_product"
     "algebra/fields/plonk/exponentiation"

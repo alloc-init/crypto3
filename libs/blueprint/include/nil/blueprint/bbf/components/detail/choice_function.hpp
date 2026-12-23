@@ -35,7 +35,6 @@ namespace nil {
     namespace blueprint {
         namespace bbf {
             namespace components {
-
                 template<typename FieldType, GenerationStage stage>
                 class choice_function : public generic_component<FieldType, stage> {
                     using generic_component<FieldType, stage>::allocate;
@@ -77,7 +76,7 @@ namespace nil {
                                     bool make_links = true) : generic_component<FieldType, stage>(context_object) {
                         TYPE Q, X[num_chunks], Y[num_chunks], R[num_chunks];
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             Q = input.q;
                             for (std::size_t i = 0; i < num_chunks; i++) {
                                 X[i] = input.x[i];

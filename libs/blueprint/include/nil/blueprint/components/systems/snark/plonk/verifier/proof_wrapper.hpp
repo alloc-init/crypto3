@@ -45,8 +45,8 @@ namespace nil {
                     using field_type = typename PlaceholderParams::field_type;
                     using proof_type = nil::crypto3::zk::snark::placeholder_proof<field_type, PlaceholderParams>;
                     using common_data_type = typename nil::crypto3::zk::snark::placeholder_public_preprocessor<
-                        field_type,
-                        PlaceholderParams>::preprocessed_data_type::common_data_type;
+                        field_type, PlaceholderParams>::preprocessed_data_type::common_data_type;
+
                     placeholder_proof_wrapper(const common_data_type &common_data, const proof_type &proof) :
                         common_data(common_data), proof(proof) {
                         fill_vector();
@@ -56,9 +56,11 @@ namespace nil {
                     std::vector<typename field_type::value_type> vector() {
                         return _proof_field_vector;
                     }
+
                     std::vector<typename field_type::value_type> merkle_tree_positions() {
                         return _merkle_tree_positions;
                     }
+
                     std::vector<typename field_type::value_type> initial_proof_hashes() {
                         return _initial_proof_hashes;
                     }
@@ -69,8 +71,8 @@ namespace nil {
                         _proof_field_vector.push_back(proof.commitments.at(2));
                         _proof_field_vector.push_back(proof.commitments.at(3));
 
-                        if (proof.commitments.find(4) !=
-                            proof.commitments.end()) { /*nil::crypto3::zk::snark::LOOKUP_BATCH*/
+                        if (proof.commitments.find(4) != proof.commitments.end()) {
+                            /*nil::crypto3::zk::snark::LOOKUP_BATCH*/
                             _proof_field_vector.push_back(proof.commitments.at(4));
                         }
 

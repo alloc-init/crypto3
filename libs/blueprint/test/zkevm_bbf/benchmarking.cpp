@@ -23,7 +23,9 @@
 //---------------------------------------------------------------------------//
 #define BOOST_TEST_MODULE blueprint_plonk_benchmarking_test
 
+#include <algorithm>
 #include <cstdlib>
+#include <stdexcept>
 #include <string_view>
 #include <unordered_map>
 
@@ -55,64 +57,76 @@
 
 BOOST_GLOBAL_FIXTURE(zkEVMGlobalFixture);
 
-// Just for CI to pass
-BOOST_AUTO_TEST_SUITE(fake_test_suite)
-BOOST_AUTO_TEST_CASE(fake_test) {
-}
-BOOST_AUTO_TEST_SUITE_END()
-
-BOOST_FIXTURE_TEST_SUITE(benchmarking_fixed_sizes, zkEVMDebugTTTestFixture, *boost::unit_test::disabled())
-
 constexpr l1_size_restrictions gen_max_sizes(std::size_t max_bits) {
-    std::size_t max_rows = (1 << max_bits) - 2;
+    if (max_bits < 2) {
+        throw std::invalid_argument("Benchmark domain needs more than two padding rows");
+    }
+    std::size_t max_rows = (std::size_t(1) << max_bits) - 2;
     l1_size_restrictions max_sizes;
-    max_sizes.max_exponentiations = max_rows;
-    max_sizes.max_keccak_blocks = max_rows;
+    using keccak = keccak_dynamic<algebra::curves::alt_bn128_254::scalar_field_type, GenerationStage::assignment>;
+    // The pinned trace fits three Keccak blocks. Each extra block uses thousands of circuit rows.
+    max_sizes.max_keccak_blocks = std::max<std::size_t>(3, max_rows / keccak::block_rows_amount);
     max_sizes.max_bytecode = max_rows;
     max_sizes.max_mpt = max_rows;
     max_sizes.max_rw = max_rows;
+    max_sizes.max_small_field_read_write_rows = max_rows;
+    max_sizes.max_small_field_call_copy_rows = max_rows;
     max_sizes.max_copy = max_rows;
     max_sizes.max_zkevm_rows = max_rows;
     max_sizes.max_exponentiations = max_rows;
     max_sizes.max_exp_rows = max_rows;
     max_sizes.max_state = max_rows;
-    max_sizes.max_mpt = max_rows;
     return max_sizes;
 }
 
-BOOST_DATA_TEST_CASE(minimal_math_pallas_fixed_size, boost::unit_test::data::xrange(30)) {
+// Exercise the fixed-size benchmark path at a CI-sized capacity.
+BOOST_FIXTURE_TEST_CASE(minimal_math_bytecode_fixed_size, zkEVMDebugTTTestFixture) {
+    BOOST_REQUIRE_MESSAGE(should_run_circuit("bytecode-s"), "The selected circuits exclude the bytecode-s smoke test");
+    BOOST_REQUIRE_MESSAGE(check_satisfiability || generate_proof, "The bytecode smoke test requires a circuit check");
+    auto inputs = load_circuit_inputs("minimal_math.json");
+    test_small_bytecode_circuit<algebra::fields::babybear>(inputs, gen_max_sizes(9));
+}
+
+BOOST_FIXTURE_TEST_SUITE(benchmarking_fixed_sizes, zkEVMDebugTTTestFixture, *boost::unit_test::disabled())
+
+// The trace has 644 RW operations. A 9-bit domain has only 510 usable rows.
+auto minimal_math_domains() {
+    return boost::unit_test::data::xrange(10, 30);
+}
+
+BOOST_DATA_TEST_CASE(minimal_math_pallas_fixed_size, minimal_math_domains()) {
     using FieldType = typename algebra::curves::pallas::scalar_field_type;
     complex_test<FieldType>("minimal_math.json", gen_max_sizes(sample));
 }
 
-BOOST_DATA_TEST_CASE(minimal_math_bn254_fixed_size, boost::unit_test::data::xrange(30)) {
+BOOST_DATA_TEST_CASE(minimal_math_bn254_fixed_size, minimal_math_domains()) {
     using FieldType = typename algebra::curves::alt_bn128_254::scalar_field_type;
     complex_test<FieldType>("minimal_math.json", gen_max_sizes(sample));
 }
 
-BOOST_DATA_TEST_CASE(minimal_math_goldilocks_fixed_size, boost::unit_test::data::xrange(30)) {
+BOOST_DATA_TEST_CASE(minimal_math_goldilocks_fixed_size, minimal_math_domains()) {
     using FieldType = typename algebra::fields::goldilocks;
     complex_test<FieldType>("minimal_math.json", gen_max_sizes(sample));
 }
 
-BOOST_DATA_TEST_CASE(minimal_math_goldilocks_fp2_fixed_size, boost::unit_test::data::xrange(30)) {
+BOOST_DATA_TEST_CASE(minimal_math_goldilocks_fp2_fixed_size, minimal_math_domains()) {
     using FieldType = typename algebra::fields::goldilocks_fp2;
     complex_test<FieldType>("minimal_math.json", gen_max_sizes(sample));
 }
 
-BOOST_DATA_TEST_CASE(minimal_math_babybear_fixed_size, boost::unit_test::data::xrange(30)) {
+BOOST_DATA_TEST_CASE(minimal_math_babybear_fixed_size, minimal_math_domains()) {
     using FieldType = typename algebra::fields::babybear;
     complex_test<FieldType>("minimal_math.json", gen_max_sizes(sample));
 }
 
 // BOOST_DATA_TEST_CASE(minimal_math_babybear_fp4_fixed_size,
-//                      boost::unit_test::data::xrange(30)) {
+//                      minimal_math_domains()) {
 //     using FieldType = typename algebra::fields::babybear_fp4;
 //     complex_test<FieldType>("minimal_math.json", gen_max_sizes(sample));
 // }
 
 // BOOST_DATA_TEST_CASE(minimal_math_babybear_fp5_fixed_size,
-//                      boost::unit_test::data::xrange(30)) {
+//                      minimal_math_domains()) {
 //     using FieldType = typename algebra::fields::babybear_fp5;
 //     complex_test<FieldType>("minimal_math.json", gen_max_sizes(sample));
 // }

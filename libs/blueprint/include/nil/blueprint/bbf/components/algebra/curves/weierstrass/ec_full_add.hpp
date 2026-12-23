@@ -89,7 +89,7 @@ namespace nil {
                         return {witness, public_inputs, constants, rows};
                     }
 
-                    static void allocate_public_inputs(context_type& ctx, input_type& input, std::size_t num_chunks,
+                    static void allocate_public_inputs(context_type &ctx, input_type &input, std::size_t num_chunks,
                                                        std::size_t bit_size_chunk) {
                         AllocatePublicInputChunks allocate_chunks(ctx, num_chunks);
 
@@ -103,7 +103,7 @@ namespace nil {
                         ctx.allocate(input.zero, 0, row++, column_type::public_input);
                     }
 
-                    ec_full_add(context_type& context_object, const input_type& input, std::size_t num_chunks,
+                    ec_full_add(context_type &context_object, const input_type &input, std::size_t num_chunks,
                                 std::size_t bit_size_chunk, bool make_links = true) :
                         generic_component<FieldType, stage>(context_object) {
                         using integral_type = typename FieldType::integral_type;
@@ -129,7 +129,7 @@ namespace nil {
                         std::vector<TYPE> ZPQ(num_chunks);
                         std::vector<TYPE> WPQ(num_chunks);
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             non_native_integral_type pow = 1;
                             NON_NATIVE_TYPE xP = 0, yP = 0, xQ = 0, yQ = 0;
 
@@ -167,9 +167,11 @@ namespace nil {
                                 // the constraints
                                 lambda = 3 * xP * xP * ((2 * yP).inversed());
                             } else {
-                                if (xP == xQ) {    // point doubling
+                                if (xP == xQ) {
+                                    // point doubling
                                     lambda = 3 * xP * xP * ((2 * yP).inversed());
-                                } else {    // regular addition
+                                } else {
+                                    // regular addition
                                     NON_NATIVE_TYPE diff = xQ - xP;
                                     lambda = (yQ - yP) * (diff.inversed());
                                 }
@@ -297,11 +299,11 @@ namespace nil {
                         auto t29 = AddModP(YR, input.yP);           // t29 = yR + yP
                         auto t30 = MultModP(t3, LAMBDA);            // t30 = (xR - xP) lambda
                         auto t31 = AddModP(t29, t30);               // t31 = yR + yP + (xR - xP)lambda
-                        auto t32 = MultModP(
-                            t24, t28);    // t32 = yP  yQ (xP - xQ + (yP + yQ)(1 - ZPQ))(xR - lambda^2 + xP + xQ)
+                        auto t32 = MultModP(t24, t28);
+                        // t32 = yP  yQ (xP - xQ + (yP + yQ)(1 - ZPQ))(xR - lambda^2 + xP + xQ)
                         CopyConstrain(t32, input_zero_vector);    // t32 = 0
-                        auto t33 = MultModP(
-                            t24, t31);    // t33 = yP  yQ (xP - xQ + (yP + yQ)(1-ZPQ))(yR + yP + (xR - xP)lambda)
+                        auto t33 = MultModP(t24, t31);
+                        // t33 = yP  yQ (xP - xQ + (yP + yQ)(1-ZPQ))(yR + yP + (xR - xP)lambda)
                         CopyConstrain(t33, input_zero_vector);    // t33 = 0
 
                         // part 4
@@ -352,7 +354,6 @@ namespace nil {
                 public:
                     using Base::Base;
                 };
-
             }    // namespace components
         }    // namespace bbf
     }    // namespace blueprint

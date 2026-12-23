@@ -24,6 +24,9 @@
 
 #define BOOST_TEST_MODULE blueprint_plonk_opcodes_test_exp
 
+#include <stdexcept>
+#include <string_view>
+
 #include <boost/assert.hpp>
 #include <boost/test/unit_test.hpp>
 
@@ -49,6 +52,10 @@ using big_field_type = typename nil::crypto3::algebra::curves::alt_bn128_254::sc
 using small_field_type = typename algebra::fields::babybear;
 
 BOOST_AUTO_TEST_CASE(exp) {
+    if (circuits_to_run.erase("zkevm-s") && circuits_to_run.empty()) {
+        return;
+    }
+
     zkevm_opcode_tester opcode_tester;
 
     l1_size_restrictions max_sizes;
@@ -121,5 +128,29 @@ BOOST_AUTO_TEST_CASE(exp) {
         circuits_to_run.insert("copy-s");
     }
     complex_opcode_test<big_field_type, small_field_type>(opcode_tester, max_sizes);
+}
+
+BOOST_AUTO_TEST_CASE(small_field_exp_requires_step_capacity) {
+    if (!assign || !should_run_circuit("zkevm-s")) {
+        return;
+    }
+    circuits_to_run = {"zkevm-s"};
+
+    zkevm_opcode_tester opcode_tester;
+    opcode_tester.push_opcode(zkevm_opcode::PUSH1, 2);
+    opcode_tester.push_opcode(zkevm_opcode::PUSH1, 3);
+    opcode_tester.push_opcode(zkevm_opcode::EXP);
+    opcode_tester.push_opcode(zkevm_opcode::STOP);
+
+    l1_size_restrictions max_sizes {};
+    max_sizes.max_zkevm_rows = 32;
+    max_sizes.max_bytecode = 128;
+
+    BOOST_CHECK_EXCEPTION((complex_opcode_test<big_field_type, small_field_type>(opcode_tester, max_sizes)),
+                          std::invalid_argument,
+                          [](const std::invalid_argument &error) {
+                              return std::string_view(error.what())
+                                  .starts_with("Unsupported small-field zkEVM opcode 0xa at trace step ");
+                          });
 }
 BOOST_AUTO_TEST_SUITE_END()

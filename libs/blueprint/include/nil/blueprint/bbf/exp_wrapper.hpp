@@ -46,14 +46,12 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType, typename FieldType>
             class exp_wrapper;
 
             template<typename BlueprintFieldType>
             class exp_wrapper<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>
                 : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
                 using word_type = zkevm_word_type;
@@ -71,8 +69,7 @@ namespace nil {
                     }
                 };
 
-                static gate_manifest get_gate_manifest(std::size_t witness_amount,
-                                                       std::size_t max_rows,
+                static gate_manifest get_gate_manifest(std::size_t witness_amount, std::size_t max_rows,
                                                        std::size_t max_exponentiations) {
                     static gate_manifest manifest = gate_manifest(gate_manifest_type());
                     return manifest;
@@ -80,19 +77,19 @@ namespace nil {
 
                 static manifest_type get_manifest() {
                     static manifest_type manifest =
-                        manifest_type(std::shared_ptr<manifest_param>(new manifest_single_value_param(
-                                          3)),    // TODO: this has nothing to do with reality,
-                                      false       // to be dropped eventually
+                        manifest_type(std::shared_ptr<manifest_param>(new manifest_single_value_param(3)),
+                                      // TODO: this has nothing to do with reality,
+                                      false    // to be dropped eventually
                         );
                     return manifest;
                 }
 
-                constexpr static std::size_t
-                    get_rows_amount(std::size_t witness_amount, std::size_t max_rows, std::size_t max_exponentiations) {
+                constexpr static std::size_t get_rows_amount(std::size_t witness_amount, std::size_t max_rows,
+                                                             std::size_t max_exponentiations) {
                     return max_rows;
                 }
-                constexpr static std::size_t get_empty_rows_amount(std::size_t witness_amount,
-                                                                   std::size_t max_rows,
+
+                constexpr static std::size_t get_empty_rows_amount(std::size_t witness_amount, std::size_t max_rows,
                                                                    std::size_t max_exponentiations) {
                     return max_rows;
                 }
@@ -104,16 +101,14 @@ namespace nil {
                 const std::string component_name = "wrapper of exp BBF-component";
 
                 class input_type : public bbf::exp_table_input_type {
-
                 public:
                     std::vector<std::reference_wrapper<var>> all_vars() {
-
                         return {};
                     }
                 };
 
                 struct result_type {
-                    result_type(const exp_wrapper& component, std::size_t start_row_index) {
+                    result_type(const exp_wrapper &component, std::size_t start_row_index) {
                     }
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
@@ -141,21 +136,20 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             typename plonk_exp_wrapper<BlueprintFieldType>::result_type generate_assignments(
-                const plonk_exp_wrapper<BlueprintFieldType>& component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>& assignment,
+                const plonk_exp_wrapper<BlueprintFieldType> &component,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_exp_wrapper<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 using value_type = typename BlueprintFieldType::value_type;
                 using context_type =
                     typename nil::blueprint::bbf::context<BlueprintFieldType,
-                                                          nil::blueprint::bbf::GenerationStage::ASSIGNMENT>;
+                                                          nil::blueprint::bbf::GenerationStage::assignment>;
                 using EXP_TABLE =
                     typename nil::blueprint::bbf::exp_table<BlueprintFieldType,
-                                                            nil::blueprint::bbf::GenerationStage::ASSIGNMENT>;
+                                                            nil::blueprint::bbf::GenerationStage::assignment>;
                 using EXP_CIRCUIT =
                     typename nil::blueprint::bbf::exp_circuit<BlueprintFieldType,
-                                                              nil::blueprint::bbf::GenerationStage::ASSIGNMENT>;
+                                                              nil::blueprint::bbf::GenerationStage::assignment>;
                 // using TYPE = typename Is_Zero::TYPE;
                 using TYPE = typename context_type::TYPE;
 
@@ -178,21 +172,20 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             typename plonk_exp_wrapper<BlueprintFieldType>::result_type generate_circuit(
-                const plonk_exp_wrapper<BlueprintFieldType>& component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>& bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>& assignment,
-                const typename plonk_exp_wrapper<BlueprintFieldType>::input_type& instance_input,
+                const plonk_exp_wrapper<BlueprintFieldType> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_exp_wrapper<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using context_type =
                     typename nil::blueprint::bbf::context<BlueprintFieldType,
-                                                          nil::blueprint::bbf::GenerationStage::CONSTRAINTS>;
+                                                          nil::blueprint::bbf::GenerationStage::constraints>;
                 using EXP_TABLE =
                     typename nil::blueprint::bbf::exp_table<BlueprintFieldType,
-                                                            nil::blueprint::bbf::GenerationStage::CONSTRAINTS>;
+                                                            nil::blueprint::bbf::GenerationStage::constraints>;
                 using EXP_CIRCUIT =
                     typename nil::blueprint::bbf::exp_circuit<BlueprintFieldType,
-                                                              nil::blueprint::bbf::GenerationStage::CONSTRAINTS>;
+                                                              nil::blueprint::bbf::GenerationStage::constraints>;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
                 using plonk_copy_constraint = crypto3::zk::snark::plonk_copy_constraint<BlueprintFieldType>;
                 using lookup_constraint_type = crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType>;
@@ -222,7 +215,7 @@ namespace nil {
                 std::unordered_map<row_selector<>, std::vector<std::pair<TYPE, std::string>>> constraint_list =
                     ct.get_constraints();
 
-                for (const auto& [row_list, data] : constraint_list) {
+                for (const auto &[row_list, data] : constraint_list) {
                     /*
                     std::cout << "GATE:\n";
                     for(const auto& c : constraints) {
@@ -231,11 +224,11 @@ namespace nil {
                     std::cout << "Rows: ";
                     */
                     std::vector<TYPE> constraints;
-                    for (auto const& d : data) {
+                    for (auto const &d : data) {
                         constraints.push_back(d.first);
                     }
                     std::size_t selector_index = bp.add_gate(constraints);
-                    for (const std::size_t& row_index : row_list) {
+                    for (const std::size_t &row_index : row_list) {
                         // std::cout << row_index << " ";
                         assignment.enable_selector(selector_index, row_index);
                     }
@@ -244,7 +237,7 @@ namespace nil {
 
                 // compatibility layer: copy constraint list
                 std::vector<plonk_copy_constraint> copy_constraints = ct.get_copy_constraints();
-                for (const auto& cc : copy_constraints) {
+                for (const auto &cc : copy_constraints) {
                     bp.add_copy_constraint(cc);
                 }
 
@@ -256,9 +249,9 @@ namespace nil {
                 std::unordered_map<row_selector<>, std::vector<std::pair<std::string, std::vector<constraint_type>>>>
                     lookup_constraints = ct.get_lookup_constraints();
                 std::set<std::string> lookup_tables;
-                for (const auto& [row_list, lookup_list] : lookup_constraints) {
+                for (const auto &[row_list, lookup_list] : lookup_constraints) {
                     std::vector<lookup_constraint_type> lookup_gate;
-                    for (const auto& single_lookup_constraint : lookup_list) {
+                    for (const auto &single_lookup_constraint : lookup_list) {
                         std::string table_name = single_lookup_constraint.first;
                         if (lookup_tables.find(table_name) == lookup_tables.end()) {
                             if (dynamic_lookup_tables.find(table_name) != dynamic_lookup_tables.end()) {
@@ -278,7 +271,7 @@ namespace nil {
                 }
 
                 // compatibility layer: dynamic lookup tables - continued
-                for (const auto& [name, area] : dynamic_lookup_tables) {
+                for (const auto &[name, area] : dynamic_lookup_tables) {
                     bp.register_dynamic_table(name);
                     std::size_t selector_index = bp.get_dynamic_lookup_table_selector();
                     for (std::size_t row_index : area.second) {
@@ -288,9 +281,9 @@ namespace nil {
                     table_specs.tag_index = selector_index;
                     table_specs.columns_number = area.first.size();
                     std::vector<var> dynamic_lookup_cols;
-                    for (const auto& c : area.first) {
-                        dynamic_lookup_cols.push_back(
-                            var(c, 0, false, var::column_type::witness));    // TODO: does this make sense?!
+                    for (const auto &c : area.first) {
+                        dynamic_lookup_cols.push_back(var(c, 0, false, var::column_type::witness));
+                        // TODO: does this make sense?!
                     }
                     table_specs.lookup_options = {dynamic_lookup_cols};
                     bp.define_dynamic_table(name, table_specs);
@@ -299,9 +292,11 @@ namespace nil {
                 // compatibility layer: constants
                 auto c_list = ct.get_constants();
                 // std::cout << "const list size = " << c_list.size() << "\n";
-                for (std::size_t i = 0; i < c_list.size(); i++) {    // columns
+                for (std::size_t i = 0; i < c_list.size(); i++) {
+                    // columns
                     // std::cout << "column size = " << c_list[i].size() << "\n";
-                    for (std::size_t j = 0; j < c_list[i].size(); j++) {    // rows
+                    for (std::size_t j = 0; j < c_list[i].size(); j++) {
+                        // rows
                         // std::cout << i << ", " << j << ": " << c_list[i][j] << "\n";
                         assignment.constant(component.C(i), j) = c_list[i][j];
                     }

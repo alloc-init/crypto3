@@ -38,7 +38,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType, typename CurveType, typename Ed25519Type, std::size_t... WireIndexes>
             class ec_point;
 
@@ -67,7 +66,6 @@ namespace nil {
                            W6,
                            W7,
                            W8> {
-
                 typedef snark::plonk_constraint_system<BlueprintFieldType, ArithmetizationParams> ArithmetizationType;
 
                 using variable_base_mult_component = variable_base_multiplication<ArithmetizationType,
@@ -136,6 +134,7 @@ namespace nil {
                         std::array<var, 4> x;
                         std::array<var, 4> y;
                     };
+
                     var_ec_point pnt;
                 };
 
@@ -285,7 +284,6 @@ namespace nil {
                     bp.add_copy_constraint({left[3], right[3]});
                 }
             };
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

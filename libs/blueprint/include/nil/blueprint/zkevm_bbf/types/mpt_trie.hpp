@@ -26,13 +26,9 @@
 #include <nil/blueprint/zkevm_bbf/small_field/tables/keccak.hpp>
 
 namespace nil::blueprint::bbf {
+    enum mpt_node_type { extension = 0, branch = 1, leaf = 2, NODE_TYPE_COUNT = 3 };
 
-    enum mpt_node_type {
-        extension = 0,
-        branch = 1,
-        leaf = 2,
-        NODE_TYPE_COUNT = 3
-    };    // just to be sure it's sequential, we rely on that
+    // just to be sure it's sequential, we rely on that
 
     struct mpt_node {
         enum mpt_node_type type;
@@ -50,7 +46,7 @@ namespace nil::blueprint::bbf {
         enum mpt_node_type type;
         bool parent_is_ext;
 
-        bool operator==(const mpt_node_id& other) const {
+        bool operator==(const mpt_node_id &other) const {
             return ((trie_id == other.trie_id) && (accumulated_key == other.accumulated_key) &&
                     (accumulated_key_length == other.accumulated_key_length) &&
                     (parent_key_length == other.parent_key_length) && (type == other.type) &&
@@ -67,7 +63,7 @@ namespace nil::blueprint::bbf {
 
     template<typename FieldType, GenerationStage stage>
     using node_private_input =
-        typename std::conditional<stage == GenerationStage::ASSIGNMENT, mpt_node, std::nullptr_t>::type;
+        typename std::conditional<stage == GenerationStage::assignment, mpt_node, std::nullptr_t>::type;
 
     template<typename FieldType, GenerationStage stage>
     struct mpt_node_input_type {
@@ -82,14 +78,13 @@ namespace nil::blueprint::bbf {
 
         node_private_input<FieldType, stage> node_data;
 
-        keccak_buffer_type* keccak_buffers;
+        keccak_buffer_type *keccak_buffers;
     };
-
 }    // namespace nil::blueprint::bbf
 
 template<>
 struct std::hash<nil::blueprint::bbf::mpt_node_id> {
-    std::size_t operator()(const nil::blueprint::bbf::mpt_node_id& var) const {
+    std::size_t operator()(const nil::blueprint::bbf::mpt_node_id &var) const {
         std::size_t result = std::hash<std::size_t>()(var.trie_id);
         boost::hash_combine(result, std::hash<nil::blueprint::zkevm_word_type>()(var.accumulated_key));
         boost::hash_combine(result, std::hash<std::size_t>()(var.accumulated_key_length));

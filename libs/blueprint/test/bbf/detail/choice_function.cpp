@@ -44,7 +44,7 @@ void test_choice_function(const std::vector<typename BlueprintFieldType::value_t
     using integral_type = typename FieldType::integral_type;
     using TYPE = typename FieldType::value_type;
 
-    typename bbf::components::choice_function<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+    typename bbf::components::choice_function<FieldType, bbf::GenerationStage::assignment>::input_type input;
     input.q = public_input[0];
     input.x = std::vector<TYPE>(public_input.begin() + 1, public_input.begin() + num_chunks + 1);
     input.y = std::vector<TYPE>(public_input.begin() + num_chunks + 1, public_input.end());
@@ -54,7 +54,7 @@ void test_choice_function(const std::vector<typename BlueprintFieldType::value_t
     bool pass = B.is_satisfied(at);
     std::cout << "Is_satisfied = " << pass << std::endl;
 
-    assert(pass == true);
+    BOOST_REQUIRE(pass == true);
 
     TYPE expected_res[num_chunks];
     for (std::size_t i = 0; i < num_chunks; i++) {
@@ -66,7 +66,7 @@ void test_choice_function(const std::vector<typename BlueprintFieldType::value_t
         std::cout << "Expected res: " << std::dec << expected_res[i] << std::endl;
         std::cout << "Real res:     " << std::dec << A.r[i] << std::endl;
 #endif
-        assert(A.r[i] == expected_res[i]);
+        BOOST_REQUIRE(A.r[i] == expected_res[i]);
     }
 }
 

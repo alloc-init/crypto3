@@ -26,6 +26,13 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_words.hpp>
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_shift.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_transition.hpp>
+
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
@@ -89,7 +96,6 @@ namespace nil::blueprint::bbf::zkevm_small_field {
     public:
         zkevm_shr_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state) :
             generic_component<FieldType, stage>(context_object, false), res(chunk_amount) {
-
             // Variables for shift amount decomposition and range checks
             TYPE shift_value;             // adjusted shift value, set to 255 if input_b > 255
             TYPE shift_lower;             // Lower 4 bits of shift amount (shift % 16)
@@ -123,11 +129,10 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             std::vector<TYPE> b8_chunks_check(chunk_8_amount);    // Range check for b8_chunks
             std::vector<TYPE> add_carries(chunk_amount - 1);      // Carries for v + b
 
-            std::vector<TYPE> mul8_carryless_chunks(
-                chunk_8_amount);    // carryless terms of r*b with coefficients 2^(8*i), 0 <= i < 32
-            std::vector<TYPE> mul8_carryless_chunks_high(
-                chunk_8_amount);    // carryless terms of r*b with coefficients 2^(8*i), 32 <= i < 62 (i = 62 and i = 63
-                                    // are zero anyway)
+            std::vector<TYPE> mul8_carryless_chunks(chunk_8_amount);
+            // carryless terms of r*b with coefficients 2^(8*i), 0 <= i < 32
+            std::vector<TYPE> mul8_carryless_chunks_high(chunk_8_amount);
+            // carryless terms of r*b with coefficients 2^(8*i), 32 <= i < 62 (i = 62 and i = 63 are zero anyway)
             std::vector<TYPE> mul8_chunks(chunk_8_amount);           // 8-bit chunks of r*b
             std::vector<TYPE> mul8_carries(chunk_8_amount);          // Carries for the above
             std::vector<TYPE> mul8_chunk_check(chunk_8_amount);      // Range checks for mul8_chunks
@@ -136,15 +141,15 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 chunk_amount);    // Chunks for the carryless terms of r*b + q - a
 
             // Indicator vectors for shift position
-            std::vector<TYPE> indic_1(
-                chunk_amount);    // First shift position indicators -- marks transition bit within transition chunk
+            std::vector<TYPE> indic_1(chunk_amount);
+            // First shift position indicators -- marks transition bit within transition chunk
             std::vector<TYPE> indic_2(chunk_amount);    // Second shift position indicators -- marks transition chunk
 
             // Result vector
             std::vector<TYPE> y_chunks(chunk_amount);    // Final result chunks
 
             // PART 1: computing the opcode and splitting values in chunks
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 // Extract input values from stack
                 zkevm_word_type input_b = current_state.stack_top();    // Shift amount
                 zkevm_word_type a = current_state.stack_top(1);         // Value to shift
@@ -158,22 +163,22 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 // set the result to 0 anyway. In the constraint phase, this is achieved by multiplying
                 // each chunk of the result by the indicator is_shift_large.
 
-                int shift = (input_b < 256) ? int(input_b) : 255;
+                const auto shift = zkevm_common::bounded_shift(input_b, 255);
                 zkevm_word_type r = a >> shift;    // Shift result (small shift)
 
                 zkevm_word_type b = zkevm_word_type(1) << shift;    // Power of 2 for shift (shift < 256 => b != 0)
                 zkevm_word_type result = (input_b < 256) ? r : zkevm_word_type(0);
 
-                zkevm_word_type q =
-                    a % b;    // Division remainder -- this results in the shift least significant bits of a,
-                              // i.e. those that will disappear as a result of the shift operation.
+                zkevm_word_type q = a % b;
+                // Division remainder -- this results in the shift least significant bits of a,
+                // i.e. those that will disappear as a result of the shift operation.
                 // Now we have a == r * b + q
                 // Note that it is not enough to enforce the above modulo 2^256, we need it over the integers.
                 // An attack would be as follows: take a valid r, set r' = 2^255 + r. This also satisfies the
                 // constraints for any b == 0 (mod 2).
 
                 // To prove that q < b, we'll show that v + b = q + 2^256 (i.e. there is always a carry)
-                zkevm_word_type v = subtract_words(q, b);
+                zkevm_word_type v = subtract_words(q, b);    // Difference v = q-b
 
                 // Convert to field elements
                 input_b_chunks = zkevm_word_to_field_element<FieldType>(input_b);
@@ -250,7 +255,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             for (std::size_t i = 0; i < chunk_8_amount; i++) {
                 mul8_carryless_chunks[i] = carryless_mul(r_chunks, b8_chunks, i);
                 TYPE prev_carry = (i > 0) ? mul8_carries[i - 1] : 0;
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                if constexpr (stage == GenerationStage::assignment) {
                     auto mask8 = (1 << 8) - 1;
                     mul8_chunks[i] = (mul8_carryless_chunks[i] + prev_carry).to_integral() & mask8;
                     mul8_carries[i] = (mul8_carryless_chunks[i] + prev_carry).to_integral() >> 8;
@@ -259,9 +264,9 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 allocate(mul8_chunks[i], i, 3);
                 mul8_chunk_check[i] = mul8_chunks[i] * 256;
                 allocate(mul8_carries[i], i, 4);
-                mul8_carries_check[i] =
-                    mul8_carries[i] * 2;    // Note that this bound only works because only one of the chunks of b is
-                                            // non-zero. In general, it would be a bit higher
+                mul8_carries_check[i] = mul8_carries[i] * 2;
+                // Note that this bound only works because only one of the chunks of b is non-zero. In general, it would
+                // be a bit higher
                 allocate(mul8_chunk_check[i], i, 1);
                 allocate(mul8_carries_check[i], i, 6);
                 constrain(mul8_carryless_chunks[i] + prev_carry - mul8_chunks[i] - mul8_carries[i] * 256);
@@ -293,7 +298,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
             // Carry propagation constraints for the v + b == q + 2^256 equality
             for (std::size_t i = 0; i < chunk_amount - 1; i++) {
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                if constexpr (stage == GenerationStage::assignment) {
                     TYPE prev_carry = (i > 0) ? add_carries[i - 1] : 0;
                     add_carries[i] = (v_chunks[i] + b_chunks_copy1[i] + prev_carry).to_integral() >> 16;
                 }
@@ -336,7 +341,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 input_b_partial_sum += input_b_chunks[i];
             }
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 sum_inverse_partial = input_b_partial_sum.is_zero() ? 0 : input_b_partial_sum.inversed();
             }
 
@@ -365,32 +370,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             // Ensure that shift_value matches input_b, or 255 in the case of a large shift.
             constrain((1 - is_shift_large) * (shift_value - 255) + is_shift_large * (shift_value - input_b_chunks[0]));
 
-            // indicator functions
-            for (std::size_t i = 0; i < chunk_amount; i++) {
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                    // is zero when shift_lower = i.
-                    indic_1[i] = (shift_lower - i).is_zero() ? 0 : (shift_lower - i).inversed();
-                    // same as above, but for shift_upper
-                    indic_2[i] = (shift_upper - i).is_zero() ? 0 : (shift_upper - i).inversed();
-                }
-                allocate(indic_1[i], i + 2 * chunk_amount, 10);
-                allocate(indic_2[i], i + 2 * chunk_amount, 9);
-                // indic_1[i] == 0                        =>  shift_lower == i
-                // indic_1[i] == (shift_lower - i)^(-1)  <=>  shift_lower != i
-                // same for indic_2.
-                constrain((shift_lower - i) * (1 - (shift_lower - i) * indic_1[i]));
-                constrain((shift_upper - i) * (1 - (shift_upper - i) * indic_2[i]));
-            }
-
-            // Calculate power series for shift_lower.
-            // We will place this in the correct chunk to recover b == 2^(shift_value)
-            shift_lower_power = 0;
-            unsigned int pow = 1;
-            // shift_lower_power == 2^(shift_lower)
-            for (std::size_t i = 0; i < chunk_amount; i++) {
-                shift_lower_power += (1 - (shift_lower - i) * indic_1[i]) * pow;
-                pow *= 2;
-            }
+            shift_lower_power =
+                zkevm_common::shift_nibble_selectors(context_object, shift_lower, shift_upper, indic_1, indic_2, 10, 9);
             allocate(shift_lower_power, 38, 8);
 
             // connection between b_chunks and input_b_chunks (implicitly via shift_lower & shift_upper)
@@ -420,14 +401,10 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 res[i] = y_chunks[i];
             }
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 // State transition constraints
                 // The arguments for pc, gas, stack_size, memory-size and rw_counter correspond to number_of_rows - 1
-                constrain(current_state.pc_next() - current_state.pc(10) - 1);                    // PC increment
-                constrain(current_state.gas(10) - current_state.gas_next() - 3);                  // Gas cost
-                constrain(current_state.stack_size(10) - current_state.stack_size_next() - 1);    // Stack pop
-                constrain(current_state.memory_size(10) - current_state.memory_size_next());      // Memory unchanged
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(10) - 3);    // RW counter
+                zkevm_common::arithmetic_transition(context_object, current_state, 10, zkevm_opcode::SHR);
 
                 // Stack lookup constraints
                 // The arguments for call_id, stack_size and rw_counter corresponds to the indices of the rows that
@@ -455,21 +432,5 @@ namespace nil::blueprint::bbf::zkevm_small_field {
     };
 
     template<typename FieldType>
-    class zkevm_shr_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_shr_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_shr_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-        // TODO: update number of rows
-        virtual std::size_t rows_amount() override {
-            return 11;
-        }
-    };
+    using zkevm_shr_operation = zkevm_common::component_opcode<opcode_abstract<FieldType>, zkevm_shr_bbf, 11>;
 }    // namespace nil::blueprint::bbf::zkevm_small_field

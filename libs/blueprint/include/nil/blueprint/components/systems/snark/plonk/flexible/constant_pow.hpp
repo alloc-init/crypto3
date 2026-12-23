@@ -70,7 +70,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class flexible_constant_pow<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
                                         BlueprintFieldType> : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
@@ -126,7 +125,6 @@ namespace nil {
 
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount,
                                                              typename BlueprintFieldType::integral_type pow) {
-
                     std::size_t bits = integral_type_log2<BlueprintFieldType>(pow);
                     std::size_t cells = (bits + 1) / 2;
                     std::size_t one_row_cells = witness_amount - 2;
@@ -208,7 +206,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_flexible_constant_pow<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_flexible_constant_pow<BlueprintFieldType>;
                 using value_type = typename BlueprintFieldType::value_type;
 
@@ -242,7 +239,6 @@ namespace nil {
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_flexible_constant_pow<BlueprintFieldType>::input_type &instance_input) {
-
                 using component_type = plonk_flexible_constant_pow<BlueprintFieldType>;
                 using var = typename component_type::var;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
@@ -300,7 +296,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_flexible_constant_pow<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using component_type = plonk_flexible_constant_pow<BlueprintFieldType>;
 
                 auto selector_indices = generate_gates(component, bp, assignment, instance_input);

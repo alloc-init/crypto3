@@ -53,7 +53,6 @@ using namespace nil;
 template<typename BlueprintFieldType, typename NonNativeFieldType>
 void test_field_mul(const std::vector<typename BlueprintFieldType::value_type> &public_input,
                     const std::array<typename BlueprintFieldType::value_type, 4> &expected_res) {
-
     constexpr std::size_t WitnessColumns = 9;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
@@ -81,7 +80,6 @@ void test_field_mul(const std::vector<typename BlueprintFieldType::value_type> &
 
     auto result_check = [&expected_res, public_input](AssignmentType &assignment,
                                                       typename component_type::result_type &real_res) {
-
 #ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
         std::array<typename BlueprintFieldType::value_type, 4> x, y, expected_chunks, real_chunks;
         for (std::size_t i = 0; i < 4; i++) {
@@ -121,7 +119,7 @@ void test_field_mul(const std::vector<typename BlueprintFieldType::value_type> &
 #endif
 
         for (std::size_t i = 0; i < 4; i++) {
-            assert(expected_res[i] == var_value(assignment, real_res.output[i]));
+            BOOST_REQUIRE(expected_res[i] == var_value(assignment, real_res.output[i]));
         }
     };
 

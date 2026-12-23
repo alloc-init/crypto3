@@ -106,9 +106,9 @@ void test_fri_cosets(std::vector<typename FieldType::value_type> public_input,
         std::cout << "}\n\n";
 #endif
         for (std::size_t i = 0; i < n; i++) {
-            assert(expected_res[i][0] == var_value(assignment, real_res.output[i][0]));
-            assert(expected_res[i][1] == var_value(assignment, real_res.output[i][1]));
-            assert(expected_res[i][2] == var_value(assignment, real_res.output[i][2]));
+            BOOST_REQUIRE(expected_res[i][0] == var_value(assignment, real_res.output[i][0]));
+            BOOST_REQUIRE(expected_res[i][1] == var_value(assignment, real_res.output[i][1]));
+            BOOST_REQUIRE(expected_res[i][2] == var_value(assignment, real_res.output[i][2]));
         }
     };
 

@@ -39,14 +39,13 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-
             // A class for storing the information on which cells in the assignment table is already allocated/used.
             template<typename FieldType>
             class allocation_log {
             public:
                 using assignment_description_type = nil::crypto3::zk::snark::plonk_table_description<FieldType>;
 
-                allocation_log(const assignment_description_type& desc) {
+                allocation_log(const assignment_description_type &desc) {
                     log[column_type::witness] = std::vector<std::vector<bool>>(
                         desc.witness_columns, std::vector<bool>(desc.usable_rows_amount));
                     log[column_type::public_input] = std::vector<std::vector<bool>>(
@@ -88,9 +87,8 @@ namespace nil {
                 }
 
             private:
-                std::vector<std::vector<bool>> log[column_type::COLUMN_TYPES_COUNT];
+                std::vector<std::vector<bool>> log[column_type::column_types_count];
             };
-
         }    // namespace bbf
     }    // namespace blueprint
 }    // namespace nil

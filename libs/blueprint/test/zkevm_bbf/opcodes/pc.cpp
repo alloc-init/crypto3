@@ -24,6 +24,9 @@
 
 #define BOOST_TEST_MODULE blueprint_plonk_opcodes_test_pc
 
+#include <array>
+#include <cstddef>
+
 #include <boost/assert.hpp>
 #include <boost/test/unit_test.hpp>
 
@@ -61,7 +64,7 @@ BOOST_AUTO_TEST_CASE(pc) {
     opcode_tester.push_opcode(zkevm_opcode::STOP);
 
     max_sizes.max_keccak_blocks = 10;
-    max_sizes.max_bytecode = 3000;
+    max_sizes.max_bytecode = 128;
     max_sizes.max_mpt = 0;
     max_sizes.max_rw = 500;
     max_sizes.max_copy = 500;
@@ -78,7 +81,71 @@ BOOST_AUTO_TEST_CASE(pc) {
         circuits_to_run.insert("bytecode-s");
         circuits_to_run.insert("rw-s");
         circuits_to_run.insert("copy-s");
+        circuits_to_run.insert("zkevm-s");
     }
     complex_opcode_test<big_field_type, small_field_type>(opcode_tester, max_sizes);
+}
+
+BOOST_AUTO_TEST_CASE(pc_encodes_multiple_chunks) {
+    if (!assign || !should_run_circuit("zkevm-s")) {
+        return;
+    }
+
+    using value_type = small_field_type::value_type;
+    using var = zk::snark::plonk_variable<value_type>;
+    using state_type = zkevm_small_field::state_vars<small_field_type, GenerationStage::constraints>;
+
+    constexpr std::size_t pc = 0x12345;
+    const std::vector<std::size_t> opcode_columns = {0, 1, 2, 3, 4};
+    zk::snark::plonk_assignment_table<small_field_type> assignment(13, 0, 0, 0);
+    context<small_field_type, GenerationStage::assignment> assignment_context(assignment, 3);
+    auto opcode_assignment = assignment_context.subcontext(opcode_columns, 1, 1);
+    zkevm_small_field::zkevm_pc_operation<small_field_type> opcode;
+    const auto pc_opcode = opcode_to_number(zkevm_opcode::PC);
+    opcode.fill_context(opcode_assignment, zkevm_state(1, 0, pc, pc_opcode, 0, 0, 10, 5));
+
+    auto assign_state = [&](std::size_t row, const std::array<value_type, 8> &values) {
+        std::array<state_type::TYPE, 8> cells;
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            const auto column = opcode_columns.size() + i;
+            assignment.witness(column, row) = values[i];
+            cells[i] = var(column, row, false, var::column_type::witness);
+        }
+        return state_type {cells[0], cells[1], cells[2], cells[3], cells[4], cells[5], cells[6], cells[7]};
+    };
+
+    const std::vector<state_type> states = {
+        {},
+        assign_state(1, {1, 1, pc, pc_opcode, 10, 0, 0, 5}),
+        assign_state(2, {1, 1, pc + 1, opcode_to_number(zkevm_opcode::STOP), 8, 1, 0, 6})};
+    context<small_field_type, GenerationStage::constraints> constraint_context(assignment.get_description(), 3);
+    auto opcode_constraints = constraint_context.subcontext(opcode_columns, 1, 1);
+    opcode.fill_context(opcode_constraints, zkevm_small_field::zkevm_state_vars<small_field_type>(states, 1));
+
+    for (const auto &[rows, constraints] : opcode_constraints.get_constraints()) {
+        for (auto row : rows) {
+            for (const auto &[constraint, name] : constraints) {
+                BOOST_CHECK(constraint.evaluate(row, assignment).is_zero());
+            }
+        }
+    }
+
+    const auto lookups = opcode_constraints.get_lookup_constraints();
+    BOOST_REQUIRE_EQUAL(lookups.size(), 1);
+    const auto &[rows, entries] = *lookups.begin();
+    BOOST_REQUIRE_EQUAL(entries.size(), 1);
+    const auto &[table, lookup] = entries.front();
+    BOOST_CHECK_EQUAL(table, "zkevm_rw_256");
+
+    std::vector<value_type> expected = {std::size_t(rw_operation_type::stack), 1, 0, 5, 1};
+    for (auto chunk : nil::blueprint::w_to_16(zkevm_word_type(pc))) {
+        expected.emplace_back(chunk);
+    }
+    BOOST_REQUIRE_EQUAL(lookup.size(), expected.size());
+    for (auto row : rows) {
+        for (std::size_t i = 0; i < expected.size(); ++i) {
+            BOOST_CHECK_EQUAL(lookup[i].evaluate(row, assignment), expected[i]);
+        }
+    }
 }
 BOOST_AUTO_TEST_SUITE_END()

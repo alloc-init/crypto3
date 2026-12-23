@@ -34,23 +34,19 @@
 
 #include <nil/blueprint/components/hashes/sha2/plonk/detail/split_functions.hpp>
 
-#include <nil/marshalling/status_type.hpp>
-#include <nil/marshalling/field_type.hpp>
 #include <nil/marshalling/endianness.hpp>
 #include <nil/marshalling/field_type.hpp>
-#include <nil/crypto3/algebra/marshalling.hpp>
-#include <nil/crypto3/marshalling/zk/types/plonk/constraint_system.hpp>
-#include <nil/crypto3/marshalling/zk/types/plonk/assignment_table.hpp>
+#include <nil/crypto3/marshalling/algebra/types/field_element.hpp>
 
 namespace nil {
     namespace blueprint {
         namespace components {
             namespace detail {
-
                 // Works only for small-ish powers
                 template<typename BlueprintFieldType, std::size_t Power>
                 struct SumHash {
                     using integral_type = typename BlueprintFieldType::integral_type;
+
                     std::size_t operator()(const std::pair<integral_type, integral_type> &a) const {
                         return std::size_t((a.first << Power) + a.second);
                     }
@@ -81,7 +77,6 @@ namespace nil {
                                               const typename BlueprintFieldType::integral_type &i,
                                               const std::size_t table_size,
                                               std::mutex &set_guard) {
-
                     using integral_type = typename BlueprintFieldType::integral_type;
                     using value_type = typename BlueprintFieldType::value_type;
 
@@ -164,7 +159,6 @@ namespace nil {
                                                typename BlueprintFieldType::integral_type end,
                                                const std::size_t table_size,
                                                std::mutex &set_guard) {
-
                     using integral_type = typename BlueprintFieldType::integral_type;
                     for (integral_type i = start; i < end; i++) {
                         base4_reverse_table_iter<BlueprintFieldType>(output_set, i, table_size, set_guard);
@@ -214,7 +208,6 @@ namespace nil {
                                               const typename BlueprintFieldType::integral_type &i,
                                               const std::size_t table_size,
                                               std::mutex &set_guard) {
-
                     using integral_type = typename BlueprintFieldType::integral_type;
                     using value_type = typename BlueprintFieldType::value_type;
 
@@ -261,7 +254,6 @@ namespace nil {
                                                typename BlueprintFieldType::integral_type end,
                                                const std::size_t table_size,
                                                std::mutex &set_guard) {
-
                     using integral_type = typename BlueprintFieldType::integral_type;
                     for (integral_type i = start; i < end; i++) {
                         base7_reverse_table_iter<BlueprintFieldType>(output_set, i, table_size, set_guard);

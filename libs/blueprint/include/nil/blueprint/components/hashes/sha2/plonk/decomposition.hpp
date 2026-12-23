@@ -39,7 +39,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             // Input:
             // Output:
             template<typename ArithmetizationType, typename FieldType>
@@ -48,7 +47,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class decomposition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>
                 : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
@@ -78,6 +76,7 @@ namespace nil {
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
                     return 3;
                 }
+
                 constexpr static std::size_t get_empty_rows_amount() {
                     return 1;
                 }
@@ -175,7 +174,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_native_decomposition<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
                 std::array<typename BlueprintFieldType::integral_type, 2> data = {
                     typename BlueprintFieldType::integral_type(
@@ -208,13 +206,13 @@ namespace nil {
 
                 return typename plonk_native_decomposition<BlueprintFieldType>::result_type(component, start_row_index);
             }
+
             template<typename BlueprintFieldType>
             typename plonk_native_decomposition<BlueprintFieldType>::result_type generate_empty_assignments(
                 const plonk_native_decomposition<BlueprintFieldType> &component,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_native_decomposition<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_native_decomposition<BlueprintFieldType>;
 
                 std::size_t row = start_row_index;
@@ -236,7 +234,6 @@ namespace nil {
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_native_decomposition<BlueprintFieldType>::input_type &instance_input) {
-
                 using var = typename plonk_native_decomposition<BlueprintFieldType>::var;
 
                 auto constraint_1 = var(component.W(8), -1) -
@@ -274,7 +271,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_native_decomposition<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_native_decomposition<BlueprintFieldType>::var;
                 // CRITICAL: these copy constraints might not be sufficient, but are definitely required.
                 // I've added copy constraints for the inputs, but internal ones might be missing
@@ -290,7 +286,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_native_decomposition<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t j = start_row_index + 1;
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
 
@@ -299,7 +294,6 @@ namespace nil {
 
                 return typename plonk_native_decomposition<BlueprintFieldType>::result_type(component, start_row_index);
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

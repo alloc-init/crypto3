@@ -26,6 +26,7 @@
 #include <nil/crypto3/hash/type_traits.hpp>
 #include <nil/crypto3/hash/algorithm/hash.hpp>
 
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
@@ -73,23 +74,22 @@ namespace nil {
                 // otherwise `first_element` is zero and the real first element can be arbitrary
                 std::vector<TYPE> first_element_flag = std::vector<TYPE>(max_rows);
                 std::vector<TYPE> first_element_image = std::vector<TYPE>(max_rows);
-                std::vector<TYPE> element_type = std::vector<TYPE>(
-                    max_rows);    // 0 for array (used in node encoding) and 1 for string (used in child encoding)
+                std::vector<TYPE> element_type = std::vector<TYPE>(max_rows);
+                // 0 for array (used in node encoding) and 1 for string (used in child encoding)
                 std::vector<TYPE> len_image = std::vector<TYPE>(max_rows);    // len_image
 
                 static std::size_t get_witness_amount() {
                     return 8;
                 }
 
-                constexpr std::size_t get_rows_amount() {
+                static constexpr std::size_t get_rows_amount() {
                     return 1168;
                 }
 
                 rlp_table(context_type &context_object) :
                     max_rows(get_rows_amount()), generic_component<FieldType, stage>(context_object) {
                     size_t row_index = 0;
-                    if constexpr (stage == GenerationStage::ASSIGNMENT) {
-
+                    if constexpr (stage == GenerationStage::assignment) {
                         // string encoding with zero len_image
                         prefix_first_exists[row_index] = 1;
                         prefix_second_exists[row_index] = 0;

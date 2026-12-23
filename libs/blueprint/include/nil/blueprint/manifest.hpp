@@ -62,6 +62,7 @@ namespace nil {
 
             manifest_lookup_type(type t_) : t(t_) {
             }
+
             manifest_lookup_type() : t(type::NONE) {
             }
 
@@ -79,7 +80,6 @@ namespace nil {
 
             manifest_lookup_type intersect(manifest_lookup_type lt) const {
                 if (t == manifest_lookup_type::type::UNSAT || lt == manifest_lookup_type::type::UNSAT) {
-
                     return manifest_lookup_type::type::UNSAT;
                 } else if (t == manifest_lookup_type::type::REQUIRED) {
                     if (lt == manifest_lookup_type::type::NONE) {
@@ -103,7 +103,6 @@ namespace nil {
 
             manifest_lookup_type merge_with(manifest_lookup_type lt) const {
                 if (t == manifest_lookup_type::type::UNSAT || lt == manifest_lookup_type::type::UNSAT) {
-
                     return manifest_lookup_type::type::UNSAT;
                 } else if (t == manifest_lookup_type::type::REQUIRED || lt == manifest_lookup_type::type::REQUIRED) {
                     return manifest_lookup_type::type::REQUIRED;
@@ -116,7 +115,7 @@ namespace nil {
             }
         };
 
-        inline std::ostream& operator<<(std::ostream& os, const manifest_lookup_type& t) {
+        inline std::ostream &operator<<(std::ostream &os, const manifest_lookup_type &t) {
             switch (t.t) {
                 case manifest_lookup_type::type::NONE:
                     os << "NONE";
@@ -143,8 +142,10 @@ namespace nil {
 
             manifest_constant_type(type t_) : t(t_) {
             }
+
             manifest_constant_type() : t(type::NONE) {
             }
+
             manifest_constant_type(bool b) : t(b ? type::REQUIRED : type::NONE) {
             }
 
@@ -160,11 +161,10 @@ namespace nil {
                 return t < lt.t;
             }
 
-            manifest_constant_type intersect(const compiler_manifest& manifest) const;
+            manifest_constant_type intersect(const compiler_manifest &manifest) const;
 
             manifest_constant_type merge_with(manifest_constant_type lt) const {
                 if (t == manifest_constant_type::type::UNSAT || lt == manifest_constant_type::type::UNSAT) {
-
                     return manifest_constant_type::type::UNSAT;
                 } else if (t == manifest_constant_type::type::REQUIRED ||
                            lt == manifest_constant_type::type::REQUIRED) {
@@ -174,7 +174,7 @@ namespace nil {
             }
         };
 
-        inline std::ostream& operator<<(std::ostream& os, const manifest_constant_type& t) {
+        inline std::ostream &operator<<(std::ostream &os, const manifest_constant_type &t) {
             switch (t.t) {
                 case manifest_constant_type::type::NONE:
                     os << "NONE";
@@ -197,24 +197,32 @@ namespace nil {
             using it_type = boost::variant<std::uint32_t, std::set<std::uint32_t>::const_iterator>;
 
             virtual bool check_manifest_param(std::uint32_t value, bool strict = true) = 0;
+
             virtual bool is_satisfiable() = 0;
+
             virtual std::shared_ptr<manifest_param> intersect(std::shared_ptr<manifest_param> other) = 0;
+
             virtual std::shared_ptr<manifest_param> subtract(std::set<std::uint32_t> values) = 0;
+
             virtual std::shared_ptr<manifest_param> merge_with(std::shared_ptr<manifest_param> other) = 0;
+
             virtual ~manifest_param() = default;
 
-            virtual std::ostream& operator<<(std::ostream& os) const = 0;
+            virtual std::ostream &operator<<(std::ostream &os) const = 0;
 
             virtual manifest_param_iterator begin() const = 0;
+
             virtual manifest_param_iterator end() const = 0;
+
             virtual it_type next(it_type prev) const = 0;
+
             // Valid only if is_satisfiable() == true
             virtual std::uint32_t max_value_if_sat() const = 0;
 
             enum class type { UNSAT, SINGLE_VALUE, RANGE, SET };
         };
 
-        inline std::ostream& operator<<(std::ostream& os, const manifest_param& p) {
+        inline std::ostream &operator<<(std::ostream &os, const manifest_param &p) {
             return p.operator<<(os);
         }
 
@@ -228,13 +236,13 @@ namespace nil {
             using iterator_category = std::forward_iterator_tag;
             using value_type = std::uint32_t;
             using difference_type = std::ptrdiff_t;
-            using pointer = std::uint32_t*;
-            using reference = std::uint32_t&;
+            using pointer = std::uint32_t *;
+            using reference = std::uint32_t &;
 
-            const manifest_param* obj;
+            const manifest_param *obj;
             it_type value;
 
-            manifest_param_iterator(const manifest_param* param, it_type value_) : obj(param), value(value_) {
+            manifest_param_iterator(const manifest_param *param, it_type value_) : obj(param), value(value_) {
             }
 
             value_type operator*() const {
@@ -245,7 +253,7 @@ namespace nil {
                 }
             }
 
-            manifest_param_iterator& operator++() {
+            manifest_param_iterator &operator++() {
                 value = obj->next(value);
                 return *this;
             }
@@ -256,11 +264,11 @@ namespace nil {
                 return tmp;
             }
 
-            bool operator!=(const manifest_param_iterator& other) const {
+            bool operator!=(const manifest_param_iterator &other) const {
                 return value != other.value || obj != other.obj;
             }
 
-            bool operator==(const manifest_param_iterator& other) const {
+            bool operator==(const manifest_param_iterator &other) const {
                 return value == other.value && obj == other.obj;
             }
         };
@@ -294,7 +302,7 @@ namespace nil {
                 return std::shared_ptr<manifest_param>(new manifest_unsat_param());
             }
 
-            std::ostream& operator<<(std::ostream& os) const override {
+            std::ostream &operator<<(std::ostream &os) const override {
                 os << "UNSAT";
                 return os;
             }
@@ -315,7 +323,7 @@ namespace nil {
                 return 0;
             }
 
-            bool operator==(const manifest_unsat_param& other) const {
+            bool operator==(const manifest_unsat_param &other) const {
                 return true;
             }
         };
@@ -359,7 +367,7 @@ namespace nil {
 
             std::shared_ptr<manifest_param> merge_with(std::shared_ptr<manifest_param> other) override;
 
-            std::ostream& operator<<(std::ostream& os) const override {
+            std::ostream &operator<<(std::ostream &os) const override {
                 os << "VALUE(" << value << ")";
                 return os;
             }
@@ -380,7 +388,7 @@ namespace nil {
                 return value;
             }
 
-            bool operator==(const manifest_single_value_param& other) const {
+            bool operator==(const manifest_single_value_param &other) const {
                 return value == other.value;
             }
         };
@@ -413,10 +421,12 @@ namespace nil {
             }
 
             std::shared_ptr<manifest_param> intersect(std::shared_ptr<manifest_param> other) override;
+
             std::shared_ptr<manifest_param> subtract(std::set<std::uint32_t> values) override;
+
             std::shared_ptr<manifest_param> merge_with(std::shared_ptr<manifest_param> other) override;
 
-            std::ostream& operator<<(std::ostream& os) const override {
+            std::ostream &operator<<(std::ostream &os) const override {
                 os << "RANGE(" << start << ", " << finish << ", " << step << ")";
                 return os;
             }
@@ -439,7 +449,7 @@ namespace nil {
             }
 
             // Isn't strict equality: some ranges are isomorphic, and we don't check that.
-            bool operator==(const manifest_range_param& other) const {
+            bool operator==(const manifest_range_param &other) const {
                 return start == other.start && finish == other.finish && step == other.step;
             }
         };
@@ -470,6 +480,7 @@ namespace nil {
             }
 
             std::shared_ptr<manifest_param> intersect(std::shared_ptr<manifest_param> other) override;
+
             std::shared_ptr<manifest_param> subtract(std::set<std::uint32_t> values) override {
                 std::set<std::uint32_t> new_set;
                 std::set_difference(set.begin(), set.end(), values.begin(), values.end(),
@@ -483,7 +494,7 @@ namespace nil {
 
             std::shared_ptr<manifest_param> merge_with(std::shared_ptr<manifest_param> other) override;
 
-            std::ostream& operator<<(std::ostream& os) const override {
+            std::ostream &operator<<(std::ostream &os) const override {
                 os << "SET(";
                 for (auto it = set.begin(); it != set.end(); ++it) {
                     os << *it;
@@ -512,20 +523,20 @@ namespace nil {
                 return *set.rbegin();
             }
 
-            bool operator==(const manifest_set_param& other) const {
+            bool operator==(const manifest_set_param &other) const {
                 return set == other.set;
             }
         };
 
-        inline manifest_param::type get_manifest_param_type(manifest_param* a) {
+        inline manifest_param::type get_manifest_param_type(manifest_param *a) {
             using type = manifest_param::type;
-            if (dynamic_cast<manifest_unsat_param*>(a)) {
+            if (dynamic_cast<manifest_unsat_param *>(a)) {
                 return type::UNSAT;
-            } else if (dynamic_cast<manifest_single_value_param*>(a)) {
+            } else if (dynamic_cast<manifest_single_value_param *>(a)) {
                 return type::SINGLE_VALUE;
-            } else if (dynamic_cast<manifest_range_param*>(a)) {
+            } else if (dynamic_cast<manifest_range_param *>(a)) {
                 return type::RANGE;
-            } else if (dynamic_cast<manifest_set_param*>(a)) {
+            } else if (dynamic_cast<manifest_set_param *>(a)) {
                 return type::SET;
             } else {
                 BOOST_ASSERT_MSG(false, "Unknown manifest param type");
@@ -544,7 +555,7 @@ namespace nil {
             if (other_type == type::UNSAT) {
                 return std::shared_ptr<manifest_param>(new manifest_unsat_param());
             } else if (other_type == type::SINGLE_VALUE) {
-                auto other_value = dynamic_cast<manifest_single_value_param*>(other.get())->value;
+                auto other_value = dynamic_cast<manifest_single_value_param *>(other.get())->value;
                 if (other_value == this->value) {
                     return std::shared_ptr<manifest_param>(new manifest_single_value_param(this->value));
                 } else {
@@ -552,7 +563,7 @@ namespace nil {
                         new manifest_single_value_param(std::max(this->value, other_value)));
                 }
             } else if (other_type == type::SET) {
-                const std::set<std::uint32_t>& other_set = dynamic_cast<manifest_set_param*>(other.get())->set;
+                const std::set<std::uint32_t> &other_set = dynamic_cast<manifest_set_param *>(other.get())->set;
                 std::set<std::uint32_t> new_set;
                 for (auto it = other_set.lower_bound(this->value); it != other_set.end(); it++) {
                     new_set.insert(*it);
@@ -563,7 +574,7 @@ namespace nil {
                 return std::shared_ptr<manifest_param>(new manifest_set_param(new_set));
             }
             if (other_type == type::RANGE) {
-                auto range = dynamic_cast<manifest_range_param*>(other.get());
+                auto range = dynamic_cast<manifest_range_param *>(other.get());
                 std::uint32_t new_start = std::max<std::int32_t>(
                     this->value + (range->step - (this->value % range->step)) % range->step, range->start);
                 if (new_start < std::uint32_t(range->finish)) {
@@ -582,7 +593,7 @@ namespace nil {
             if (other_type == type::UNSAT) {
                 return std::shared_ptr<manifest_param>(new manifest_unsat_param());
             } else if (other_type == type::SINGLE_VALUE) {
-                auto other_value = dynamic_cast<manifest_single_value_param*>(other.get())->value;
+                auto other_value = dynamic_cast<manifest_single_value_param *>(other.get())->value;
                 std::set<std::uint32_t> new_set;
                 for (auto it = set.lower_bound(other_value); it != set.end(); it++) {
                     new_set.insert(*it);
@@ -592,7 +603,7 @@ namespace nil {
                 }
                 return std::shared_ptr<manifest_param>(new manifest_set_param(new_set));
             } else if (other_type == type::SET) {
-                auto other_set = dynamic_cast<manifest_set_param*>(other.get())->set;
+                auto other_set = dynamic_cast<manifest_set_param *>(other.get())->set;
                 if (other_set.empty() || set.empty()) {
                     return std::shared_ptr<manifest_param>(new manifest_unsat_param());
                 }
@@ -612,7 +623,7 @@ namespace nil {
                 }
             }
             if (other_type == type::RANGE) {
-                auto range = dynamic_cast<manifest_range_param*>(other.get());
+                auto range = dynamic_cast<manifest_range_param *>(other.get());
                 std::uint32_t new_start = std::max<std::int32_t>(*set.lower_bound(range->start), range->start);
                 std::set<std::uint32_t> new_set = {new_start};
                 for (auto it = set.lower_bound(new_start); it != set.end(); it++) {
@@ -638,7 +649,7 @@ namespace nil {
             if (other_type == type::UNSAT) {
                 return std::shared_ptr<manifest_param>(new manifest_unsat_param());
             } else if (other_type == type::SINGLE_VALUE) {
-                std::uint32_t other_value = dynamic_cast<manifest_single_value_param*>(other.get())->value;
+                std::uint32_t other_value = dynamic_cast<manifest_single_value_param *>(other.get())->value;
                 std::uint32_t new_start =
                     std::max<std::int32_t>(other_value + (step - (other_value % step)) % step, start);
                 if (new_start < std::uint32_t(finish)) {
@@ -647,7 +658,7 @@ namespace nil {
                     return std::shared_ptr<manifest_param>(new manifest_single_value_param(other_value));
                 }
             } else if (other_type == type::SET) {
-                auto other_set = dynamic_cast<manifest_set_param*>(other.get());
+                auto other_set = dynamic_cast<manifest_set_param *>(other.get());
                 std::uint32_t new_start = std::max<std::int32_t>(*other_set->set.lower_bound(start), start);
                 std::set<std::uint32_t> new_set = {new_start};
                 for (auto it = other_set->set.lower_bound(new_start); it != other_set->set.end(); it++) {
@@ -663,7 +674,7 @@ namespace nil {
                 }
             }
             if (other_type == type::RANGE) {
-                auto other_range = dynamic_cast<manifest_range_param*>(other.get());
+                auto other_range = dynamic_cast<manifest_range_param *>(other.get());
                 std::int32_t new_start = std::max<std::int32_t>(start, other_range->start);
                 // technically, there are some other cases there this might be resolved as range
                 // this might be good enough though
@@ -706,7 +717,7 @@ namespace nil {
             if (other_type == type::UNSAT) {
                 return std::shared_ptr<manifest_param>(new manifest_unsat_param());
             } else if (other_type == type::SINGLE_VALUE) {
-                if (check_manifest_param(dynamic_cast<manifest_single_value_param*>(other.get())->value)) {
+                if (check_manifest_param(dynamic_cast<manifest_single_value_param *>(other.get())->value)) {
                     return other;
                 } else {
                     return std::shared_ptr<manifest_param>(new manifest_unsat_param());
@@ -715,7 +726,7 @@ namespace nil {
                 if (!is_satisfiable() || !other->is_satisfiable()) {
                     return std::shared_ptr<manifest_param>(new manifest_unsat_param());
                 }
-                manifest_range_param* other_range = dynamic_cast<manifest_range_param*>(other.get());
+                manifest_range_param *other_range = dynamic_cast<manifest_range_param *>(other.get());
                 std::int32_t other_start = other_range->start;
                 std::int32_t other_finish = other_range->finish;
                 std::uint32_t other_step = other_range->step;
@@ -746,7 +757,7 @@ namespace nil {
                 }
             } else if (other_type == type::SET) {
                 std::set<std::uint32_t> new_set;
-                manifest_set_param* other_set = dynamic_cast<manifest_set_param*>(other.get());
+                manifest_set_param *other_set = dynamic_cast<manifest_set_param *>(other.get());
                 for (std::uint32_t value : other_set->set) {
                     if (check_manifest_param(value)) {
                         new_set.insert(value);
@@ -838,7 +849,7 @@ namespace nil {
             if (other_type == type::UNSAT) {
                 return std::shared_ptr<manifest_param>(new manifest_unsat_param());
             } else if (other_type == type::SINGLE_VALUE) {
-                if (check_manifest_param(dynamic_cast<manifest_single_value_param*>(other.get())->value)) {
+                if (check_manifest_param(dynamic_cast<manifest_single_value_param *>(other.get())->value)) {
                     return other;
                 } else {
                     return std::shared_ptr<manifest_param>(new manifest_unsat_param());
@@ -857,7 +868,7 @@ namespace nil {
                 }
             } else if (other_type == type::SET) {
                 std::set<std::uint32_t> new_set;
-                manifest_set_param* other_set = dynamic_cast<manifest_set_param*>(other.get());
+                manifest_set_param *other_set = dynamic_cast<manifest_set_param *>(other.get());
                 for (std::uint32_t value : other_set->set) {
                     if (check_manifest_param(value)) {
                         new_set.insert(value);
@@ -896,7 +907,7 @@ namespace nil {
                 witness_amount(witness_params), constant_required(constant_required) {
             }
 
-            plonk_component_manifest(const plonk_component_manifest& other) {
+            plonk_component_manifest(const plonk_component_manifest &other) {
                 witness_amount = other.witness_amount;
                 constant_required = other.constant_required;
             }
@@ -918,7 +929,7 @@ namespace nil {
             // This is a runtime check in order to prevent bad intialization of components.
             template<typename BlueprintFieldType>
             bool
-                check_manifest(const nil::blueprint::components::plonk_component<BlueprintFieldType>& component) const {
+                check_manifest(const nil::blueprint::components::plonk_component<BlueprintFieldType> &component) const {
                 return check_manifest(component.witness_amount(), component.constant_amount());
             }
 
@@ -927,7 +938,7 @@ namespace nil {
             // automatically calculating correct manifest for you.
             // Thus this is mostly an intersection of params. The only exception is lookup_usage, which is a union,
             // and lookup_size_for_column_amount, which is a sum.
-            plonk_component_manifest merge_with(const plonk_component_manifest& other) const {
+            plonk_component_manifest merge_with(const plonk_component_manifest &other) const {
                 return plonk_component_manifest(witness_amount->merge_with(other.witness_amount),
                                                 constant_required.merge_with(other.constant_required));
             }
@@ -938,7 +949,7 @@ namespace nil {
             }
         };
 
-        inline std::ostream& operator<<(std::ostream& os, const plonk_component_manifest& manifest) {
+        inline std::ostream &operator<<(std::ostream &os, const plonk_component_manifest &manifest) {
             os << "witness_amount: " << (*manifest.witness_amount) << " "
                << "constant_required: " << manifest.constant_required;
             return os;
@@ -966,25 +977,24 @@ namespace nil {
             }
 
             // Intended to be used only in tests to put this into an std::map
-            bool operator<(const compiler_manifest& other) const {
+            bool operator<(const compiler_manifest &other) const {
                 return std::tie(max_witness_columns, has_constant) <
                        std::tie(other.max_witness_columns, other.has_constant);
             }
 
             compiler_manifest(std::uint32_t max_witness_columns, bool has_constant) :
                 max_witness_columns(max_witness_columns), has_constant(has_constant) {
-
                 witness_amount = std::shared_ptr<manifest_param>(new manifest_range_param(0, max_witness_columns + 1));
             }
 
             // Generates a new component manifest based on intersection with given compiler manifest.
-            plonk_component_manifest intersect(const plonk_component_manifest& component_manifest) const {
+            plonk_component_manifest intersect(const plonk_component_manifest &component_manifest) const {
                 return plonk_component_manifest(component_manifest.witness_amount->intersect(witness_amount),
                                                 component_manifest.constant_required.intersect(*this));
             }
         };
 
-        inline manifest_constant_type manifest_constant_type::intersect(const compiler_manifest& manifest) const {
+        inline manifest_constant_type manifest_constant_type::intersect(const compiler_manifest &manifest) const {
             if (t == manifest_constant_type::type::UNSAT ||
                 (t == manifest_constant_type::type::REQUIRED && manifest.has_constant == false)) {
                 return manifest_constant_type::type::UNSAT;
@@ -999,20 +1009,22 @@ namespace nil {
         class component_gate_manifest {
         public:
             virtual ~component_gate_manifest() = default;
+
             virtual std::uint32_t gates_amount() const = 0;
+
             // This is called in comparison function
             // Derived classes should only support compariosn with instances of themselves
             // The case of different classes is already handled in the comparator
             // Default implementation is to return false, meaning equivalence of all instances in set terms.
-            virtual bool operator<(const component_gate_manifest* other) const {
+            virtual bool operator<(const component_gate_manifest *other) const {
                 return false;
             }
         };
 
         class component_gate_manifest_comparison {
         public:
-            bool operator()(const std::shared_ptr<component_gate_manifest>& a,
-                            const std::shared_ptr<component_gate_manifest>& b) const {
+            bool operator()(const std::shared_ptr<component_gate_manifest> &a,
+                            const std::shared_ptr<component_gate_manifest> &b) const {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wpotentially-evaluated-expression"
                 if (typeid(*(a.get())) != typeid(*(b.get()))) {
@@ -1046,16 +1058,18 @@ namespace nil {
 
             gate_manifest() : gates_amount(0) {
             }
-            gate_manifest(const gate_manifest& other) : gates_amount(other.gates_amount) {
+
+            gate_manifest(const gate_manifest &other) : gates_amount(other.gates_amount) {
                 component_gate_manifests = other.component_gate_manifests;
             }
+
             template<typename GateManifestType>
-            gate_manifest(const GateManifestType& gate) : gates_amount(0) {
+            gate_manifest(const GateManifestType &gate) : gates_amount(0) {
                 add(gate);
             }
 
             template<typename GateManifestType>
-            gate_manifest& add(const GateManifestType& gate) {
+            gate_manifest &add(const GateManifestType &gate) {
                 component_gate_manifests.insert(std::make_shared<GateManifestType>(gate));
                 calc_gates_amount();
                 return *this;
@@ -1065,7 +1079,7 @@ namespace nil {
                 return gates_amount;
             }
 
-            gate_manifest& merge_with(const gate_manifest& other) {
+            gate_manifest &merge_with(const gate_manifest &other) {
                 component_gate_manifests.insert(other.component_gate_manifests.begin(),
                                                 other.component_gate_manifests.end());
                 calc_gates_amount();

@@ -56,6 +56,9 @@ Add `-DBLUEPRINT_BUILD_OPTIONAL_TESTS=ON` to the configure command above
 to include all optional suites: BBF, non-native and PLONK components,
 including hash and verifier tests, as well as the zkEVM tests.
 
+See [zkEVM execution and block proofs](docs/zkevm.md) for the Ethereum L1
+and Nil proof suites, fixtures, and supported operations.
+
 To build and run just the zkEVM circuit and opcode tests after configuring
 the optional suites:
 

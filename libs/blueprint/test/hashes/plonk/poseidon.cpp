@@ -26,6 +26,7 @@
 
 #define BOOST_TEST_MODULE plonk_poseidon_test
 
+#include <array>
 #include <boost/test/unit_test.hpp>
 
 #include <nil/crypto3/algebra/fields/bls12/scalar_field.hpp>
@@ -40,18 +41,19 @@
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
 #include <nil/blueprint/components/hashes/poseidon/plonk/poseidon.hpp>
 
-#include "../../pasta_poseidon.hpp"
 #include <nil/crypto3/random/algebraic_engine.hpp>
 
 #include "../../test_plonk_component.hpp"
+#include "pasta_poseidon_reference.hpp"
 
 using namespace nil;
 
-template<typename BlueprintFieldType>
-void test_poseidon(std::vector<typename BlueprintFieldType::value_type> public_input,
-                   std::vector<typename BlueprintFieldType::value_type>
-                       expected_res) {
+using blueprint::test::calculate_expected_poseidon;
+using blueprint::test::pasta_state;
 
+template<typename BlueprintFieldType>
+void test_poseidon(const pasta_state<BlueprintFieldType> &public_input,
+                   const pasta_state<BlueprintFieldType> &expected_res) {
     using FieldType = BlueprintFieldType;
 
     constexpr std::size_t WitnessColumns = 15;
@@ -86,7 +88,7 @@ void test_poseidon(std::vector<typename BlueprintFieldType::value_type> public_i
             std::cout << "expected[" << i << "]: " << expected_res[i] << "\n";
             std::cout << "real[" << i << "]    : " << var_value(assignment, real_res.output_state[i]) << "\n";
 #endif
-            assert(expected_res[i] == var_value(assignment, real_res.output_state[i]));
+            BOOST_CHECK_EQUAL(expected_res[i], var_value(assignment, real_res.output_state[i]));
         }
     };
 
@@ -97,27 +99,12 @@ void test_poseidon(std::vector<typename BlueprintFieldType::value_type> public_i
 }
 
 template<typename FieldType>
-std::vector<typename FieldType::value_type>
-    calculate_expected_poseidon(const typename std::vector<typename FieldType::value_type> &a) {
-    using permutation_type = nil::blueprint::test::pasta_permutation<FieldType>;
-    using state_type = typename permutation_type::state_type;
-
-    state_type state;
-    std::copy(a.begin(), a.end(), state.begin());
-    permutation_type::permute(state);
-
-    std::vector<typename FieldType::value_type> result(3);
-    std::copy(state.begin(), state.end(), result.begin());
-    return result;
-}
-
-template<typename FieldType>
-void test_poseidon_specfic_data() {
-    std::vector<typename FieldType::value_type> input = {0, 1, 1};
+void test_poseidon_specific_data(const pasta_state<FieldType> &zero_state_output) {
+    pasta_state<FieldType> input = {0, 1, 1};
     test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType>(input));
 
     input = {0, 0, 0};
-    test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType>(input));
+    test_poseidon<FieldType>(input, zero_state_output);
 
     input = {1, 2, 3};
     test_poseidon<FieldType>(input, calculate_expected_poseidon<FieldType>(input));
@@ -137,7 +124,7 @@ void test_poseidon_random_data() {
     generator_type g;
     boost::random::mt19937 seed_seq;
     g.seed(seed_seq);
-    std::vector<typename FieldType::value_type> input;
+    pasta_state<FieldType> input;
 
     for (std::size_t i = 0; i < RandomDataTestsAmount; i++) {
         input = {g(), g(), g()};
@@ -151,13 +138,20 @@ BOOST_AUTO_TEST_SUITE(blueprint_plonk_poseidon_test_suite)
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_poseidon_test_vesta) {
     using field_type = typename crypto3::algebra::curves::vesta::base_field_type;
-    test_poseidon_specfic_data<field_type>();
+    // Zero-state output of the original Crypto3 Pasta permutation (e613e32bc).
+    test_poseidon_specific_data<field_type>(
+        {0x3a3374a061464ec0aac7e0ff04346926c579d542f9d205a670ce4c18c004e5c1_cppui_modular255,
+         0xccdfb5a9baa1a0251207fcdf0e718386d99d1594342b6cac24708db0a9aafe_cppui_modular255,
+         0x344eb77f2afe4a836d18c2eaca5dfde71ee7360822cfabd360c005e6c69cf039_cppui_modular255});
     test_poseidon_random_data<field_type, random_data_tests_amount>();
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_poseidon_test_pallas) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
-    test_poseidon_specfic_data<field_type>();
+    test_poseidon_specific_data<field_type>(
+        {0x2fadbe2852044d028597455bc2abbd1bc873af205dfabb8a304600f3e09eeba8_cppui_modular255,
+         0x160a4d666ff9427dc907a5358b16c6966eb386213ce7994f87c8970f7db8cdc3_cppui_modular255,
+         0x35626947fa1063436f4e5434029ccaec64075c9fc80034c0923054a2b1d30bd2_cppui_modular255});
     test_poseidon_random_data<field_type, random_data_tests_amount>();
 }
 

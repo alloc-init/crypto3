@@ -25,6 +25,12 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_words.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_transition.hpp>
+
 #include <numeric>
 #include <algorithm>
 
@@ -43,8 +49,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     public:
         using typename generic_component<FieldType, stage>::TYPE;
 
-        zkevm_add_sub_bbf(context_type &context_object,
-                          const opcode_input_type<FieldType, stage> &current_state,
+        zkevm_add_sub_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state,
                           bool is_add) : generic_component<FieldType, stage>(context_object, false) {
             zkevm_word_type two_128 = zkevm_word_type(1) << 128;
 
@@ -54,17 +59,13 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             TYPE carry0;
             TYPE carry1;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                auto a = w_to_16(current_state.stack_top());
-                auto b = w_to_16(current_state.stack_top(1));
-                auto s = is_add ? w_to_16(current_state.stack_top() + current_state.stack_top(1)) :
-                                  w_to_16(subtract_words(current_state.stack_top(), current_state.stack_top(1)));
-
-                for (std::size_t i = 0; i < 16; i++) {
-                    A[i] = is_add ? a[i] : s[i];
-                    B[i] = b[i];
-                    S[i] = is_add ? s[i] : a[i];
-                }
+            if constexpr (stage == GenerationStage::assignment) {
+                const auto words =
+                    zkevm_common::addition_relation(current_state.stack_top(), current_state.stack_top(1), is_add);
+                const auto lhs = w_to_16(words.lhs), rhs = w_to_16(words.rhs), sum = w_to_16(words.sum);
+                std::copy(lhs.begin(), lhs.end(), A.begin());
+                std::copy(rhs.begin(), rhs.end(), B.begin());
+                std::copy(sum.begin(), sum.end(), S.begin());
                 auto A_128 = chunks16_to_chunks128<TYPE>(A);
                 auto B_128 = chunks16_to_chunks128<TYPE>(B);
                 auto S_128 = chunks16_to_chunks128<TYPE>(S);
@@ -85,14 +86,9 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             constrain(carry1 * (carry1 - 1));
             constrain(A_128.second + B_128.second - carry0 * two_128 - S_128.second);
             constrain(A_128.first + B_128.first + carry0 - carry1 * two_128 - S_128.first);
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(1) - 1);      // PC transition
-                constrain(current_state.gas(1) - current_state.gas_next() - 3);    // GAS transition
-                constrain(current_state.stack_size(1) - current_state.stack_size_next() -
-                          1);                                                                  // stack_size transition
-                constrain(current_state.memory_size(1) - current_state.memory_size_next());    // memory_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(1) -
-                          3);    // rw_counter transition
+            if constexpr (stage == GenerationStage::constraints) {
+                zkevm_common::arithmetic_transition(context_object, current_state, 1,
+                                                    is_add ? zkevm_opcode::ADD : zkevm_opcode::SUB);
                 std::vector<TYPE> tmp;
                 tmp = rw_table<FieldType, stage>::stack_lookup(current_state.call_id(1),
                                                                current_state.stack_size(1) - 1,
@@ -120,25 +116,6 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     };
 
     template<typename FieldType>
-    class zkevm_add_sub_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_add_sub_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state, is_add);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_add_sub_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state, is_add);
-        }
-        zkevm_add_sub_operation(bool _is_add) : is_add(_is_add) {
-        }
-        std::size_t rows_amount() override {
-            return 2;
-        }
-
-    protected:
-        bool is_add;
-    };
+    using zkevm_add_sub_operation =
+        zkevm_common::mode_component_opcode<opcode_abstract<FieldType>, zkevm_add_sub_bbf, 2, bool>;
 }    // namespace nil::blueprint::bbf::zkevm_big_field

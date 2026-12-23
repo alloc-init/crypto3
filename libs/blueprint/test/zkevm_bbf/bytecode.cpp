@@ -24,6 +24,8 @@
 
 #define BOOST_TEST_MODULE blueprint_plonk_bytecode_test
 
+#include <algorithm>
+
 #include <boost/test/unit_test.hpp>
 
 #include <nil/crypto3/algebra/curves/alt_bn128.hpp>
@@ -42,6 +44,7 @@
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/circuits/bytecode.hpp>
 #include <nil/blueprint/zkevm_bbf/small_field/circuits/bytecode.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/circuits/bytecode_with_keccak.hpp>
 
 #include "./circuit_test_fixture.hpp"
 
@@ -119,6 +122,22 @@ std::string bytecode_mstore8 =
 
 class zkEVMBytecodeTestFixture : public CircuitTestFixture {
 public:
+    template<typename FieldType, template<typename, GenerationStage> typename Component, typename... SizeArgs>
+    void check_public_rlc_challenge(const zkevm_keccak_buffers &bytecodes, SizeArgs... sizes) {
+        using BaseField = typename FieldType::small_subfield;
+        typename Component<BaseField, GenerationStage::assignment>::input_type input;
+        input.rlc_challenge = 7;
+        input.bytecodes = bytecodes;
+        input.keccak_buffers = bytecodes;
+
+        circuit_builder<BaseField, Component, SizeArgs...> builder(sizes...);
+        auto [assignment, component, description] = builder.assign(input);
+        BOOST_REQUIRE(builder.is_satisfied(assignment));
+
+        assignment.public_input(0, 0) = 8;
+        BOOST_CHECK(!builder.is_satisfied(assignment));
+    }
+
     template<typename FieldType>
     void test_big_zkevm_bytecode(const nil::blueprint::bbf::zkevm_keccak_buffers &bytecodes,
                                  const nil::blueprint::bbf::zkevm_keccak_buffers &keccak_buffers,
@@ -126,7 +145,7 @@ public:
                                  std::size_t max_keccak_blocks,
                                  bool expected_result = true) {
         using SmallFieldType = typename FieldType::small_subfield;
-        typename zkevm_big_field::bytecode<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+        typename zkevm_big_field::bytecode<SmallFieldType, GenerationStage::assignment>::input_type
             bytecode_assignment_input;
         bytecode_assignment_input.rlc_challenge = 7;
         bytecode_assignment_input.bytecodes = bytecodes;
@@ -149,7 +168,7 @@ public:
                                    std::size_t max_keccak_blocks,
                                    bool expected_result = true) {
         using SmallFieldType = typename FieldType::small_subfield;
-        typename zkevm_small_field::bytecode<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+        typename zkevm_small_field::bytecode<SmallFieldType, GenerationStage::assignment>::input_type
             bytecode_assignment_input;
         bytecode_assignment_input.rlc_challenge = 7;
         bytecode_assignment_input.bytecodes = bytecodes;
@@ -171,6 +190,124 @@ BOOST_GLOBAL_FIXTURE(zkEVMGlobalFixture);
 BOOST_FIXTURE_TEST_SUITE(zkevm_bbf_bytecode, zkEVMBytecodeTestFixture)
 using big_field_type = nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
 using small_field_type = nil::crypto3::algebra::fields::babybear_fp4;
+
+BOOST_AUTO_TEST_CASE(public_rlc_challenge) {
+    if (!check_satisfiability) {
+        return;
+    }
+
+    zkevm_keccak_buffers bytecodes;
+    bytecodes.new_buffer(hex_string_to_bytes("0x604200"));
+    check_public_rlc_challenge<big_field_type, zkevm_big_field::bytecode>(bytecodes, 32u, 2u);
+    check_public_rlc_challenge<small_field_type, zkevm_small_field::bytecode>(bytecodes, 32u, 2u, 5u);
+    check_public_rlc_challenge<big_field_type, zkevm_big_field::bytecode>({}, 32u, 2u);
+    check_public_rlc_challenge<small_field_type, zkevm_small_field::bytecode>({}, 32u, 0u, 5u);
+}
+
+BOOST_AUTO_TEST_CASE(empty_contracts_and_truncated_push) {
+    zkevm_keccak_buffers bytecodes;
+    bytecodes.new_buffer(std::vector<std::uint8_t> {});
+    bytecodes.new_buffer({0x62, 0xab, 0xcd});
+    bytecodes.new_buffer(std::vector<std::uint8_t> {});
+    bytecodes.new_buffer({0x00});
+    // Four headers, four bytes and the final padding row.
+    test_small_zkevm_bytecode<small_field_type>(bytecodes, bytecodes, 9, 4);
+}
+
+BOOST_AUTO_TEST_CASE(small_field_bytecode_capacity) {
+    using field = small_field_type::small_subfield;
+    using arg = std::size_t;
+    circuit_builder<field, zkevm_small_field::bytecode, arg, arg, arg> builder(8, 3, 4);
+    zkevm_small_field::bytecode<field, GenerationStage::assignment>::input_type input {};
+    input.rlc_challenge = 7;
+    input.bytecodes.new_buffer(std::vector<std::uint8_t>(7, 0));
+    BOOST_CHECK_THROW(builder.assign(input), std::invalid_argument);
+
+    input.bytecodes = {};
+    for (std::size_t i = 0; i < 4; ++i) {
+        input.bytecodes.new_buffer(std::vector<std::uint8_t> {});
+    }
+    BOOST_CHECK_THROW(builder.assign(input), std::invalid_argument);
+
+    input.keccak_buffers = input.bytecodes;
+    input.bytecodes = {};
+    BOOST_CHECK_THROW(builder.assign(input), std::invalid_argument);
+}
+
+BOOST_AUTO_TEST_CASE(witness_keccak_table_uses_one_row_per_message) {
+    zkevm_keccak_buffers bytecodes;
+    bytecodes.new_buffer(std::vector<std::uint8_t>(136, 0));
+    test_small_zkevm_bytecode<small_field_type>(bytecodes, bytecodes, 140, 1);
+}
+
+BOOST_AUTO_TEST_CASE(keccak_bytecode_proof_checks_public_challenge) {
+    using field_type = small_field_type::small_subfield;
+    zkevm_small_field::bytecode_with_keccak<field_type, GenerationStage::assignment>::input_type input;
+    input.rlc_challenge = 7;
+    input.bytecodes.new_buffer({0x60, 0x42, 0x00});
+    input.keccak_buffers = input.bytecodes;
+    circuit_builder<field_type, zkevm_small_field::bytecode_with_keccak, std::size_t, std::size_t, std::size_t> builder(
+        32, 1, 3);
+    auto [assignment, component, description] = builder.assign(input);
+    if (check_satisfiability) {
+        BOOST_REQUIRE(builder.is_satisfied(assignment));
+    }
+
+    const proof_public_input<small_field_type> expected_challenge {{7}};
+    const proof_public_input<small_field_type> wrong_challenge {{8}};
+    const proof_public_input<small_field_type> omitted_challenge;
+    BOOST_CHECK(check_proof<small_field_type>(
+        builder.get_circuit(), assignment, description,
+        {{expected_challenge, true}, {wrong_challenge, false}, {omitted_challenge, false}}));
+}
+
+BOOST_AUTO_TEST_CASE(legacy_bytecode_parses_the_full_buffer) {
+    zkevm_keccak_buffers bytecodes;
+    // The length-shaped footer follows a STOP. The suffix contains an undefined
+    // opcode byte and 0x5b as both PUSH data and JUMPDEST.
+    bytecodes.new_buffer({0x00, 0x0c, 0x60, 0x5b, 0x5b, 0x00, 0x00, 0x05});
+
+    test_big_zkevm_bytecode<big_field_type>(bytecodes, bytecodes, 32, 2);
+    test_small_zkevm_bytecode<small_field_type>(bytecodes, bytecodes, 32, 2);
+}
+
+BOOST_AUTO_TEST_CASE(push_countdown_cannot_wrap_after_immediate) {
+    if (!check_satisfiability) {
+        return;
+    }
+
+    using field_type = small_field_type::small_subfield;
+    using value_type = field_type::value_type;
+    constexpr auto stage = GenerationStage::assignment;
+    constexpr std::size_t is_opcode_column = 3;
+    using bytecode_table = zkevm_small_field::bytecode_table<field_type, stage>;
+    using bytecode_hash_table = zkevm_small_field::bytecode_hash_table<field_type, stage>;
+    using keccak_table = zkevm_small_field::keccak_table<field_type, stage>;
+    const std::size_t push_countdown_column =
+        bytecode_table::get_witness_amount() +
+        std::max(bytecode_hash_table::get_witness_amount(), keccak_table::get_witness_amount()) + 2;
+
+    zkevm_small_field::bytecode<field_type, stage>::input_type input;
+    input.rlc_challenge = 7;
+    input.bytecodes.new_buffer({0x60, 0x5b, 0x5b, 0x00});
+    input.keccak_buffers = input.bytecodes;
+    circuit_builder<field_type, zkevm_small_field::bytecode, std::size_t, std::size_t, std::size_t> builder(32, 2, 5);
+    auto [assignment, component, description] = builder.assign(input);
+
+    // PUSH1 consumes the first 0x5b. The second 0x5b opens a JUMPDEST.
+    BOOST_CHECK_EQUAL(assignment.witness(is_opcode_column, 2), value_type(0));
+    BOOST_CHECK_EQUAL(assignment.witness(is_opcode_column, 3), value_type(1));
+    BOOST_REQUIRE(builder.is_satisfied(assignment));
+
+    // Try to turn the last two instructions into more PUSH data by
+    // decrementing the zero countdown modulo the field characteristic.
+    assignment.witness(is_opcode_column, 3) = 0;
+    assignment.witness(is_opcode_column, 4) = 0;
+    assignment.witness(push_countdown_column, 3) = -value_type(1);
+    assignment.witness(push_countdown_column, 4) = -value_type(2);
+    BOOST_CHECK(!builder.is_satisfied(assignment));
+}
+
 BOOST_AUTO_TEST_CASE(one_contract) {
     nil::blueprint::bbf::zkevm_keccak_buffers input;
     input.new_buffer(hex_string_to_bytes(bytecode_for));
@@ -226,7 +363,7 @@ BOOST_AUTO_TEST_CASE(not_hashed) {
     test_small_zkevm_bytecode<small_field_type>(input, keccak_input, 5000, 50, false);
 }
 
-BOOST_AUTO_TEST_CASE(new_error, *boost::unit_test::disabled()) {
+BOOST_AUTO_TEST_CASE(new_error) {
     nil::blueprint::bbf::zkevm_keccak_buffers input;
     std::string bytecode2 =
         "0x608060405234801561000f575f80fd5b5060043610610029575f3560e01c806364b3cfe61461002d575b5f80fd5b6100476004803603"

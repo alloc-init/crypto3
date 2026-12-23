@@ -122,6 +122,7 @@ namespace nil {
                         round_proof_hashes = proof_input.round_proof_hashes();
                     }
                 };
+
                 struct result_type {
                     static constexpr std::size_t output_size = 1;
                     std::array<var, output_size> output = {var(0, 0, false)};
@@ -160,6 +161,7 @@ namespace nil {
                         std::cout << "Colinear checks component gate " << 1 << std::endl;
                         num_gates += 1;
                     }
+
                     std::uint32_t gates_amount() const override {
                         std::cout << "Verifier gates_amount " << num_gates << std::endl;
                         return num_gates;
@@ -280,8 +282,8 @@ namespace nil {
                                                                             fri_params_r);
                     std::size_t colinear_checks_rows = colinear_checks_instance.rows_amount;
 
-                    rows_amount = poseidon_rows * 15 + poseidon_rows * fri_params_r +
-                                  poseidon_rows * fri_params_lambda;    // challenges
+                    rows_amount = poseidon_rows * 15 + poseidon_rows * fri_params_r + poseidon_rows * fri_params_lambda;
+                    // challenges
                     for (std::size_t i = 0; i < placeholder_info.batches_num; i++) {
                         rows_amount += poseidon_rows * placeholder_info.batches_sizes[i] * fri_params_lambda;
                         rows_amount += poseidon_rows * fri_initial_merkle_proof_size * fri_params_lambda;

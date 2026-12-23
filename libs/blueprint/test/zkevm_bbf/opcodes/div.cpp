@@ -24,6 +24,8 @@
 
 #define BOOST_TEST_MODULE blueprint_plonk_opcodes_test_div
 
+#include <array>
+
 #include <boost/assert.hpp>
 #include <boost/test/unit_test.hpp>
 
@@ -180,6 +182,29 @@ BOOST_AUTO_TEST_CASE(divs) {
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 0x1_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::PUSH32, 0x51a1ceb83b83f1985a81c295d1ff28afef186e02_cppui_modular256);
     opcode_tester.push_opcode(zkevm_opcode::MOD);
+
+    const zkevm_word_type mask = 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular256;
+    const auto high_bit = zkevm_word_type(1) << 255;
+    // Dividend, divisor, quotient, remainder.
+    const std::array<std::array<zkevm_word_type, 4>, 6> cases = {{
+        {mask, 0, 0, 0},
+        {mask, 1, mask, 0},
+        {mask, 2, high_bit - 1, 1},
+        {mask, high_bit, 1, high_bit - 1},
+        {high_bit, mask, 0, high_bit},
+        {mask, mask, 1, 0},
+    }};
+
+    for (const auto &[dividend, divisor, expected_quotient, expected_remainder] : cases) {
+        const auto [quotient, remainder] = eth_div(dividend, divisor);
+        BOOST_CHECK_EQUAL(quotient, expected_quotient);
+        BOOST_CHECK_EQUAL(remainder, expected_remainder);
+        for (auto opcode : {zkevm_opcode::DIV, zkevm_opcode::MOD}) {
+            opcode_tester.push_opcode(zkevm_opcode::PUSH32, divisor);
+            opcode_tester.push_opcode(zkevm_opcode::PUSH32, dividend);
+            opcode_tester.push_opcode(opcode);
+        }
+    }
     opcode_tester.push_opcode(zkevm_opcode::STOP);
 
     max_sizes.max_keccak_blocks = 50;
@@ -202,6 +227,57 @@ BOOST_AUTO_TEST_CASE(divs) {
         circuits_to_run.insert("copy-s");
         circuits_to_run.insert("zkevm-s");
     }
+    complex_opcode_test<big_field_type, small_field_type>(opcode_tester, max_sizes);
+}
+
+BOOST_AUTO_TEST_CASE(signed_divs) {
+    if (!should_run_circuit("zkevm-s")) {
+        return;
+    }
+    circuits_to_run = {"zkevm-s"};
+
+    const zkevm_word_type mask = 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular256;
+    const auto negative = [mask](std::size_t magnitude) { return mask - magnitude + 1; };
+    const auto min_int = zkevm_word_type(1) << 255;
+    const zkevm_word_type large_divisor = (zkevm_word_type(1) << 126) - 1;
+    const zkevm_word_type large_quotient = large_divisor - 2;
+    const zkevm_word_type large_remainder = (zkevm_word_type(1) << 125) + 17;
+    const zkevm_word_type large_dividend = large_divisor * large_quotient + large_remainder;
+
+    // Dividend, divisor, quotient, remainder.
+    const std::array<std::array<zkevm_word_type, 4>, 11> cases = {{
+        {7, 3, 2, 1},
+        {negative(7), 3, negative(2), negative(1)},
+        {7, negative(3), negative(2), 1},
+        {negative(7), negative(3), 2, negative(1)},
+        {min_int, negative(1), min_int, 0},
+        {negative(1), min_int, 0, negative(1)},
+        {min_int, 1, min_int, 0},
+        {min_int, min_int, 1, 0},
+        {negative(7), 0, 0, 0},
+        {0, negative(3), 0, 0},
+        {large_dividend, large_divisor, large_quotient, large_remainder},
+    }};
+
+    zkevm_opcode_tester opcode_tester;
+    for (const auto &[dividend, divisor, expected_quotient, expected_remainder] : cases) {
+        const auto [quotient, remainder] = eth_signed_div(dividend, divisor);
+        BOOST_CHECK_EQUAL(quotient, expected_quotient);
+        BOOST_CHECK_EQUAL(remainder, expected_remainder);
+
+        for (auto opcode : {zkevm_opcode::SDIV, zkevm_opcode::SMOD}) {
+            opcode_tester.push_opcode(zkevm_opcode::PUSH32, divisor);
+            opcode_tester.push_opcode(zkevm_opcode::PUSH32, dividend);
+            opcode_tester.push_opcode(opcode);
+        }
+    }
+    opcode_tester.push_opcode(zkevm_opcode::STOP);
+
+    l1_size_restrictions max_sizes {};
+    // Reserve the bytecode header and the zero row used by inactive lookups.
+    max_sizes.max_bytecode = opcode_tester.get_bytecode().size() + 2;
+    max_sizes.max_zkevm_rows = 320;
+    max_sizes.max_state = 100;
     complex_opcode_test<big_field_type, small_field_type>(opcode_tester, max_sizes);
 }
 BOOST_AUTO_TEST_SUITE_END()

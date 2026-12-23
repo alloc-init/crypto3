@@ -38,7 +38,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             // Input: P, Q - elliptic curve points
             // Output: R = P + Q
             template<typename ArithmetizationType, typename CurveType>
@@ -47,7 +46,6 @@ namespace nil {
             template<typename BlueprintFieldType, typename CurveType>
             class unified_addition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, CurveType>
                 : public plonk_component<BlueprintFieldType> {
-
                 static_assert(std::is_same<typename CurveType::base_field_type, BlueprintFieldType>::value);
 
             public:
@@ -99,6 +97,7 @@ namespace nil {
                 struct result_type {
                     var X = var(0, 0, false);
                     var Y = var(0, 0, false);
+
                     result_type(const unified_addition &component, std::uint32_t start_row_index) {
                         X = var(component.W(4), start_row_index, false, var::column_type::witness);
                         Y = var(component.W(5), start_row_index, false, var::column_type::witness);
@@ -140,7 +139,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 const std::size_t j = start_row_index;
 
                 typename BlueprintFieldType::value_type p_x = var_value(assignment, instance_input.P.x);
@@ -195,7 +193,6 @@ namespace nil {
 
                     assignment.witness(component.W(8), j) = (Q.X - P.X).inversed();
                 } else {
-
                     if (P.Y != -Q.Y) {
                         assignment.witness(component.W(9), j) = (Q.Y + P.Y).inversed();
                     } else {
@@ -220,7 +217,6 @@ namespace nil {
                                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                                const typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::input_type
                                    &instance_input) {
-
                 using var = typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::var;
 
                 auto constraint_1 = (var(component.W(2), 0) - var(component.W(0), 0)) *
@@ -273,7 +269,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::var;
 
                 bp.add_copy_constraint({instance_input.P.x, var(component.W(0), start_row_index, false)});
@@ -289,7 +284,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_native_unified_addition<BlueprintFieldType, CurveType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
 
                 assignment.enable_selector(selector_index, start_row_index);

@@ -36,7 +36,6 @@ namespace nil {
     namespace crypto3 {
         namespace blueprint {
             namespace components {
-
                 BOOST_TTI_HAS_STATIC_MEMBER_FUNCTION(generate_circuit)
 
                 template<typename ComponentType, typename ArithmetizationType>
@@ -52,7 +51,6 @@ namespace nil {
                                      blueprint_public_assignment_table<ArithmetizationType> &assignment,
                                      const typename ComponentType::params_type &params,
                                      const std::size_t start_row_index) {
-
                     auto selector_iterator = assignment.find_selector(ComponentType::selector_seed);
                     std::size_t first_selector_index;
 
@@ -84,10 +82,8 @@ namespace nil {
                                      blueprint_public_assignment_table<ArithmetizationType> &assignment,
                                      const typename ComponentType::params_type &params,
                                      const std::size_t start_row_index) {
-
                     return ComponentType::generate_circuit(bp, assignment, params, start_row_index);
                 }
-
             }    // namespace components
         }    // namespace blueprint
     }    // namespace crypto3

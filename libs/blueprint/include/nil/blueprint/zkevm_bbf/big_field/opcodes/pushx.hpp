@@ -24,6 +24,10 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/stack_operations.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/data_context.hpp>
+
 #include <numeric>
 #include <algorithm>
 
@@ -42,31 +46,15 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     public:
         using typename generic_component<FieldType, stage>::TYPE;
 
-        zkevm_pushx_bbf(context_type &context_object,
-                        const opcode_input_type<FieldType, stage> &current_state,
+        zkevm_pushx_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state,
                         std::size_t x) : generic_component<FieldType, stage>(context_object, false) {
             std::vector<TYPE> A_bytes(32);
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                auto bytes = nil::blueprint::w_to_8(current_state.additional_input());
-                for (std::size_t i = 0; i < 32; i++) {
-                    A_bytes[i] = bytes[i];
-                }
+            if constexpr (stage == GenerationStage::assignment) {
+                zkevm_common::assign_word_bytes(A_bytes, current_state.additional_input());
             }
-            for (std::size_t i = 0; i < 16; i++) {
-                allocate(A_bytes[i], i, 0);
-                allocate(A_bytes[i + 16], i, 1);
-            }
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(1) - x - 1);    // PC transition
-                if (x == 0)
-                    constrain(current_state.gas(1) - current_state.gas_next() - 2);    // GAS transition
-                else
-                    constrain(current_state.gas(1) - current_state.gas_next() - 3);    // GAS transition
-                constrain(current_state.stack_size_next() - current_state.stack_size(1) -
-                          1);                                                                  // stack_size transition
-                constrain(current_state.memory_size(1) - current_state.memory_size_next());    // memory_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(1) -
-                          1);    // rw_counter transition
+            zkevm_common::allocate_word_bytes(context_object, A_bytes, 0);
+            if constexpr (stage == GenerationStage::constraints) {
+                zkevm_common::constrain_push(context_object, current_state, x);
                 auto A_128 = chunks8_to_chunks128<TYPE>(A_bytes);
                 std::vector<TYPE> tmp;
                 tmp = rw_table<FieldType, stage>::stack_lookup(current_state.call_id(0),
@@ -96,25 +84,14 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     };
 
     template<typename FieldType>
-    class zkevm_pushx_operation : public opcode_abstract<FieldType> {
+    class zkevm_pushx_operation
+        : public zkevm_common::indexed_stack_operation<opcode_abstract<FieldType>, zkevm_pushx_bbf> {
+        using base = zkevm_common::indexed_stack_operation<opcode_abstract<FieldType>, zkevm_pushx_bbf>;
+
     public:
-        zkevm_pushx_operation(std::size_t _x) : x(_x) {
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_pushx_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state, x);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_pushx_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state, x);
-        }
-        virtual std::size_t rows_amount() override {
+        using base::base;
+        std::size_t rows_amount() override {
             return 2;
         }
-
-    protected:
-        std::size_t x;
     };
 }    // namespace nil::blueprint::bbf::zkevm_big_field

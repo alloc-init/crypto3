@@ -22,6 +22,7 @@
 // SOFTWARE.
 //---------------------------------------------------------------------------//
 #pragma once
+#include <stdexcept>
 
 #include <nil/blueprint/zkevm_bbf/types/copy_event.hpp>
 
@@ -37,7 +38,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     public:
         using typename generic_component<FieldType, stage>::TYPE;
         using input_type =
-            std::conditional_t<stage == GenerationStage::ASSIGNMENT, std::vector<copy_event>, std::monostate>;
+            std::conditional_t<stage == GenerationStage::assignment, std::vector<copy_event>, std::monostate>;
         using integral_type =
             boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
 
@@ -60,10 +61,19 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             generic_component<FieldType, stage>(context_object), is_first(max_copy_size), is_write(max_copy_size),
             cp_type(max_copy_size), id_hi(max_copy_size), id_lo(max_copy_size), counter_1(max_copy_size),
             counter_2(max_copy_size), length(max_copy_size) {
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 std::cout << "Copy table assignment " << input.size() << std::endl;
                 std::size_t current_row = 0;
                 for (auto &cp : input) {
+                    if (cp.length != cp.size())
+                        throw std::invalid_argument("packed copy length disagrees with payload");
+                    if (cp.size() > (max_copy_size - current_row) / 2)
+                        throw std::length_error("packed copy table exceeds verifier-selected capacity");
+                    if (cp.size() && (copy_op_to_num(cp.source_type) == 0 ||
+                                      copy_op_to_num(cp.source_type) >= copy_operand_types_amount ||
+                                      copy_op_to_num(cp.destination_type) == 0 ||
+                                      copy_op_to_num(cp.destination_type) >= copy_operand_types_amount))
+                        throw std::invalid_argument("invalid packed copy operand type");
                     // std::cout
                     //     << "\tCopy event " << copy_op_to_num(cp.source_type)
                     //     << " => " << copy_op_to_num(cp.destination_type)
@@ -102,7 +112,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                 }
             }
             for (std::size_t i = 0; i < max_copy_size; i++) {
-                if constexpr (stage == GenerationStage::ASSIGNMENT)
+                if constexpr (stage == GenerationStage::assignment)
                     is_write[i] = i % 2 ? 1 : 0;
 
                 allocate(is_first[i], 0, i);

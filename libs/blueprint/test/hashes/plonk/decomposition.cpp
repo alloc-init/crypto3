@@ -66,7 +66,7 @@ void test_decomposition(std::vector<typename BlueprintFieldType::value_type> pub
     // check computation
     auto output = component_type::calculate({public_input[0], public_input[1]});
     for (std::size_t i = 0; i < output.size(); i++) {
-        assert(expected_res[i] == output[i]);
+        BOOST_REQUIRE(expected_res[i] == output[i]);
     }
 
     std::array<var, 2> input_state_var = {var(0, 0, false, var::column_type::public_input),
@@ -76,7 +76,7 @@ void test_decomposition(std::vector<typename BlueprintFieldType::value_type> pub
 
     auto result_check = [&expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
         for (std::size_t i = 0; i < real_res.output.size(); i++) {
-            assert(expected_res[i] == var_value(assignment, real_res.output[i]));
+            BOOST_REQUIRE(expected_res[i] == var_value(assignment, real_res.output[i]));
         }
     };
     auto result_check_to_fail = [](AssignmentType &assignment, typename component_type::result_type &real_res) { };

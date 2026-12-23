@@ -24,291 +24,157 @@
 
 #define BOOST_TEST_MODULE plonk_keccak_padding_test
 
+#include <algorithm>
 #include <array>
-#include <cstdlib>
-#include <ctime>
-#include <random>
+#include <cstdint>
+#include <map>
+#include <numeric>
+#include <vector>
 
 #include <boost/test/unit_test.hpp>
 
-#include <nil/crypto3/algebra/curves/vesta.hpp>
-#include <nil/crypto3/algebra/fields/arithmetic_params/vesta.hpp>
 #include <nil/crypto3/algebra/curves/pallas.hpp>
 #include <nil/crypto3/algebra/fields/arithmetic_params/pallas.hpp>
-
-// #include <nil/crypto3/hash/algorithm/hash.hpp>
 #include <nil/crypto3/hash/keccak.hpp>
-// #include <nil/crypto3/random/algebraic_engine.hpp>
-
-#include <nil/crypto3/zk/snark/arithmetization/plonk/params.hpp>
-
-#include <nil/blueprint/blueprint/plonk/circuit.hpp>
-#include <nil/blueprint/blueprint/plonk/assignment.hpp>
-
 #include <nil/blueprint/components/hashes/keccak/keccak_padding.hpp>
 
 #include "../../test_plonk_component.hpp"
 
-template<typename BlueprintFieldType>
-std::size_t number_bits(typename BlueprintFieldType::value_type value) {
-    using integral_type = typename BlueprintFieldType::integral_type;
+enum class padding_error { none, oversized_input, invalid_limb_byte };
 
-    integral_type integral_value = integral_type(value.to_integral());
-    std::size_t result = 0;
-    while (integral_value > 0) {
-        integral_value >>= 1;
-        ++result;
-    }
-    return result;
-}
-
-template<typename BlueprintFieldType>
-std::vector<typename BlueprintFieldType::value_type>
-    padding_function(std::vector<typename BlueprintFieldType::value_type> message, std::size_t num_bits) {
-    using value_type = typename BlueprintFieldType::value_type;
-    using integral_type = typename BlueprintFieldType::integral_type;
-
-    std::vector<value_type> result;
-    std::size_t shift = 64 * message.size() - num_bits;
-
-    if (shift > 0) {
-        integral_type relay_value = integral_type(message[0].to_integral());
-        for (int i = 1; i < message.size(); ++i) {
-            integral_type mask = (integral_type(1) << (64 - shift)) - 1;
-            integral_type left_part = integral_type(message[i].to_integral() >> (64 - shift));
-            integral_type right_part = integral_type(message[i].to_integral()) & mask;
-            result.push_back(value_type((relay_value << shift) + left_part));
-            relay_value = right_part;
-        }
-        relay_value <<= shift;
-        relay_value += integral_type(1) << (shift - 8);
-        result.push_back(value_type(relay_value));
-    } else {
-        for (int i = 0; i < message.size(); ++i) {
-            result.push_back(message[i]);
-        }
-        result.push_back(value_type(integral_type(1) << 56));
-    }
-    while (result.size() % 17 != 0) {
-        result.push_back(value_type(0));
-    }
-
-    return result;
-}
-
-template<typename BlueprintFieldType, std::size_t WitnessesAmount, std::size_t LookupRows, std::size_t LookupColumns>
-auto test_keccak_padding_inner(std::vector<typename BlueprintFieldType::value_type> message,
-                               std::vector<typename BlueprintFieldType::value_type> expected_result,
-                               const std::size_t num_blocks, const std::size_t num_bits,
-                               const bool range_check_input = true, const std::size_t limit_permutation_column = 7) {
-    constexpr std::size_t PublicInputColumns = 1;
-    constexpr std::size_t ConstantColumns = 3;
-    constexpr std::size_t SelectorColumns = 20;
-    nil::crypto3::zk::snark::plonk_table_description<BlueprintFieldType> desc(WitnessesAmount, PublicInputColumns,
-                                                                              ConstantColumns, SelectorColumns);
-    using ArithmetizationType = nil::crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
-    using AssignmentType = nil::blueprint::assignment<ArithmetizationType>;
+template<std::size_t Witnesses>
+void check_padding(std::size_t byte_count, bool range_check = true, padding_error error = padding_error::none) {
+    using field_type = nil::crypto3::algebra::curves::pallas::base_field_type;
+    using system_type = nil::crypto3::zk::snark::plonk_constraint_system<field_type>;
+    using component_type = nil::blueprint::components::keccak_padding<system_type>;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
-    constexpr std::size_t Lambda = 1;
-
-    using component_type = nil::blueprint::components::keccak_padding<ArithmetizationType>;
-    using var = typename component_type::var;
-
-    std::vector<typename BlueprintFieldType::value_type> public_input;
-    for (int i = 0; i < num_blocks; ++i) {
-        public_input.push_back(message[i]);
+    using value_type = field_type::value_type;
+    using var = component_type::var;
+    std::vector<std::uint8_t> bytes(byte_count);
+    std::iota(bytes.begin(), bytes.end(), 1);
+    if (!bytes.empty()) {
+        bytes.front() |= 0x80;    // The declared bit length includes the high bit of the first word.
+    }
+    std::vector<value_type> words((byte_count + 7) / 8);
+    const auto leading_bytes = words.size() * 8 - byte_count;
+    for (std::size_t i = 0; i < byte_count; ++i) {
+        auto &word = words[(leading_bytes + i) / 8];
+        word = word * 256 + bytes[i];
     }
 
-    std::vector<var> message_vars;
-    for (int i = 0; i < num_blocks; ++i) {
-        message_vars.push_back(var(0, i, false, var::column_type::public_input));
-    }
-    typename component_type::input_type instance_input = {message_vars};
-
-    auto result_check = [expected_result](AssignmentType &assignment, typename component_type::result_type &real_res) {
-        assert(expected_result.size() == real_res.padded_message.size());
-        for (int i = 0; i < real_res.padded_message.size(); ++i) {
-            assert(expected_result[i] == var_value(assignment, real_res.padded_message[i]));
+    // Padding appends 0x01 and fills to the 136-byte rate. The round sets the final 0x80 bit.
+    bytes.push_back(1);
+    bytes.resize(((bytes.size() + 135) / 136) * 136, 0);
+    const auto check_result = [&bytes](auto &assignment, auto &result) {
+        BOOST_REQUIRE_EQUAL(result.padded_message.size(), bytes.size() / 8);
+        for (std::size_t i = 0; i < result.padded_message.size(); ++i) {
+            std::uint64_t expected = 0;
+            for (std::size_t j = 0; j < 8; ++j) {
+                expected = (expected << 8) | bytes[8 * i + j];
+            }
+            BOOST_TEST_CONTEXT("padded word " << i) {
+                BOOST_CHECK_EQUAL(var_value(assignment, result.padded_message[i]), value_type(expected));
+            }
         }
     };
-
-    if (!(WitnessesAmount == 15 || WitnessesAmount == 9)) {
-        BOOST_ASSERT_MSG(false, "Please add support for WitnessesAmount that you passed here!");
+    component_type::input_type input;
+    for (std::size_t i = 0; i < words.size(); ++i) {
+        input.message.emplace_back(0, i, false, var::column_type::public_input);
     }
-    std::array<std::uint32_t, WitnessesAmount> witnesses;
-    for (std::uint32_t i = 0; i < WitnessesAmount; i++) {
-        witnesses[i] = i;
+    std::array<std::uint32_t, Witnesses> witnesses;
+    std::iota(witnesses.begin(), witnesses.end(), 0);
+    const std::array<std::uint32_t, 1> column = {0};
+    const auto bits = byte_count * 8;
+    const std::size_t permutation_limit = 7;
+    component_type component(witnesses, column, column, words.size(), bits, range_check, permutation_limit);
+    // Column zero holds the delimiter. The lookup packer uses three more columns.
+    nil::crypto3::zk::snark::plonk_table_description<field_type> desc(Witnesses, 1, 4, 20);
+    using connectedness_type = nil::blueprint::connectedness_check_type::type;
+    auto connectedness = connectedness_type::STRONG;
+    if (byte_count % 8 == 0) {
+        // Aligned words are copied independently. A full rate block adds a constant-only padding block.
+        // Check the source of every output directly, including the delimiter and trailing zeros.
+        nil::blueprint::circuit<system_type> circuit;
+        nil::blueprint::assignment<system_type> table(desc);
+        for (const auto &[name, index] : component.component_lookup_tables()) {
+            circuit.reserve_table(name);
+        }
+        constexpr std::size_t start = 3;
+        const auto result = generate_circuit(component, circuit, table, input, start);
+        const auto &wires = circuit.copy_constraints();
+        const auto check_copy = [&wires](var a, var b) {
+            nil::crypto3::zk::snark::plonk_copy_constraint<field_type> wire(a, b);
+            BOOST_CHECK_MESSAGE(std::find(wires.begin(), wires.end(), wire) != wires.end(),
+                                "Missing padding copy between " << a << " and " << b);
+        };
+        BOOST_REQUIRE_EQUAL(result.padded_message.size(), bytes.size() / 8);
+        for (std::size_t i = 0; i < result.padded_message.size(); ++i) {
+            const auto out = result.padded_message[i];
+            if (i < words.size()) {
+                const auto cell = component.full_configuration[i].copy_to.front();
+                const var word(component.W(cell.column), start + cell.row, false);
+                check_copy(input.message[i], word);
+                if (word != out) {
+                    check_copy(word, out);
+                }
+            } else {
+                check_copy(var(0, start + (i == words.size()), false, var::column_type::constant), out);
+            }
+        }
+        connectedness = connectedness_type::NONE;
     }
-    component_type component_instance =
-        component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, num_blocks,
-                       num_bits, range_check_input, limit_permutation_column);
-
-    nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
-        component_instance, desc, public_input, result_check, instance_input,
-        nil::blueprint::connectedness_check_type::type::NONE, num_blocks, num_bits, range_check_input,
-        limit_permutation_column);
-}
-
-// works
-template<typename BlueprintFieldType, std::size_t WitnessesAmount, std::size_t LookupRows, std::size_t LookupColumns>
-void test_keccak_padding_0() {
-    using value_type = typename BlueprintFieldType::value_type;
-
-    std::vector<value_type> message = {0};
-    const std::size_t num_blocks = 1;
-    const std::size_t num_bits = 8;
-
-    std::vector<value_type> expected_result = {281474976710656, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-
-    test_keccak_padding_inner<BlueprintFieldType, WitnessesAmount, LookupRows, LookupColumns>(message, expected_result,
-                                                                                              num_blocks, num_bits);
-}
-template<typename BlueprintFieldType, std::size_t WitnessesAmount, std::size_t LookupRows, std::size_t LookupColumns>
-void test_keccak_padding_1(std::size_t num_bits) {
-    using value_type = typename BlueprintFieldType::value_type;
-    using integral_type = typename BlueprintFieldType::integral_type;
-
-    std::vector<value_type> message = {value_type(integral_type(1) << (num_bits - 1) % 64)};
-    for (std::size_t i = 0; i < (num_bits - 1) / 64; i++) {
-        message.push_back(value_type(0));
-    }
-    const std::size_t num_blocks = message.size();
-
-    auto expected_result = padding_function<BlueprintFieldType>(message, num_bits);
-
-    test_keccak_padding_inner<BlueprintFieldType, WitnessesAmount, LookupRows, LookupColumns>(message, expected_result,
-                                                                                              num_blocks, num_bits);
-}
-
-template<typename BlueprintFieldType, std::size_t WitnessesAmount, std::size_t LookupRows, std::size_t LookupColumns>
-void test_keccak_padding_random(std::size_t message_size, bool random_mask_zero = true, bool range_check_input = true,
-                                std::size_t limit_permutation_column = 7) {
-    using value_type = typename BlueprintFieldType::value_type;
-    using integral_type = typename BlueprintFieldType::integral_type;
-
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_int_distribution<uint64_t> dis;
-
-    integral_type mask = (integral_type(1) << 64) - 1;
-    std::size_t power_for_mask = 64;
-    if (random_mask_zero) {
-        power_for_mask = dis(gen) % 63 + 1;
-    }
-    integral_type mask_zero = (integral_type(1) << power_for_mask) - 1;
-    value_type message_zero =
-        value_type((integral_type(dis(gen)) & mask_zero) | (integral_type(1) << (power_for_mask - 1)));
-
-    std::vector<value_type> message;
-    message.push_back(message_zero);
-    for (std::size_t i = 1; i < message_size; i++) {
-        message.push_back(value_type(integral_type(dis(gen)) & mask));
-    }
-    assert(message_size == message.size());
-    std::size_t num_bits = 64 * (message_size - 1) + number_bits<BlueprintFieldType>(message[0]);
-    std::size_t num_blocks = message_size;
-
-    auto expected_result = padding_function<BlueprintFieldType>(message, num_bits);
-
-    test_keccak_padding_inner<BlueprintFieldType, WitnessesAmount, LookupRows, LookupColumns>(
-        message, expected_result, num_blocks, num_bits, range_check_input, limit_permutation_column);
-}
-
-template<typename BlueprintFieldType, std::size_t WitnessesAmount, std::size_t LookupRows, std::size_t LookupColumns>
-void test_to_fail_keccak_padding_random(std::size_t message_size, bool more_bits, bool random_mask_zero = true,
-                                        bool range_check_input = true, std::size_t limit_permutation_column = 7) {
-    using value_type = typename BlueprintFieldType::value_type;
-    using integral_type = typename BlueprintFieldType::integral_type;
-
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_int_distribution<uint64_t> dis;
-
-    integral_type mask = (integral_type(1) << 64) - 1;
-    std::size_t power_for_mask = 64;
-    if (random_mask_zero) {
-        power_for_mask = dis(gen) % 63 + 1;
-    }
-    integral_type mask_zero = (integral_type(1) << power_for_mask) - 1;
-    value_type message_zero =
-        value_type((integral_type(dis(gen)) & mask_zero) | (integral_type(1) << (power_for_mask - 1)));
-    std::vector<value_type> message;
-    message.push_back(message_zero);
-    for (std::size_t i = 1; i < message_size; i++) {
-        message.push_back(value_type(integral_type(dis(gen)) & mask));
-    }
-    assert(message_size == message.size());
-    std::size_t num_bits = 64 * (message_size - 1) + number_bits<BlueprintFieldType>(message[0]);
-    std::size_t num_blocks = message_size;
-
-    auto expected_result = padding_function<BlueprintFieldType>(message, num_bits);
-
-    if (more_bits) {
-        num_bits -= 1;
+    if (error == padding_error::oversized_input) {
+        words.front() += value_type(2).pow(64);
+        const auto check_shape = [&bytes](auto &, auto &result) {
+            BOOST_REQUIRE_EQUAL(result.padded_message.size(), bytes.size() / 8);
+        };
+        nil::crypto3::test_component_to_fail<component_type, field_type, hash_type, 1>(
+            component, desc, words, check_shape, input, connectedness, words.size(), bits, range_check,
+            permutation_limit);
+    } else if (error == padding_error::invalid_limb_byte) {
+        const auto &limb = component.full_configuration.at(words.size() + 1);
+        const auto byte = limb.constraints.at(1).at(1);
+        const std::map<std::pair<std::size_t, std::size_t>, value_type> patch = {{{byte.row, byte.column}, 256}};
+        const nil::crypto3::plonk_test_custom_assigner<component_type, field_type> assigner(
+            nil::crypto3::generate_patched_assignments<field_type, component_type>(patch));
+        nil::crypto3::test_component_to_fail_custom_assignments<component_type, field_type, hash_type, 1>(
+            component, desc, words, check_result, assigner, input, connectedness, words.size(), bits, range_check,
+            permutation_limit);
     } else {
-        num_bits += 1;
+        nil::crypto3::test_component<component_type, field_type, hash_type, 1>(component, desc, words, check_result,
+                                                                               input, connectedness, words.size(), bits,
+                                                                               range_check, permutation_limit);
     }
-
-    test_keccak_padding_inner<BlueprintFieldType, WitnessesAmount, LookupRows, LookupColumns>(
-        message, expected_result, num_blocks, num_bits, range_check_input, limit_permutation_column);
 }
 
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
+BOOST_AUTO_TEST_CASE(empty_padding) {
+    check_padding<9>(0);
+    check_padding<15>(0, false);
+}
 
-BOOST_AUTO_TEST_CASE(blueprint_plonk_hashes_keccak_round_pallas) {
-    using field_type = nil::crypto3::algebra::curves::pallas::base_field_type;
-
-    test_keccak_padding_0<field_type, 9, 65536, 10>();
-    test_keccak_padding_random<field_type, 9, 65536, 10>(2, true, false);
-    for (std::size_t i = 1; i < 100; i++) {
-        test_keccak_padding_1<field_type, 9, 65536, 10>(i);
-        test_keccak_padding_random<field_type, 9, 65536, 10>(i);
-        test_keccak_padding_random<field_type, 9, 65536, 10>(i, false);
-        test_keccak_padding_random<field_type, 9, 65536, 10>(i, true, false);
-        test_keccak_padding_random<field_type, 9, 65536, 10>(i, false, false);
+BOOST_AUTO_TEST_CASE(padding_9_columns) {
+    for (std::size_t size : {1, 7, 8, 9, 135, 136, 137, 272}) {
+        BOOST_TEST_CONTEXT(size << " bytes") {
+            check_padding<9>(size);
+        }
     }
+    check_padding<9>(16, false);
 }
 
-BOOST_AUTO_TEST_CASE(blueprint_plonk_hashes_keccak_round_pallas_15) {
-    using field_type = nil::crypto3::algebra::curves::vesta::scalar_field_type;
-
-    test_keccak_padding_0<field_type, 15, 65536, 10>();
-    test_keccak_padding_random<field_type, 15, 65536, 10>(10);
-    for (std::size_t i = 80; i < 100; i++) {
-        test_keccak_padding_1<field_type, 15, 65536, 10>(i);
-        test_keccak_padding_random<field_type, 15, 65536, 10>(i);
-        test_keccak_padding_random<field_type, 15, 65536, 10>(i, false);
-        test_keccak_padding_random<field_type, 15, 65536, 10>(i, true, false);
-        test_keccak_padding_random<field_type, 15, 65536, 10>(i, false, false);
-    }
+BOOST_AUTO_TEST_CASE(padding_15_columns) {
+    check_padding<15>(7);
+    check_padding<15>(16);
+    check_padding<15>(137, false);
 }
 
-BOOST_AUTO_TEST_CASE(blueprint_plonk_hashes_keccak_round_to_fail) {
-    // test with no result_check asserts
-    using field_type = nil::crypto3::algebra::curves::pallas::base_field_type;
-
-    // test_to_fail_keccak_padding_random<field_type, 9, 65536, 10>(10, false);
-    // test_to_fail_keccak_padding_random<field_type, 9, 65536, 10>(16, false, false);
-    // test_to_fail_keccak_padding_random<field_type, 9, 65536, 10>(11, false, false, false);
-    // test_to_fail_keccak_padding_random<field_type, 9, 65536, 10>(100, true);
-    // test_to_fail_keccak_padding_random<field_type, 9, 65536, 10>(150, true, false);
-    // test_to_fail_keccak_padding_random<field_type, 9, 65536, 10>(2, true, true, false);
-    // test_to_fail_keccak_padding_random<field_type, 9, 65536, 10>(4, true, false, false);
-
-    // test_to_fail_keccak_padding_random<field_type, 15, 65536, 10>(10, false);
-    // test_to_fail_keccak_padding_random<field_type, 15, 65536, 10>(16, false, false);
-    // test_to_fail_keccak_padding_random<field_type, 15, 65536, 10>(11, false, false, false);
-    // test_to_fail_keccak_padding_random<field_type, 15, 65536, 10>(100, true);
-    // test_to_fail_keccak_padding_random<field_type, 15, 65536, 10>(150, true, false);
-    // test_to_fail_keccak_padding_random<field_type, 15, 65536, 10>(2, true, true, false);
-    // test_to_fail_keccak_padding_random<field_type, 15, 65536, 10>(4, true, false, false);
-
-    // this doesn't break, because we switched off range check input
-    // test_to_fail_keccak_padding_random<field_type, 9, 65536, 10>(5, false, true, false);
-    // test_to_fail_keccak_padding_random<field_type, 15, 65536, 10>(5, false, true, false);
-
-    // test_to_fail_keccak_padding_random<field_type, 9, 65536, 10>(5, false, true);
-    // test_to_fail_keccak_padding_random<field_type, 15, 65536, 10>(5, false, true);
+BOOST_AUTO_TEST_CASE(rejects_oversized_input_word) {
+    check_padding<9>(16, true, padding_error::oversized_input);
+    check_padding<15>(16, true, padding_error::oversized_input);
 }
 
+BOOST_AUTO_TEST_CASE(rejects_invalid_shifted_limb_byte) {
+    check_padding<9>(7, true, padding_error::invalid_limb_byte);
+    check_padding<15>(7, true, padding_error::invalid_limb_byte);
+}
 BOOST_AUTO_TEST_SUITE_END()

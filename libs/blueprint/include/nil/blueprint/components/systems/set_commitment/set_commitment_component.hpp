@@ -36,7 +36,6 @@ namespace nil {
         namespace blueprint {
             namespace snark {
                 namespace components {
-
                     template<typename FieldType, typename Hash>
                     using set_commitment_variable = digest_variable<FieldType>;
 

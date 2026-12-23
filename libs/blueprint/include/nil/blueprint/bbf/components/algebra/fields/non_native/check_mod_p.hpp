@@ -110,7 +110,6 @@ namespace nil {
                         }
                     }
                 };
-
             }    // namespace components
         }    // namespace bbf
     }    // namespace blueprint

@@ -47,7 +47,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class keccak_static<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
                 using component_type = plonk_component<BlueprintFieldType>;
                 using value_type = typename BlueprintFieldType::value_type;
                 using integral_type = typename BlueprintFieldType::integral_type;
@@ -62,6 +61,7 @@ namespace nil {
                     keccak_padding<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
 
                 using manifest_type = nil::blueprint::plonk_component_manifest;
+
                 class gate_manifest_type : public component_gate_manifest {
                 public:
                     static const constexpr std::size_t clamp = 15;
@@ -91,14 +91,16 @@ namespace nil {
                     gate_manifest manifest = gate_manifest(gate_manifest_type(
                         witness_amount, num_blocks, num_bits, range_check_input, limit_permutation_column));
 
-                    manifest.merge_with(padding_component_type::get_gate_manifest(witness_amount, num_blocks, num_bits,
-                                                                                  range_check_input));
+                    manifest.merge_with(padding_component_type::get_gate_manifest(
+                        witness_amount, num_blocks, num_bits, range_check_input, limit_permutation_column));
+                    manifest.merge_with(round_component_type::get_gate_manifest(witness_amount, false, false,
+                                                                                limit_permutation_column));
                     manifest.merge_with(
                         round_component_type::get_gate_manifest(witness_amount, true, true, limit_permutation_column));
-                    // manifest.merge_with(round_component_type::get_gate_manifest(
-                    //     witness_amount, lookup_column_amount, true, false, limit_permutation_column));
-                    // manifest.merge_with(round_component_type::get_gate_manifest(
-                    //     witness_amount, lookup_column_amount, false, false, limit_permutation_column));
+                    if (calculate_num_round_calls(num_blocks, num_bits) > 1) {
+                        manifest.merge_with(round_component_type::get_gate_manifest(witness_amount, true, false,
+                                                                                    limit_permutation_column));
+                    }
 
                     return manifest;
                 }
@@ -204,6 +206,7 @@ namespace nil {
                         }
                         std::cout << std::endl;
                     }
+
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         return {final_inner_state[0], final_inner_state[1], final_inner_state[2], final_inner_state[3]};
                     }
@@ -356,7 +359,6 @@ namespace nil {
                                   std::size_t num_bits,
                                   bool range_check_input,
                                   std::size_t limit_permutation_column) {
-
                     std::size_t num_configs = 4 + calculate_padded_length(num_blocks, num_bits);
                     std::size_t num_round_calls = calculate_num_round_calls(num_blocks, num_bits);
                     auto config = configure_all(witness_amount, num_configs, num_round_calls, limit_permutation_column);
@@ -491,6 +493,7 @@ namespace nil {
                     res += config[index - 4].last_coordinate.row + (config[index - 4].last_coordinate.column > 0);
                     return res;
                 }
+
                 static std::size_t get_gates_amount(std::size_t witness_amount, std::size_t num_blocks,
                                                     std::size_t num_bits, bool range_check_input,
                                                     std::size_t limit_permutation_column) {
@@ -627,7 +630,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename keccak_static_component<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = keccak_static_component<BlueprintFieldType>;
                 using padding_type = typename component_type::padding_component_type;
                 using round_type = typename component_type::round_component_type;
@@ -744,18 +746,17 @@ namespace nil {
 
                 auto selector_indexes =
                     generate_gates(component, bp, assignment, instance_input, bp.get_reserved_indices());
-                auto config_map = component.gates_configuration_map;
-                std::size_t sel_ind = 0;
-                for (auto config : config_map) {
-                    if (config.first < component.witnesses) {
-                        for (auto gate_row : config.second) {
-                            // std::cout << "enabling: " << selector_indexes[sel_ind] << " "
-                            //           << selector_indexes[sel_ind + 1] << " at " << gate_row + row << std::endl;
-                            assignment.enable_selector(selector_indexes[sel_ind], gate_row + row);
-                            assignment.enable_selector(selector_indexes[sel_ind + 2], gate_row + row);
+                const auto &config_map = component.gates_configuration_map;
+                // Each starting column has four selectors: pack, unpack and their two lookups.
+                std::map<std::size_t, std::size_t> selectors_by_column;
+                for (const auto &[column, gate_rows] : config_map) {
+                    if (column < component.witnesses) {
+                        const auto index = 4 * selectors_by_column.size();
+                        selectors_by_column.emplace(column, index);
+                        for (auto gate_row : gate_rows) {
+                            assignment.enable_selector(selector_indexes[index], gate_row + row);
+                            assignment.enable_selector(selector_indexes[index + 2], gate_row + row);
                         }
-                        // std::cout << std::endl;
-                        sel_ind += 1;
                     }
                 }
 
@@ -822,17 +823,13 @@ namespace nil {
                     offset += 17;
                 }
 
-                // sel_ind = 0;
-                for (auto config : config_map) {
-                    if (config.first >= 10 * component.witnesses) {
-                        for (auto gate_row : config.second) {
-                            // std::cout << "enabling2: " << selector_indexes[sel_ind] << " "
-                            //           << selector_indexes[sel_ind + 2] << " at " << gate_row + row << std::endl;
-                            assignment.enable_selector(selector_indexes[sel_ind], gate_row + row);
-                            assignment.enable_selector(selector_indexes[sel_ind + 2], gate_row + row);
+                for (const auto &[column, gate_rows] : config_map) {
+                    if (column >= 10 * component.witnesses) {
+                        const auto index = selectors_by_column.at(column - 10 * component.witnesses);
+                        for (auto gate_row : gate_rows) {
+                            assignment.enable_selector(selector_indexes[index + 1], gate_row + row);
+                            assignment.enable_selector(selector_indexes[index + 3], gate_row + row);
                         }
-                        // std::cout << std::endl;
-                        sel_ind += 1;
                     }
                 }
 
@@ -848,7 +845,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename keccak_static_component<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 BOOST_ASSERT(instance_input.message.size() == component.num_blocks);
 
                 std::size_t cur_row = start_row_index;
@@ -1027,14 +1023,12 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename keccak_static_component<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index + 2;
                 for (std::size_t i = 0; i < 24; ++i) {
                     assignment.constant(component.C(0), row + i) =
                         pack<BlueprintFieldType>(component.round_constant[i]);
                 }
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

@@ -25,6 +25,13 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_words.hpp>
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_shift.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_transition.hpp>
+
 #include <algorithm>
 #include <iostream>
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/abstract_opcode.hpp>
@@ -106,6 +113,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             }
             return res;
         };
+
         TYPE last_carry_on_addition_constraint(TYPE a_0, TYPE b_0, TYPE r_0, TYPE last_carry, TYPE result_carry) {
             TYPE res = (last_carry + a_0 + b_0 - r_0 - result_carry * two_16);
             return res;
@@ -173,26 +181,19 @@ namespace nil::blueprint::bbf::zkevm_big_field {
 
             TYPE carry[carry_amount + 1];    // Carry bits array
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 // Extract input values from stack
                 zkevm_word_type input_b = current_state.stack_top();    // Shift amount
                 zkevm_word_type a = current_state.stack_top(1);         // Value to shift
 
-                // Calculate shift and result
-                // any shift of 256 bits or more is equivalent
-                // to a 255 (NB! not 256) bit shift, which leaves us with just the sign bit
-                int shift = (input_b < 256) ? int(input_b) : 255;
-                zkevm_word_type r = a >> shift;           // Shifted result
-                zkevm_word_type sign_value = a >> 255;    // Sign bit
-                sign_bit = sign_value;
-                zkevm_word_type mask = negate_word(sign_value) << (256 - shift);    // Sign extension mask
-                zkevm_word_type result = r + mask;                                  // Final result
-
-                zkevm_word_type b = zkevm_word_type(1) << shift;    // Power of 2 for shift (shift < 256 => b != 0)
-                zkevm_word_type q = a % b;                          // Quotient
-                // Now we have a = r * b + q
-                zkevm_word_type v = subtract_words(q, b);
-                // To prove that q < b, we'll show that v + b = q + 2^256 (i.e. there is always a carry)
+                const auto shifted = zkevm_common::arithmetic_right_shift(a, input_b);
+                const auto shift = shifted.distance;
+                sign_bit = shifted.negative;
+                const auto &b = shifted.divisor;
+                const auto &r = shifted.logical_result;
+                const auto &q = shifted.remainder;
+                const auto &result = shifted.result;
+                const zkevm_word_type v = subtract_words(q, b);
 
                 // Convert to field elements
                 input_b_chunks = zkevm_word_to_field_element<FieldType>(input_b);
@@ -262,7 +263,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                 b_partial_sum += input_b_chunks[i];
             }
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 sum_inverse_partial = b_partial_sum.is_zero() ? 0 : b_partial_sum.inversed();
             }
 
@@ -277,25 +278,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
 
             constrain((1 - is_shift_large) * (shift_value - 255) + is_shift_large * (shift_value - input_b_chunks[0]));
 
-            // indicator functions
-            for (std::size_t i = 0; i < chunk_amount; i++) {
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                    indic_1[i] = (shift_lower - i).is_zero() ? 0 : (shift_lower - i).inversed();
-                    indic_2[i] = (shift_upper - i).is_zero() ? 0 : (shift_upper - i).inversed();
-                }
-                allocate(indic_1[i], i + 2 * chunk_amount, 2);
-                allocate(indic_2[i], i + 2 * chunk_amount, 3);
-                constrain((shift_lower - i) * (1 - (shift_lower - i) * indic_1[i]));
-                constrain((shift_upper - i) * (1 - (shift_upper - i) * indic_2[i]));
-            }
-
-            // Calculate power series for shift
-            shift_power = 0;
-            unsigned int pow = 1;
-            for (std::size_t i = 0; i < chunk_amount; i++) {
-                shift_power += (1 - (shift_lower - i) * indic_1[i]) * pow;
-                pow *= 2;
-            }
+            shift_power =
+                zkevm_common::shift_nibble_selectors(context_object, shift_lower, shift_upper, indic_1, indic_2, 2, 3);
             allocate(shift_power, 12, 3);
 
             // connection between b_chunks and input_b_chunks (implicitly via shift_lower & shift_upper)
@@ -308,7 +292,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             second_carryless = second_carryless_construct<TYPE>(a_64_chunks, b_64_chunks, r_64_chunks, q_64_chunks);
             third_carryless = third_carryless_construct<TYPE>(b_64_chunks, r_64_chunks);
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 // Calculate carries for first row
                 auto first_row_carries = first_carryless.to_integral() >> 128;
                 c_1 = value_type(first_row_carries & (two_64 - 1).to_integral());
@@ -413,13 +397,9 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             Res0 = Res_128.first;
             Res1 = Res_128.second;
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 // State transition constraints
-                constrain(current_state.pc_next() - current_state.pc(3) - 1);                    // PC increment
-                constrain(current_state.gas(3) - current_state.gas_next() - 3);                  // Gas cost
-                constrain(current_state.stack_size(3) - current_state.stack_size_next() - 1);    // Stack pop
-                constrain(current_state.memory_size(3) - current_state.memory_size_next());      // Memory unchanged
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(3) - 3);    // RW counter
+                zkevm_common::arithmetic_transition(context_object, current_state, 3, zkevm_opcode::SAR);
 
                 // Stack lookup constraints
                 std::vector<TYPE> tmp;
@@ -440,20 +420,5 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     };
 
     template<typename FieldType>
-    class zkevm_sar_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_sar_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_sar_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-        virtual std::size_t rows_amount() override {
-            return 4;
-        }
-    };
+    using zkevm_sar_operation = zkevm_common::component_opcode<opcode_abstract<FieldType>, zkevm_sar_bbf, 4>;
 }    // namespace nil::blueprint::bbf::zkevm_big_field

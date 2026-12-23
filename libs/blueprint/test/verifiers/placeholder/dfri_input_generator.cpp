@@ -36,6 +36,8 @@
 #include <fstream>
 
 #include <boost/test/unit_test.hpp>
+#include <boost/property_tree/json_parser.hpp>
+#include <sstream>
 #include <boost/test/data/test_case.hpp>
 #include <boost/test/data/monomorphic.hpp>
 
@@ -58,7 +60,7 @@
 #include <nil/crypto3/random/algebraic_engine.hpp>
 #include <nil/crypto3/algebra/random_element.hpp>
 
-#include "../../pasta_poseidon.hpp"
+#include "pasta_dfri_reference.hpp"
 
 using namespace nil::crypto3;
 
@@ -157,20 +159,16 @@ struct test_fixture {
 };
 
 template<typename ProofType, typename ParamsType, typename ValueType>
-void export_to_json(ProofType const &proof,
-                    ParamsType const &fri_params,
+void export_to_json(ProofType const &proof, ParamsType const &fri_params,
                     std::map<std::pair<std::size_t, std::size_t>, std::pair<std::size_t, std::size_t>> &eval_map,
-                    std::vector<ValueType> &points,
-                    std::string filename) {
-
-    std::ofstream out(filename);
+                    const std::vector<ValueType> &points, std::ostream &out) {
 
     bool first = true;
     out << "{\"params\": {\"lambda\" : " << fri_params.lambda << ", \"expand_factor\": " << fri_params.expand_factor
         << ", \"batches_amount\": " << proof.z.get_batches().size();
     out << ", \"batch_size\": [";
 
-    for (std::size_t i = 0; i < proof.z.get_batches().size(); i++) {
+    for (auto i : proof.z.get_batches()) {
         if (!first)
             out << ",";
         else
@@ -300,7 +298,6 @@ void export_to_json(ProofType const &proof,
         out << coeff;
     }
     out << "]}}}" << std::endl;
-    out.close();
 }
 
 BOOST_AUTO_TEST_SUITE(lpc_math_polynomial_suite);
@@ -309,8 +306,8 @@ BOOST_FIXTURE_TEST_CASE(lpc_basic_test, test_fixture) {
     typedef algebra::curves::pallas curve_type;
     typedef typename curve_type::base_field_type FieldType;
     typedef typename FieldType::value_type value_type;
-    typedef nil::blueprint::test::pasta_hash<FieldType> merkle_hash_type;
-    typedef nil::blueprint::test::pasta_hash<FieldType> transcript_hash_type;
+    typedef nil::blueprint::test::pasta_dfri_hash merkle_hash_type;
+    typedef nil::blueprint::test::pasta_dfri_hash transcript_hash_type;
     typedef typename containers::merkle_tree<merkle_hash_type, 2> merkle_tree_type;
     typedef typename math::polynomial_dfs<typename FieldType::value_type> poly_type;
 
@@ -420,8 +417,39 @@ BOOST_FIXTURE_TEST_CASE(lpc_basic_test, test_fixture) {
     typename FieldType::value_type prover_next_challenge = transcript.template challenge<FieldType>();
     BOOST_CHECK(verifier_next_challenge == prover_next_challenge);
 
-    if (print_enabled)
-        export_to_json(proof, fri_params, eval_map, points, "test1.json");
+    std::stringstream json;
+    export_to_json(proof, fri_params, eval_map, points, json);
+    boost::property_tree::ptree input;
+    boost::property_tree::read_json(json, input);
+    BOOST_CHECK_EQUAL(input.get<std::size_t>("params.lambda"), fri_params.lambda);
+    BOOST_CHECK_EQUAL(input.get_child("params.evaluation_map").size(), eval_map.size());
+    BOOST_REQUIRE_EQUAL(input.get_child("evaluation_points").size(), points.size());
+    BOOST_CHECK_EQUAL(input.get_child("evaluation_points").front().second.data(), points.front().to_integral().str());
+    const auto &fri = input.get_child("lpc_proof.fri_proof");
+    BOOST_REQUIRE_EQUAL(fri.get_child("query_proofs").size(), proof.fri_proof.query_proofs.size());
+    BOOST_REQUIRE_EQUAL(fri.get_child("fri_roots").size(), proof.fri_proof.fri_roots.size());
+    BOOST_CHECK_EQUAL(fri.get_child("fri_roots").front().second.data(),
+                      proof.fri_proof.fri_roots.front().to_integral().str());
+    BOOST_REQUIRE_EQUAL(fri.get_child("final_polynomial").size(), proof.fri_proof.final_polynomial.size());
+    const auto &evaluations = input.get_child("lpc_proof.evaluations");
+    BOOST_REQUIRE_EQUAL(evaluations.size(), proof.z.get_batches().size());
+    for (const auto &[key, batch] : evaluations) {
+        const auto batch_id = batch.get<std::size_t>("batch_id");
+        BOOST_REQUIRE_EQUAL(batch.get_child("batch").size(), proof.z.get_batch_size(batch_id));
+        for (const auto &[key, polynomial] : batch.get_child("batch")) {
+            const auto &encoded = polynomial.get_child("evaluation");
+            const auto &expected = proof.z.get(batch_id, polynomial.get<std::size_t>("polynomial_index"));
+            BOOST_REQUIRE_EQUAL(encoded.size(), expected.size());
+            auto evaluation = encoded.begin();
+            for (const auto &value : expected) {
+                BOOST_CHECK_EQUAL((evaluation++)->second.data(), value.to_integral().str());
+            }
+        }
+    }
+    if (print_enabled) {
+        std::ofstream out("test1.json");
+        out << json.str();
+    }
 }
 
 // BOOST_FIXTURE_TEST_CASE(lpc_basic_skipping_layers_test, test_fixture) {
@@ -429,8 +457,8 @@ BOOST_FIXTURE_TEST_CASE(lpc_basic_test, test_fixture) {
 //     typedef algebra::curves::pallas curve_type;
 //     typedef typename curve_type::base_field_type FieldType;
 //     typedef typename FieldType::value_type value_type;
-//     typedef nil::blueprint::test::pasta_hash<FieldType> merkle_hash_type;
-//     typedef nil::blueprint::test::pasta_hash<FieldType> transcript_hash_type;
+//     typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> merkle_hash_type;
+//     typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> transcript_hash_type;
 
 //     typedef typename containers::merkle_tree<merkle_hash_type, 2> merkle_tree_type;
 
@@ -536,8 +564,8 @@ BOOST_FIXTURE_TEST_CASE(lpc_basic_test, test_fixture) {
 //     typedef algebra::curves::pallas curve_type;
 //     typedef typename curve_type::base_field_type FieldType;
 //     typedef typename FieldType::value_type value_type;
-//     typedef nil::blueprint::test::pasta_hash<FieldType> merkle_hash_type;
-//     typedef nil::blueprint::test::pasta_hash<FieldType> transcript_hash_type;
+//     typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> merkle_hash_type;
+//     typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> transcript_hash_type;
 
 //     typedef typename containers::merkle_tree<merkle_hash_type, 2> merkle_tree_type;
 

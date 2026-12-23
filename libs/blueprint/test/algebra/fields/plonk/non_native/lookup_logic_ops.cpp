@@ -72,7 +72,7 @@ void test_logic_component(std::map<std::array<bool, 2>, bool> expected_mapping) 
 
     auto result_check = [](field_value_type expected_result) {
         return [expected_result](AssignmentType &assignment, typename ComponentType::result_type &real_res) {
-            assert(var_value(assignment, real_res.output) == expected_result);
+            BOOST_REQUIRE(var_value(assignment, real_res.output) == expected_result);
         };
     };
 

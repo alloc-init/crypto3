@@ -164,7 +164,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             context_type exp_ct = context_object.subcontext(exp_lookup_area, start_row, max_exponentiations);
             ExpTable exp_t = ExpTable(exp_ct, input, max_exponentiations);
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 std::size_t cur = 0;
                 BOOST_ASSERT(input.size() <= max_exponentiations);
                 for (std::size_t i = 0; i < input.size(); i++) {
@@ -362,18 +362,18 @@ namespace nil::blueprint::bbf::zkevm_big_field {
 
                 constrain(chunk_sum_128<TYPE>(r_chunks[i], 0) -
                           exponentiation[3 * i][1]);    // exponent_lo = r_chunk[0:7]
-                constrain(chunk_sum_128<TYPE>(r_chunks[i], 1) -
-                          exponentiation[3 * i][0]);    // exponent_hi = r_chunk[8:15]
+                constrain(chunk_sum_128<TYPE>(r_chunks[i], 1) - exponentiation[3 * i][0]);
+                // exponent_hi = r_chunk[8:15]
                 for (std::size_t j = 0; j < 16; j++) {
                     constrain(exp_is_even[i] * (a_chunks[i][j] - b_chunks[i][j]));    // if exp is even a = b
                     if (i > 0) {
                         constrain((1 - is_last[3 * i - 1]) * (a_chunks[i - 1][j] - r_chunks[i][j]));    // r = prev a
                     }
                 }
-                constrain((1 - exp_is_even[i]) *
-                          (chunk_sum_128<TYPE>(b_chunks[i], 0) - base[3 * i][1]));    // if exp is odd b[0:7] = base_lo
-                constrain((1 - exp_is_even[i]) *
-                          (chunk_sum_128<TYPE>(b_chunks[i], 1) - base[3 * i][0]));    // if exp is odd b[8:15] = base_hi
+                constrain((1 - exp_is_even[i]) * (chunk_sum_128<TYPE>(b_chunks[i], 0) - base[3 * i][1]));
+                // if exp is odd b[0:7] = base_lo
+                constrain((1 - exp_is_even[i]) * (chunk_sum_128<TYPE>(b_chunks[i], 1) - base[3 * i][0]));
+                // if exp is odd b[8:15] = base_hi
 
                 // if is_last ==> exp_is_even and exp_lo = 2, exp_lo = 0, and a = b = base
                 // One constraint is enough. The other can be decuded from exp_is_even => a=b constraint
@@ -385,17 +385,17 @@ namespace nil::blueprint::bbf::zkevm_big_field {
 
                 if (i > 1) {
                     //     if prev_exp is odd prev_exp = curr_exp + 1
-                    constrain((1 - exp_is_even[i - 1]) *
-                              (exponent[3 * i - 1][0] - exponent[3 * i][0]));    // that is prev_exp_hi = cur_exp_hi
-                    constrain((1 - exp_is_even[i - 1]) *
-                              (exponent[3 * i - 1][1] - exponent[3 * i][1] - 1));    // prev_exp_lo = cur_exp_lo + 1
+                    constrain((1 - exp_is_even[i - 1]) * (exponent[3 * i - 1][0] - exponent[3 * i][0]));
+                    // that is prev_exp_hi = cur_exp_hi
+                    constrain((1 - exp_is_even[i - 1]) * (exponent[3 * i - 1][1] - exponent[3 * i][1] - 1));
+                    // prev_exp_lo = cur_exp_lo + 1
                     //     if prev_exp is even prev_exp = cur_exp * 2 except is_last = 1
                     constrain((1 - is_last[3 * i - 1]) * exp_is_even[i - 1] *
-                              (exponent[3 * i - 1][0] - 2 * exponent[3 * i][0] -
-                               hi_last[i - 1]));    //  that is prev_exp_hi = 2* cur_exp_hi + prev_exp_hi & 2
+                              (exponent[3 * i - 1][0] - 2 * exponent[3 * i][0] - hi_last[i - 1]));
+                    //  that is prev_exp_hi = 2* cur_exp_hi + prev_exp_hi & 2
                     constrain((1 - is_last[3 * i - 1]) * exp_is_even[i - 1] *
-                              (exponent[3 * i - 1][1] - 2 * exponent[3 * i][1] +
-                               two128 * hi_last[i - 1]));    //  prev_exp_lo = cur_exp_lo * 2 - (prev_exp_hi & 2) << 128
+                              (exponent[3 * i - 1][1] - 2 * exponent[3 * i][1] + two128 * hi_last[i - 1]));
+                    //  prev_exp_lo = cur_exp_lo * 2 - (prev_exp_hi & 2) << 128
                 }
 
                 std::vector<TYPE> a_64_chunks = {chunk_sum_64<TYPE>(a_chunks[i], 0), chunk_sum_64<TYPE>(a_chunks[i], 1),

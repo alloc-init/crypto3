@@ -88,7 +88,7 @@ namespace nil {
                         return {witness, public_inputs, constants, rows};
                     }
 
-                    static void allocate_public_inputs(context_type& ctx, input_type& input, std::size_t num_chunks,
+                    static void allocate_public_inputs(context_type &ctx, input_type &input, std::size_t num_chunks,
                                                        std::size_t bit_size_chunk) {
                         AllocatePublicInputChunks allocate_chunks(ctx, num_chunks);
                         std::size_t row = 0;
@@ -101,7 +101,7 @@ namespace nil {
                         ctx.allocate(input.zero, 0, row++, column_type::public_input);
                     }
 
-                    ec_incomplete_add(context_type& context_object, const input_type& input, std::size_t num_chunks,
+                    ec_incomplete_add(context_type &context_object, const input_type &input, std::size_t num_chunks,
                                       std::size_t bit_size_chunk, bool make_links = true) :
                         generic_component<FieldType, stage>(context_object) {
                         using integral_type = typename FieldType::integral_type;
@@ -121,7 +121,7 @@ namespace nil {
                         std::vector<TYPE> XR(num_chunks);
                         std::vector<TYPE> YR(num_chunks);
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             non_native_integral_type pow = 1;
                             NON_NATIVE_TYPE xP = 0, yP = 0, xQ = 0, yQ = 0;
 
@@ -246,7 +246,6 @@ namespace nil {
                 public:
                     using Base::Base;
                 };
-
             }    // namespace components
         }    // namespace bbf
     }    // namespace blueprint

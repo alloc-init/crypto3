@@ -36,7 +36,9 @@ namespace nil {
                 std::size_t column;
 
                 coordinates() = default;
+
                 coordinates(std::size_t row_, std::size_t column_) : row(row_), column(column_) { };
+
                 coordinates(std::pair<std::size_t, std::size_t> pair) : row(pair.first), column(pair.second) { };
 
                 bool operator==(const coordinates &other) const {
@@ -59,6 +61,7 @@ namespace nil {
             std::string name;
 
             configuration() = default;
+
             configuration(std::pair<std::size_t, std::size_t> first_coordinate_,
                           std::pair<std::size_t, std::size_t>
                               last_coordinate_,

@@ -102,7 +102,7 @@ void test_ecdsa_recovery(
     };
 
     if constexpr (std::is_same_v<BaseField, crypto3::algebra::curves::pallas::base_field_type>) {
-        typename bbf::components::pallas_ecdsa_recovery<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+        typename bbf::components::pallas_ecdsa_recovery<FieldType, bbf::GenerationStage::assignment>::input_type input;
 
         static auto B =
             bbf::circuit_builder<FieldType, bbf::components::pallas_ecdsa_recovery, std::size_t, std::size_t>(
@@ -110,14 +110,14 @@ void test_ecdsa_recovery(
 
         assign_and_check(B, input);
     } else if constexpr (std::is_same_v<BaseField, crypto3::algebra::curves::vesta::base_field_type>) {
-        typename bbf::components::vesta_ecdsa_recovery<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+        typename bbf::components::vesta_ecdsa_recovery<FieldType, bbf::GenerationStage::assignment>::input_type input;
         static auto B =
             bbf::circuit_builder<FieldType, bbf::components::vesta_ecdsa_recovery, std::size_t, std::size_t>(
                 num_chunks, bit_size_chunk);
 
         assign_and_check(B, input);
     } else if constexpr (std::is_same_v<BaseField, crypto3::algebra::curves::secp_k1<256>::base_field_type>) {
-        typename bbf::components::secp_k1_256_ecdsa_recovery<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type
+        typename bbf::components::secp_k1_256_ecdsa_recovery<FieldType, bbf::GenerationStage::assignment>::input_type
             input;
         static auto B =
             bbf::circuit_builder<FieldType, bbf::components::secp_k1_256_ecdsa_recovery, std::size_t, std::size_t>(

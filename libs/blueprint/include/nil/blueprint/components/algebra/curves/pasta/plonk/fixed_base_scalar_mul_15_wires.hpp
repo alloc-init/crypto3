@@ -41,13 +41,11 @@ namespace nil {
     namespace crypto3 {
         namespace blueprint {
             namespace chips {
-
                 template<typename ArithmetizationType, typename CurveType>
                 class fixed_base_scalar_mul_phi1;
 
                 template<typename BlueprintFieldType, typename CurveType>
                 class fixed_base_scalar_mul_phi1<snark::plonk_constraint_system<BlueprintFieldType>, CurveType> {
-
                     typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                     using var = snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -59,7 +57,6 @@ namespace nil {
                     static snark::plonk_constraint<BlueprintFieldType>
                         generate(blueprint<ArithmetizationType> &bp, const var &x_1, const var &x_2, const var &x_3,
                                  const var &x_4, std::array<typename CurveType::base_field_type::value_type, 8> u) {
-
                         return bp.add_constraint(
                             x_3 * (-u[0] * x_2 * x_1 + u[0] * x_1 + u[0] * x_2 - u[0] + u[2] * x_1 * x_2 - u[2] * x_2 +
                                    u[4] * x_1 * x_2 - u[4] * x_2 - u[6] * x_1 * x_2 + u[1] * x_2 * x_1 - u[1] * x_1 -
@@ -75,7 +72,6 @@ namespace nil {
 
                 template<typename BlueprintFieldType, typename CurveType>
                 class fixed_base_scalar_mul_phi2<snark::plonk_constraint_system<BlueprintFieldType>, CurveType> {
-
                     typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                     using var = snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -86,7 +82,6 @@ namespace nil {
                     static snark::plonk_constraint<BlueprintFieldType>
                         generate(blueprint<ArithmetizationType> &bp, const var &x_1, const var &x_2, const var &x_3,
                                  const var &x_4, std::array<typename CurveType::base_field_type::value_type, 8> v) {
-
                         return bp.add_constraint(
                             x_3 * (-v[0] * x_2 * x_1 + v[0] * x_1 + v[0] * x_2 - v[0] + v[2] * x_1 * x_2 - v[2] * x_2 +
                                    v[4] * x_1 * x_2 - v[4] * x_2 - v[6] * x_1 * x_2 + v[1] * x_2 * x_1 - v[1] * x_1 -
@@ -96,11 +91,9 @@ namespace nil {
                              v[4] * x_1 * x_2 - v[4] * x_2 - v[6] * x_1 * x_2));
                     }
                 };
-
             }    // namespace chips
 
             namespace components {
-
                 template<typename ArithmetizationType, typename CurveType, std::size_t... WireIndexes>
                 class element_g1_fixed_base_scalar_mul;
 
@@ -150,7 +143,6 @@ namespace nil {
                 private:
                     static typename CurveType::template g1_type<>::value_type
                         get_omega(typename CurveType::template g1_type<>::value_type B, std::size_t s, std::size_t i) {
-
                         std::size_t coef = i * std::pow(2, 3 * s);
 
                         return coef * B;
@@ -161,7 +153,6 @@ namespace nil {
                                        blueprint_public_assignment_table<ArithmetizationType> &public_assignment,
                                        const public_params_type &init_params,
                                        std::size_t component_start_row) {
-
                         std::size_t j = component_start_row;
 
                         auto bit_check_0 = bit_check_chip::generate(bp, var(W0, 0));
@@ -220,7 +211,6 @@ namespace nil {
 
                         // For j + z, z = 1..41:
                         for (std::size_t z = 1; z <= 41; z++) {
-
                             std::size_t selector_index_j_z = public_assignment.add_selector(j + z);
 
                             for (std::size_t i = 0; i <= 7; i++) {
@@ -274,7 +264,6 @@ namespace nil {
 
                         // For j + 42:
                         {
-
                             std::size_t selector_index_j_42 = public_assignment.add_selector(j + 42);
 
                             for (std::size_t i = 0; i <= 7; i++) {
@@ -316,7 +305,6 @@ namespace nil {
                         const public_params_type &init_params,
                         const input_type &input,
                         std::size_t component_start_row) {
-
                         const std::size_t j = component_start_row;
 
                         bp.add_copy_constraint({input.X, var(W10, j, false)});
@@ -331,7 +319,6 @@ namespace nil {
                                          const public_params_type &init_params,
                                          const input_type &input,
                                          std::size_t component_start_row) {
-
                         generate_copy_constraints(bp, public_assignment, init_params, input, component_start_row);
 
                         return generate_gates(bp, public_assignment, init_params, component_start_row);

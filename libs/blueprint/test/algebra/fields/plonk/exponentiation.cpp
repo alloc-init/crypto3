@@ -84,7 +84,7 @@ void test_exponentiation(std::vector<typename FieldType::value_type> public_inpu
         std::cout << "expected: " << expected_res << "\n";
         std::cout << "real    : " << var_value(assignment, real_res.output) << "\n\n";
 #endif
-        assert(expected_res == var_value(assignment, real_res.output));
+        BOOST_REQUIRE(expected_res == var_value(assignment, real_res.output));
     };
 
     component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14}, {0}, {});

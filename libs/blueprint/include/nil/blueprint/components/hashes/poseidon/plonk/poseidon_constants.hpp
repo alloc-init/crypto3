@@ -36,7 +36,6 @@ namespace nil {
     namespace blueprint {
         namespace components {
             namespace detail {
-
                 template<typename ConstFieldType, std::size_t state_size, std::size_t rounds_amount>
                 struct poseidon_constants;
 
@@ -535,7 +534,6 @@ namespace nil {
                             }},
                         }};
                 };
-
             }    // namespace detail
         }    // namespace components
     }    // namespace blueprint

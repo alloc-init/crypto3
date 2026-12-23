@@ -82,4 +82,61 @@ BOOST_AUTO_TEST_CASE(metadata) {
     }
     complex_opcode_test<big_field_type, small_field_type>(opcode_tester, max_sizes);
 }
+
+BOOST_AUTO_TEST_CASE(jump_past_stop_into_footer_lookalike) {
+    zkevm_opcode_tester opcode_tester;
+    opcode_tester.push_opcode(zkevm_opcode::PUSH1, 4u);
+    opcode_tester.push_opcode(zkevm_opcode::JUMP);
+    opcode_tester.push_opcode(zkevm_opcode::STOP);
+    // The helper appends 0x0002 after the JUMPDEST and STOP at offsets 4 and 5.
+    opcode_tester.push_metadata({0x5b, 0x00});
+
+    l1_size_restrictions max_sizes {};
+    max_sizes.max_keccak_blocks = 4;
+    max_sizes.max_bytecode = 32;
+    max_sizes.max_rw = 64;
+    max_sizes.max_copy_events = 4;
+    max_sizes.max_copy = 32;
+    max_sizes.max_zkevm_rows = 32;
+    max_sizes.max_exp_rows = 32;
+    max_sizes.max_exponentiations = 4;
+    max_sizes.max_state = 32;
+    max_sizes.max_bytecodes_amount = 5;
+
+    if (circuits_to_run.empty()) {
+        circuits_to_run.insert("bytecode-s");
+        circuits_to_run.insert("zkevm-s");
+    }
+    complex_opcode_test<big_field_type, small_field_type>(opcode_tester, max_sizes);
+}
+
+BOOST_AUTO_TEST_CASE(small_field_execution_uses_authenticated_bytecode) {
+    if (!should_run_circuit("zkevm-authenticated-bytecode-s")) {
+        return;
+    }
+
+    zkevm_opcode_tester opcode_tester;
+    opcode_tester.push_opcode(zkevm_opcode::PUSH1, 0x42u);
+    opcode_tester.push_opcode(zkevm_opcode::STOP);
+
+    opcode_tester_block_loader loader(opcode_tester);
+    zkevm_basic_input_generator circuit_inputs((abstract_block_loader *)&loader);
+    BOOST_REQUIRE(circuit_inputs.get_execution_status());
+    if (!assign) {
+        return;
+    }
+
+    using zkevm = zkevm_small_field::zkevm_with_authenticated_bytecode<small_field_type, GenerationStage::assignment>;
+    zkevm::input_type input {};
+    input.rlc_challenge = 7;
+    input.bytecodes = circuit_inputs.bytecodes();
+    input.rw_operations = circuit_inputs.short_rw_operations();
+    input.copy_events = circuit_inputs.copy_events();
+    input.zkevm_states = circuit_inputs.zkevm_states();
+
+    const l1_size_restrictions limits {};
+    BOOST_CHECK((test_bbf_component<small_field_type, zkevm_small_field::zkevm_with_authenticated_bytecode>(
+        "zkevm-authenticated-bytecode-s", {7}, input, 32u, 4u, limits.instances_rw_8, limits.instances_rw_256, 4u, 8u,
+        16u, 1u, 2u)));
+}
 BOOST_AUTO_TEST_SUITE_END()

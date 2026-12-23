@@ -79,6 +79,7 @@ namespace nil {
                     struct input_type {
                         std::vector<TYPE> state;
                     };
+
                     /*
                                       public:
                                         static nil::crypto3::zk::snark::plonk_table_description<FieldType>
@@ -107,7 +108,7 @@ namespace nil {
                     }
 
                     static void allocate_public_inputs(context_type &ctx, input_type &input) {
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             assert(input.state.size() == state_size);
                         } else {
                             input.state.resize(state_size);
@@ -123,7 +124,7 @@ namespace nil {
                         TYPE X[total_rounds_amount + 1][state_size];
                         //                        TYPE W[(total_rounds_amount + 1) * state_size];
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             X[0][0] = input.state[0];
                             X[0][1] = input.state[1];
                             X[0][2] = input.state[2];
@@ -221,7 +222,6 @@ namespace nil {
                         res[2] = X[total_rounds_amount][2];
                     }
                 };
-
             }    // namespace components
         }    // namespace bbf
     }    // namespace blueprint
