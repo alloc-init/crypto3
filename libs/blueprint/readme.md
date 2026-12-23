@@ -43,8 +43,13 @@ cmake --build build/libs/blueprint/test --parallel 4
 ctest --test-dir build -L '^crypto3-blueprint$' --parallel 4 --output-on-failure
 ```
 
-The zkEVM circuit and opcode tests are opt-in because they are expensive to
-compile and run. To build and run just those tests:
+By default, Blueprint builds seven core tests to limit compiler memory use.
+Add `-DBLUEPRINT_BUILD_EXPENSIVE_TESTS=ON` to the configure command above
+to include the BBF, non-native and PLONK component suites, including hash
+and verifier tests.
+
+The zkEVM circuit and opcode tests have a separate opt-in flag. To build
+and run just those tests:
 
 ```sh
 cmake -S . -B build -DBUILD_TESTS=ON -DBLUEPRINT_BUILD_ZKEVM_TESTS=ON

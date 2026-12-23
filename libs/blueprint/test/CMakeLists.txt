@@ -56,8 +56,23 @@ cm_test_link_libraries(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME}
 set(BLUEPRINT_TEST_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 
 include(test_macro_definition.cmake)
-include(define_common_tests.cmake)
-include(define_non_native_with_proof_generation.cmake)
+
+foreach(TEST_FILE IN ITEMS
+        test_plonk_component
+        manifest
+        detail/huang_lu
+        gate_id
+        utils/connectedness_check
+        private_input
+        component_batch)
+    define_blueprint_test(${TEST_FILE})
+endforeach()
+
+option(BLUEPRINT_BUILD_EXPENSIVE_TESTS "Build the Blueprint BBF, non-native and PLONK component tests" OFF)
+if(BLUEPRINT_BUILD_EXPENSIVE_TESTS)
+    include(define_expensive_tests.cmake)
+    include(define_non_native_with_proof_generation.cmake)
+endif()
 
 option(BLUEPRINT_BUILD_ZKEVM_TESTS "Build the Blueprint zkEVM circuit and opcode tests" OFF)
 if(BLUEPRINT_BUILD_ZKEVM_TESTS)

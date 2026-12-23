@@ -1,13 +1,4 @@
-
-set(COMMON_TEST_FILES
-    "test_plonk_component"
-    "manifest"
-    "detail/huang_lu"
-    "gate_id"
-    "utils/connectedness_check"
-    "private_input"
-    #"mock/mocked_components"
-    "component_batch"
+set(BBF_TEST_FILES
     "bbf/tester"
     "bbf/opcode_poc"
     "bbf/row_seletor_test"
@@ -102,23 +93,6 @@ set(PLONK_TESTS_FILES
     "verifiers/placeholder/dfri_input_generator"
     )
 
-SET(ALGEBRA_TESTS_FILES
-    ${FIELDS_TESTS_FILES}
-    ${CURVES_TESTS_FILES}
-    ${PAIRING_TESTS_FILES})
-
-SET(ALL_TESTS_FILES
-    ${COMMON_TEST_FILES}
-    ${NON_NATIVE_TESTS_FILES}
-    ${PLONK_TESTS_FILES}
-    ${ALGEBRA_TESTS_FILES}
-    ${ZKEVM_TESTS_FILES}
-    ${HASHES_TESTS_FILES}
-    ${ROUTING_TESTS_FILES}
-    ${SCHEMES_TESTS_FILES}
-    ${VOTING_TESTS_FILES}
-    ${BASIC_COMPONENTS_TESTS_FILES})
-
-foreach(TEST_FILE ${ALL_TESTS_FILES})
+foreach(TEST_FILE IN LISTS BBF_TEST_FILES NON_NATIVE_TESTS_FILES PLONK_TESTS_FILES)
     define_blueprint_test(${TEST_FILE})
 endforeach()
