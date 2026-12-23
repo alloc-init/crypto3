@@ -1,7 +1,8 @@
 # Usage {#blueprint_usage_manual}
 
-This document describes the legacy R1CS API. For the current PLONK API, see
-the [Blueprint guide](../readme.md) and [field addition example](../example/plonk/addition_component.cpp).
+This document describes the legacy R1CS API. For new R1CS circuits, see the
+[R1CS builder guide](r1cs_builder.md). For the current PLONK API, see the
+[Blueprint guide](../readme.md) and [field addition example](../example/plonk/addition_component.cpp).
 
 ## Preliminaries
 

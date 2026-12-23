@@ -26,7 +26,7 @@ root
 `-- libs
     |-- algebra              Finite fields, curves, and pairings
     |-- block                Block ciphers
-    |-- blueprint            PLONK circuits, components, and witness assignments
+    |-- blueprint            PLONK and R1CS circuits, components, and witness assignments
     |-- codec                Encoding and decoding algorithms
     |-- containers           Merkle trees and related containers
     |-- hash                 Hash functions
@@ -109,7 +109,7 @@ target_link_libraries(my_target PRIVATE crypto3::hash crypto3::algebra)
 Component dependencies are expressed by their CMake targets. Buildable examples
 are located in component-specific `libs/*/example` directories. See the
 [quickstart](docs/manual/quickstart.md) for an in-tree example or the
-[Blueprint guide](libs/blueprint/readme.md) to build and check a PLONK circuit.
+[Blueprint guide](libs/blueprint/readme.md) to build and check PLONK and R1CS circuits.
 
 ## Contributing
 
