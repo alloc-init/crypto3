@@ -1,0 +1,10 @@
+{
+  "parent_hash": "d6a87cc498b4e664d4405e402ea8fc47f08dca643c9a1a7203281688728255d3",
+  "block_hash": "293ef33062b33d4cee85734059c883d35e1c06e2a05de63720bbf967fb987edf",
+  "parent_state_root": "62795830214139f83d4b67de2165789fc1763bf33b7b7444cf33ab1a1fa6b2df",
+  "final_state_root": "695f9c990f3ade3252ae0bbddaa525212eb4de25c05469856ce2951dc2656faf",
+  "contract": "2b64b33e20e9000592bcd9a9e43fd86aeaba25fe",
+  "slot": "01bd6e1e4cb33c9705d92a176400cacc7d077043a794c5f86552dd52d8d480a5",
+  "before": "0000000000000000000000000000000000000000000000000000000000000000",
+  "after": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+}

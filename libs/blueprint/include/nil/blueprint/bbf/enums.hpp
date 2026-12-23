@@ -33,15 +33,15 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-            enum class GenerationStage { ASSIGNMENT = 0, CONSTRAINTS = 1 };
+            enum class GenerationStage { assignment = 0, constraints = 1 };
 
-            enum column_type { witness = 0, public_input = 1, constant = 2, COLUMN_TYPES_COUNT = 3 };
+            enum column_type { witness = 0, public_input = 1, constant = 2, column_types_count = 3 };
 
             std::ostream &operator<<(std::ostream &os, const column_type &t) {
                 static std::map<column_type, std::string> type_map = {{column_type::witness, "witness"},
                                                                       {column_type::public_input, "public input"},
                                                                       {column_type::constant, "constant"},
-                                                                      {column_type::COLUMN_TYPES_COUNT, " "}};
+                                                                      {column_type::column_types_count, " "}};
                 os << type_map[t];
                 return os;
             }

@@ -48,7 +48,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class keccak_padding<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
                 using component_type = plonk_component<BlueprintFieldType>;
                 using value_type = typename BlueprintFieldType::value_type;
                 using integral_type = typename BlueprintFieldType::integral_type;
@@ -183,6 +182,7 @@ namespace nil {
                     // assert(num_blocks * 64 >= num_bits);
                     return num_blocks * 64 - num_bits;
                 }
+
                 static std::size_t calculate_num_padding_zeros(std::size_t num_blocks, std::size_t shift) {
                     if (num_blocks % 17 == 0) {
                         if (shift == 0) {
@@ -192,6 +192,7 @@ namespace nil {
                     }
                     return 17 - num_blocks % 17;
                 }
+
                 static std::size_t calculate_num_cells(std::size_t num_blocks, std::size_t num_bits,
                                                        bool range_check_input) {
                     if (calculate_shift(num_blocks, num_bits) == 0 && range_check_input) {
@@ -207,6 +208,7 @@ namespace nil {
                     }
                     return res;
                 }
+
                 static std::size_t calculate_buff(std::size_t witness_amount, bool range_check_input) {
                     if (!range_check_input) {
                         return 2;
@@ -222,7 +224,6 @@ namespace nil {
                                                                 std::size_t limit_permutation_column, std::size_t row,
                                                                 std::size_t column, std::size_t num_cells,
                                                                 std::size_t buff) {
-
                     if (column > 0) {
                         row += 1;
                         column = 0;
@@ -261,11 +262,11 @@ namespace nil {
                     return configuration(first_coordinate, {last_row, last_column}, copy_to, constraints, {},
                                          copy_to[0]);
                 }
+
                 static configuration configure_inner_with_padding(std::size_t witness_amount, std::size_t num_blocks,
                                                                   std::size_t num_bits, bool range_check_input,
                                                                   std::size_t row, std::size_t column,
                                                                   std::size_t num_cells, std::size_t buff) {
-
                     std::pair<std::size_t, std::size_t> first_coordinate = {row, column};
 
                     std::size_t last_row = row, last_column = column;
@@ -343,6 +344,7 @@ namespace nil {
                     return configuration(first_coordinate, {last_row, last_column}, copy_to, constraints, lookups,
                                          cell_copy_from);
                 }
+
                 static configuration configure_inner(std::size_t witness_amount, std::size_t num_blocks,
                                                      std::size_t num_bits, bool range_check_input,
                                                      std::size_t limit_permutation_column, std::size_t row,
@@ -359,7 +361,6 @@ namespace nil {
                                                       std::size_t num_bits, bool range_check_input,
                                                       std::size_t limit_permutation_column, std::size_t row,
                                                       std::size_t column) {
-
                     if (column > 0) {
                         row += 1;
                         column = 0;
@@ -471,7 +472,6 @@ namespace nil {
                 static std::vector<configuration> configure_all(std::size_t witness_amount, std::size_t num_blocks,
                                                                 std::size_t num_bits, bool range_check_input,
                                                                 std::size_t limit_permutation_column) {
-
                     std::vector<configuration> result;
                     // result.push_back(configure_shift(witness_amount, 0, 0));
                     std::size_t row = 0, column = 0;
@@ -521,13 +521,13 @@ namespace nil {
 
                     return result;
                 }
+
                 static std::map<std::size_t, std::vector<std::size_t>>
                     configure_map(std::size_t witness_amount,
                                   std::size_t num_blocks,
                                   std::size_t num_bits,
                                   bool range_check_input,
                                   std::size_t limit_permutation_column) {
-
                     auto shift = calculate_shift(num_blocks, num_bits);
                     if (shift == 0 && !range_check_input) {
                         return {};
@@ -643,7 +643,6 @@ namespace nil {
                                                                                std::size_t num_bits,
                                                                                bool range_check_input,
                                                                                std::size_t limit_permutation_column) {
-
                     if (calculate_shift(num_blocks, num_bits) == 0 && !range_check_input) {
                         return {};
                     }
@@ -729,7 +728,7 @@ namespace nil {
                                                     std::size_t limit_permutation_column = 7) {
                     auto map = configure_map(witness_amount, num_blocks, num_bits, range_check_input,
                                              limit_permutation_column);
-                    auto res = map.size() * 2 + range_check_input;
+                    auto res = map.size() * 2 + (range_check_input && !map.empty());
                     auto output = configure_output_gates(witness_amount, num_blocks, num_bits, range_check_input,
                                                          limit_permutation_column);
                     res += output[0].size() + 1;
@@ -755,7 +754,6 @@ namespace nil {
                 std::map<std::string, std::size_t> component_lookup_tables() {
                     std::map<std::string, std::size_t> lookup_tables;
                     lookup_tables["keccak_pack_table/range_check"] = 0;    // REQUIRED_TABLE
-                    lookup_tables["keccak_pack_table/64bit"] = 0;          // REQUIRED_TABLE
                     lookup_tables["keccak_sign_bit_table/full"] = 0;       // REQUIRED_TABLE
                     return lookup_tables;
                 }
@@ -796,7 +794,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename padding_component<BlueprintFieldType>::input_type &instance_input,
                 const typename lookup_library<BlueprintFieldType>::left_reserved_type lookup_tables_indices) {
-
                 using component_type = padding_component<BlueprintFieldType>;
                 using var = typename component_type::var;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
@@ -815,7 +812,7 @@ namespace nil {
                 cur_lookup_constraints.clear();
 
                 if (component.shift == 0) {
-                    if (component.range_check_input) {
+                    if (component.range_check_input && !gates_configuration.empty()) {
                         auto conf = gates_configuration[0][0];
                         for (std::size_t i = 1; i < 8; ++i) {
                             cur_lookup_constraints.push_back({lookup_tables_indices.at("keccak_pack_table/range_check"),
@@ -996,9 +993,8 @@ namespace nil {
 
                 if (component.shift != 0) {
                     auto conf = component.inner_range_check_gates_configuration[0][0];
-                    int row_shift = 0;
-                    if (conf.last_coordinate.row - conf.first_coordinate.row == 2)
-                        row_shift = 1;
+                    // Anchor the 20 limb cells on their second row for either witness layout.
+                    constexpr int row_shift = 1;
 
                     cur_constraints.push_back(
                         var(conf.constraints[0][0].column, static_cast<int>(conf.constraints[0][0].row) - row_shift) *
@@ -1041,7 +1037,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename padding_component<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = padding_component<BlueprintFieldType>;
                 using var = typename component_type::var;
 
@@ -1057,7 +1052,7 @@ namespace nil {
                     conf_index_for_input = 1;
                 }
 
-                while (config_index < component.num_blocks - 1) {
+                while (config_index + 1 < component.num_blocks) {
                     auto config = component.full_configuration[config_index];
                     bp.add_copy_constraint({instance_input.message[input_index++],
                                             var(component.W(config.copy_to[conf_index_for_input].column),
@@ -1084,7 +1079,7 @@ namespace nil {
                         {var(component.W(config.constraints[0][1].column), config.constraints[0][1].row + strow, false),
                          var(component.W(config.constraints[0][2].column), config.constraints[0][2].row + strow,
                              false)});
-                } else {
+                } else if (component.num_blocks != 0) {
                     auto config = component.full_configuration[config_index++];
                     bp.add_copy_constraint({instance_input.message[input_index++],
                                             var(component.W(config.copy_to[conf_index_for_input].column),
@@ -1097,21 +1092,24 @@ namespace nil {
                 for (int i = 17 - component.num_padding_zeros; i > 0; --i) {
                     auto prev_config = component.full_configuration[config_index - i];
                     bp.add_copy_constraint(
-                        {var(component.W(config.copy_to[idx].column), config.copy_to[idx++].row + strow, false),
+                        {var(component.W(config.copy_to[idx].column), config.copy_to[idx].row + strow, false),
                          var(component.W(prev_config.copy_to[prev_offset].column),
                              prev_config.copy_to[prev_offset].row + strow, false)});
+                    ++idx;
                 }
                 config_index++;
 
                 if (component.shift == 0) {
                     bp.add_copy_constraint(
                         {var(component.C(0), start_row_index + 1, false, var::column_type::constant),
-                         var(component.W(config.copy_to[idx].column), config.copy_to[idx++].row + strow, false)});
+                         var(component.W(config.copy_to[idx].column), config.copy_to[idx].row + strow, false)});
+                    ++idx;
                 }
                 for (int i = 0; i < component.num_padding_zeros - (component.shift == 0); ++i) {
                     bp.add_copy_constraint(
-                        {var(component.W(config.copy_to[idx].column), config.copy_to[idx++].row + strow, false),
+                        {var(component.W(config.copy_to[idx].column), config.copy_to[idx].row + strow, false),
                          var(component.C(0), start_row_index, false, var::column_type::constant)});
+                    ++idx;
                 }
 
                 if (component.shift != 0) {
@@ -1179,15 +1177,15 @@ namespace nil {
                                                output.first_coordinate.row + 2 + start_row_index);
                 }
 
+                assignment.enable_selector(selector_indexes[sel_ind++],
+                                           output.first_coordinate.row + output_gates.size() + start_row_index);
+
                 if (component.shift != 0) {
-                    int row_shift = 0;
-                    auto conf = component.full_configuration[component.num_blocks + 1];
-                    if (conf.last_coordinate.row - conf.first_coordinate.row == 2)
-                        row_shift = 1;
-                    for (std::size_t i = 1; i < component.num_blocks + 1; ++i) {
-                        conf = component.full_configuration[component.num_blocks + i];
-                        assignment.enable_selector(selector_indexes[sel_ind],
-                                                   conf.first_coordinate.row + start_row_index + row_shift);
+                    for (std::size_t i = 1; i <= component.num_blocks; ++i) {
+                        const auto &conf = component.full_configuration[component.num_blocks + i];
+                        const auto selector_row = conf.first_coordinate.row + start_row_index + 1;
+                        assignment.enable_selector(selector_indexes[sel_ind], selector_row);
+                        assignment.enable_selector(selector_indexes[sel_ind + 1], selector_row);
                     }
                 }
 
@@ -1331,7 +1329,8 @@ namespace nil {
                                        cur_config.copy_to[idx].row + strow) = last_nonzero;
                     value_type s = (i == output_values.size() - 1) ? value_type(1) : value_type(2);
                     assignment.witness(component.W(cur_config.constraints[idx][0].column),
-                                       cur_config.constraints[idx++][0].row + strow) = s;
+                                       cur_config.constraints[idx][0].row + strow) = s;
+                    ++idx;
                     sum_s += s;
                 }
                 assignment.witness(component.W(cur_config.constraints[idx - 1][2].column),
@@ -1340,7 +1339,8 @@ namespace nil {
                     assignment.witness(component.W(cur_config.copy_to[idx].column),
                                        cur_config.copy_to[idx].row + strow) = value_type(0);
                     assignment.witness(component.W(cur_config.constraints[idx][0].column),
-                                       cur_config.constraints[idx++][0].row + strow) = value_type(0);
+                                       cur_config.constraints[idx][0].row + strow) = value_type(0);
+                    ++idx;
                 }
                 assignment.witness(component.W(cur_config.lookups[0][0].column), cur_config.lookups[0][0].row + strow) =
                     sum_s * (value_type(34) - sum_s) - value_type(1);
@@ -1384,13 +1384,11 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename padding_component<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using value_type = typename BlueprintFieldType::value_type;
 
                 assignment.constant(component.C(0), start_row_index) = 0;
                 assignment.constant(component.C(0), start_row_index + 1) = value_type(component.padding_delimiter);
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

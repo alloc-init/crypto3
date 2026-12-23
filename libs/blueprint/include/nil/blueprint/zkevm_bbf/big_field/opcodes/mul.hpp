@@ -25,6 +25,10 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_transition.hpp>
+
 #include <numeric>
 #include <algorithm>
 
@@ -93,7 +97,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             TYPE C2;
             std::vector<TYPE> C3(4);
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto a = w_to_16(current_state.stack_top());
                 auto b = w_to_16(current_state.stack_top(1));
                 auto r = w_to_16(current_state.stack_top() * current_state.stack_top(1));
@@ -128,7 +132,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             R_64[2] = chunk_sum_64(R, 2);
             R_64[3] = chunk_sum_64(R, 3);
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 TYPE lo_carries = lo_carryless_construct(A_64, B_64, R_64);
                 TYPE hi_carries = hi_carryless_construct(A_64, B_64, R_64);
 
@@ -178,14 +182,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             auto A_128 = chunks16_to_chunks128<TYPE>(A);
             auto B_128 = chunks16_to_chunks128<TYPE>(B);
             auto R_128 = chunks16_to_chunks128<TYPE>(R);
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(1) - 1);      // PC transition
-                constrain(current_state.gas(1) - current_state.gas_next() - 5);    // GAS transition
-                constrain(current_state.stack_size(1) - current_state.stack_size_next() -
-                          1);                                                                  // stack_size transition
-                constrain(current_state.memory_size(1) - current_state.memory_size_next());    // memory_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(1) -
-                          3);    // rw_counter transition
+            if constexpr (stage == GenerationStage::constraints) {
+                zkevm_common::arithmetic_transition(context_object, current_state, 1, zkevm_opcode::MUL);
                 std::vector<TYPE> tmp;
                 tmp = rw_table<FieldType, stage>::stack_lookup(current_state.call_id(0),
                                                                current_state.stack_size(0) - 1,
@@ -213,20 +211,5 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     };
 
     template<typename FieldType>
-    class zkevm_mul_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_mul_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_mul_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-        virtual std::size_t rows_amount() override {
-            return 2;
-        }
-    };
+    using zkevm_mul_operation = zkevm_common::component_opcode<opcode_abstract<FieldType>, zkevm_mul_bbf, 2>;
 }    // namespace nil::blueprint::bbf::zkevm_big_field

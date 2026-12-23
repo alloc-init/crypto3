@@ -40,8 +40,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
     public:
         using typename generic_component<FieldType, stage>::TYPE;
-        using input_type = typename std::
-            conditional<stage == GenerationStage::ASSIGNMENT, std::vector<timeline_item>, std::nullptr_t>::type;
+        using input_type = typename std::conditional<stage == GenerationStage::assignment, std::vector<timeline_item>,
+                                                     std::nullptr_t>::type;
         using integral_type =
             boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
 
@@ -63,7 +63,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                        std::size_t max_timeline) :
             generic_component<FieldType, stage>(context_object), rw_id(max_timeline), rw_8_table_selector(max_timeline),
             rw_256_table_selector(max_timeline), state_table_selector(max_timeline), internal_counter(max_timeline) {
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto timeline = input;
                 //     // BOOST_ASSERT(timeline[0].op == rw_operation_type::start);
 
@@ -81,8 +81,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 }
 
                 for (std::size_t i = 0;
-                     i < (timeline.size() < start ? 0 : std::min(timeline.size() - start, max_timeline));
-                     i++) {
+                     i < (timeline.size() < start ? 0 : std::min(timeline.size() - start, max_timeline)); i++) {
                     rw_id[i] = timeline[start + i].rw_id;
                     rw_256_table_selector[i] = (timeline[start + i].op == rw_operation_type::stack ||
                                                 timeline[start + i].op == rw_operation_type::call_context) ?
@@ -116,7 +115,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 allocate(state_table_selector[i], current_column++, i);
                 allocate(internal_counter[i], current_column++, i);
             }
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 std::vector<std::pair<TYPE, std::string>> every_row_constraints;
                 std::vector<std::pair<TYPE, std::string>> non_first_row_constraints;
                 std::vector<std::pair<TYPE, std::string>> not_first_and_not_last_row_constraints;
@@ -143,16 +142,16 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                      "timeline: rw_id is increasing for non-padding rows"});
 
                 for (auto &constraint : every_row_constraints) {
-                    context_object.relative_constrain(
-                        context_object.relativize(constraint.first, -1), 0, max_timeline - 1, constraint.second);
+                    context_object.relative_constrain(context_object.relativize(constraint.first, -1), 0,
+                                                      max_timeline - 1, constraint.second);
                 }
                 for (auto &constraint : non_first_row_constraints) {
-                    context_object.relative_constrain(
-                        context_object.relativize(constraint.first, -1), 1, max_timeline - 1, constraint.second);
+                    context_object.relative_constrain(context_object.relativize(constraint.first, -1), 1,
+                                                      max_timeline - 1, constraint.second);
                 }
                 for (auto &constraint : not_first_and_not_last_row_constraints) {
-                    context_object.relative_constrain(
-                        context_object.relativize(constraint.first, -1), 1, max_timeline - 2, constraint.second);
+                    context_object.relative_constrain(context_object.relativize(constraint.first, -1), 1,
+                                                      max_timeline - 2, constraint.second);
                 }
             }
             // This component doesn't define dynamic lookup tables, because we are sure that it will be used only as an

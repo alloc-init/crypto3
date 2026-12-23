@@ -71,10 +71,10 @@ void test_mult(const std::vector<typename BlueprintFieldType::value_type> &publi
         bool pass = B.is_satisfied(at);
         std::cout << "Is_satisfied = " << pass << std::endl;
 
-        assert(pass == to_pass);
+        BOOST_REQUIRE(pass == to_pass);
 
         if (to_pass) {
-            assert(pass == true);
+            BOOST_REQUIRE(pass == true);
             extended_integral_type R = 0;
             pow = 1;
             for (std::size_t i = 0; i < num_chunks; i++) {
@@ -86,13 +86,13 @@ void test_mult(const std::vector<typename BlueprintFieldType::value_type> &publi
             std::cout << "Expected res: " << std::dec << r << std::endl;
             std::cout << "Real res:     " << std::dec << R << std::endl;
 #endif
-            assert(r == R);
+            BOOST_REQUIRE(r == R);
         }
     };
 
     if constexpr (std::is_same_v<NonNativeFieldType, crypto3::algebra::curves::pallas::base_field_type>) {
         typename bbf::components::pallas_flexible_multiplication<FieldType,
-                                                                 bbf::GenerationStage::ASSIGNMENT>::input_type input;
+                                                                 bbf::GenerationStage::assignment>::input_type input;
 
         auto B =
             bbf::circuit_builder<FieldType, bbf::components::pallas_flexible_multiplication, std::size_t, std::size_t>(
@@ -100,7 +100,7 @@ void test_mult(const std::vector<typename BlueprintFieldType::value_type> &publi
 
         assign_and_check(B, input);
     } else if constexpr (std::is_same_v<NonNativeFieldType, crypto3::algebra::curves::vesta::base_field_type>) {
-        typename bbf::components::vesta_flexible_multiplication<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type
+        typename bbf::components::vesta_flexible_multiplication<FieldType, bbf::GenerationStage::assignment>::input_type
             input;
 
         auto B =

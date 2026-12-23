@@ -36,7 +36,6 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-
 #define ZKEVM_OPCODE_ENUM(X) \
     X(STOP)                  \
     X(ADD)                   \
@@ -64,6 +63,7 @@ namespace nil {
     X(SHL)                   \
     X(SHR)                   \
     X(SAR)                   \
+    X(CLZ)                   \
     X(KECCAK256)             \
     X(ADDRESS)               \
     X(BALANCE)               \
@@ -195,7 +195,18 @@ namespace nil {
     X(start_call)            \
     X(end_call)              \
     X(end_transaction)       \
-    X(end_block)
+    X(end_block)             \
+    X(identity_precompile)   \
+    X(error_stack)           \
+    X(error_returndata)      \
+    X(error_codecopy)        \
+    X(error_exp)             \
+    X(error_calldatacopy)    \
+    X(error_mcopy)           \
+    X(error_mload)           \
+    X(error_mstore)          \
+    X(error_mstore8)         \
+    X(error_sstore)
 
             enum zkevm_opcode {
 #define ENUM_DEF(name) name,
@@ -203,7 +214,7 @@ namespace nil {
 #undef ENUM_DEF
             };
 
-            std::uint16_t opcode_number_from_str(const std::string& str) {
+            std::uint16_t opcode_number_from_str(const std::string &str) {
                 if (str == "STOP")
                     return 0x00;
                 if (str == "ADD")
@@ -256,6 +267,8 @@ namespace nil {
                     return 0x1c;
                 if (str == "SAR")
                     return 0x1d;
+                if (str == "CLZ")
+                    return 0x1e;
                 if (str == "KECCAK256")
                     return 0x20;
                 if (str == "ADDRESS")
@@ -521,6 +534,28 @@ namespace nil {
                     return 0x107;    // end call
                 if (str == "end_block")
                     return 0x108;    // end call
+                if (str == "identity_precompile")
+                    return 0x109;
+                if (str == "error_stack")
+                    return 0x10a;
+                if (str == "error_returndata")
+                    return 0x10b;
+                if (str == "error_codecopy")
+                    return 0x10c;
+                if (str == "error_exp")
+                    return 0x10d;
+                if (str == "error_calldatacopy")
+                    return 0x10e;
+                if (str == "error_mcopy")
+                    return 0x10f;
+                if (str == "error_mload")
+                    return 0x110;
+                if (str == "error_mstore")
+                    return 0x111;
+                if (str == "error_mstore8")
+                    return 0x112;
+                if (str == "error_sstore")
+                    return 0x113;
                 std::cout << "Unknown opcode: " << str << std::endl;
                 BOOST_ASSERT(false);
                 return 0x102;
@@ -579,6 +614,8 @@ namespace nil {
                     return zkevm_opcode::SHR;
                 if (number == 0x1d)
                     return zkevm_opcode::SAR;
+                if (number == 0x1e)
+                    return zkevm_opcode::CLZ;
                 if (number == 0x20)
                     return zkevm_opcode::KECCAK256;
                 if (number == 0x30)
@@ -844,13 +881,35 @@ namespace nil {
                     return zkevm_opcode::end_transaction;    // opcode for end call
                 if (number == 0x108)
                     return zkevm_opcode::end_block;    // opcode for end call
+                if (number == 0x109)
+                    return zkevm_opcode::identity_precompile;
+                if (number == 0x10a)
+                    return zkevm_opcode::error_stack;
+                if (number == 0x10b)
+                    return zkevm_opcode::error_returndata;
+                if (number == 0x10c)
+                    return zkevm_opcode::error_codecopy;
+                if (number == 0x10d)
+                    return zkevm_opcode::error_exp;
+                if (number == 0x10e)
+                    return zkevm_opcode::error_calldatacopy;
+                if (number == 0x10f)
+                    return zkevm_opcode::error_mcopy;
+                if (number == 0x110)
+                    return zkevm_opcode::error_mload;
+                if (number == 0x111)
+                    return zkevm_opcode::error_mstore;
+                if (number == 0x112)
+                    return zkevm_opcode::error_mstore8;
+                if (number == 0x113)
+                    return zkevm_opcode::error_sstore;
                 std::cout << "Unknown opcode " << std::hex << number << std::dec << std::endl;
                 BOOST_ASSERT(false);
                 return zkevm_opcode::padding;
             }
 
-            zkevm_opcode opcode_from_str(const std::string& str) {
-// these are not real opcodes, they are for exception processing
+            zkevm_opcode opcode_from_str(const std::string &str) {
+                // these are not real opcodes, they are for exception processing
 #define ENUM_DEF(name) \
     if (str == #name)  \
         return zkevm_opcode::name;
@@ -860,7 +919,7 @@ namespace nil {
                 return zkevm_opcode::err1;    // not enough static gas or incorrect stack size
             }
 
-            std::string opcode_to_string(const zkevm_opcode& opcode) {
+            std::string opcode_to_string(const zkevm_opcode &opcode) {
                 switch (opcode) {
 #define ENUM_DEF(name)       \
     case zkevm_opcode::name: \
@@ -871,11 +930,11 @@ namespace nil {
                 return "unknown";
             }
 
-            std::size_t opcode_to_number(const zkevm_opcode& opcode) {
+            std::size_t opcode_to_number(const zkevm_opcode &opcode) {
                 return opcode_number_from_str(opcode_to_string(opcode));
             }
 
-            std::ostream& operator<<(std::ostream& os, const zkevm_opcode& opcode) {
+            std::ostream &operator<<(std::ostream &os, const zkevm_opcode &opcode) {
 #define ENUM_DEF(name)                   \
     case zkevm_opcode::name:             \
         os << "zkevm_opcode::" << #name; \

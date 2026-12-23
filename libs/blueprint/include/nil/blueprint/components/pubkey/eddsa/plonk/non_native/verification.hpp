@@ -41,7 +41,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType, typename CurveType, typename Ed25519Type, std::size_t... WireIndexes>
             class verification;
 
@@ -70,7 +69,6 @@ namespace nil {
                                W6,
                                W7,
                                W8> {
-
                 typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                 using check_ec_point_component =
@@ -150,10 +148,12 @@ namespace nil {
                         std::array<var, 4> x;
                         std::array<var, 4> y;
                     };
+
                     struct signature {
                         var_ec_point R;
                         var s;
                     };
+
                     signature e;
                     var_ec_point public_key;
                     std::array<var, 4> M;
@@ -290,7 +290,6 @@ namespace nil {
                 static void generate_lookup_table(blueprint_assignment_table<ArithmetizationType> &assignment,
                                                   const params_type &params,
                                                   std::size_t component_start_row) {
-
                     std::size_t row = component_start_row;
                     std::size_t n = (1 << 16);
                     for (std::size_t i = 0; i < 2; i++) {
@@ -298,7 +297,6 @@ namespace nil {
                     }
                 }
             };
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

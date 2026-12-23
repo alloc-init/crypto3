@@ -29,9 +29,10 @@
 
 #include <string>
 
-#include <nil/crypto3/math/matrix/matrix.hpp>
 #include <nil/crypto3/algebra/fields/pallas/base_field.hpp>
 #include <nil/crypto3/algebra/fields/vesta/base_field.hpp>
+
+#include <nil/crypto3/math/matrix/matrix.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
@@ -42,7 +43,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             // Input: [x_0, x_1, x_2] \in Fp
             // Output: [y_0, y_1, y_2] - Poseidon permutation of [x_0, x_1, x_2]
             template<typename ArithmetizationType, typename FieldType>
@@ -51,7 +51,6 @@ namespace nil {
             template<typename BlueprintFieldType, typename FieldType>
             class poseidon<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, FieldType>
                 : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
@@ -113,7 +112,6 @@ namespace nil {
                     result_type(const poseidon<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
                                                FieldType> &component,
                                 std::uint32_t start_row_index) {
-
                         output_state = {var(component.W(0), start_row_index + component.rows_amount - 1, false),
                                         var(component.W(1), start_row_index + component.rows_amount - 1, false),
                                         var(component.W(2), start_row_index + component.rows_amount - 1, false)};
@@ -130,13 +128,13 @@ namespace nil {
                 }
 
                 template<typename ContainerType>
-                explicit poseidon(ContainerType witness) : component_type(witness, {}, {}, get_manifest()) {};
+                explicit poseidon(ContainerType witness) : component_type(witness, {}, {}, get_manifest()) { };
 
                 template<typename WitnessContainerType, typename ConstantContainerType,
                          typename PublicInputContainerType>
                 poseidon(WitnessContainerType witness, ConstantContainerType constant,
                          PublicInputContainerType public_input) :
-                    component_type(witness, constant, public_input, get_manifest()) {};
+                    component_type(witness, constant, public_input, get_manifest()) { };
 
                 poseidon(std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
                          std::initializer_list<typename component_type::constant_container_type::value_type>
@@ -154,7 +152,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_poseidon<BlueprintFieldType, FieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_poseidon<BlueprintFieldType, FieldType>;
 
                 constexpr static const std::uint32_t state_size = component_type::state_size;
@@ -237,7 +234,6 @@ namespace nil {
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                     const typename plonk_poseidon<BlueprintFieldType, FieldType>::input_type &instance_input) {
-
                 using component_type = plonk_poseidon<BlueprintFieldType, FieldType>;
                 using var = typename component_type::var;
 
@@ -356,7 +352,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_poseidon<BlueprintFieldType, FieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 // CRITICAL: these copy constraints might not be sufficient, but are definitely required.
                 // I've added copy constraints for the inputs, but internal ones might be missing
                 // Proceed with care
@@ -374,7 +369,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_poseidon<BlueprintFieldType, FieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 auto selector_indices = generate_gates(component, bp, assignment, instance_input);
                 for (std::size_t z = 0, i = 0; z < plonk_poseidon<BlueprintFieldType, FieldType>::rounds_amount;
                      z += plonk_poseidon<BlueprintFieldType, FieldType>::rounds_per_row, i++) {

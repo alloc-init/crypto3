@@ -86,7 +86,7 @@ public:
         nil::blueprint::bbf::opcode_tester_block_loader loader(opcode_tester);
         nil::blueprint::bbf::zkevm_basic_input_generator circuit_inputs((abstract_block_loader *)(&loader));
         BOOST_LOG_TRIVIAL(info) << circuit_inputs.print_statistics();
-        BOOST_ASSERT(circuit_inputs.get_execution_status());
+        BOOST_REQUIRE(circuit_inputs.get_execution_status());
 
         if (!assign)
             return;
@@ -123,7 +123,7 @@ public:
         std::size_t instances_copy = max_sizes.instances_copy;
 
         typename zkevm_big_field::zkevm_keccak<
-            BigFieldType, nil::blueprint::bbf::GenerationStage::ASSIGNMENT>::input_type keccak_assignment_input;
+            BigFieldType, nil::blueprint::bbf::GenerationStage::assignment>::input_type keccak_assignment_input;
         keccak_assignment_input.rlc_challenge = 7;
         keccak_assignment_input.private_input = circuit_inputs.keccaks();
 
@@ -141,7 +141,7 @@ public:
         const std::string bytecode_circuit = "bytecode";
         if (should_run_circuit(bytecode_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << bytecode_circuit << "'";
-            typename zkevm_big_field::bytecode<BigFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_big_field::bytecode<BigFieldType, GenerationStage::assignment>::input_type
                 bytecode_assignment_input;
             bytecode_assignment_input.rlc_challenge = 7;
             bytecode_assignment_input.bytecodes = circuit_inputs.bytecodes();
@@ -156,7 +156,7 @@ public:
         const std::string rw_circuit = "rw";
         if (should_run_circuit(rw_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << rw_circuit << "'";
-            typename zkevm_big_field::rw<BigFieldType, GenerationStage::ASSIGNMENT>::input_type rw_assignment_input;
+            typename zkevm_big_field::rw<BigFieldType, GenerationStage::assignment>::input_type rw_assignment_input;
             rw_assignment_input.rw_trace = circuit_inputs.short_rw_operations();
             rw_assignment_input.timeline = circuit_inputs.timeline();
             rw_assignment_input.state_trace = circuit_inputs.state_operations();
@@ -170,7 +170,7 @@ public:
         const std::string state_circuit = "state";
         if (should_run_circuit(state_circuit)) {
             BOOST_LOG_TRIVIAL(info) << std::endl << "circuit '" << state_circuit << "'";
-            typename zkevm_big_field::state_transition<BigFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_big_field::state_transition<BigFieldType, GenerationStage::assignment>::input_type
                 state_assignment_input;
             state_assignment_input.state_trace = circuit_inputs.state_operations();
             state_assignment_input.call_state_data = circuit_inputs.call_state_data();
@@ -184,7 +184,7 @@ public:
         const std::string copy_circuit = "copy";
         if (should_run_circuit(copy_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << copy_circuit << "'";
-            typename zkevm_big_field::copy<BigFieldType, GenerationStage::ASSIGNMENT>::input_type copy_assignment_input;
+            typename zkevm_big_field::copy<BigFieldType, GenerationStage::assignment>::input_type copy_assignment_input;
             copy_assignment_input.rlc_challenge = 7;
             copy_assignment_input.bytecodes = circuit_inputs.bytecodes();
             copy_assignment_input.keccak_buffers = circuit_inputs.keccaks();
@@ -199,7 +199,7 @@ public:
         const std::string zkevm_circuit = "zkevm";
         if (should_run_circuit(zkevm_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << zkevm_circuit << "'";
-            typename zkevm_big_field::zkevm<BigFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_big_field::zkevm<BigFieldType, GenerationStage::assignment>::input_type
                 zkevm_assignment_input;
             zkevm_assignment_input.rlc_challenge = 7;
             zkevm_assignment_input.bytecodes = circuit_inputs.bytecodes();
@@ -219,7 +219,7 @@ public:
         const std::string zkevm_wide_circuit = "zkevm-wide";
         if (should_run_circuit(zkevm_wide_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << zkevm_wide_circuit << "'";
-            typename zkevm_big_field::zkevm_wide<BigFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_big_field::zkevm_wide<BigFieldType, GenerationStage::assignment>::input_type
                 zkevm_wide_assignment_input;
             zkevm_wide_assignment_input.rlc_challenge = 7;
             zkevm_wide_assignment_input.bytecodes = circuit_inputs.bytecodes();
@@ -242,7 +242,7 @@ public:
         const std::string small_rw_circuit = "rw-s";
         if (should_run_circuit(small_rw_circuit)) {
             BOOST_LOG_TRIVIAL(info) << std::endl << "circuit '" << small_rw_circuit << "'";
-            typename zkevm_small_field::rw<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type rw_assignment_input;
+            typename zkevm_small_field::rw<SmallFieldType, GenerationStage::assignment>::input_type rw_assignment_input;
             rw_assignment_input.rw_trace = circuit_inputs.short_rw_operations();
             rw_assignment_input.timeline = circuit_inputs.timeline();
             rw_assignment_input.state_trace = circuit_inputs.state_operations();
@@ -255,7 +255,7 @@ public:
         const std::string small_bytecode_circuit = "bytecode-s";
         if (should_run_circuit(small_bytecode_circuit)) {
             BOOST_LOG_TRIVIAL(info) << std::endl << "circuit '" << small_bytecode_circuit << "'";
-            typename zkevm_small_field::bytecode<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_small_field::bytecode<SmallFieldType, GenerationStage::assignment>::input_type
                 bytecode_assignment_input;
             bytecode_assignment_input.rlc_challenge = 7;
             bytecode_assignment_input.bytecodes = circuit_inputs.bytecodes();
@@ -269,7 +269,7 @@ public:
         const std::string zkevm_s_circuit = "zkevm-s";
         if (should_run_circuit(zkevm_s_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << zkevm_s_circuit << "'";
-            typename zkevm_small_field::zkevm<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_small_field::zkevm<SmallFieldType, GenerationStage::assignment>::input_type
                 zkevm_assignment_input;
             zkevm_assignment_input.rlc_challenge = 7;
             zkevm_assignment_input.bytecodes = circuit_inputs.bytecodes();
@@ -277,19 +277,22 @@ public:
             zkevm_assignment_input.rw_operations = circuit_inputs.short_rw_operations();
             zkevm_assignment_input.copy_events = circuit_inputs.copy_events();
             zkevm_assignment_input.zkevm_states = circuit_inputs.zkevm_states();
-            // zkevm_assignment_input.exponentiations = circuit_inputs.exponentiations();
-            // zkevm_assignment_input.state_operations = circuit_inputs.state_operations();
+            if (max_sizes.max_small_field_read_write_rows != 0) {
+                zkevm_assignment_input.state_operations = circuit_inputs.state_operations();
+                zkevm_assignment_input.timeline = circuit_inputs.timeline();
+            }
 
             result = test_bbf_component<SmallFieldType, nil::blueprint::bbf::zkevm_small_field::zkevm>(
                 "zkevm-s", {}, zkevm_assignment_input, max_zkevm_rows, max_copy_events, instances_rw_8,
-                instances_rw_256, max_exponentiations, max_bytecode, max_state);
+                instances_rw_256, max_exponentiations, max_bytecode, max_state,
+                max_sizes.max_small_field_exponentiation_steps, max_sizes.max_small_field_read_write_rows);
             BOOST_CHECK(result);
         }
 
         const std::string copy_s_circuit = "copy-s";
         if (should_run_circuit(copy_s_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << copy_s_circuit << "'";
-            typename zkevm_small_field::copy<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_small_field::copy<SmallFieldType, GenerationStage::assignment>::input_type
                 copy_assignment_input;
             copy_assignment_input.rlc_challenge = 7;
             copy_assignment_input.bytecodes = circuit_inputs.bytecodes();

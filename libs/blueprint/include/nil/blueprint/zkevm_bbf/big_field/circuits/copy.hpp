@@ -112,6 +112,22 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             context_type copy_ct = context_object.subcontext(copy_lookup_area, 0, max_copy);
 
             BytecodeTable bc_t = BytecodeTable(bytecode_ct, input.bytecodes, max_bytecode);
+            if (max_bytecode) {
+                // Project away is_opcode so both opcodes and PUSH immediates can be copied.
+                // A fixed zero option also handles a completely filled bytecode table.
+                const auto zero_col = current_column + copy_advice_amount - 1;
+                for (std::size_t row = 0; row < max_bytecode; ++row) {
+                    TYPE zero {};
+                    allocate(zero, zero_col, row);
+                    constrain(zero);
+                }
+                context_object.multi_lookup_table(
+                    "zkevm_copy_bytecode",
+                    {{bytecode_lookup_area[0], bytecode_lookup_area[1], bytecode_lookup_area[2],
+                      bytecode_lookup_area[4], bytecode_lookup_area[5]},
+                     std::vector<std::size_t>(5, zero_col)},
+                    0, max_bytecode);
+            }
             KeccakTable k_t = KeccakTable(keccak_ct, {input.rlc_challenge, input.keccak_buffers}, max_keccak_blocks);
             RWTable rw_t = RWTable(rw_ct, input.rw_operations, max_rw, true);
             CopyTable c_t = CopyTable(copy_ct, input.copy_events, max_copy, false);
@@ -138,9 +154,11 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             std::vector<TYPE> rlc_challenge(max_copy);
             std::vector<TYPE> is_last(max_copy);
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 std::size_t current_row = 0;
                 for (auto &cp : input.copy_events) {
+                    if (!cp.size())
+                        continue;
                     std::cout << "\tCopy event " << copy_op_to_num(cp.source_type) << " => "
                               << copy_op_to_num(cp.destination_type) << " data size " << cp.size() << std::endl;
                     for (std::size_t i = 0; i < cp.size(); i++) {
@@ -188,7 +206,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                 std::size_t current_column = BytecodeTable::get_witness_amount() + KeccakTable::get_witness_amount() +
                                              RWTable::get_witness_amount() + CopyTable::get_witness_amount();
 
-                for (std::size_t j = 0; j < copy_operand_types_amount - 1; j++) {    // Without padding
+                for (std::size_t j = 0; j < copy_operand_types_amount - 1; j++) {
+                    // Without padding
                     allocate(type_selector[i][j], current_column++, i);
                 }
                 allocate(op[i], current_column++, i);
@@ -204,7 +223,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                 allocate(rlc_challenge[i], current_column++, i);
                 allocate(is_last[i], current_column++, i);
             }
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 std::vector<TYPE> even;
                 std::vector<TYPE> odd;
                 std::vector<TYPE> every;
@@ -265,6 +284,21 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                 TYPE keccak_selector = type_selector[1][copy_op_to_num(copy_operand_type::keccak) - 1];
                 TYPE calldata_selector = type_selector[1][copy_op_to_num(copy_operand_type::calldata) - 1];
                 TYPE returndata_selector = type_selector[1][copy_op_to_num(copy_operand_type::returndata) - 1];
+
+                const TYPE bytecode_selector = type_selector[1][copy_op_to_num(copy_operand_type::bytecode) - 1];
+                const TYPE zero_selector = type_selector[1][copy_op_to_num(copy_operand_type::zero) - 1];
+                every.push_back((bytecode_selector + zero_selector) * is_write[1]);
+                every.push_back((bytecode_selector + zero_selector) * value_hi[1]);
+                every.push_back(zero_selector * value_lo[1]);
+                if (max_bytecode) {
+                    std::vector<TYPE> code_byte {bytecode_selector, bytecode_selector * counter_1[1],
+                                                 bytecode_selector * value_lo[1], bytecode_selector * id_hi[1],
+                                                 bytecode_selector * id_lo[1]};
+                    context_object.relative_lookup(context_object.relativize(code_byte, -1), "zkevm_copy_bytecode", 0,
+                                                   max_copy - 1);
+                } else {
+                    every.push_back(bytecode_selector);
+                }
 
                 std::vector<TYPE> tmp = rw_table<FieldType, stage>::memory_lookup(id_lo[1],
                                                                                   counter_1[1],    // address

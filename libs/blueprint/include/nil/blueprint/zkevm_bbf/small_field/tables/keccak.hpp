@@ -24,6 +24,8 @@
 //---------------------------------------------------------------------------//
 
 #pragma once
+#include <limits>
+#include <stdexcept>
 #include <nil/crypto3/hash/type_traits.hpp>
 #include <nil/crypto3/hash/algorithm/hash.hpp>
 
@@ -46,7 +48,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         using typename generic_component<FieldType, stage>::TYPE;
 
         using private_input_type =
-            std::conditional_t<stage == GenerationStage::ASSIGNMENT, zkevm_keccak_buffers, std::monostate>;
+            std::conditional_t<stage == GenerationStage::assignment, zkevm_keccak_buffers, std::monostate>;
 
         struct input_type {
             TYPE rlc_challenge;
@@ -62,14 +64,25 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             return 17;
         }
 
+        static std::size_t get_rows(std::size_t max_messages) {
+            if (max_messages == std::numeric_limits<std::size_t>::max()) {
+                throw std::invalid_argument("Invalid Keccak table capacity");
+            }
+            return max_messages + 1;    // neutral row for disabled lookups
+        }
+
         keccak_table(context_type &context_object, input_type input, std::size_t max_blocks_) :
-            max_blocks(max_blocks_), hash(max_blocks), RLC(max_blocks),
+            max_blocks(max_blocks_), hash(get_rows(max_blocks)), RLC(get_rows(max_blocks)),
             generic_component<FieldType, stage>(context_object) {
             BOOST_LOG_TRIVIAL(trace) << "Small field keccak table assignment";
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 TYPE theta = input.rlc_challenge;
 
-                BOOST_LOG_TRIVIAL(trace) << "Keccak buffters amount = " << input.private_input.get_data().size();
+                // This witness table has one row per message, including multi-block messages.
+                if (input.private_input.get_data().size() > max_blocks) {
+                    throw std::invalid_argument("Keccak buffers exceed the lookup table capacity");
+                }
+                BOOST_LOG_TRIVIAL(trace) << "Keccak buffers amount = " << input.private_input.get_data().size();
                 for (std::size_t i = 0; i < input.private_input.get_data().size(); i++) {
                     const std::vector<std::uint8_t> &msg = input.private_input.get_data()[i].first;
                     zkevm_word_type hash_value = input.private_input.input[i].second;
@@ -81,14 +94,14 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 }
                 zkevm_word_type zero_hash = zkevm_keccak_hash({});
                 auto zero_hash_chunks = w_to_16(zero_hash);
-                for (std::size_t i = input.private_input.get_data().size(); i < max_blocks; i++) {
+                for (std::size_t i = input.private_input.get_data().size(); i < RLC.size(); i++) {
                     for (std::size_t j = 0; j < zero_hash_chunks.size(); j++) {
                         hash[i][j] = zero_hash_chunks[j];
                     }
                 }
             }
             // allocate everything
-            for (std::size_t i = 0; i < max_blocks; i++) {
+            for (std::size_t i = 0; i < RLC.size(); i++) {
                 allocate(RLC[i], 0, i);
                 for (std::size_t j = 0; j < 16; j++) {
                     allocate(hash[i][j], 1 + j, i);
@@ -99,7 +112,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             for (std::size_t i = 0; i < 16; i++) {
                 keccak_lookup_area.push_back(1 + i);
             }
-            lookup_table("keccak_table", keccak_lookup_area, 0, max_blocks);
+            lookup_table("keccak_table", keccak_lookup_area, 0, RLC.size());
         };
     };
 }    // namespace nil::blueprint::bbf::zkevm_small_field

@@ -30,11 +30,13 @@
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/plonk/table_description.hpp>
 
+#include <nil/blueprint/zkevm_bbf/opcodes/authenticated_call_profile.hpp>
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
 #include <nil/blueprint/component.hpp>
 
 #include <nil/blueprint/bbf/generic.hpp>
+#include <nil/blueprint/zkevm_bbf/opcodes/workspace.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/subcomponents/zkevm_state_vars.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/subcomponents/keccak_table.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/subcomponents/bytecode_table.hpp>
@@ -56,6 +58,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
         using generic_component<FieldType, stage>::lookup_table;
 
     public:
+        static constexpr bool reproducible_setup = true;
         using state = state_vars<FieldType, stage>;
 
         using typename generic_component<FieldType, stage>::table_params;
@@ -69,6 +72,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
         using ExpTable = exp_table<FieldType, stage>;
         using CopyTable = copy_table<FieldType, stage>;
 
+        using frame_executor = zkevm_common::authenticated_call_executor<FieldType, stage>;
         struct input_type {
             TYPE rlc_challenge;
             BytecodeTable::input_type bytecodes;
@@ -76,10 +80,30 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             RWTable::input_type rw_operations;
             StateTable::input_type state_operations;
             CopyTable::input_type copy_events;
-            std::conditional_t<stage == GenerationStage::ASSIGNMENT, std::vector<zkevm_state>, std::monostate>
+            std::conditional_t<stage == GenerationStage::assignment, std::vector<zkevm_state>, std::monostate>
                 zkevm_states;
             ExpTable::input_type exponentiations;
+            std::optional<typename frame_executor::input_type> authenticated_call;
         };
+
+        static table_params get_minimal_requirements(const zkevm_common::authenticated_call_profile &profile) {
+            return frame_executor::get_minimal_requirements(profile);
+        }
+        static void allocate_public_inputs(context_type &ctx, input_type &input,
+                                           const zkevm_common::authenticated_call_profile &profile) {
+            if constexpr (stage == GenerationStage::constraints)
+                input.authenticated_call.emplace();
+            if (!input.authenticated_call)
+                throw std::invalid_argument("Missing authenticated call inputs");
+            frame_executor::allocate_public_inputs(ctx, *input.authenticated_call, profile);
+        }
+        zkevm_wide(context_type &ctx, const input_type &input,
+                   const zkevm_common::authenticated_call_profile &profile) :
+            generic_component<FieldType, stage>(ctx, false) {
+            if (!input.authenticated_call)
+                throw std::invalid_argument("Missing authenticated call inputs");
+            frame_executor execution(ctx, *input.authenticated_call, profile);
+        }
 
         static table_params get_minimal_requirements(std::size_t max_zkevm_rows,
                                                      std::size_t max_copy,
@@ -87,7 +111,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                                                      std::size_t max_exponentations,
                                                      std::size_t max_bytecode,
                                                      std::size_t max_state) {
-            std::size_t implemented_opcodes_amount = get_implemented_opcodes_list().size();
+            std::size_t implemented_opcodes_amount = get_opcode_selector_list<FieldType>().size();
             std::cout << "Implemented opcodes amount = " << implemented_opcodes_amount << std::endl;
 
             return {.witnesses = state::get_wide_circuit_items_amout() + implemented_opcodes_amount +
@@ -113,12 +137,14 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                    std::size_t max_rw,
                    std::size_t max_exponentiations,
                    std::size_t max_bytecode,
-                   std::size_t max_state) :
-            generic_component<FieldType, stage>(context_object), implemented_opcodes(get_implemented_opcodes_list()) {
+                   std::size_t max_state) : generic_component<FieldType, stage>(context_object) {
+            if (max_zkevm_rows < max_opcode_height + 1) {
+                throw std::invalid_argument("Big-field wide zkEVM requires room for a padding tail");
+            }
+            const auto &implemented_opcodes = get_opcode_selector_list<FieldType>();
             std::size_t implemented_opcodes_amount = implemented_opcodes.size();
             std::size_t opcode_selectors_amount = implemented_opcodes_amount;
             std::size_t current_column = state::get_wide_circuit_items_amout() + opcode_selectors_amount;
-            std::vector<zkevm_opcode> opcode_list;
             std::vector<state> all_states(max_zkevm_rows);
             std::vector<std::vector<TYPE>> opcode_selectors(max_zkevm_rows, std::vector<TYPE>(opcode_selectors_amount));
 
@@ -190,28 +216,21 @@ namespace nil::blueprint::bbf::zkevm_big_field {
 
             auto opcode_impls = get_opcode_implementations<FieldType>();
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 BOOST_LOG_TRIVIAL(info) << "ZKEVM assign size=" << input.zkevm_states.size() << std::endl;
                 std::size_t current_row = 0;
                 for (std::size_t i = 0; i < input.zkevm_states.size(); i++) {
                     const auto &current_state = input.zkevm_states[i];
-                    zkevm_opcode current_opcode = opcode_from_number(current_state.opcode());
-
-                    if (opcode_impls.find(current_opcode) == opcode_impls.end()) {
-                        BOOST_LOG_TRIVIAL(fatal)
-                            << "Opcode not found " << current_opcode << " with numbeer 0x" << std::hex
-                            << current_state.opcode() << std::dec << " skip it" << std::endl;
-                        BOOST_ASSERT(false);
-                        continue;
+                    const auto opcode_id = opcode_selector_index<FieldType>(current_state.opcode());
+                    const auto current_opcode = implemented_opcodes[opcode_id];
+                    std::size_t current_opcode_bare_rows_amount = opcode_impls.at(current_opcode)->rows_amount();
+                    if (current_opcode_bare_rows_amount > max_opcode_height ||
+                        current_opcode_bare_rows_amount > max_zkevm_rows - max_opcode_height - current_row) {
+                        throw std::length_error("Big-field wide zkEVM trace exceeds its execution rows");
                     }
-                    std::size_t current_opcode_bare_rows_amount = opcode_impls[current_opcode]->rows_amount();
-                    BOOST_ASSERT(current_opcode_bare_rows_amount <= max_opcode_height);
 
-                    context_type op_ct = context_object.fresh_subcontext(opcode_area, current_row,
-                                                                         current_row + current_opcode_bare_rows_amount);
-                    std::size_t opcode_id =
-                        (std::find(implemented_opcodes.begin(), implemented_opcodes.end(), current_opcode) -
-                         implemented_opcodes.begin());
+                    context_type op_ct = context_object.fresh_subcontext(
+                        opcode_area, current_row, current_row + current_opcode_bare_rows_amount);
                     BOOST_LOG_TRIVIAL(debug)
                         << std::dec << current_opcode << " op = " << opcode_id << " assigned as " << std::hex
                         << current_state.opcode() << std::dec << " on row " << current_row << " uses "
@@ -244,7 +263,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                         current_row++;
                     }
 
-                    opcode_impls[current_opcode]->fill_context(op_ct, current_state);
+                    opcode_impls.at(current_opcode)->fill_context(op_ct, current_state);
                 }
 
                 while (current_row < max_zkevm_rows) {
@@ -271,17 +290,14 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                 allocate(all_states[i].rw_counter, cur_column++, i);          // 9
 
                 BOOST_ASSERT(cur_column == state::get_wide_circuit_items_amout());
-                for (auto &[current_opcode, impl] : opcode_impls) {
-                    std::size_t opcode_id =
-                        (std::find(implemented_opcodes.begin(), implemented_opcodes.end(), current_opcode) -
-                         implemented_opcodes.begin());
+                for (std::size_t opcode_id = 0; opcode_id < implemented_opcodes.size(); ++opcode_id) {
                     allocate(opcode_selectors[i][opcode_id], cur_column++, i);
                 }
             }
             // First opcode is START_BLOCK
             constrain(all_states[0].opcode - opcode_to_number(zkevm_opcode::start_block),
                       "First opcode is start_block");
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 nil::crypto3::zk::snark::expression_max_degree_visitor<
                     nil::crypto3::zk::snark::plonk_variable<typename FieldType::value_type>>
                     gates_visitor;
@@ -292,7 +308,9 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                 context_object.relative_lookup({context_object.relativize(all_states[1].gas_lo, -1)},
                                                "chunk_16_bits/full", 0, max_zkevm_rows - 1);
                 for (std::size_t i = 0; i < range_checked_opcode_columns_amount; i++) {
-                    context_object.relative_lookup({context_object.relativize(opcode_area[1], -1)},
+                    TYPE limb;
+                    allocate(limb, opcode_area[i], max_zkevm_rows - 1);
+                    context_object.relative_lookup({context_object.relativize(limb, -(max_zkevm_rows - 1))},
                                                    "chunk_16_bits/full", 0, max_zkevm_rows - 1);
                 }
 
@@ -307,15 +325,9 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                 TYPE current_opcode_constraint;
                 TYPE evm_opcode_constraint;
                 std::map<std::pair<zkevm_opcode, std::size_t>, TYPE> zkevm_opcode_row_selectors;
-                std::set<zkevm_opcode> nil_opcodes = {zkevm_opcode::padding,         zkevm_opcode::start_block,
-                                                      zkevm_opcode::end_block,       zkevm_opcode::start_transaction,
-                                                      zkevm_opcode::end_transaction, zkevm_opcode::start_call,
-                                                      zkevm_opcode::end_call};
-
-                for (auto &[current_opcode, impl] : opcode_impls) {
-                    std::size_t opcode_id =
-                        (std::find(implemented_opcodes.begin(), implemented_opcodes.end(), current_opcode) -
-                         implemented_opcodes.begin());
+                for (std::size_t opcode_id = 0; opcode_id < implemented_opcodes.size(); ++opcode_id) {
+                    const auto current_opcode = implemented_opcodes[opcode_id];
+                    const auto &impl = opcode_impls.at(current_opcode);
                     erc.push_back(opcode_selectors[1][opcode_id] * (1 - opcode_selectors[1][opcode_id]));
                     last_row += opcode_selectors[1][opcode_id];
                     for (std::size_t j = 0; j < impl->rows_amount(); j++) {
@@ -324,7 +336,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                             opcode_selectors[1 + j][opcode_id] * opcode_to_number(current_opcode);
                         zkevm_opcode_row_selectors[{current_opcode, j}] = opcode_selectors[1 + j][opcode_id];
                         // STOP opcode logic is controlled by opcode
-                        if (nil_opcodes.count(current_opcode) == 0 && current_opcode != zkevm_opcode::STOP) {
+                        if (opcode_to_number(current_opcode) < 0x100 && current_opcode != zkevm_opcode::STOP) {
                             evm_opcode_constraint += opcode_selectors[1 + j][opcode_id];
                         }
                     }
@@ -335,12 +347,20 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                 non_padding_rc.push_back(1 - opcode_selector_sum);
                 // State opcode field is correctly encoded by opcode-row selectors
                 non_padding_rc.push_back(current_opcode_constraint - all_states[1].opcode);
-                context_object.relative_constrain(
-                    context_object.relativize(current_opcode_constraint - opcode_to_number(zkevm_opcode::padding), -1),
-                    max_zkevm_rows - max_opcode_height, max_zkevm_rows - 1);
+                // Forward-looking opcode selectors require a padding tail of max_opcode_height rows.
+                const auto padding = opcode_to_number(zkevm_opcode::padding);
+                const auto padding_index = opcode_selector_index<FieldType>(padding);
+                context_object.relative_constrain(context_object.relativize(opcode_selectors[1][padding_index] - 1, -1),
+                                                  max_zkevm_rows - max_opcode_height, max_zkevm_rows - 1);
+                context_object.relative_constrain(context_object.relativize(all_states[1].opcode - padding, -1),
+                                                  max_zkevm_rows - max_opcode_height, max_zkevm_rows - 1);
 
-                // TODO: append constraint that last max_opcode_height rows are padding
                 // Inside opcode state doesn't change
+                non_padding_rc.push_back((1 - last_row) * (all_states[1].call_id - all_states[2].call_id));
+                non_padding_rc.push_back((1 - last_row) *
+                                         (all_states[1].bytecode_hash_hi - all_states[2].bytecode_hash_hi));
+                non_padding_rc.push_back((1 - last_row) *
+                                         (all_states[1].bytecode_hash_lo - all_states[2].bytecode_hash_lo));
                 non_padding_rc.push_back((1 - last_row) * (all_states[1].gas_hi - all_states[2].gas_hi));
                 non_padding_rc.push_back((1 - last_row) * (all_states[1].gas_lo - all_states[2].gas_lo));
                 non_padding_rc.push_back((1 - last_row) * (all_states[1].stack_size - all_states[2].stack_size));
@@ -348,7 +368,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                 non_padding_rc.push_back((1 - last_row) * (all_states[1].pc - all_states[2].pc));
                 non_padding_rc.push_back((1 - last_row) * (all_states[1].rw_counter - all_states[2].rw_counter));
 
-                if (stage == GenerationStage::CONSTRAINTS) {
+                if (stage == GenerationStage::constraints) {
                     std::map<std::pair<zkevm_opcode, std::size_t>, std::vector<TYPE>> opcode_constraints_aggregator;
                     std::map<std::tuple<zkevm_opcode, std::size_t, std::string>, std::vector<std::vector<TYPE>>>
                         opcode_lookup_constraints_aggregator;
@@ -358,20 +378,14 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                     std::size_t high_degree_lookups = 0;
                     for (std::size_t opcode_num = 0; opcode_num < implemented_opcodes.size(); opcode_num++) {
                         zkevm_opcode current_opcode = implemented_opcodes[opcode_num];
-                        // std::cout << "Build constraints for " << current_opcode << std::endl;
-                        if (opcode_impls.find(current_opcode) == opcode_impls.end()) {
-                            std::cout << "\tImplementation for " << current_opcode << " is not defined" << std::endl;
-                            // BOOST_ASSERT(false);
-                            continue;
-                        }
-                        std::size_t current_opcode_bare_rows_amount = opcode_impls[current_opcode]->rows_amount();
+                        std::size_t current_opcode_bare_rows_amount = opcode_impls.at(current_opcode)->rows_amount();
                         //     //std::cout << "\tcurrent_opcode_bare_rows_amount = " << current_opcode_bare_rows_amount
                         //     << std::endl;
                         context_type fresh_ct =
                             context_object.fresh_subcontext(opcode_area, 1, 1 + current_opcode_bare_rows_amount);
                         zkevm_state_vars<FieldType> opcode_state_vars(all_states, current_opcode_bare_rows_amount);
 
-                        opcode_impls[current_opcode]->fill_context(fresh_ct, opcode_state_vars);
+                        opcode_impls.at(current_opcode)->fill_context(fresh_ct, opcode_state_vars);
                         auto opcode_constraints = fresh_ct.get_constraints();
 
                         // std::cout << "Current opcode " << opcode_to_string(current_opcode) << std::endl;
@@ -384,8 +398,6 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                                             << "Opcode " << current_opcode << " on row " << local_row
                                             << " has high degree " << degree << ": " << constraint << std::endl;
                                         high_degree_constraints++;
-                                        // BOOST_ASSERT(false);
-                                        continue;
                                     }
                                     size_t real_row = 0;
                                     auto C = constraint;
@@ -411,7 +423,6 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                         for (const auto &constr_list : opcode_lookup_constraints) {
                             for (const auto &local_row : constr_list.first) {
                                 for (auto lookup_constraint : constr_list.second) {
-                                    bool is_high_degree = false;
                                     for (auto constraint : lookup_constraint.second) {
                                         // std::cout << "\t\t" << constraint << std::endl;
                                         auto degree = gates_visitor.compute_max_degree(constraint);
@@ -420,12 +431,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                                                 << "Opcode " << current_opcode << " on row " << local_row
                                                 << " has high degree " << degree << std::endl;
                                             high_degree_lookups++;
-                                            is_high_degree = true;
-                                            BOOST_ASSERT(false);
-                                            continue;
                                         }
                                     }
-                                    // if( is_high_degree ) continue;
                                     std::size_t real_row = current_opcode_bare_rows_amount - local_row;
                                     opcode_lookup_constraints_aggregator[{current_opcode, real_row,
                                                                           lookup_constraint.first}]
@@ -461,7 +468,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                             // -1) * constraints[i], name);
                         }
                         if (has_something)
-                            context_object.constrain_all_rows(acc_constraint, acc_name, true);    // Large rotation
+                            context_object.constrain_all_rows(acc_constraint, acc_name, true);
+                        // Large rotation
                         // std::cout << "\t" << acc_constraint << std::endl;
                     }
 
@@ -513,16 +521,13 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                 tmp[4] = context_object.relativize(evm_opcode_constraint * all_states[1].bytecode_hash_hi, -1);
                 tmp[5] = context_object.relativize(evm_opcode_constraint * all_states[1].bytecode_hash_lo, -1);
 
-                // TODO(oclaw): bytecode check is to be adjusted between nil and placeholder
-                // https://github.com/NilFoundation/placeholder/issues/205
                 context_object.relative_lookup(tmp, "zkevm_bytecode", 1, max_zkevm_rows - 1);
             }
         }
 
     protected:
         static constexpr std::size_t max_opcode_height = 8;
-        static constexpr std::size_t opcode_columns_amount = 48;
-        static constexpr std::size_t range_checked_opcode_columns_amount = 32;
-        std::vector<zkevm_opcode> implemented_opcodes = get_implemented_opcodes_list();
+        static constexpr std::size_t opcode_columns_amount = opcode_workspace::columns;
+        static constexpr std::size_t range_checked_opcode_columns_amount = opcode_workspace::u16_columns;
     };
 }    // namespace nil::blueprint::bbf::zkevm_big_field

@@ -23,13 +23,19 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <stdexcept>
+
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
 #include <nil/blueprint/component.hpp>
 
 #include <nil/blueprint/bbf/generic.hpp>
+#include <nil/blueprint/zkevm_bbf/types/zkevm_word.hpp>
 #include <nil/blueprint/zkevm_bbf/util.hpp>
 
 #include <nil/blueprint/zkevm_bbf/types/mpt_trie.hpp>
@@ -41,9 +47,9 @@
 #include <nil/blueprint/zkevm_bbf/small_field/tables/keccak.hpp>
 
 namespace nil::blueprint::bbf {
-
     template<typename FieldType, GenerationStage stage>
     class mpt_dynamic : public generic_component<FieldType, stage> {
+        using keccak_table_type = zkevm_small_field::keccak_table<FieldType, stage>;
         using typename generic_component<FieldType, stage>::context_type;
         using generic_component<FieldType, stage>::allocate;
         using generic_component<FieldType, stage>::copy_constrain;
@@ -57,15 +63,17 @@ namespace nil::blueprint::bbf {
         using typename generic_component<FieldType, stage>::TYPE;
 
         using input_nodes =
-            typename std::conditional<stage == GenerationStage::ASSIGNMENT, mpt_nodes_vector, std::nullptr_t>::type;
+            typename std::conditional<stage == GenerationStage::assignment, mpt_nodes_vector, std::nullptr_t>::type;
         using input_root =
-            typename std::conditional<stage == GenerationStage::ASSIGNMENT, zkevm_word_type, std::nullptr_t>::type;
+            typename std::conditional<stage == GenerationStage::assignment, zkevm_word_type, std::nullptr_t>::type;
+        static constexpr std::size_t root_bytes = 32;
 
         struct input_type {
             TYPE rlc_challenge;
 
             input_nodes nodes_vector;
             input_root root;
+            std::array<TYPE, root_bytes> public_root;
         };
 
         using value_type = typename FieldType::value_type;
@@ -73,27 +81,36 @@ namespace nil::blueprint::bbf {
             boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
 
         static table_params get_minimal_requirements(std::size_t max_mpt_size) {
-            return {
-                .witnesses =
-                    1    // rlc_challenge copy column
-                    +
-                    mpt_node_common<FieldType, stage>::get_witness_amount()    // the common columns for all node types
-                    + std::max({mpt_branch<FieldType, stage>::get_witness_amount(),    // maximum of needed columns
-                                mpt_extension<FieldType, stage>::get_witness_amount(),
-                                mpt_leaf_proxy<FieldType, stage>::get_witness_amount()}) +
-                    zkevm_small_field::keccak_table<FieldType, stage>::get_witness_amount(),    // keccak table
-                .public_inputs = 1,
-                .constants = 0,
-                .rows = max_mpt_size};
+            if (max_mpt_size < NODE_TYPE_COUNT) {
+                throw std::invalid_argument("MPT capacity must accommodate the node layouts");
+            }
+            return {.witnesses =
+                        1    // rlc_challenge copy column
+                        + mpt_node_common<FieldType, stage>::get_witness_amount()
+                        // the common columns for all node types
+                        + std::max({mpt_branch<FieldType, stage>::get_witness_amount(),    // maximum of needed columns
+                                    mpt_extension<FieldType, stage>::get_witness_amount(),
+                                    mpt_leaf_proxy<FieldType, stage>::get_witness_amount()}) +
+                        zkevm_small_field::keccak_table<FieldType, stage>::get_witness_amount(),    // keccak table
+                    .public_inputs = 1,
+                    .constants = 0,
+                    .rows = std::max(keccak_table_type::get_rows(max_mpt_size), root_bytes + 1)};
         }
 
         static void allocate_public_inputs(context_type &context, input_type &input, std::size_t max_mpt_size) {
             context.allocate(input.rlc_challenge, 0, 0, column_type::public_input);
+            if constexpr (stage == GenerationStage::assignment) {
+                const auto root = w_to_8(input.root);
+                std::copy(root.begin(), root.end(), input.public_root.begin());
+            }
+            for (std::size_t i = 0; i < root_bytes; ++i) {
+                context.allocate(input.public_root[i], 0, i + 1, column_type::public_input);
+            }
         }
 
         std::size_t get_column(const TYPE &V) {
             std::size_t res = 0;
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 using var = context<FieldType, stage>::var;
                 auto is_var = nil::crypto3::zk::snark::expression_is_variable_visitor<var>::is_var;
                 BOOST_ASSERT(is_var(V));
@@ -107,7 +124,6 @@ namespace nil::blueprint::bbf {
 
         mpt_dynamic(context_type &context_object, const input_type &input, std::size_t max_mpt_size) :
             generic_component<FieldType, stage>(context_object) {
-
             // Table columns, listed by order of allocation into the table
             std::vector<TYPE> rlc_challenge(max_mpt_size);    // copies of RLC challenge from public input
 
@@ -141,8 +157,11 @@ namespace nil::blueprint::bbf {
             // appending the additional "subtree" nodes.
             std::unordered_map<mpt_node_id, mpt_node> deploy_plan;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 std::size_t trie_id = 1;    // TODO : adjust later
+                if (input.nodes_vector.empty() || input.nodes_vector.size() >= max_mpt_size) {
+                    throw std::invalid_argument("MPT requires a root and a padding row");
+                }
 
                 struct node_temporary_holder {
                     std::size_t accumulated_key_len;
@@ -153,7 +172,8 @@ namespace nil::blueprint::bbf {
 
                 std::map<zkevm_word_type, node_temporary_holder> parents;
                 parents.insert(std::pair<zkevm_word_type, node_temporary_holder>(input.root, {0, 0, false, 0}));
-                for (auto &node : input.nodes_vector) {    // enumerate nodes
+                for (auto &node : input.nodes_vector) {
+                    // enumerate nodes
                     node_temporary_holder parent = parents.at(node.hash);
                     if (node.type == branch) {
                         for (size_t i = 0; i < 16; i++) {
@@ -216,6 +236,15 @@ namespace nil::blueprint::bbf {
                 }
             }
             // at this point deploy_plan contains all the information we need
+            std::vector<std::pair<mpt_node_id, mpt_node>> ordered_nodes(deploy_plan.begin(), deploy_plan.end());
+            if constexpr (stage == GenerationStage::assignment) {
+                const auto root = std::find_if(ordered_nodes.begin(), ordered_nodes.end(),
+                                               [](const auto &entry) { return entry.first.parent_key_length == 0; });
+                if (root == ordered_nodes.end()) {
+                    throw std::invalid_argument("MPT input is missing its root node");
+                }
+                std::iter_swap(ordered_nodes.begin(), root);
+            }
 
             // a place to store all the sequences that are to be hashed via keccak
             typename zkevm_small_field::keccak_table<FieldType, stage>::private_input_type keccak_buffers;
@@ -224,7 +253,7 @@ namespace nil::blueprint::bbf {
 
             // prepare the RLC column (independent of everything else)
             for (std::size_t i = 0; i < max_mpt_size; i++) {
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                if constexpr (stage == GenerationStage::assignment) {
                     rlc_challenge[i] = input.rlc_challenge;    // all challenges are equal :)
                 }
                 allocate(rlc_challenge[i], 0, i);
@@ -233,7 +262,7 @@ namespace nil::blueprint::bbf {
 
             // the main cycle (Assignments & constraints)
             std::size_t node_num = 0;    // = row number, since we have 1 row per node
-            for (auto nr : deploy_plan) {
+            for (const auto &nr : ordered_nodes) {
                 mpt_node_id n_id = nr.first;
                 mpt_node n = nr.second;
                 // std::cout << "\nnode " << node_num << " type = " << n.type << std::endl;
@@ -241,12 +270,12 @@ namespace nil::blueprint::bbf {
                 // allocate first part of row for common information
                 context_type common_row_context = context_object.fresh_subcontext(node_common_columns, node_num, 1);
                 typename mpt_node_common<FieldType, stage>::input_type common_input;
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                if constexpr (stage == GenerationStage::assignment) {
                     common_input = n_id;
                 }
                 auto Res = mpt_node_common<FieldType, stage>(common_row_context, common_input);
 
-                if constexpr (stage == GenerationStage::CONSTRAINTS) {
+                if constexpr (stage == GenerationStage::constraints) {
                     TYPE padding;
                     for (std::size_t type_index = 0; type_index < NODE_TYPE_COUNT; type_index++) {
                         TYPE type_selector = context_object.relativize(Res.type_selector[type_index], -node_num);
@@ -271,7 +300,7 @@ namespace nil::blueprint::bbf {
 
                 // preparing input for the subcomponents
                 node_private_input<FieldType, stage> node_data;
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                if constexpr (stage == GenerationStage::assignment) {
                     // actual node data is only available at assignment stage
                     node_data = n;
                 }
@@ -306,7 +335,7 @@ namespace nil::blueprint::bbf {
                     child_last_nibble = res.child_last_nibble;
                     child_accumulated_key_last_byte = res.child_accumulated_key_last_byte;
 
-                    if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                    if constexpr (stage == GenerationStage::assignment) {
                         std::stringstream ss;
                         ss << "selector: " << Res.type_selector[branch] << std::endl;
                         ss << "trie_id: " << Res.trie_id << std::endl;
@@ -368,7 +397,14 @@ namespace nil::blueprint::bbf {
                     parent_hash = mpt_leaf_proxy(node_row_context, node_input).parent_hash;
                 }
 
-                if constexpr (stage == GenerationStage::CONSTRAINTS) {
+                // All node layouts allocate the 32 digest bytes in the same columns.
+                if (node_num == 0) {
+                    for (std::size_t i = 0; i < root_bytes; ++i) {
+                        copy_constrain(parent_hash[i], input.public_root[i]);
+                    }
+                }
+
+                if constexpr (stage == GenerationStage::constraints) {
                     auto selector =
                         context_object.relativize(Res.type_selector[static_cast<std::size_t>(n.type)], -node_num);
 
@@ -450,22 +486,47 @@ namespace nil::blueprint::bbf {
                     for (std::size_t type_index = 0; type_index < NODE_TYPE_COUNT; type_index++) {
                         padding += Res.type_selector[type_index];
                     }
+                    if (node_num == 0) {
+                        constrain(padding - 1, "MPT starts with an active root node");
+                        constrain(Res.parent_key_length, "MPT root has no parent");
+                        constrain(Res.parent_is_ext, "MPT root has no parent type");
+                        constrain(Res.accumulated_key_length, "MPT root starts at the empty key");
+
+                        auto no_parent = context_object.relativize(padding * Res.no_parent, 0);
+                        context_object.relative_constrain(no_parent, 1, max_mpt_size - 1,
+                                                          "Only the MPT root can omit its parent");
+                        auto trie_id = context_object.relativize(padding * (Res.trie_id - 1), 0);
+                        context_object.relative_constrain(trie_id, 0, max_mpt_size - 1,
+                                                          "Active MPT rows share the root trie ID");
+
+                        // Ethereum's secure trie keys contain 64 nibbles. Bound both lengths
+                        // so a child cannot wrap around the field when looking up its parent.
+                        for (const auto &length : {Res.accumulated_key_length, Res.parent_key_length}) {
+                            auto active_length = context_object.relativize(padding * length, 0);
+                            context_object.relative_lookup({active_length}, "chunk_16_bits/8bits", 0, max_mpt_size - 1);
+                            context_object.relative_lookup({active_length + 255 - 64}, "chunk_16_bits/8bits", 0,
+                                                           max_mpt_size - 1);
+                        }
+                        for (const auto &byte : parent_hash) {
+                            lookup(byte, "chunk_16_bits/8bits");
+                        }
+                    }
                     // queries from branch children to its parent via unified key_to_child_hash lookup table
                     std::vector<TYPE> query = {padding * Res.parent_is_branch,
                                                padding * Res.trie_id * Res.parent_is_branch};
                     query.push_back(padding * Res.nibble_present * Res.parent_is_branch);
 
                     for (std::size_t i = 0; i < 32; i++) {
-                        query.push_back(padding * Res.accumulated_key[i] *
-                                        Res.parent_is_branch);    // the node's accumulated_key
+                        query.push_back(padding * Res.accumulated_key[i] * Res.parent_is_branch);
+                        // the node's accumulated_key
                     }
 
                     query.push_back(padding * Res.last_nibble * Res.parent_is_branch);
-                    query.push_back(padding * (Res.accumulated_key_length - 1) *
-                                    Res.parent_is_branch);    // parent's accumulated_key length
+                    query.push_back(padding * (Res.accumulated_key_length - 1) * Res.parent_is_branch);
+                    // parent's accumulated_key length
                     for (std::size_t i = 0; i < 32; i++) {
-                        query.push_back(padding * parent_hash[i] *
-                                        Res.parent_is_branch);    // the hash bytes to check against parent
+                        query.push_back(padding * parent_hash[i] * Res.parent_is_branch);
+                        // the hash bytes to check against parent
                     }
 
                     for (auto &e : query) {
@@ -477,8 +538,8 @@ namespace nil::blueprint::bbf {
                     query = {padding * Res.parent_is_ext, padding * Res.trie_id * Res.parent_is_ext};
                     query.push_back(padding * Res.nibble_present * Res.parent_is_ext);
                     for (std::size_t i = 0; i < 32; i++) {
-                        query.push_back(padding * Res.accumulated_key[i] *
-                                        Res.parent_is_ext);    // the node's accumulated_key
+                        query.push_back(padding * Res.accumulated_key[i] * Res.parent_is_ext);
+                        // the node's accumulated_key
                     }
                     query.push_back(padding * Res.last_nibble * Res.parent_is_ext);
                     // parent's accumulated_key length
@@ -494,9 +555,9 @@ namespace nil::blueprint::bbf {
 
                 node_num++;
             }
-            context_type keccak_ct = context_object.subcontext(keccak_columns, 0, max_mpt_size);
-            zkevm_small_field::keccak_table<FieldType, stage>(keccak_ct, {input.rlc_challenge, keccak_buffers},
-                                                              max_mpt_size);
+            context_type keccak_ct =
+                context_object.subcontext(keccak_columns, 0, keccak_table_type::get_rows(max_mpt_size));
+            keccak_table_type(keccak_ct, {input.rlc_challenge, keccak_buffers}, max_mpt_size);
             // TODO: last parameter ^^^ should be max_keccak_blocks, but for now max_mpt_size is ok
         }
     };

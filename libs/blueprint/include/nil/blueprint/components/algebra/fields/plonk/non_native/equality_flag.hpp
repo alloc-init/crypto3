@@ -35,7 +35,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             // Input: x, y \in Fp
             // Output: 1 iff x == y, 0 otherwise
             // Output is reversed if inequality = true.
@@ -46,7 +45,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class equality_flag<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>
                 : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
@@ -100,6 +98,7 @@ namespace nil {
 
                 struct result_type {
                     var output = var(0, 0, false);
+
                     result_type(const equality_flag &component, std::uint32_t start_row_index) {
                         output = var(component.W(3), start_row_index, false, var::column_type::witness);
                     }
@@ -141,7 +140,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_equality_flag<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 const std::size_t j = start_row_index;
 
                 auto x_val = var_value(assignment, instance_input.x);
@@ -164,7 +162,6 @@ namespace nil {
                                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                                const typename plonk_equality_flag<BlueprintFieldType>::input_type &instance_input) {
-
                 using var = typename plonk_equality_flag<BlueprintFieldType>::var;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
 
@@ -187,7 +184,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_equality_flag<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_equality_flag<BlueprintFieldType>::var;
 
                 const std::size_t j = start_row_index;
@@ -204,7 +200,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_equality_flag<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
 
                 assignment.enable_selector(selector_index, start_row_index);

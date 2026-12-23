@@ -31,6 +31,7 @@
 #include <nil/blueprint/bbf/generic.hpp>
 
 #include <nil/blueprint/zkevm_bbf/types/hashed_buffers.hpp>
+#include <nil/blueprint/zkevm_bbf/types/identity_call.hpp>
 #include <nil/blueprint/zkevm_bbf/types/state_operation.hpp>
 #include <nil/blueprint/zkevm_bbf/types/short_rw_operation.hpp>
 #include <nil/blueprint/zkevm_bbf/types/copy_event.hpp>
@@ -48,6 +49,9 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
+            enum class calldata_copy_offsets { native, bounded };
+            enum class exceptional_rollback { empty_only, modified_state };
+
             class zkevm_basic_input_generator : public zkevm_basic_evm {
                 using extended_integral_type =
                     boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<512>>;
@@ -66,6 +70,7 @@ namespace nil {
                 std::vector<copy_event> _copy_events;
                 std::vector<zkevm_state> _zkevm_states;
                 std::vector<std::pair<zkevm_word_type, zkevm_word_type>> _exponentiations;
+                std::vector<identity_call_event> _identity_calls;
                 std::map<zkevm_word_type, zkevm_account> _accounts;
                 std::map<std::size_t, zkevm_call_state_data> _call_state_data;
                 std::vector<timeline_item> _timeline;
@@ -74,6 +79,9 @@ namespace nil {
                 std::vector<
                     std::map<std::tuple<rw_operation_type, zkevm_word_type, std::size_t, zkevm_word_type>, std::size_t>>
                     last_state_counter_stack;
+
+                calldata_copy_offsets calldata_offsets;
+                exceptional_rollback rollback;
 
                 const zkevm_word_type two_25 = zkevm_word_type(1) << 25;    // Bound for rw_8 operations address
             public:
@@ -95,17 +103,35 @@ namespace nil {
                 virtual std::vector<zkevm_state> zkevm_states() const {
                     return _zkevm_states;
                 }
+                const std::vector<identity_call_event> &identity_calls() const {
+                    return _identity_calls;
+                }
+
                 virtual std::vector<std::pair<zkevm_word_type, zkevm_word_type>> exponentiations() const {
                     return _exponentiations;
                 }
+
                 virtual std::map<std::size_t, zkevm_call_state_data> call_state_data() const {
                     return _call_state_data;
                 }
+
                 virtual std::vector<timeline_item> timeline() const {
                     return _timeline;
                 }
 
-                zkevm_basic_input_generator(abstract_block_loader *_loader) : zkevm_basic_evm(_loader) {
+                zkevm_basic_input_generator(abstract_block_loader *_loader,
+                                            calldata_copy_offsets offsets = calldata_copy_offsets::native,
+                                            exceptional_rollback undo = exceptional_rollback::empty_only,
+                                            std::optional<receipt_log_rules> logs = std::nullopt,
+                                            std::optional<evm_execution_protocol> static_calls = std::nullopt,
+                                            zkevm_opcode direct_opcode = zkevm_opcode::STATICCALL) :
+                    zkevm_basic_evm(_loader), calldata_offsets(offsets), rollback(undo) {
+                    root_log_rules = logs;
+                    if (direct_opcode != zkevm_opcode::STATICCALL &&
+                        (direct_opcode != zkevm_opcode::CALL || !static_calls))
+                        throw std::invalid_argument("Expected a direct CALL or STATICCALL execution profile");
+                    direct_call_opcode = direct_opcode;
+                    static_call_protocol = static_calls;
                     rw_counter = 1;
                     zkevm_basic_evm::execute_blocks();
                     std::sort(_short_rw_operations.begin(), _short_rw_operations.end(),
@@ -195,15 +221,18 @@ namespace nil {
                 virtual void start_transaction() override {
                     tx_id = call_id = rw_counter;
                     BOOST_LOG_TRIVIAL(trace) << "START TRANSACTION " << tx_id << std::endl;
-                    _zkevm_states.push_back(zkevm_state(call_id,
-                                                        bytecode_hash,
-                                                        pc,
-                                                        opcode_to_number(zkevm_opcode::start_transaction),
-                                                        stack.size(),
-                                                        memory.size(),
-                                                        gas,
-                                                        rw_counter));
+                    zkevm_state entry(call_id,
+                                      bytecode_hash,
+                                      pc,
+                                      opcode_to_number(zkevm_opcode::start_transaction),
+                                      stack.size(),
+                                      memory.size(),
+                                      gas,
+                                      rw_counter);
                     zkevm_basic_evm::start_transaction();
+                    if (!get_execution_status())
+                        return;
+                    _zkevm_states.push_back(std::move(entry));
                     _call_stack.back().call_id = tx_id;
                     last_state_counter_stack.push_back({});
                     if (_bytecode_hashes.count(bytecode_hash) == 0) {
@@ -290,7 +319,23 @@ namespace nil {
                 }
 
                 virtual void execute_precompile() override {
+                    const bool prove_identity =
+                        (current_opcode == opcode_to_number(zkevm_opcode::CALL) ||
+                         (static_call_protocol && current_opcode == opcode_to_number(zkevm_opcode::STATICCALL))) &&
+                        call_addr == std::size_t(Precompile::kIdentity) && call_value == 0;
+                    if (prove_identity) {
+                        _identity_calls.push_back({call_id, gas, calldata});
+                        auto &step = _zkevm_states.emplace_back(call_id, bytecode_hash, pc,
+                                                                opcode_to_number(zkevm_opcode::identity_precompile),
+                                                                stack.size(), memory.size(), gas, rw_counter);
+                        step.load_size_t_field(zkevm_state_size_t_field::calldatasize, calldata.size());
+                    }
                     zkevm_basic_evm::execute_precompile();
+                    if (prove_identity) {
+                        auto &step = _zkevm_states.back();
+                        step.load_size_t_field(zkevm_state_size_t_field::returndatasize, returndata.size());
+                        step.load_word_field(zkevm_state_word_field::additional_input, call_status);
+                    }
 
                     for (size_t i = 0; i < returndata.size(); ++i) {
                         _short_rw_operations.push_back(
@@ -306,25 +351,35 @@ namespace nil {
                 }
 
                 virtual void call() override {
-                    zkevm_word_type address =
+                    trace_message_call(false);
+                }
+                virtual void staticcall() override {
+                    trace_message_call(true);
+                }
+
+                void trace_message_call(bool is_static) {
+                    const auto address =
                         stack[stack.size() - 2] & 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular256;
-                    // // Precompiles
-                    // if( address >= 0x1 && address <= 0xa ){
-                    //     BOOST_LOG_TRIVIAL(fatal) << "Precompile call";
-                    //     BOOST_ASSERT(false);
-                    //     zkevm_basic_evm::call();
-                    //     return;
-                    // }
-                    // // Transfer to empty account
-                    // if( _accounts_current_state[address].bytecode.size() == 0){
-                    //     BOOST_LOG_TRIVIAL(fatal) << "Transfer to empty account" << std::hex << address << std::dec;
-                    //     zkevm_basic_evm::call();
-                    //     return;
-                    // }
-                    BOOST_LOG_TRIVIAL(debug) << "Call to " << std::hex << address << std::dec;
-                    _zkevm_states.back().load_stack(stack, 7);
-                    append_stack_reads(7);
-                    zkevm_basic_evm::call();
+                    const bool warm =
+                        (address >= 1 && address <= 10) || _call_stack.back().was_accessed.contains({address, 1, 0});
+                    _zkevm_states.back().call_access_gas = warm ? 100 : 2600;
+                    _zkevm_states.back().load_stack(stack, is_static ? 6 : 7);
+                    append_stack_reads(is_static ? 6 : 7);
+                    zkevm_basic_evm::message_call(is_static);
+
+                    if (execution_status && is_start_call && call_args_length != 0) {
+                        const std::size_t first_read = rw_counter;
+                        auto event =
+                            call_copy_event(call_id, first_read + call_args_length, call_args_offset, call_args_length);
+                        event.src_counter_2 = first_read;
+                        for (std::size_t i = 0; i < call_args_length; ++i) {
+                            const auto byte = memory[call_args_offset + i];
+                            _short_rw_operations.push_back(
+                                memory_rw_operation(call_id, call_args_offset + i, rw_counter++, false, byte));
+                            event.push_byte(byte);
+                        }
+                        _copy_events.push_back(std::move(event));
+                    }
                 }
 
                 virtual void delegatecall() override {
@@ -336,32 +391,9 @@ namespace nil {
                     zkevm_basic_evm::delegatecall();
                 }
 
-                virtual void staticcall() override {
-                    zkevm_word_type address =
-                        stack[stack.size() - 2] & 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_cppui_modular256;
-                    // Precompiles
-                    // if( address >= 0x1 && address <= 0xa ){
-                    //     BOOST_LOG_TRIVIAL(fatal) << "Precompile call";
-                    //     BOOST_ASSERT(false);
-                    //     zkevm_basic_evm::staticcall();
-                    //     return;
-                    // }
-                    // // Transfer to empty account
-                    // if( _accounts_current_state[address].bytecode.size() == 0){
-                    //     BOOST_LOG_TRIVIAL(fatal) << "Transfer to empty account" << std::hex << address << std::dec;
-                    //     BOOST_ASSERT(false);
-                    //     zkevm_basic_evm::staticcall();
-                    //     return;
-                    // }
-                    BOOST_LOG_TRIVIAL(debug) << "Staticcall to " << std::hex << address << std::dec;
-                    _zkevm_states.back().load_stack(stack, 6);
-                    append_stack_reads(6);
-                    zkevm_basic_evm::staticcall();
-                }
-
                 virtual void execute_opcode() override {
-                    _zkevm_states.push_back(zkevm_state(call_id, bytecode_hash, pc, current_opcode, stack.size(),
-                                                        memory.size(), gas, rw_counter));
+                    _zkevm_states.push_back(zkevm_state(
+                        call_id, bytecode_hash, pc, current_opcode, stack.size(), memory.size(), gas, rw_counter));
                     zkevm_basic_evm::execute_opcode();
                 }
 
@@ -374,8 +406,11 @@ namespace nil {
                 }
 
                 virtual void push_opcode(std::size_t x) override {
-
                     zkevm_basic_evm::push_opcode(x);
+                    if (x != 0) {
+                        _zkevm_states.back().load_size_t_field(zkevm_state_size_t_field::bytecode_size,
+                                                               bytecode.size());
+                    }
                     _zkevm_states.back().load_word_field(zkevm_state_word_field::additional_input, stack.back());
                     _short_rw_operations.push_back(
                         stack_rw_operation(call_id, stack.size() - 1, rw_counter++, true, stack.back()));
@@ -389,7 +424,6 @@ namespace nil {
                 }
 
                 virtual void sub() override {
-
                     _zkevm_states.back().load_stack(stack, 2);
                     append_stack_reads(2);
                     zkevm_basic_evm::sub();
@@ -397,7 +431,6 @@ namespace nil {
                 }
 
                 virtual void mul() override {
-
                     _zkevm_states.back().load_stack(stack, 2);
                     append_stack_reads(2);
                     zkevm_basic_evm::mul();
@@ -405,7 +438,6 @@ namespace nil {
                 }
 
                 virtual void div() override {
-
                     _zkevm_states.back().load_stack(stack, 2);
                     append_stack_reads(2);
                     zkevm_basic_evm::div();
@@ -413,7 +445,6 @@ namespace nil {
                 }
 
                 virtual void mod() override {
-
                     _zkevm_states.back().load_stack(stack, 2);
                     append_stack_reads(2);
                     zkevm_basic_evm::mod();
@@ -421,7 +452,6 @@ namespace nil {
                 }
 
                 virtual void sdiv() override {
-
                     _zkevm_states.back().load_stack(stack, 2);
                     append_stack_reads(2);
                     zkevm_basic_evm::sdiv();
@@ -429,7 +459,6 @@ namespace nil {
                 }
 
                 virtual void smod() override {
-
                     _zkevm_states.back().load_stack(stack, 2);
                     append_stack_reads(2);
                     zkevm_basic_evm::smod();
@@ -437,7 +466,6 @@ namespace nil {
                 }
 
                 virtual void addmod() override {
-
                     _zkevm_states.back().load_stack(stack, 3);
                     append_stack_reads(3);
                     zkevm_basic_evm::addmod();
@@ -445,7 +473,6 @@ namespace nil {
                 }
 
                 virtual void mulmod() override {
-
                     _zkevm_states.back().load_stack(stack, 3);
                     append_stack_reads(3);
                     zkevm_basic_evm::mulmod();
@@ -453,12 +480,40 @@ namespace nil {
                 }
 
                 virtual void exp() override {
-
                     _zkevm_states.back().load_stack(stack, 2);
                     _exponentiations.push_back({stack[stack.size() - 1], stack[stack.size() - 2]});
                     append_stack_reads(2);
                     zkevm_basic_evm::exp();
                     append_stack_writes(1);
+                }
+
+                void mcopy() override {
+                    const auto copy = prepare_memory_copy();
+                    _zkevm_states.back().load_stack(stack, 3);
+                    append_stack_reads(3);
+                    copy_event event;
+                    event.source_type = event.destination_type = copy_operand_type::memory;
+                    event.source_id = event.destination_id = call_id;
+                    event.src_counter_1 = copy.source;
+                    event.dst_counter_1 = copy.destination;
+                    event.src_counter_2 = rw_counter;
+                    event.dst_counter_2 = rw_counter + copy.length;
+                    event.length = copy.length;
+                    for (std::size_t i = 0; i < copy.length; ++i) {
+                        const auto address = copy.source + i;
+                        const auto byte = address < memory.size() ? memory[address] : 0;
+                        event.push_byte(byte);
+                        _short_rw_operations.push_back(
+                            memory_rw_operation(call_id, address, rw_counter++, false, byte));
+                    }
+                    apply_memory_copy(copy);
+                    for (std::size_t i = 0; i < copy.length; ++i) {
+                        const auto address = copy.destination + i;
+                        _short_rw_operations.push_back(
+                            memory_rw_operation(call_id, address, rw_counter++, true, memory[address]));
+                    }
+                    if (copy.length)
+                        _copy_events.push_back(std::move(event));
                 }
 
                 virtual void mload() override {
@@ -590,19 +645,16 @@ namespace nil {
                 }
 
                 virtual void sload() override {
-                    zkevm_word_type key = stack.back();
+                    const auto key = stack.back();
+                    const auto original = slot_value(_accounts_initial_state, call_context_address, key);
+                    const auto current = slot_value(_accounts_current_state, call_context_address, key);
                     _zkevm_states.back().load_stack(stack, 1);
                     append_stack_reads(1);
                     _zkevm_states.back().load_word_field(zkevm_state_word_field::call_context_address,
                                                          call_context_address);
                     _zkevm_states.back().load_word_field(zkevm_state_word_field::storage_key, key);
-                    _zkevm_states.back().load_word_field(
-                        zkevm_state_word_field::storage_value,
-                        _accounts_current_state[call_context_address].storage.count(key) ?
-                            _accounts_current_state[call_context_address].storage[key] :
-                            0);
-                    _zkevm_states.back().load_word_field(zkevm_state_word_field::initial_storage_value,
-                                                         _call_stack[1].state[call_context_address].storage[key]);
+                    _zkevm_states.back().load_word_field(zkevm_state_word_field::storage_value, current);
+                    _zkevm_states.back().load_word_field(zkevm_state_word_field::initial_storage_value, original);
                     _zkevm_states.back().load_size_t_field(
                         zkevm_state_size_t_field::was_accessed,
                         _call_stack.back().was_accessed.count({call_context_address, 0, key}));
@@ -641,11 +693,11 @@ namespace nil {
                         s.storage_key = key;
                         s.rw_counter = rw_counter++;
                         s.is_write = false;
-                        s.initial_value = _call_stack[1].state[call_context_address].storage[key];
-                        s.call_initial_value = depth == 2 ? _call_stack[1].state[call_context_address].storage[key] :
-                                                            _call_stack.back().state[call_context_address].storage[key];
-                        s.previous_value = _accounts_current_state[call_context_address].storage[key];
-                        s.value = _accounts_current_state[call_context_address].storage[key];
+                        s.initial_value = original;
+                        s.call_initial_value =
+                            depth == 2 ? original : slot_value(_call_stack.back().state, call_context_address, key);
+                        s.previous_value = current;
+                        s.value = current;
                         s.parent_id = _call_stack[_call_stack.size() - 2].call_id;
                         s.grandparent_id = depth == 2 ? 0 : _call_stack[_call_stack.size() - 3].call_id;
                         s.call_id = call_id;
@@ -655,74 +707,54 @@ namespace nil {
                     append_stack_writes(1);
                 }
 
-                virtual void sstore() override {
-                    zkevm_word_type key = stack[stack.size() - 1];
-                    zkevm_word_type value = stack[stack.size() - 2];
-                    _zkevm_states.back().load_word_field(zkevm_state_word_field::call_context_address,
-                                                         call_context_address);
-                    _zkevm_states.back().load_word_field(zkevm_state_word_field::storage_key, key);
-                    _zkevm_states.back().load_word_field(
-                        zkevm_state_word_field::storage_value,
-                        _accounts_current_state[call_context_address].storage.count(key) ?
-                            _accounts_current_state[call_context_address].storage[key] :
-                            0);
-                    _zkevm_states.back().load_word_field(zkevm_state_word_field::initial_storage_value,
-                                                         _call_stack[1].state[call_context_address].storage[key]);
-                    _zkevm_states.back().load_size_t_field(
-                        zkevm_state_size_t_field::was_accessed,
-                        _call_stack.back().was_accessed.count({call_context_address, 0, key}));
-                    _zkevm_states.back().load_stack(stack, 2);
+                void append_sstore_observations(zkevm_state &step, bool write) {
+                    const auto &key = stack.back();
+                    const auto observation = inspect_storage_write();
+                    step.load_word_field(zkevm_state_word_field::call_context_address, call_context_address);
+                    step.load_word_field(zkevm_state_word_field::storage_key, key);
+                    step.load_word_field(zkevm_state_word_field::storage_value, observation.current);
+                    step.load_word_field(zkevm_state_word_field::initial_storage_value, observation.original);
+                    step.load_size_t_field(zkevm_state_size_t_field::was_accessed, observation.warm);
+                    step.load_stack(stack, 2);
                     append_stack_reads(2);
-                    {
-                        last_state_counter_stack
-                            .back()[{rw_operation_type::access_list, call_context_address, 0, key}] = rw_counter;
-                        state_operation s;
-                        s.op = rw_operation_type::access_list;
-                        s.id = call_id;
-                        s.address = call_context_address;
-                        s.field = 0;
-                        s.storage_key = key;
-                        s.rw_counter = rw_counter++;
-                        s.is_write = true;
-                        s.initial_value = 0;
-                        s.call_initial_value =
-                            depth == 2 ?
-                                0 :
-                                _call_stack[_call_stack.size() - 2].was_accessed.count({call_context_address, 0, key});
-                        s.previous_value =
-                            _call_stack[_call_stack.size() - 1].was_accessed.count({call_context_address, 0, key});
-                        s.value = 1;
-                        s.parent_id = _call_stack[_call_stack.size() - 2].call_id;
-                        s.grandparent_id = depth == 2 ? 0 : _call_stack[_call_stack.size() - 3].call_id;
-                        s.call_id = call_id;
-                        _state_operations.push_back(s);
-                    }
-                    {
-                        last_state_counter_stack.back()[{rw_operation_type::state, call_context_address, 0, key}] =
-                            rw_counter;
-                        state_operation s;
-                        s.op = rw_operation_type::state;
-                        s.id = call_id;
-                        s.address = call_context_address;
-                        s.field = 0;
-                        s.storage_key = key;
-                        s.rw_counter = rw_counter++;
-                        s.is_write = true;
-                        s.initial_value = _call_stack[1].state[call_context_address].storage[key];
-                        s.call_initial_value = depth == 2 ? _accounts_initial_state[call_context_address].storage[key] :
-                                                            _call_stack.back().state[call_context_address].storage[key];
-                        s.previous_value = _accounts_current_state[call_context_address].storage[key];
-                        s.value = value;
-                        s.parent_id = _call_stack[_call_stack.size() - 2].call_id;
-                        s.grandparent_id = depth == 2 ? 0 : _call_stack[_call_stack.size() - 3].call_id;
-                        s.call_id = call_id;
-                        _state_operations.push_back(s);
-                    }
+
+                    const auto &parent = _call_stack[_call_stack.size() - 2];
+                    state_operation access;
+                    access.op = rw_operation_type::access_list;
+                    access.id = access.call_id = call_id;
+                    access.address = call_context_address;
+                    access.storage_key = key;
+                    access.rw_counter = rw_counter++;
+                    access.is_write = write;
+                    access.call_initial_value =
+                        depth == 2 ? 0 : parent.was_accessed.count({call_context_address, 0, key});
+                    access.previous_value = observation.warm;
+                    access.value = write || observation.warm;
+                    access.parent_id = parent.call_id;
+                    access.grandparent_id = depth == 2 ? 0 : _call_stack[_call_stack.size() - 3].call_id;
+                    _state_operations.push_back(access);
+
+                    state_operation storage = access;
+                    storage.op = rw_operation_type::state;
+                    storage.rw_counter = rw_counter++;
+                    storage.initial_value = observation.original;
+                    storage.call_initial_value = depth == 2 ?
+                                                     observation.original :
+                                                     slot_value(_call_stack.back().state, call_context_address, key);
+                    storage.previous_value = observation.current;
+                    storage.value = write ? stack[stack.size() - 2] : observation.current;
+                    _state_operations.push_back(storage);
+                    // The state table ends every observed key in a reverted call with a restore, including reads.
+                    last_state_counter_stack.back()[{access.op, call_context_address, 0, key}] = access.rw_counter;
+                    last_state_counter_stack.back()[{storage.op, call_context_address, 0, key}] = storage.rw_counter;
+                }
+
+                void sstore() override {
+                    append_sstore_observations(_zkevm_states.back(), true);
                     zkevm_basic_evm::sstore();
                 }
 
                 virtual void iszero() override {
-
                     _zkevm_states.back().load_stack(stack, 1);
                     append_stack_reads(1);
                     zkevm_basic_evm::iszero();
@@ -730,7 +762,6 @@ namespace nil {
                 }
 
                 virtual void eq() override {
-
                     _zkevm_states.back().load_stack(stack, 2);
                     append_stack_reads(2);
                     zkevm_basic_evm::eq();
@@ -738,7 +769,6 @@ namespace nil {
                 }
 
                 virtual void and_opcode() override {
-
                     _zkevm_states.back().load_stack(stack, 2);
                     append_stack_reads(2);
                     zkevm_basic_evm::and_opcode();
@@ -746,7 +776,6 @@ namespace nil {
                 }
 
                 virtual void or_opcode() override {
-
                     _zkevm_states.back().load_stack(stack, 2);
                     append_stack_reads(2);
                     zkevm_basic_evm::or_opcode();
@@ -754,7 +783,6 @@ namespace nil {
                 }
 
                 virtual void xor_opcode() override {
-
                     _zkevm_states.back().load_stack(stack, 2);
                     append_stack_reads(2);
                     zkevm_basic_evm::xor_opcode();
@@ -762,7 +790,6 @@ namespace nil {
                 }
 
                 virtual void not_opcode() override {
-
                     _zkevm_states.back().load_stack(stack, 1);
                     append_stack_reads(1);
                     zkevm_basic_evm::not_opcode();
@@ -787,6 +814,17 @@ namespace nil {
                     _zkevm_states.back().load_stack(stack, 2);
                     append_stack_reads(2);
                     zkevm_basic_evm::sar();
+                    append_stack_writes(1);
+                }
+
+                void clz() override {
+                    if (stack.empty() || gas < 5) {
+                        zkevm_basic_evm::clz();
+                        return;
+                    }
+                    _zkevm_states.back().load_stack(stack, 1);
+                    append_stack_reads(1);
+                    zkevm_basic_evm::clz();
                     append_stack_writes(1);
                 }
 
@@ -853,20 +891,51 @@ namespace nil {
                     append_stack_writes(1);
                 }
 
-                virtual void gas_error() override {
-                    BOOST_LOG_TRIVIAL(trace) << "Gas error";
+                void exceptional_halt(zkevm_opcode reason) override {
+                    if (reason == zkevm_opcode::error_sstore && !check(rollback == exceptional_rollback::modified_state,
+                                                                       "SSTORE fault requires a rollback proof"))
+                        return;
+                    const bool invalid_returndata = reason == zkevm_opcode::error_returndata;
+                    if (!invalid_returndata &&
+                        !check(depth >= 2 && (depth != 2 || tx.to != 0) && call_context_value == 0 &&
+                                   !_call_stack.back().call_is_create && !_call_stack.back().call_is_create2,
+                               "Exceptional halt requires a zero-value non-creation call")) {
+                        return;
+                    }
+                    if (!invalid_returndata && rollback == exceptional_rollback::empty_only &&
+                        !check(last_state_counter_stack.back().empty(), "Modified state needs a rollback proof")) {
+                        return;
+                    }
+                    if (reason != zkevm_opcode::INVALID) {
+                        auto &fault = _zkevm_states.emplace_back(call_id, bytecode_hash, pc, opcode_to_number(reason),
+                                                                 stack.size(), memory.size(), gas, rw_counter);
+                        if (invalid_returndata) {
+                            append_returndata_copy_reads(fault);
+                        } else if (reason == zkevm_opcode::error_sstore) {
+                            append_sstore_observations(fault, false);
+                        } else if (reason == zkevm_opcode::error_codecopy ||
+                                   reason == zkevm_opcode::error_calldatacopy || reason == zkevm_opcode::error_mcopy) {
+                            fault.load_stack(stack, 3);
+                            append_stack_reads(3);
+                        } else if (reason == zkevm_opcode::error_mload) {
+                            fault.load_stack(stack, 1);
+                            append_stack_reads(1);
+                        } else if (reason == zkevm_opcode::error_exp || reason == zkevm_opcode::error_mstore ||
+                                   reason == zkevm_opcode::error_mstore8) {
+                            fault.load_stack(stack, 2);
+                            append_stack_reads(2);
+                        } else {
+                            fault.load_word_field(zkevm_state_word_field::additional_input, current_opcode);
+                        }
+                    }
+                    _zkevm_states.back().load_size_t_field(zkevm_state_size_t_field::modified_items_amount,
+                                                           last_state_counter_stack.back().size());
+                    append_state_reverts();
+                    _call_state_data[call_id].is_reverted = true;
                     _short_rw_operations.push_back(
                         call_context_header_operation(call_id, call_context_field::call_status, 0));
-                    _zkevm_states.push_back(zkevm_state(call_id,
-                                                        bytecode_hash,
-                                                        pc,
-                                                        opcode_to_number(zkevm_opcode::error_gas),
-                                                        stack.size(),
-                                                        memory.size(),
-                                                        gas,
-                                                        rw_counter));
-                    zkevm_basic_evm::gas_error();
-                    BOOST_LOG_TRIVIAL(trace) << "Gas error finished";
+                    _zkevm_states.back().load_size_t_field(zkevm_state_size_t_field::depth, depth);
+                    zkevm_basic_evm::exceptional_halt(reason);
                 }
 
                 virtual void gas_opcode() override {
@@ -876,35 +945,40 @@ namespace nil {
 
                 // TODO: Add small test with debug_traceTransaction
                 virtual void msize_opcode() override {
-
                     zkevm_basic_evm::msize_opcode();
                     append_stack_writes(1);
                 }
 
-                virtual void logx(std::size_t l) override {
-                    std::size_t offset = std::size_t(stack[stack.size() - 1]);
-                    std::size_t length = std::size_t(stack[stack.size() - 2]);
-
-                    _zkevm_states.back().load_stack(stack, 2 + l);
-                    append_stack_reads(2 + l);
-                    zkevm_basic_evm::logx(l);
-
-                    _zkevm_states.back().load_memory(memory, offset, length);
-                    for (std::size_t i = 0; i < length; i++) {
-                        _short_rw_operations.push_back(
-                            memory_rw_operation(call_id, offset + i, rw_counter++, false, memory[offset + i]));
+                virtual void logx(std::size_t topics) override {
+                    const auto log = prepare_log(topics);
+                    if (!log)
+                        return;
+                    _zkevm_states.back().load_stack(stack, 2 + topics);
+                    append_stack_reads(2 + topics);
+                    apply_log(topics, *log);
+                    _zkevm_states.back().load_memory(memory, log->offset, log->length);
+                    for (std::size_t i = 0; i < log->length; ++i) {
+                        _short_rw_operations.push_back(memory_rw_operation(call_id, log->offset + i, rw_counter++,
+                                                                           false, memory[log->offset + i]));
                     }
                 }
 
                 virtual void calldatacopy() override {
-                    std::size_t dst = std::size_t(stack[stack.size() - 1]);
-                    std::size_t src = std::size_t(stack[stack.size() - 2]);
-                    std::size_t length = std::size_t(stack[stack.size() - 3]);
-
+                    const auto copy = prepare_calldata_copy();
+                    if (!copy)
+                        return;
+                    const auto length = copy->length;
+                    const auto dst = copy->destination;
+                    const auto &source_word = stack[stack.size() - 2];
+                    // Once past the end every byte reads as zero. The public root profile
+                    // uses the first padding byte as its canonical out-of-range address.
+                    const bool canonical = calldata_offsets == calldata_copy_offsets::bounded ||
+                                           source_word > std::numeric_limits<std::size_t>::max() - length;
+                    const auto src = canonical ? copy->source : std::size_t(source_word);
                     _zkevm_states.back().load_stack(stack, 3);
                     _zkevm_states.back().load_calldata(calldata, src, length);
                     append_stack_reads(3);
-                    zkevm_basic_evm::calldatacopy();
+                    apply_calldata_copy(*copy);
                     copy_event cpy = calldatacopy_copy_event(call_id, src, dst, rw_counter, length);
 
                     for (std::size_t i = 0; i < length; i++) {
@@ -921,38 +995,30 @@ namespace nil {
                 }
 
                 virtual void returndatacopy() override {
-                    std::size_t dst = std::size_t(stack[stack.size() - 1]);
-                    std::size_t src = std::size_t(stack[stack.size() - 2]);
-                    std::size_t length = std::size_t(stack[stack.size() - 3]);
-
-                    _zkevm_states.back().load_stack(stack, 3);
-                    _zkevm_states.back().load_size_t_field(zkevm_state_size_t_field::lastsubcall_id,
-                                                           _call_stack.back().lastcall_id);
-                    append_stack_reads(3);
-                    zkevm_basic_evm::returndatacopy();
-
-                    _short_rw_operations.push_back(call_context_r_operation(
-                        call_id, call_context_field::lastcall_id, rw_counter++, _call_stack.back().lastcall_id));
-                    copy_event cpy = returndatacopy_copy_event(_call_stack.back().lastcall_id, src, call_id, dst,
-                                                               rw_counter, length);
-
-                    for (std::size_t i = 0; i < length; i++) {
-                        _short_rw_operations.push_back(
-                            returndata_rw_operation(_call_stack.back().lastcall_id, src + i, rw_counter++, false,
-                                                    src + i < returndata.size() ? returndata[src + i] : 0));
+                    const auto copy = prepare_returndata_copy();
+                    const auto last_child = append_returndata_copy_reads(_zkevm_states.back());
+                    apply_returndata_copy(copy);
+                    if (copy.length == 0) {
+                        return;
                     }
-                    for (std::size_t i = 0; i < length; i++) {
-                        _short_rw_operations.push_back(
-                            memory_rw_operation(call_id, dst + i, rw_counter++, true, memory[dst + i]));
-                        cpy.push_byte(memory[dst + i]);
+                    copy_event cpy = returndatacopy_copy_event(last_child, copy.source, call_id, copy.destination,
+                                                               rw_counter, copy.length);
+
+                    for (std::size_t i = 0; i < copy.length; ++i) {
+                        _short_rw_operations.push_back(returndata_rw_operation(
+                            last_child, copy.source + i, rw_counter++, false, returndata[copy.source + i]));
                     }
-                    if (length > 0)
-                        _copy_events.push_back(cpy);
+                    for (std::size_t i = 0; i < copy.length; ++i) {
+                        const auto address = copy.destination + i;
+                        _short_rw_operations.push_back(
+                            memory_rw_operation(call_id, address, rw_counter++, true, memory[address]));
+                        cpy.push_byte(memory[address]);
+                    }
+                    _copy_events.push_back(cpy);
                 }
 
                 virtual void codecopy() override {
                     _zkevm_states.back().load_size_t_field(zkevm_state_size_t_field::bytecode_size, bytecode.size());
-                    constexpr static const std::size_t max_offset = 65536;
                     auto dst = stack[stack.size() - 1];
                     auto src = stack[stack.size() - 2];
                     auto lgt = stack[stack.size() - 3];
@@ -966,7 +1032,7 @@ namespace nil {
                     if (gas < MAX_ZKEVM_GAS_BOUND) {
                         std::size_t destination = std::size_t(dst);
                         std::size_t length = std::size_t(lgt);
-                        std::size_t source = src < max_offset ? std::size_t(src) : max_offset;
+                        std::size_t source = src < bytecode.size() ? std::size_t(src) : bytecode.size();
 
                         std::size_t real_length =
                             (source > bytecode.size()) ? 0 : std::min(length, bytecode.size() - source);
@@ -974,8 +1040,8 @@ namespace nil {
                         copy_event cpy =
                             codecopy_copy_event(bytecode_hash, source, call_id, destination, rw_counter, real_length);
 
-                        copy_event cpy2 = zero_memory_copy_event(call_id, destination + real_length,
-                                                                 rw_counter + real_length, zero_length);
+                        copy_event cpy2 = zero_memory_copy_event(
+                            call_id, destination + real_length, rw_counter + real_length, zero_length);
 
                         for (std::size_t i = 0; i < length; i++) {
                             _short_rw_operations.push_back(memory_rw_operation(call_id, destination + i, rw_counter++,
@@ -1007,11 +1073,11 @@ namespace nil {
                     _zkevm_states.back().load_stack(stack, s + 1);
                     _short_rw_operations.push_back(
                         stack_rw_operation(call_id, stack.size() - 1, rw_counter++, false, stack[stack.size() - 1]));
-                    _short_rw_operations.push_back(stack_rw_operation(call_id, stack.size() - s - 1, rw_counter++,
-                                                                      false, stack[stack.size() - s - 1]));
+                    _short_rw_operations.push_back(stack_rw_operation(
+                        call_id, stack.size() - s - 1, rw_counter++, false, stack[stack.size() - s - 1]));
                     zkevm_basic_evm::swapx(s);
-                    _short_rw_operations.push_back(stack_rw_operation(call_id, stack.size() - s - 1, rw_counter++, true,
-                                                                      stack[stack.size() - s - 1]));
+                    _short_rw_operations.push_back(stack_rw_operation(
+                        call_id, stack.size() - s - 1, rw_counter++, true, stack[stack.size() - s - 1]));
                     _short_rw_operations.push_back(
                         stack_rw_operation(call_id, stack.size() - 1, rw_counter++, true, stack[stack.size() - 1]));
                 }
@@ -1020,6 +1086,45 @@ namespace nil {
                     _zkevm_states.back().load_word_field(zkevm_state_word_field::call_context_value,
                                                          call_context_value);
                     zkevm_basic_evm::callvalue();
+                    append_stack_writes(1);
+                }
+
+                void origin() override {
+                    zkevm_basic_evm::origin();
+                    _zkevm_states.back().load_word_field(zkevm_state_word_field::additional_input, stack.back());
+                    append_stack_writes(1);
+                }
+
+                void caller_opcode() override {
+                    zkevm_basic_evm::caller_opcode();
+                    _zkevm_states.back().load_word_field(zkevm_state_word_field::additional_input, stack.back());
+                    append_stack_writes(1);
+                }
+
+                void blockhash() override {
+                    _zkevm_states.back().load_stack(stack, 1);
+                    append_stack_reads(1);
+                    zkevm_basic_evm::blockhash();
+                    _zkevm_states.back().load_word_field(zkevm_state_word_field::additional_input, stack.back());
+                    append_stack_writes(1);
+                }
+
+                void number() override {
+                    zkevm_basic_evm::number();
+                    _zkevm_states.back().load_word_field(zkevm_state_word_field::additional_input, stack.back());
+                    append_stack_writes(1);
+                }
+
+                void timestamp() override {
+                    zkevm_basic_evm::timestamp();
+                    _zkevm_states.back().load_word_field(zkevm_state_word_field::additional_input, stack.back());
+                    append_stack_writes(1);
+                }
+
+                void address() override {
+                    _zkevm_states.back().load_word_field(zkevm_state_word_field::call_context_address,
+                                                         call_context_address);
+                    zkevm_basic_evm::address();
                     append_stack_writes(1);
                 }
 
@@ -1050,8 +1155,7 @@ namespace nil {
                 }
 
                 virtual void keccak() override {
-                    std::size_t offset = std::size_t(stack[stack.size() - 1]);
-                    std::size_t length = std::size_t(stack[stack.size() - 2]);
+                    const auto [offset, length] = stack_memory_range();
 
                     _zkevm_states.back().load_stack(stack, 2);
                     append_stack_reads(2);
@@ -1074,6 +1178,7 @@ namespace nil {
                 }
 
                 virtual void codesize() override {
+                    _zkevm_states.back().load_size_t_field(zkevm_state_size_t_field::bytecode_size, bytecode.size());
                     zkevm_basic_evm::codesize();
                     append_stack_writes(1);
                 }
@@ -1095,8 +1200,7 @@ namespace nil {
                 }
 
                 virtual void return_opcode() override {
-                    std::size_t offset = std::size_t(stack[stack.size() - 1]);
-                    std::size_t length = std::size_t(stack[stack.size() - 2]);
+                    const auto [offset, length] = return_memory_range();
 
                     _zkevm_states.back().load_stack(stack, 2);
                     _zkevm_states.back().load_size_t_field(zkevm_state_size_t_field::depth, depth);
@@ -1121,12 +1225,11 @@ namespace nil {
                 }
 
                 virtual void revert() override {
+                    const auto [offset, length] = return_memory_range();
                     _call_state_data[call_id].is_reverted = true;
 
-                    std::size_t offset = std::size_t(stack[stack.size() - 1]);
-                    std::size_t length = std::size_t(stack[stack.size() - 2]);
-
                     _zkevm_states.back().load_stack(stack, 2);
+                    _zkevm_states.back().load_size_t_field(zkevm_state_size_t_field::depth, depth);
                     _zkevm_states.back().load_size_t_field(zkevm_state_size_t_field::modified_items_amount,
                                                            last_state_counter_stack.back().size());
                     append_stack_reads(2);
@@ -1146,6 +1249,8 @@ namespace nil {
                     // Write call_status in call_context
                     _short_rw_operations.push_back(
                         call_context_header_operation(call_id, call_context_field::call_status, 0));
+                    if (length > 0)
+                        _copy_events.push_back(cpy);
                 }
 
                 virtual void end_call() override {
@@ -1157,6 +1262,8 @@ namespace nil {
                                                         memory.size(),
                                                         gas,
                                                         rw_counter));
+                    _zkevm_states.back().call_status = call_status != 0;
+                    _zkevm_states.back().full_return_size = returndata.size();
                     after_call_last_state_operation_update();
 
                     zkevm_basic_evm::end_call();
@@ -1204,9 +1311,10 @@ namespace nil {
                 virtual void end_transaction() override {
                     BOOST_LOG_TRIVIAL(trace) << "End transaction";
                     after_call_last_state_operation_update();
+                    const std::size_t returned_bytes = returndata.size();
                     zkevm_basic_evm::end_transaction();
                     _short_rw_operations.push_back(
-                        call_context_header_operation(call_id, call_context_field::returndata_size, returndata.size()));
+                        call_context_header_operation(call_id, call_context_field::returndata_size, returned_bytes));
                     _zkevm_states.push_back(zkevm_state(call_id,
                                                         bytecode_hash,
                                                         pc,
@@ -1365,16 +1473,29 @@ namespace nil {
                     _short_rw_operations.push_back(
                         call_context_header_operation(call_id, call_context_field::depth, depth));
                 }
+
                 void append_stack_reads(std::size_t r) {
                     for (std::size_t i = 0; i < r; i++) {
-                        _short_rw_operations.push_back(stack_rw_operation(call_id, stack.size() - 1 - i, rw_counter++,
-                                                                          false, stack[stack.size() - 1 - i]));
+                        _short_rw_operations.push_back(stack_rw_operation(
+                            call_id, stack.size() - 1 - i, rw_counter++, false, stack[stack.size() - 1 - i]));
                     }
                 }
+
+                std::size_t append_returndata_copy_reads(zkevm_state &step) {
+                    const auto last_child = _call_stack.back().lastcall_id;
+                    step.load_stack(stack, 3);
+                    step.load_size_t_field(zkevm_state_size_t_field::lastsubcall_id, last_child);
+                    step.load_size_t_field(zkevm_state_size_t_field::returndatasize, returndata.size());
+                    append_stack_reads(3);
+                    _short_rw_operations.push_back(
+                        call_context_r_operation(call_id, call_context_field::lastcall_id, rw_counter++, last_child));
+                    return last_child;
+                }
+
                 void append_stack_writes(std::size_t w) {
                     for (std::size_t i = 0; i < w; i++) {
-                        _short_rw_operations.push_back(stack_rw_operation(call_id, stack.size() - w + i, rw_counter++,
-                                                                          true, stack[stack.size() - w + i]));
+                        _short_rw_operations.push_back(stack_rw_operation(
+                            call_id, stack.size() - w + i, rw_counter++, true, stack[stack.size() - w + i]));
                     }
                 }
 
@@ -1391,7 +1512,7 @@ namespace nil {
 
                         last_state_counter_stack.back()[k] = rw_counter;
                         s.op = op;
-                        s.is_original = true;    // This operation is not presented in the timeline
+                        s.is_original = true;    // The undo write consumes an RW counter in the failed frame.
                         s.address = addr;
                         s.field = f;
                         s.storage_key = st_k;
@@ -1414,9 +1535,9 @@ namespace nil {
                                 break;
                             }
                             case rw_operation_type::state: {
-                                s.initial_value = _block_initial_state[addr].storage[st_k];
-                                s.call_initial_value = _call_stack.back().state[addr].storage[st_k];
-                                s.previous_value = _accounts_current_state[addr].storage[st_k];
+                                s.initial_value = slot_value(_accounts_initial_state, addr, st_k);
+                                s.call_initial_value = slot_value(_call_stack.back().state, addr, st_k);
+                                s.previous_value = slot_value(_accounts_current_state, addr, st_k);
                                 s.value = s.call_initial_value;
                                 break;
                             }
@@ -1538,11 +1659,13 @@ namespace nil {
                                 break;
                             }
                             case rw_operation_type::state: {
-                                s.initial_value = _block_initial_state[addr].storage[st_k];
-                                s.call_initial_value = _call_stack[_call_stack.size() - 2].state[addr].storage[st_k];
-                                s.previous_value = depth == 2 ? _accounts_initial_state[addr].storage[st_k] :
-                                                                _call_stack.back().state[addr].storage[st_k];
-                                s.value = _accounts_current_state[addr].storage[st_k];
+                                s.initial_value =
+                                    slot_value(depth == 2 ? _block_initial_state : _accounts_initial_state, addr, st_k);
+                                s.call_initial_value =
+                                    slot_value(_call_stack[_call_stack.size() - 2].state, addr, st_k);
+                                s.previous_value = slot_value(
+                                    depth == 2 ? _accounts_initial_state : _call_stack.back().state, addr, st_k);
+                                s.value = slot_value(_accounts_current_state, addr, st_k);
                                 break;
                             }
                             case rw_operation_type::transient_storage:

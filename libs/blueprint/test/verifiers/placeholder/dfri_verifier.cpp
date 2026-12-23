@@ -61,7 +61,8 @@
 #include <nil/crypto3/algebra/random_element.hpp>
 
 #include <nil/blueprint/components/systems/snark/plonk/verifier/dfri_verifier.hpp>
-#include "../../pasta_poseidon.hpp"
+#include "pasta_dfri_reference.hpp"
+#include <nil/crypto3/hash/keccak.hpp>
 #include "../../test_plonk_component.hpp"
 
 using namespace nil;
@@ -335,8 +336,8 @@ template<typename FieldType>
 std::pair<test_setup_struct<FieldType>, nil::blueprint::components::detail::dfri_proof_wrapper<FieldType>>
     prepare_small_test(bool print_enable = false) {
     using field_type = FieldType;
-    using merkle_hash_type = nil::blueprint::test::pasta_hash<FieldType>;
-    using transcript_hash_type = nil::blueprint::test::pasta_hash<FieldType>;
+    using merkle_hash_type = nil::blueprint::test::pasta_dfri_hash;
+    using transcript_hash_type = nil::blueprint::test::pasta_dfri_hash;
 
     using val = typename field_type::value_type;
     using integral_type = typename field_type::integral_type;
@@ -475,10 +476,7 @@ void test_dfri_verifier(const test_setup_struct<FieldType> &test_setup,
         test_setup.eval_map    // fri_params, batches_sizes, evaluation_points_num, eval_map
     );
 
-    // TODO: remove it if we don't need test_plonk_component.
-    bool expected_res = true;
-    auto result_check = [&expected_res](assignment_table_type &assignment,
-                                        typename component_type::result_type &real_res) { return true; };
+    auto result_check = [](assignment_table_type &, typename component_type::result_type &) { };
 
     nil::blueprint::components::detail::dfri_proof_input_vars<field_type> input_vars(
         test_setup.component_fri_params,
@@ -488,15 +486,23 @@ void test_dfri_verifier(const test_setup_struct<FieldType> &test_setup,
     if (input_vars.all_vars().size() != test_input.vector().size())
         std::cout << "Wrong public input column length " << input_vars.all_vars().size()
                   << " != " << test_input.vector().size() << std::endl;
-    BOOST_ASSERT(input_vars.all_vars().size() == test_input.vector().size());
+    BOOST_REQUIRE(input_vars.all_vars().size() == test_input.vector().size());
 
     table_description_type desc(WitnessAmount, 1, 1, 35);    // Witness, public inputs, constants, selectors
 
-    using hash_type = nil::blueprint::test::pasta_hash<field_type>;
+    using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     nil::crypto3::test_component<component_type, field_type, hash_type, 9>(
         component_instance, desc, test_input.vector(), result_check, input_vars,
         nil::blueprint::connectedness_check_type::type::NONE, test_setup.component_fri_params, test_setup.batches_sizes,
         test_setup.evaluation_points_amount, test_setup.eval_map);
+    if constexpr (WitnessAmount == 15) {
+        auto corrupted = test_input.vector();
+        corrupted.at(input_vars.final_polynomial.at(0).rotation) += val::one();
+        nil::crypto3::test_component_to_fail<component_type, field_type, hash_type, 9>(
+            component_instance, desc, corrupted, result_check, input_vars,
+            nil::blueprint::connectedness_check_type::type::NONE, test_setup.component_fri_params,
+            test_setup.batches_sizes, test_setup.evaluation_points_amount, test_setup.eval_map);
+    }
 }
 
 template<typename field_type>

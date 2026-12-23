@@ -171,7 +171,7 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
         }
 
         for (int i = 0; i < 4; i++) {
-            assert(var_value(assignment, real_res.output[i]) == expected_res[i]);
+            BOOST_REQUIRE(var_value(assignment, real_res.output[i]) == expected_res[i]);
         }
 
         // std::cout << "expected F: " << expected_res << std::endl;

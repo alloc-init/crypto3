@@ -24,12 +24,21 @@
 
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <iterator>
+#include <optional>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+
 #include <nil/crypto3/algebra/random_element.hpp>
 
 #include <nil/crypto3/hash/algorithm/hash.hpp>
 #include <nil/crypto3/hash/keccak.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/plonk/params.hpp>
 
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 
@@ -41,8 +50,6 @@
 #include <nil/crypto3/zk/snark/systems/plonk/placeholder/params.hpp>
 #include <nil/crypto3/zk/snark/systems/plonk/placeholder/preprocessor.hpp>
 #include <nil/blueprint/bbf/circuit_builder.hpp>
-
-#include <nil/crypto3/math/polynomial/types/polymorphic_polynomial_dfs.hpp>
 
 #include <nil/blueprint/utils/constraint_system_stat.hpp>
 #include <boost/algorithm/string.hpp>
@@ -96,6 +103,40 @@ protected:
     bool check_trace = true;
     bool assign = true;
     bool force_incompatibe_circuits_for_field = false;
+    std::optional<zkevm_opcode> unsupported_packed_opcode;
+    std::optional<zkevm_opcode> unsupported_small_opcode;
+    std::optional<zkevm_opcode> expected_memory_fault;
+
+    void expect_execution_rejections(l1_size_restrictions &limits, zkevm_opcode packed, zkevm_opcode small,
+                                     std::size_t child_frames) {
+        unsupported_packed_opcode = packed;
+        unsupported_small_opcode = small;
+        limits.max_small_field_call_frames = child_frames;
+        limits.max_small_field_read_write_rows = limits.max_rw;
+        limits.max_small_field_call_copy_rows = limits.max_copy;
+        limits.max_small_field_exponentiation_steps = limits.max_exp_rows;
+    }
+
+    template<typename Check>
+    void check_execution_rejection(Check check, const std::string &expected) {
+        try {
+            check();
+            BOOST_ERROR("Expected execution rejection: " << expected);
+        } catch (const std::invalid_argument &error) {
+            BOOST_CHECK_EQUAL(error.what(), expected);
+        }
+    }
+
+    template<typename Check>
+    void check_packed_execution(Check check) {
+        if (unsupported_packed_opcode) {
+            const auto expected =
+                "Unsupported big-field zkEVM opcode " + std::to_string(opcode_to_number(*unsupported_packed_opcode));
+            check_execution_rejection(check, expected);
+        } else {
+            BOOST_CHECK(check());
+        }
+    }
 
 public:
     zkEVMDebugTTTestFixture() {
@@ -127,13 +168,13 @@ public:
             debugtt_block_loader loader(path);
             nil::blueprint::bbf::zkevm_basic_evm evm((abstract_block_loader *)(&loader));
             evm.execute_blocks();
-            BOOST_ASSERT(evm.get_execution_status());
+            BOOST_REQUIRE(evm.get_execution_status());
         }
 
         if (check_trace) {
             debugtt_block_loader loader(path);
             debugtt_trace_checker trace_checker(&loader);
-            BOOST_ASSERT(trace_checker.get_execution_status());
+            BOOST_REQUIRE(trace_checker.get_execution_status());
         }
     }
 
@@ -141,7 +182,17 @@ public:
         debugtt_block_loader loader(path);
         auto circuit_inputs = nil::blueprint::bbf::zkevm_basic_input_generator((abstract_block_loader *)(&loader));
         BOOST_LOG_TRIVIAL(trace) << circuit_inputs.print_statistics();
-        BOOST_ASSERT(circuit_inputs.get_execution_status());
+        BOOST_REQUIRE(circuit_inputs.get_execution_status());
+        if (expected_memory_fault) {
+            std::vector<zkevm_word_type> offsets;
+            for (const auto &step : circuit_inputs.zkevm_states()) {
+                if (step.opcode() == opcode_to_number(*expected_memory_fault))
+                    offsets.push_back(step.stack_top());
+            }
+            const std::array<zkevm_word_type, 7> expected {
+                0x3fffdf, 0x3fffe0, 0x3ffffe, 0x3fffff, 0x400000, zkevm_word_type(0xff) << 248, ~zkevm_word_type(0)};
+            BOOST_CHECK_EQUAL_COLLECTIONS(offsets.begin(), offsets.end(), expected.begin(), expected.end());
+        }
         return circuit_inputs;
     }
 
@@ -152,7 +203,7 @@ public:
         const std::string keccak_circuit = "keccak";
         if (should_run_circuit(keccak_circuit)) {
             typename nil::blueprint::bbf::zkevm_big_field::zkevm_keccak<
-                FieldType, nil::blueprint::bbf::GenerationStage::ASSIGNMENT>::input_type keccak_assignment_input;
+                FieldType, nil::blueprint::bbf::GenerationStage::assignment>::input_type keccak_assignment_input;
             keccak_assignment_input.rlc_challenge = 7;
             keccak_assignment_input.private_input = circuit_inputs.keccaks();
             bool result = test_bbf_component<FieldType, nil::blueprint::bbf::zkevm_big_field::zkevm_keccak>(
@@ -168,7 +219,7 @@ public:
         const std::string exp_circuit = "exp";
         if (should_run_circuit(exp_circuit)) {
             BOOST_LOG_TRIVIAL(info) << std::endl << "circuit '" << exp_circuit << "'";
-            typename zkevm_big_field::exponentiation<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_big_field::exponentiation<SmallFieldType, GenerationStage::assignment>::input_type
                 exp_assignment_input = circuit_inputs.exponentiations();
             bool result = test_bbf_component<FieldType, nil::blueprint::bbf::zkevm_big_field::exponentiation>(
                 "exp", {}, exp_assignment_input, s.max_exp_rows, s.max_exponentiations);
@@ -183,7 +234,7 @@ public:
         const std::string bytecode_circuit = "bytecode";
         if (should_run_circuit(bytecode_circuit)) {
             BOOST_LOG_TRIVIAL(info) << std::endl << "circuit '" << bytecode_circuit << "'";
-            typename zkevm_big_field::bytecode<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_big_field::bytecode<SmallFieldType, GenerationStage::assignment>::input_type
                 bytecode_assignment_input;
             bytecode_assignment_input.rlc_challenge = 7;
             bytecode_assignment_input.bytecodes = circuit_inputs.bytecodes();
@@ -202,7 +253,7 @@ public:
         const std::string rw_circuit = "rw";
         if (should_run_circuit(rw_circuit)) {
             BOOST_LOG_TRIVIAL(info) << std::endl << "circuit '" << rw_circuit << "'";
-            typename zkevm_big_field::rw<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type rw_assignment_input;
+            typename zkevm_big_field::rw<SmallFieldType, GenerationStage::assignment>::input_type rw_assignment_input;
             rw_assignment_input.rw_trace = circuit_inputs.short_rw_operations();
             rw_assignment_input.timeline = circuit_inputs.timeline();
             rw_assignment_input.state_trace = circuit_inputs.state_operations();
@@ -220,7 +271,7 @@ public:
         const std::string state_circuit = "state";
         if (should_run_circuit(state_circuit)) {
             BOOST_LOG_TRIVIAL(info) << std::endl << "circuit '" << state_circuit << "'";
-            typename zkevm_big_field::state_transition<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_big_field::state_transition<SmallFieldType, GenerationStage::assignment>::input_type
                 state_assignment_input;
             state_assignment_input.state_trace = circuit_inputs.state_operations();
             state_assignment_input.call_state_data = circuit_inputs.call_state_data();
@@ -238,7 +289,7 @@ public:
         const std::string copy_circuit = "copy";
         if (should_run_circuit(copy_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << copy_circuit << "'";
-            typename zkevm_big_field::copy<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_big_field::copy<SmallFieldType, GenerationStage::assignment>::input_type
                 copy_assignment_input;
             copy_assignment_input.rlc_challenge = 7;
             copy_assignment_input.bytecodes = circuit_inputs.bytecodes();
@@ -259,7 +310,7 @@ public:
         const std::string zkevm_circuit = "zkevm";
         if (should_run_circuit(zkevm_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << zkevm_circuit << "'";
-            typename zkevm_big_field::zkevm<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_big_field::zkevm<SmallFieldType, GenerationStage::assignment>::input_type
                 zkevm_assignment_input;
             zkevm_assignment_input.rlc_challenge = 7;
             zkevm_assignment_input.bytecodes = circuit_inputs.bytecodes();
@@ -270,10 +321,11 @@ public:
             zkevm_assignment_input.exponentiations = circuit_inputs.exponentiations();
             zkevm_assignment_input.state_operations = circuit_inputs.state_operations();
 
-            bool result = test_bbf_component<FieldType, nil::blueprint::bbf::zkevm_big_field::zkevm>(
-                "zkevm", {}, zkevm_assignment_input, s.max_zkevm_rows, s.max_copy, s.max_rw, s.max_exponentiations,
-                s.max_bytecode, s.max_state);
-            BOOST_CHECK(result);
+            check_packed_execution([&] {
+                return test_bbf_component<FieldType, zkevm_big_field::zkevm>(
+                    "zkevm", {}, zkevm_assignment_input, s.max_zkevm_rows, s.max_copy, s.max_rw, s.max_exponentiations,
+                    s.max_bytecode, s.max_state);
+            });
         }
     }
 
@@ -284,7 +336,7 @@ public:
         const std::string zkevm_wide_circuit = "zkevm-wide";
         if (should_run_circuit(zkevm_wide_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << zkevm_wide_circuit << "'";
-            typename zkevm_big_field::zkevm_wide<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_big_field::zkevm_wide<SmallFieldType, GenerationStage::assignment>::input_type
                 zkevm_wide_assignment_input;
             zkevm_wide_assignment_input.rlc_challenge = 7;
             zkevm_wide_assignment_input.bytecodes = circuit_inputs.bytecodes();
@@ -295,10 +347,11 @@ public:
             zkevm_wide_assignment_input.exponentiations = circuit_inputs.exponentiations();
             zkevm_wide_assignment_input.state_operations = circuit_inputs.state_operations();
 
-            bool result = test_bbf_component<FieldType, nil::blueprint::bbf::zkevm_big_field::zkevm_wide>(
-                "zkevm_wide", {}, zkevm_wide_assignment_input, s.max_zkevm_rows, s.max_copy, s.max_rw,
-                s.max_exponentiations, s.max_bytecode, s.max_state);
-            BOOST_CHECK(result);
+            check_packed_execution([&] {
+                return test_bbf_component<FieldType, zkevm_big_field::zkevm_wide>(
+                    "zkevm_wide", {}, zkevm_wide_assignment_input, s.max_zkevm_rows, s.max_copy, s.max_rw,
+                    s.max_exponentiations, s.max_bytecode, s.max_state);
+            });
         }
     }
 
@@ -309,7 +362,7 @@ public:
         const std::string small_rw_circuit = "rw-s";
         if (should_run_circuit(small_rw_circuit)) {
             BOOST_LOG_TRIVIAL(info) << std::endl << "circuit '" << small_rw_circuit << "'";
-            typename zkevm_small_field::rw<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type rw_assignment_input;
+            typename zkevm_small_field::rw<SmallFieldType, GenerationStage::assignment>::input_type rw_assignment_input;
             rw_assignment_input.rw_trace = circuit_inputs.short_rw_operations();
             rw_assignment_input.timeline = circuit_inputs.timeline();
             rw_assignment_input.state_trace = circuit_inputs.state_operations();
@@ -328,7 +381,7 @@ public:
         const std::string small_bytecode_circuit = "bytecode-s";
         if (should_run_circuit(small_bytecode_circuit)) {
             BOOST_LOG_TRIVIAL(info) << std::endl << "circuit '" << small_bytecode_circuit << "'";
-            typename zkevm_small_field::bytecode<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_small_field::bytecode<SmallFieldType, GenerationStage::assignment>::input_type
                 bytecode_assignment_input;
             bytecode_assignment_input.rlc_challenge = 7;
             bytecode_assignment_input.bytecodes = circuit_inputs.bytecodes();
@@ -348,7 +401,7 @@ public:
         const std::string zkevm_s_circuit = "zkevm-s";
         if (should_run_circuit(zkevm_s_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << zkevm_s_circuit << "'";
-            typename zkevm_small_field::zkevm<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_small_field::zkevm<SmallFieldType, GenerationStage::assignment>::input_type
                 zkevm_assignment_input;
             zkevm_assignment_input.rlc_challenge = 7;
             zkevm_assignment_input.bytecodes = circuit_inputs.bytecodes();
@@ -356,13 +409,39 @@ public:
             zkevm_assignment_input.rw_operations = circuit_inputs.short_rw_operations();
             zkevm_assignment_input.copy_events = circuit_inputs.copy_events();
             zkevm_assignment_input.zkevm_states = circuit_inputs.zkevm_states();
-            // zkevm_assignment_input.exponentiations = circuit_inputs.exponentiations();
             zkevm_assignment_input.state_operations = circuit_inputs.state_operations();
+            if (s.max_small_field_read_write_rows != 0) {
+                zkevm_assignment_input.timeline = circuit_inputs.timeline();
+                zkevm_assignment_input.call_state_data = circuit_inputs.call_state_data();
+            }
 
-            bool result = test_bbf_component<SmallFieldType, nil::blueprint::bbf::zkevm_small_field::zkevm>(
-                "zkevm-s", {}, zkevm_assignment_input, s.max_zkevm_small_field_rows, s.max_copy_events,
-                s.instances_rw_8, s.instances_rw_256, s.max_exponentiations, s.max_bytecode, s.max_state);
-            BOOST_CHECK(result);
+            const auto execute = [&] {
+                return test_bbf_component<SmallFieldType, zkevm_small_field::zkevm>(
+                    "zkevm-s", {}, zkevm_assignment_input, s.max_zkevm_small_field_rows, s.max_copy_events,
+                    s.instances_rw_8, s.instances_rw_256, s.max_exponentiations, s.max_bytecode, s.max_state,
+                    s.max_small_field_exponentiation_steps, s.max_small_field_read_write_rows,
+                    zkevm_small_field::call_frame_limits {.frames = s.max_small_field_call_frames,
+                                                          .copy_rows = s.max_small_field_call_copy_rows,
+                                                          .prove_memory_oog = s.prove_small_field_memory_oog});
+            };
+            if (unsupported_small_opcode) {
+                const auto opcode = opcode_to_number(*unsupported_small_opcode);
+                const auto &steps = zkevm_assignment_input.zkevm_states;
+                const auto step = std::find_if(steps.begin(), steps.end(),
+                                               [opcode](const auto &state) { return state.opcode() == opcode; });
+                BOOST_REQUIRE(step != steps.end());
+                std::ostringstream message;
+                if (*unsupported_small_opcode == zkevm_opcode::DELEGATECALL) {
+                    // The frame validator reaches the unimplemented DELEGATECALL's return before opcode assignment.
+                    message << "CALL frames must close in stack order";
+                } else {
+                    message << "Unsupported small-field zkEVM opcode 0x" << std::hex << opcode << std::dec
+                            << " at trace step " << std::distance(steps.begin(), step);
+                }
+                check_execution_rejection(execute, message.str());
+            } else {
+                BOOST_CHECK(execute());
+            }
         }
     }
 
@@ -374,7 +453,7 @@ public:
         const std::string copy_s_circuit = "copy-s";
         if (should_run_circuit(copy_s_circuit)) {
             BOOST_LOG_TRIVIAL(info) << "circuit '" << copy_s_circuit << "'";
-            typename zkevm_small_field::copy<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_small_field::copy<SmallFieldType, GenerationStage::assignment>::input_type
                 copy_assignment_input;
             copy_assignment_input.rlc_challenge = 7;
             copy_assignment_input.bytecodes = circuit_inputs.bytecodes();
@@ -396,7 +475,7 @@ public:
         const std::string state_circuit = "state-s";
         if (should_run_circuit(state_circuit)) {
             BOOST_LOG_TRIVIAL(info) << std::endl << "circuit '" << state_circuit << "'";
-            typename zkevm_small_field::state_transition<SmallFieldType, GenerationStage::ASSIGNMENT>::input_type
+            typename zkevm_small_field::state_transition<SmallFieldType, GenerationStage::assignment>::input_type
                 state_assignment_input;
             state_assignment_input.state_trace = circuit_inputs.state_operations();
             state_assignment_input.call_state_data = circuit_inputs.call_state_data();
@@ -461,8 +540,14 @@ public:
             test_big_rw_circuit<FieldType>(circuit_inputs, s);
             test_big_state_circuit<FieldType>(circuit_inputs, s);
             test_big_copy_circuit<FieldType>(circuit_inputs, s);
-            test_big_zkevm_circuit<FieldType>(circuit_inputs, s);
-            test_big_zkevm_wide_circuit<FieldType>(circuit_inputs, s);
+            // The execution circuits use packed operands that require a large base field.
+            if constexpr (BIG_FIELD) {
+                test_big_zkevm_circuit<FieldType>(circuit_inputs, s);
+                test_big_zkevm_wide_circuit<FieldType>(circuit_inputs, s);
+            } else {
+                BOOST_REQUIRE_MESSAGE(!should_run_circuit("zkevm") && !should_run_circuit("zkevm-wide"),
+                                      "Packed execution circuits require a large base field");
+            }
         }
 
         test_small_rw_circuit<FieldType>(circuit_inputs, s);

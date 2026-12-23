@@ -56,6 +56,7 @@ namespace nil {
                     keccak_round<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
 
                 using manifest_type = nil::blueprint::plonk_component_manifest;
+
                 class gate_manifest_type : public component_gate_manifest {
                 public:
                     static const constexpr std::size_t clamp = 15;    // What is it?
@@ -165,6 +166,7 @@ namespace nil {
                 struct result_type {
                     result_type() {
                     }
+
                     std::vector<std::reference_wrapper<var>> all_vars() {
                         return {};
                     }
@@ -444,12 +446,14 @@ namespace nil {
                               << std::endl;
                 };
 
-                keccak_dynamic(
-                    std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
-                    std::initializer_list<typename component_type::constant_container_type::value_type> constants,
-                    std::initializer_list<typename component_type::public_input_container_type::value_type>
-                        public_inputs,
-                    std::size_t max_blocks_, std::size_t lpc_ = 7) :
+                keccak_dynamic(std::initializer_list<typename component_type::witness_container_type::value_type>
+                                   witnesses,
+                               std::initializer_list<typename component_type::constant_container_type::value_type>
+                                   constants,
+                               std::initializer_list<typename component_type::public_input_container_type::value_type>
+                                   public_inputs,
+                               std::size_t max_blocks_,
+                               std::size_t lpc_ = 7) :
                     component_type(witnesses, constants, public_inputs), max_blocks(max_blocks_),
                     limit_permutation_column(lpc_), round_tf(witnesses, constants, public_inputs, true, false, lpc_),
                     round_ff(witnesses, constants, public_inputs, false, false, lpc_) {
@@ -506,8 +510,8 @@ namespace nil {
                 header_constraints.push_back((1 - m.h.is_first) * (m.h.hash_hi - m.h.hash_hi_prev));          // BT6
                 header_constraints.push_back((1 - m.h.is_first) * (m.h.hash_lo - m.h.hash_lo_prev));          // BT7
                 header_constraints.push_back((1 - m.h.is_first) * (m.h.rlc_before_prev - m.h.rlc_before));    // BT8
-                header_constraints.push_back((1 - m.h.is_first) * (1 - m.h.is_last) *
-                                             (m.h.l_prev - m.h.l - 136));    // BT9
+                header_constraints.push_back((1 - m.h.is_first) * (1 - m.h.is_last) * (m.h.l_prev - m.h.l - 136));
+                // BT9
 
                 header_lookup_constraints.push_back(
                     {lookup_tables_indices.at("keccak_pack_table/range_check_16bit"), {m.h.L}});
@@ -547,12 +551,15 @@ namespace nil {
                 const integral_type sparse_x80 = component.round_tf.sparse_x80 >> 144;
                 const integral_type sparse_x7f = component.round_tf.sparse_x7f >> 144;
                 xor_constraints.push_back((m.s.rng_next - sparse_x80 - m.s.rng) *
-                                          (m.s.rng_next - sparse_x7f + m.s.rng));    // XOR1
+                                          (m.s.rng_next - sparse_x7f + m.s.rng));
+                // XOR1
                 // xor_constraints.push_back((m.s.ch * (m.s.ch - 1))); -- not necessary, controlled by copy constraints
                 xor_constraints.push_back((m.s.rng_next - sparse_x7f + m.s.rng) *
-                                          (m.s.XOR - m.s.rng_next + sparse_x80));    // XOR2
+                                          (m.s.XOR - m.s.rng_next + sparse_x80));
+                // XOR2
                 xor_constraints.push_back((m.s.rng_next - sparse_x80 - m.s.rng) *
-                                          (m.s.XOR - m.s.rng_next - sparse_x80));    // XOR3
+                                          (m.s.XOR - m.s.rng_next - sparse_x80));
+                // XOR3
                 // XOR_next - is_last * XOR - (1-is_last) * rng_next
                 xor_constraints.push_back((m.s.XOR_next - m.s.ch * m.s.XOR - (1 - m.s.ch) * m.s.rng_next));    // XOR4
                 selector_indices.push_back(bp.add_gate(xor_constraints));
@@ -875,7 +882,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename keccak_dynamic_component<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t cur_row = start_row_index;
 
                 using component_type = keccak_dynamic_component<BlueprintFieldType>;
@@ -1229,7 +1235,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename keccak_dynamic_component<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 assignment.constant(component.C(0), start_row_index) = 0;
                 assignment.constant(component.C(0), start_row_index + 1) = 1;
                 std::size_t row = start_row_index + 2;

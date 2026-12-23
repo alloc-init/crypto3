@@ -71,12 +71,12 @@ void test_bit_shift(typename BlueprintFieldType::value_type input,
 
     std::vector<value_type> public_input = {input};
 
-    bool expected_to_pass = input < value_type(2).pow(BlueprintFieldType::modulus_bits - 1);
+    const bool expected_to_pass = input < value_type(2).pow(BitsAmount);
 
     auto result_check = [&expected_res, expected_to_pass](AssignmentType &assignment,
                                                           typename component_type::result_type &real_res) {
         if (expected_to_pass) {
-            assert(var_value(assignment, real_res.output) == expected_res);
+            BOOST_REQUIRE(var_value(assignment, real_res.output) == expected_res);
         }
     };
 
@@ -109,16 +109,15 @@ void calculate_expected_and_test_bit_shift(typename BlueprintFieldType::value_ty
     using value_type = typename BlueprintFieldType::value_type;
     using integral_type = typename BlueprintFieldType::integral_type;
 
-    integral_type max = integral_type(1) << BitsAmount;
-    integral_type input_integral = integral_type(input.to_integral()) % max;
+    const integral_type modulus = integral_type(1) << BitsAmount;
+    const integral_type input_integral = input.to_integral();
     value_type expected_res = 0;
 
     if (Mode == bit_shift_mode::RIGHT) {
         expected_res = input_integral >> Shift;
     } else if (Mode == bit_shift_mode::LEFT) {
-        expected_res = (input_integral << Shift) % max;
+        expected_res = (input_integral << Shift) % modulus;
     }
-    input = value_type(input_integral);
     test_bit_shift<BlueprintFieldType, WitnessesAmount, BitsAmount, Shift, Mode>(input, expected_res);
 }
 
@@ -128,7 +127,7 @@ void test_shift_specific_inputs() {
     using value_type = typename BlueprintFieldType::value_type;
     using integral_type = typename BlueprintFieldType::integral_type;
 
-    value_type max_elem = value_type(integral_type(1) << (BlueprintFieldType::modulus_bits - 1) - 1);
+    const value_type max_elem = (integral_type(1) << BitsAmount) - 1;
 
     calculate_expected_and_test_bit_shift<BlueprintFieldType, WitnessesAmount, BitsAmount, Shift, Mode>(1);
     calculate_expected_and_test_bit_shift<BlueprintFieldType, WitnessesAmount, BitsAmount, Shift, Mode>(0);
@@ -308,32 +307,32 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_bit_shift_constant_left_test_9_254_253
 
 BOOST_AUTO_TEST_CASE(blueprint_non_native_bit_shift_constant_right_test_15_128_32) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
-    test_shift<field_type, 15, 254, 32, bit_shift_mode::RIGHT>();
+    test_shift<field_type, 15, 128, 32, bit_shift_mode::RIGHT>();
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_non_native_bit_shift_constant_right_test_15_128_64) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
-    test_shift<field_type, 15, 254, 64, bit_shift_mode::RIGHT>();
+    test_shift<field_type, 15, 128, 64, bit_shift_mode::RIGHT>();
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_non_native_bit_shift_constant_right_test_15_128_17) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
-    test_shift<field_type, 15, 254, 128, bit_shift_mode::RIGHT>();
+    test_shift<field_type, 15, 128, 17, bit_shift_mode::RIGHT>();
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_non_native_bit_shift_constant_left_test_15_128_32) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
-    test_shift<field_type, 15, 254, 32, bit_shift_mode::LEFT>();
+    test_shift<field_type, 15, 128, 32, bit_shift_mode::LEFT>();
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_non_native_bit_shift_constant_left_test_15_128_64) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
-    test_shift<field_type, 15, 254, 64, bit_shift_mode::LEFT>();
+    test_shift<field_type, 15, 128, 64, bit_shift_mode::LEFT>();
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_non_native_bit_shift_constant_left_test_15_128_17) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
-    test_shift<field_type, 15, 254, 128, bit_shift_mode::LEFT>();
+    test_shift<field_type, 15, 128, 17, bit_shift_mode::LEFT>();
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_non_native_bit_shift_constant_test_zero_shift) {

@@ -24,6 +24,10 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/storage.hpp>
+
 #include <numeric>
 #include <algorithm>
 
@@ -67,24 +71,25 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             TYPE R_hi_inv;    //  (previous_V_hi - V_hi).inversed()
             TYPE R_lo_inv;    //  (previous_V_lo - V_lo).inversed()
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                auto storage_key = current_state.stack_top();
-                auto call_context_address = current_state.call_context_address();
+            if constexpr (stage == GenerationStage::assignment) {
+                const zkevm_common::storage_write slot(current_state);
+                const auto &storage_key = slot.key;
+                const auto &call_context_address = slot.address;
 
                 K_hi = w_hi<FieldType>(storage_key);
                 K_lo = w_lo<FieldType>(storage_key);
                 BOOST_LOG_TRIVIAL(trace) << "\tKey = " << current_state.stack_top() << "=[" << storage_key
                                          << "] value = " << current_state.stack_top(1) << std::endl;
-                auto initial_v = w_to_16(current_state.initial_storage(storage_key));
-                auto previous_v = w_to_16(current_state.storage(current_state.stack_top()));
-                auto v = w_to_16(current_state.stack_top(1));
+                auto initial_v = w_to_16(slot.original);
+                auto previous_v = w_to_16(slot.current);
+                auto v = w_to_16(slot.replacement);
 
-                TYPE initial_V_hi = w_hi<FieldType>(current_state.initial_storage(current_state.stack_top()));
-                TYPE initial_V_lo = w_lo<FieldType>(current_state.initial_storage(current_state.stack_top()));
-                TYPE previous_V_hi = w_hi<FieldType>(current_state.storage(current_state.stack_top()));
-                TYPE previous_V_lo = w_lo<FieldType>(current_state.storage(current_state.stack_top()));
-                TYPE V_hi = w_hi<FieldType>(current_state.stack_top(1));
-                TYPE V_lo = w_lo<FieldType>(current_state.stack_top(1));
+                TYPE initial_V_hi = w_hi<FieldType>(slot.original);
+                TYPE initial_V_lo = w_lo<FieldType>(slot.original);
+                TYPE previous_V_hi = w_hi<FieldType>(slot.current);
+                TYPE previous_V_lo = w_lo<FieldType>(slot.current);
+                TYPE V_hi = w_hi<FieldType>(slot.replacement);
+                TYPE V_lo = w_lo<FieldType>(slot.replacement);
 
                 TYPE previous_V_sum;
                 for (std::size_t i = 0; i < 16; i++) {
@@ -94,19 +99,19 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                     V[i] = v[i];
                 }
                 previous_V_sum_inv = previous_V_sum == 0 ? 0 : previous_V_sum.inversed();
-                was_zero = (previous_V_sum == 0);
+                was_zero = slot.flags.was_zero;
 
                 call_context_address_hi = w_hi<FieldType>(call_context_address);
                 call_context_address_lo = w_lo<FieldType>(call_context_address);
 
-                is_cold = 1 - current_state.was_accessed(call_context_address, 0, storage_key);
+                is_cold = 1 - slot.warm;
                 is_clean_hi = (initial_V_hi == previous_V_hi);
                 is_clean_lo = (initial_V_lo == previous_V_lo);
-                is_clean = is_clean_hi * is_clean_lo;
+                is_clean = slot.flags.clean;
 
                 is_equal_hi = (previous_V_hi == V_hi);
                 is_equal_lo = (previous_V_lo == V_lo);
-                is_equal = is_equal_hi * is_equal_lo;
+                is_equal = slot.flags.equal;
 
                 D_hi_inv = (initial_V_hi - previous_V_hi) == 0 ? 0 : (initial_V_hi - previous_V_hi).inversed();
                 D_lo_inv = (initial_V_lo - previous_V_lo) == 0 ? 0 : (initial_V_lo - previous_V_lo).inversed();
@@ -183,23 +188,14 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             constrain(is_equal - is_equal_hi * is_equal_lo);
             constrain(is_clean - is_clean_hi * is_clean_lo);
 
-            TYPE gas_cost = 100 +                                             // is_clean anyway
-                            is_cold * 2100 +                                  // is_cold
-                            is_clean * (1 - is_equal) * was_zero * 19900 +    // is_clean => is_cold
-                            is_clean * (1 - is_equal) * (1 - was_zero) * 2800;
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            TYPE gas_cost = sstore_cost(is_cold, is_clean, is_equal, was_zero);
+            if constexpr (stage == GenerationStage::assignment) {
                 BOOST_LOG_TRIVIAL(trace) << "\tGas cost = " << gas_cost << std::endl;
             }
 
             // TODO: Append refunds
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(0) - 1);             // PC transition
-                constrain(current_state.gas(0) - current_state.gas_next() - gas_cost);    // GAS transition
-                constrain(current_state.stack_size(0) - current_state.stack_size_next() -
-                          2);                                                                  // stack_size transition
-                constrain(current_state.memory_size(0) - current_state.memory_size_next());    // memory_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(0) -
-                          4);    // rw_counter transition
+            if constexpr (stage == GenerationStage::constraints) {
+                zkevm_common::storage_transition(context_object, current_state, 0, 2, gas_cost);
 
                 // Prove call_context_address correctness
                 lookup(rw_table<FieldType, stage>::call_context_lookup(
@@ -270,21 +266,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
         }
     };
 
-    template<typename FieldType>
-    class zkevm_sstore_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_sstore_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_sstore_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-        virtual std::size_t rows_amount() override {
-            return 2;
-        }
+    template<typename Field>
+    class zkevm_sstore_operation : public zkevm_common::component_opcode<opcode_abstract<Field>, zkevm_sstore_bbf, 2> {
     };
 }    // namespace nil::blueprint::bbf::zkevm_big_field

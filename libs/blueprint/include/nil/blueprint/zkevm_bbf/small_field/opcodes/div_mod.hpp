@@ -27,393 +27,251 @@
 
 #pragma once
 
-#include <algorithm>
-#include <nil/blueprint/zkevm_bbf/small_field/opcodes/abstract_opcode.hpp>
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_words.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_transition.hpp>
+
+#include <cstddef>
 #include <numeric>
 #include <vector>
 
+#include <nil/blueprint/zkevm_bbf/small_field/opcodes/abstract_opcode.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/subcomponents/word_limb_arithmetic.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/tables/rw_256.hpp>
+
 namespace nil::blueprint::bbf::zkevm_small_field {
-    template<typename FieldType, GenerationStage stage>
+    template<typename FieldType, GenerationStage stage, bool signed_arithmetic = false>
     class zkevm_div_mod_bbf : generic_component<FieldType, stage> {
+    public:
+        using typename generic_component<FieldType, stage>::context_type;
+        using typename generic_component<FieldType, stage>::TYPE;
+
+    private:
         using generic_component<FieldType, stage>::allocate;
-        using generic_component<FieldType, stage>::copy_constrain;
         using generic_component<FieldType, stage>::constrain;
         using generic_component<FieldType, stage>::lookup;
-        using generic_component<FieldType, stage>::lookup_table;
-        using value_type = typename FieldType::value_type;
 
-        constexpr static const std::size_t chunk_amount = 16;
-        constexpr static const std::size_t chunk_8_amount = 32;
-        constexpr static const value_type two_16 = 65536;
+        using chunks = std::vector<TYPE>;
+        static constexpr std::size_t limb_count = 16;
+        static constexpr std::size_t byte_count = 2 * limb_count;
+        static constexpr std::size_t limb_base = 1 << 16;
+        static_assert(FieldType::modulus > (1u << 29), "EVM division requires a field larger than 2^29");
+
+        void allocate_chunks(chunks &values, std::size_t column, std::size_t row) {
+            for (std::size_t i = 0; i < values.size(); ++i) {
+                allocate(values[i], column + i, row);
+            }
+        }
+
+        void constrain_signed_word(const chunks &word, const chunks &magnitude, const TYPE &negative, std::size_t row) {
+            // word = (-1)^negative * magnitude modulo 2^256, with a binary carry at each limb.
+            TYPE previous_carry = 0;
+            for (std::size_t i = 0; i < limb_count; ++i) {
+                TYPE sum = word[i] + (2 * negative - 1) * magnitude[i] + previous_carry;
+                TYPE carry;
+                if constexpr (stage == GenerationStage::assignment) {
+                    carry = sum.to_integral() / limb_base;
+                }
+                allocate(carry, limb_count + i, row);
+                constrain(carry * (carry - 1));
+                constrain(sum - limb_base * carry);
+                previous_carry = carry;
+            }
+        }
 
     public:
-        using typename generic_component<FieldType, stage>::TYPE;
-        using typename generic_component<FieldType, stage>::context_type;
+        static constexpr std::size_t rows = 9;
 
-        // Computes the terms of q*b with coefficient 2^(8 * chunk_index)
-        TYPE carryless_mul(const std::vector<TYPE> &q8_chunks,
-                           const std::vector<TYPE> &b8_chunks,
-                           const unsigned char chunk_index) const {
-            TYPE res = 0;
-            for (int i = 0; i <= chunk_index; i++) {
-                int j = chunk_index - i;
-                if ((i < chunk_8_amount) && (j >= 0) && (j < chunk_8_amount)) {
-                    res += q8_chunks[i] * b8_chunks[j];
+        chunks res;
+
+        zkevm_div_mod_bbf(context_type &context, const opcode_input_type<FieldType, stage> &state, bool is_div) :
+            generic_component<FieldType, stage>(context, false), res(limb_count) {
+            chunks a(limb_count), b(limb_count), a_abs(limb_count), b_abs(limb_count);
+            chunks quotient_bytes(byte_count), divisor_bytes(byte_count);
+            chunks remainder(limb_count), difference(limb_count);
+            TYPE a_negative, b_negative;
+
+            if constexpr (stage == GenerationStage::assignment) {
+                const auto dividend = state.stack_top();
+                const auto divisor = state.stack_top(1);
+                const auto parts = zkevm_common::divide_word(dividend, divisor, signed_arithmetic);
+                const zkevm_word_type rem_difference =
+                    divisor.is_zero() ? 0u : parts.divisor_magnitude - parts.remainder_magnitude - 1;
+
+                a = zkevm_word_to_field_element<FieldType>(dividend);
+                b = zkevm_word_to_field_element<FieldType>(divisor);
+                a_abs = zkevm_word_to_field_element<FieldType>(parts.dividend_magnitude);
+                b_abs = zkevm_word_to_field_element<FieldType>(parts.divisor_magnitude);
+                quotient_bytes =
+                    zkevm_word_to_field_element_flexible<FieldType>(parts.quotient_magnitude, byte_count, 8);
+                divisor_bytes = zkevm_word_to_field_element_flexible<FieldType>(parts.divisor_magnitude, byte_count, 8);
+                remainder = zkevm_word_to_field_element<FieldType>(parts.remainder_magnitude);
+                difference = zkevm_word_to_field_element<FieldType>(rem_difference);
+                a_negative = parts.dividend_negative;
+                b_negative = parts.divisor_negative;
+
+                res = zkevm_word_to_field_element<FieldType>(is_div ? parts.quotient : parts.evm_remainder);
+            }
+
+            // Rows 0–3 bind the stack words to their unsigned magnitudes.
+            allocate_chunks(a, 0, 0);
+            allocate_chunks(a_abs, 0, 1);
+            allocate_chunks(b, 0, 2);
+            allocate_chunks(b_abs, 0, 3);
+            if constexpr (signed_arithmetic) {
+                allocate(a_negative, 32, 1);
+                allocate(b_negative, 32, 3);
+                constrain(a_negative * (a_negative - 1));
+                constrain(b_negative * (b_negative - 1));
+                lookup(2 * (a.back() - (limb_base / 2) * a_negative), "chunk_16_bits/full");
+                lookup(2 * (b.back() - (limb_base / 2) * b_negative), "chunk_16_bits/full");
+                constrain_signed_word(a, a_abs, a_negative, 1);
+                constrain_signed_word(b, b_abs, b_negative, 3);
+            } else {
+                for (std::size_t i = 0; i < limb_count; ++i) {
+                    constrain(a[i] - a_abs[i]);
+                    constrain(b[i] - b_abs[i]);
                 }
             }
-            return res;
-        }
 
-        // Computes the terms of mul + r - a with coefficient 2^(16 * chunk_index)
-        TYPE carryless_construct(const std::vector<TYPE> &mul_chunks,
-                                 const std::vector<TYPE> &r_chunks,
-                                 const std::vector<TYPE> &a_chunks,
-                                 const unsigned char chunk_index) const {
-            TYPE res = mul_chunks[chunk_index] + r_chunks[chunk_index] - a_chunks[chunk_index];
-            return res;
-        }
+            // Move the dividend within two rows of every low product coefficient.
+            auto dividend_limbs = a_abs;
+            allocate_chunks(dividend_limbs, 48, 3);
 
-        // Counts the number of cross terms q8_chunks[i] * b8_chunks[j] involved in the i-th carryless chunk of
-        // the multiplication q * b, where q, b < 2^256 and q*b < 2^256. This is useful for range-checking later.
-        int count_cross_terms(const unsigned char chunk_index) const {
-            // For unrelated q, b < 2^256, the result would be the amount of pairs (i, j) such that
-            // i + j == chunk_index, for 0 <= i, j < chunk_8_amount.
-
-            // However, because we have the bound q*b < 2^256, they cannot both have non-zero higher-order chunks.
-            // The number of cross-terms is maximized when both are balanced around 2^128.
-            // In this case, q8_chunks[i] == b8_chunks[i] == 0 for all i >= 16.
-            int res = 0;
-            for (int i = 0; i < 16; i++) {
-                int j = chunk_index - i;
-                if ((j >= 0) && (j < 16)) {
-                    res += 1;
-                }
-            }
-            return res;
-        }
-
-        // Given a carryless chunk of the multiplication q*b, we will separate it into an 8-bit
-        // chunk and a carry, which contains whatever overflows 8 bits. This function computes
-        // the maximal value of such carry, for accurate range-checking.
-        int max_carry(const unsigned char chunk_index) const {
-            // mul8_carryless_chunks[i] + prev_carry == mul8_chunks[i] + mul8_carries[i] * 256
-            // To bound mul8_carries[i], we need to bound mul8_carryless_chunks[i] and prev_carry.
-            // mul8_carryless_chunks[i] == (sum of some cross terms q8_chunks[i] * b8_chunks[j]).
-
-            // The largest carries happen when both chunks in a cross-term are 2^8 - 1.
-            int max_cross_term = 255 * 255;
-
-            // mul8_carryless_chunks[i] <= (number of cross terms) * (cross term value)
-            int number_of_cross_terms = count_cross_terms(chunk_index);
-
-            // We now have enough to compute the bounds on mul8_carryless_chunks.
-            int carryless_bound = 0;
-            if (chunk_index < 32) {
-                carryless_bound = number_of_cross_terms * max_cross_term;
+            // Rows 4–6 enforce the exact integer equality |a| = quotient * |b| + remainder.
+            allocate_chunks(quotient_bytes, 16, 4);
+            allocate_chunks(divisor_bytes, 16, 5);
+            allocate_chunks(remainder, 0, 5);
+            for (std::size_t i = 0; i < byte_count; ++i) {
+                lookup(quotient_bytes[i], "byte_range_table/full");
+                lookup(divisor_bytes[i], "byte_range_table/full");
             }
 
-            // Finally, we also take into account the maximal value of the previous carry
-            int prev_carry = (chunk_index > 0) ? max_carry(chunk_index - 1) : 0;
-
-            // Putting it all together and taking the carry (discarding the lowest 8 bits)
-            int max_carry = (carryless_bound + prev_carry) >> 8;
-            return max_carry;
-        }
-
-        std::vector<TYPE> res;
-
-    public:
-        zkevm_div_mod_bbf(context_type &context_object,
-                          const opcode_input_type<FieldType, stage> &current_state,
-                          bool is_div) : generic_component<FieldType, stage>(context_object, false), res(chunk_amount) {
-
-            // 16-bit chunks
-            std::vector<TYPE> a_chunks(chunk_amount);    // input value
-            std::vector<TYPE> b_chunks(chunk_amount);    // input modulus
-            std::vector<TYPE> b_chunks_copy(chunk_amount);
-            std::vector<TYPE> q_chunks(chunk_amount);    // a / b (if b > 0)
-            std::vector<TYPE> q_chunks_copy1(chunk_amount);
-            std::vector<TYPE> q_chunks_copy2(chunk_amount);
-            std::vector<TYPE> r_chunks(chunk_amount);    // a % b (if b > 0)
-            std::vector<TYPE> v_chunks(chunk_amount);    // Needed to enforce r < b.
-            std::vector<TYPE> y_chunks(
-                chunk_amount);    // Final result: y == r or q (depending on is_div) when b >= 1, and y == 0 otherwise.
-
-            // mul == q * b
-            std::vector<TYPE> mul_chunks(chunk_amount);
-
-            // a == mul + r (mod 2^256)
-            // construct_carryless_chunks[i] = construct_chunks[i] + construct_carries[i] * 2^16
-            std::vector<TYPE> construct_carryless_chunks(chunk_amount);
-            std::vector<TYPE> construct_chunks(chunk_amount);
-            std::vector<TYPE> construct_carries(chunk_amount);    // Carries containing whatever overflows 16 bits
-
-            // b + v == r + 2^256
-            std::vector<TYPE> add_carries(chunk_amount);
-
-            // 8-bit chunks
-            std::vector<TYPE> q8_chunks(chunk_8_amount);
-            std::vector<TYPE> q8_chunks_check(chunk_8_amount);
-            std::vector<TYPE> b8_chunks(chunk_8_amount);
-            std::vector<TYPE> b8_chunks_check(chunk_8_amount);
-
-            // mul8_carryless_chunks[i] = mul8_chunks[i] + mul8_carries[i] * 2^8
-            std::vector<TYPE> mul8_carryless_chunks(chunk_8_amount);
-            std::vector<TYPE> mul8_chunks(chunk_8_amount);
-            std::vector<TYPE> mul8_chunks_check(chunk_8_amount);
-            std::vector<TYPE> mul8_carries(chunk_8_amount);    // Carries containing whatever overflows 8 bits
-
-            // We copy the mul8 carries to propagate them to range-checked columns, and then
-            // we also range-check mul8_carries[i] * 256.
-            std::vector<TYPE> mul8_carries_copy1(chunk_8_amount);
-            std::vector<TYPE> mul8_carries_copy2(chunk_8_amount);
-            std::vector<TYPE> mul8_carries_check(chunk_8_amount);
-
-            // PART 1: computing the opcode and splitting values in chunks
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                // Extract input values from stack
-                zkevm_word_type a = current_state.stack_top();
-                zkevm_word_type b = current_state.stack_top(1);
-
-                zkevm_word_type q = (b > 0) ? (a / b) : 0;
-                zkevm_word_type r = (b > 0) ? (a % b) : 0;
-
-                // At this point, a = q * b + r, so q is the result of DIV and r is the result of MOD
-                zkevm_word_type v = subtract_words(r, b);
-                // To prove that r < b, we'll show that b + v = r + 2^256 (i.e. there is always a carry)
-
-                // 16-bit chunks
-                a_chunks = zkevm_word_to_field_element<FieldType>(a);
-                b_chunks = zkevm_word_to_field_element<FieldType>(b);
-                r_chunks = zkevm_word_to_field_element<FieldType>(r);
-                q_chunks = zkevm_word_to_field_element<FieldType>(q);
-                v_chunks = zkevm_word_to_field_element<FieldType>(v);
-
-                // // 8-bit chunks
-                q8_chunks = zkevm_word_to_field_element_flexible<FieldType>(q, chunk_8_amount, 8);
-                b8_chunks = zkevm_word_to_field_element_flexible<FieldType>(b, chunk_8_amount, 8);
+            chunks divisor_limbs(limb_count);
+            for (std::size_t i = 0; i < limb_count; ++i) {
+                divisor_limbs[i] = detail::byte_limb(divisor_bytes, i);
+                constrain(b_abs[i] - divisor_limbs[i]);
             }
 
-            // 16-bit chunks allocation
-            for (std::size_t i = 0; i < chunk_amount; i++) {
-                allocate(a_chunks[i], 2 * chunk_amount + i, 8);
-                allocate(r_chunks[i], chunk_amount + i, 9);
-                allocate(v_chunks[i], i, 11);
-
-                allocate(b_chunks[i], 2 * chunk_amount + i, 7);
-                b_chunks_copy[i] = b_chunks[i];
-                allocate(b_chunks_copy[i], 2 * chunk_amount + i, 9);
-
-                allocate(q_chunks[i], 2 * chunk_amount + i, 6);
-                q_chunks_copy1[i] = q_chunks[i];
-                allocate(q_chunks_copy1[i], chunk_amount + i, 8);
-                q_chunks_copy2[i] = q_chunks_copy1[i];
-                allocate(q_chunks_copy2[i], chunk_amount + i, 10);
-            }
-
-            // 8-bit chunks allocation
-            for (std::size_t i = 0; i < chunk_8_amount; i++) {
-                allocate(q8_chunks[i], i, 4);
-                q8_chunks_check[i] = q8_chunks[i] * 256;
-                allocate(q8_chunks_check[i], i, 2);
-
-                allocate(b8_chunks[i], i, 5);
-                b8_chunks_check[i] = b8_chunks[i] * 256;
-                allocate(b8_chunks_check[i], i, 3);
-            }
-
-            // Consistency between 8-bit and 16-bit chunks
-            for (std::size_t i = 0; i < chunk_amount; i++) {
-                constrain(q_chunks[i] - q8_chunks[2 * i] - q8_chunks[2 * i + 1] * 256);
-                constrain(b_chunks[i] - b8_chunks[2 * i] - b8_chunks[2 * i + 1] * 256);
-            }
-
-            // PART 2: decide whether b == 0 (trivial case) or b != 0 (we need to actually compute the operation)
-            TYPE b_sum = 0;
-            for (std::size_t i = 0; i < chunk_amount; i++) {
-                b_sum += b_chunks_copy[i];
-            }
-            allocate(b_sum, 32, 10);
-
-            TYPE b_sum_inverse;
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                b_sum_inverse = b_sum.is_zero() ? 0 : b_sum.inversed();
-            }
-            allocate(b_sum_inverse, 33, 10);
-
-            // nonzero_modulus == 0  <==>  b_sum != 0
-            // nonzero_modulus == 1  <==>  b_sum == 0
-            TYPE nonzero_modulus = 1 - b_sum * b_sum_inverse;
-            allocate(nonzero_modulus, 34, 10);
-            constrain(b_sum * nonzero_modulus);
-
-            // zero_modulus == 0  <==>  b == 0
-            // zero_modulus == 1  <==>  b != 0
-            TYPE zero_modulus = 1 - nonzero_modulus;
-
-            // PART 3: enforcing a = q * b + r
-            // mul = q * b
-            for (std::size_t i = 0; i < chunk_8_amount; i++) {
-                mul8_carryless_chunks[i] = carryless_mul(q8_chunks, b8_chunks, i);
-                TYPE prev_carry = (i > 0) ? mul8_carries[i - 1] : 0;
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                    auto mask8 = (1 << 8) - 1;
-                    mul8_chunks[i] = (mul8_carryless_chunks[i] + prev_carry).to_integral() & mask8;
-                    mul8_carries[i] = (mul8_carryless_chunks[i] + prev_carry).to_integral() >> 8;
-                    BOOST_ASSERT(mul8_carryless_chunks[i] + prev_carry == mul8_chunks[i] + 256 * mul8_carries[i]);
-                }
-                allocate(mul8_chunks[i], i, 6);
-
-                // Range-checking the chunks
-                mul8_chunks_check[i] = mul8_chunks[i] * 256;
-                allocate(mul8_chunks_check[i], i, 7);
-
-                // Carries are stored in two columns
-                if (i < chunk_8_amount) {
-                    int column_offset = i % chunk_amount;
-                    int row_offset = i / chunk_amount;
-                    allocate(mul8_carries[i], 2 * chunk_amount + column_offset, 4 + row_offset);
+            TYPE previous_carry = 0;
+            for (std::size_t i = 0; i < 2 * limb_count; ++i) {
+                TYPE coefficient = detail::byte_product_limb(quotient_bytes, divisor_bytes, i) + previous_carry;
+                if (i < limb_count) {
+                    coefficient += remainder[i] - dividend_limbs[i];
                 }
 
-                // Main constraint -- carry propagation
-                constrain(mul8_carryless_chunks[i] + prev_carry - mul8_chunks[i] - mul8_carries[i] * 256);
-            }
-
-            // Range-checking the carries
-            for (std::size_t i = 0; i < chunk_8_amount; i++) {
-                mul8_carries_copy1[i] = mul8_carries[i];
-                int column_offset = i % chunk_amount;
-                int row_offset = i / chunk_amount;
-                allocate(mul8_carries_copy1[i], 2 * chunk_amount + column_offset, 2 + row_offset);
-
-                mul8_carries_copy2[i] = mul8_carries_copy1[i];
-                allocate(mul8_carries_copy2[i], i, 1);
-
-                mul8_carries_check[i] = mul8_carries_copy2[i] + (two_16 - 1 - max_carry(i));
-                allocate(mul8_carries_check[i], i, 0);
-            }
-
-            // Reconstruct 16-bit chunks mul_chunks from 8-bit chunks mul8_chunks
-            for (std::size_t i = 0; i < chunk_amount; i++) {
-                mul_chunks[i] = mul8_chunks[2 * i] + mul8_chunks[2 * i + 1] * 256;
-                allocate(mul_chunks[i], i, 8);
-            }
-
-            // mul + r == a + b
-            for (std::size_t i = 0; i < chunk_amount; i++) {
-                construct_carryless_chunks[i] = carryless_construct(mul_chunks, r_chunks, a_chunks, i);
-                TYPE prev_carry = (i > 0) ? construct_carries[i - 1] : 0;
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                    auto mask16 = (1 << 16) - 1;
-                    construct_chunks[i] =
-                        (zero_modulus != 0) ? (construct_carryless_chunks[i] + prev_carry).to_integral() & mask16 : 0;
-                    construct_carries[i] =
-                        (zero_modulus != 0) ? (construct_carryless_chunks[i] + prev_carry).to_integral() >> 16 : 0;
-                    if ((zero_modulus != 0)) {
-                        BOOST_ASSERT(construct_carryless_chunks[i] + prev_carry == construct_carries[i] * two_16);
-                        BOOST_ASSERT(construct_chunks[i] == 0);
+                TYPE carry = 0;
+                if (i < 2 * limb_count - 1) {
+                    if constexpr (stage == GenerationStage::assignment) {
+                        carry = coefficient.to_integral() / limb_base;
                     }
+                    allocate(carry, i % limb_count, i < limb_count ? 4 : 6);
+                    // The first 16 columns are 16-bit. This additional check bounds carries to 13 bits,
+                    // giving integer coefficients and carry terms strictly below 2^29 on both sides.
+                    lookup(8 * carry, "chunk_16_bits/full");
                 }
-                allocate(construct_carries[i], i, 9);
-                // Carries are bits
-                constrain(construct_carries[i] * (1 - construct_carries[i]));
-
-                // No need to satisfy these constraints if b == 0, as we will enforce this case separately
-                constrain((construct_carryless_chunks[i] + prev_carry - construct_carries[i] * two_16) * zero_modulus);
+                constrain(coefficient - limb_base * carry);
+                previous_carry = carry;
             }
 
-            // Carry propagation constraints for the b + v = r + 2^256 equality
-            // No need to compute and allocate the last carry, as we will force it to be 1
-            for (std::size_t i = 0; i < chunk_amount - 1; i++) {
-                TYPE prev_carry = (i > 0) ? add_carries[i - 1] : 0;
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                    TYPE prev_carry = (i > 0) ? add_carries[i - 1] : 0;
-                    add_carries[i] = (b_chunks_copy[i] + v_chunks[i] + prev_carry).to_integral() >> 16;
-                }
-                allocate(add_carries[i], i, 10);
-                constrain(add_carries[i] * (1 - add_carries[i]));
+            const TYPE divisor_sum = std::accumulate(divisor_limbs.begin(), divisor_limbs.end(), TYPE(0));
+            TYPE divisor_inverse;
+            if constexpr (stage == GenerationStage::assignment) {
+                divisor_inverse = divisor_sum.is_zero() ? TYPE(0) : divisor_sum.inversed();
             }
+            allocate(divisor_inverse, 48, 5);
+            TYPE divisor_nonzero = divisor_sum * divisor_inverse;
+            allocate(divisor_nonzero, 49, 5);
+            constrain(divisor_sum * (1 - divisor_nonzero));
 
-            for (std::size_t i = 0; i < chunk_amount; i++) {
-                TYPE prev_carry = (i > 0) ? add_carries[i - 1] : 0;
-                TYPE current_carry = (i < chunk_amount - 1) ? add_carries[i] : 1;    // Force the last carry to be 1
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                    if (zero_modulus != 0) {
-                        BOOST_ASSERT(b_chunks_copy[i] + v_chunks[i] + prev_carry ==
-                                     r_chunks[i] + current_carry * two_16);
+            // Row 7 proves remainder < |b| if the divisor is nonzero.
+            allocate_chunks(difference, 0, 7);
+            previous_carry = 1;
+            for (std::size_t i = 0; i < limb_count; ++i) {
+                const TYPE sum = remainder[i] + difference[i] + previous_carry;
+                TYPE carry = 0;
+                if (i < limb_count - 1) {
+                    if constexpr (stage == GenerationStage::assignment) {
+                        carry = sum.to_integral() / limb_base;
                     }
+                    allocate(carry, limb_count + i, 7);
+                    constrain(carry * (carry - 1));
                 }
-                constrain((b_chunks_copy[i] + v_chunks[i] + prev_carry - r_chunks[i] - current_carry * two_16) *
-                          zero_modulus);
+                constrain(divisor_nonzero * (sum - divisor_limbs[i] - limb_base * carry));
+                previous_carry = carry;
             }
 
-            // PART 4: selecting the result
-            for (std::size_t i = 0; i < chunk_amount; i++) {
-                // Keep the quotient in DIV and the remainder in MOD
-                y_chunks[i] = (is_div) ? q_chunks_copy2[i] * zero_modulus : r_chunks[i] * zero_modulus;
-                allocate(y_chunks[i], chunk_amount + i, 11);
-                res[i] = y_chunks[i];
+            // The result is zero for a zero divisor, otherwise apply the EVM quotient or remainder sign.
+            chunks result_magnitude(limb_count);
+            for (std::size_t i = 0; i < limb_count; ++i) {
+                result_magnitude[i] = divisor_nonzero * (is_div ? detail::byte_limb(quotient_bytes, i) : remainder[i]);
+            }
+            allocate_chunks(result_magnitude, 16, 6);
+            constexpr std::size_t last_row = rows - 1;
+            allocate_chunks(res, 0, last_row);
+            if constexpr (signed_arithmetic) {
+                TYPE result_negative = a_negative;
+                if (is_div) {
+                    result_negative = a_negative + b_negative - 2 * a_negative * b_negative;
+                }
+                allocate(result_negative, 33, 3);
+                auto result_negative_copy = result_negative;
+                allocate(result_negative_copy, 48, 4);
+                auto output_negative = result_negative_copy;
+                allocate(output_negative, 48, 6);
+                constrain_signed_word(res, result_magnitude, output_negative, last_row);
+            } else {
+                for (std::size_t i = 0; i < limb_count; ++i) {
+                    constrain(res[i] - result_magnitude[i]);
+                }
             }
 
-            // PART 5: consistency with the stack
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                // State transition constraints
-                // The arguments for pc, gas, stack_size, memory-size and rw_counter correspond to number_of_rows - 1
-                constrain(current_state.pc_next() - current_state.pc(11) - 1);      // PC transition
-                constrain(current_state.gas(11) - current_state.gas_next() - 5);    // GAS transition
-                constrain(current_state.stack_size(11) - current_state.stack_size_next() -
-                          1);    // stack_size transition
-                constrain(current_state.memory_size(11) -
-                          current_state.memory_size_next());    // memory_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(11) -
-                          3);    // rw_counter transition
+            if constexpr (stage == GenerationStage::constraints) {
+                zkevm_common::arithmetic_transition(context, state, last_row,
+                                                    is_div ?
+                                                        (signed_arithmetic ? zkevm_opcode::SDIV : zkevm_opcode::DIV) :
+                                                        (signed_arithmetic ? zkevm_opcode::SMOD : zkevm_opcode::MOD),
+                                                    /* next_memory_first = */ true);
+                constrain(state.call_id_next() - state.call_id(last_row));
+                constrain(state.bytecode_id_next() - state.bytecode_id(last_row));
 
-                // Stack lookup constraints
-                // The arguments for call_id, stack_size and rw_counter corresponds to the indices of the rows that
-                // contains the data read from the rw_table
-                std::vector<TYPE> tmp;
-                tmp = rw_256_table<FieldType, stage>::stack_16_bit_lookup_reversed(current_state.call_id(8),
-                                                                                   current_state.stack_size(8) - 1,
-                                                                                   current_state.rw_counter(8),
-                                                                                   TYPE(0),    // is_write
-                                                                                   a_chunks);
-                lookup(tmp, "zkevm_rw_256");
-                tmp = rw_256_table<FieldType, stage>::stack_16_bit_lookup_reversed(current_state.call_id(7),
-                                                                                   current_state.stack_size(7) - 2,
-                                                                                   current_state.rw_counter(7) + 1,
-                                                                                   TYPE(0),    // is_write
-                                                                                   b_chunks);
-                lookup(tmp, "zkevm_rw_256");
-                tmp = rw_256_table<FieldType, stage>::stack_16_bit_lookup_reversed(current_state.call_id(11),
-                                                                                   current_state.stack_size(11) - 2,
-                                                                                   current_state.rw_counter(11) + 2,
-                                                                                   TYPE(1),    // is_write
-                                                                                   res);
-                lookup(tmp, "zkevm_rw_256");
+                using rw = rw_256_table<FieldType, stage>;
+                lookup(rw::stack_16_bit_lookup_reversed(state.call_id(0), state.stack_size(0) - 1, state.rw_counter(0),
+                                                        TYPE(0), a),
+                       "zkevm_rw_256");
+                lookup(rw::stack_16_bit_lookup_reversed(state.call_id(2), state.stack_size(2) - 2,
+                                                        state.rw_counter(2) + 1, TYPE(0), b),
+                       "zkevm_rw_256");
+                lookup(rw::stack_16_bit_lookup_reversed(state.call_id(last_row), state.stack_size(last_row) - 2,
+                                                        state.rw_counter(last_row) + 2, TYPE(1), res),
+                       "zkevm_rw_256");
             }
         }
     };
 
-    template<typename FieldType>
+    template<typename FieldType, bool signed_arithmetic = false>
     class zkevm_div_mod_operation : public opcode_abstract<FieldType> {
     public:
-        zkevm_div_mod_operation(bool _is_div) : is_div(_is_div) {
-        }
-        virtual std::size_t rows_amount() override {
-            return 12;
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_div_mod_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state, is_div);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_div_mod_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state, is_div);
+        explicit zkevm_div_mod_operation(bool is_div) : is_div(is_div) {
         }
 
-    protected:
+        std::size_t rows_amount() override {
+            return zkevm_div_mod_bbf<FieldType, GenerationStage::assignment, signed_arithmetic>::rows;
+        }
+
+        void fill_context(typename generic_component<FieldType, GenerationStage::assignment>::context_type &context,
+                          const opcode_input_type<FieldType, GenerationStage::assignment> &state) override {
+            zkevm_div_mod_bbf<FieldType, GenerationStage::assignment, signed_arithmetic> operation(context, state,
+                                                                                                   is_div);
+        }
+
+        void fill_context(typename generic_component<FieldType, GenerationStage::constraints>::context_type &context,
+                          const opcode_input_type<FieldType, GenerationStage::constraints> &state) override {
+            zkevm_div_mod_bbf<FieldType, GenerationStage::constraints, signed_arithmetic> operation(context, state,
+                                                                                                    is_div);
+        }
+
+    private:
         bool is_div;
     };
 }    // namespace nil::blueprint::bbf::zkevm_small_field

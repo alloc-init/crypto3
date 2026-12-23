@@ -140,7 +140,7 @@ namespace nil {
                                          .get_gates_amount();
                         num_gates += final_polynomial_component_type::get_gate_manifest(
                                          witness_amount,
-                                         std::pow(2, std::log2(fri_params.max_degree + 1) - fri_params.r + 1) - 2,
+                                         std::pow(2, std::log2(fri_params.max_degree + 1) - fri_params.r + 1) - 3,
                                          fri_params.lambda)
                                          .get_gates_amount();
                         num_gates +=
@@ -618,8 +618,8 @@ namespace nil {
 
                 typename final_polynomial_component_type::input_type final_polynomial_input = {
                     {instance_input.final_polynomial.rbegin(), instance_input.final_polynomial.rend()},
-                    xf,
-                    final_polynomial_evals};
+                    std::move(xf),
+                    std::move(final_polynomial_evals)};
                 generate_assignments(final_polynomial_instance, assignment, final_polynomial_input, row);
                 row += final_polynomial_instance.rows_amount;
 
@@ -861,8 +861,8 @@ namespace nil {
 
                 typename final_polynomial_component_type::input_type final_polynomial_input = {
                     {instance_input.final_polynomial.rbegin(), instance_input.final_polynomial.rend()},
-                    xf,
-                    final_polynomial_evals};
+                    std::move(xf),
+                    std::move(final_polynomial_evals)};
                 generate_circuit(final_polynomial_instance, bp, assignment, final_polynomial_input, row);
                 row += final_polynomial_instance.rows_amount;
 

@@ -203,7 +203,7 @@ namespace nil {
                 return {evaluator_1.evaluate(), evaluator_2.evaluate()};
             }
 
-// Note that constraits have to be sorted in order to enforce equality between differently ordered gates.
+            // Note that constraits have to be sorted in order to enforce equality between differently ordered gates.
 #define GATE_ID_INIT_MACRO(constraints_container)                                                                 \
     value_1 = value_2 = BlueprintFieldType::value_type::zero();                                                   \
     if (constraints_container.empty()) {                                                                          \
@@ -308,7 +308,7 @@ namespace nil {
                 return {table_power * value_1, table_power * value_2};
             }
 
-// Note that constraits have to be sorted in order to enforce equality between differently ordered gates.
+            // Note that constraits have to be sorted in order to enforce equality between differently ordered gates.
 #define LOOKUP_GATE_ID_INIT_MACRO(constraints_container)                                                          \
     value_1 = value_2 = BlueprintFieldType::value_type::zero();                                                   \
     if (constraints_container.empty()) {                                                                          \

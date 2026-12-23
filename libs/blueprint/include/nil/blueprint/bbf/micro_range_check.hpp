@@ -69,10 +69,9 @@ namespace nil {
 
                 micro_range_check(context_type &context_object, TYPE input_x, bool make_links = true) :
                     generic_component<FieldType, stage>(context_object) {
-
                     TYPE X;
 
-                    if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                    if constexpr (stage == GenerationStage::assignment) {
                         X = input_x;
                     }
 
@@ -85,7 +84,6 @@ namespace nil {
                     input = X;
                 }
             };
-
         }    // namespace bbf
     }    // namespace blueprint
 }    // namespace nil

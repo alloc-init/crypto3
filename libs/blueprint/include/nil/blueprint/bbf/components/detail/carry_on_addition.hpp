@@ -36,7 +36,6 @@ namespace nil {
     namespace blueprint {
         namespace bbf {
             namespace components {
-
                 template<typename FieldType, GenerationStage stage>
                 class carry_on_addition : public generic_component<FieldType, stage> {
                     using generic_component<FieldType, stage>::allocate;
@@ -81,7 +80,7 @@ namespace nil {
                         TYPE X[num_chunks], Y[num_chunks], C[num_chunks], R[num_chunks];
                         integral_type BASE = integral_type(1) << bit_size_chunk;
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             for (std::size_t i = 0; i < num_chunks; i++) {
                                 X[i] = input.x[i];
                                 Y[i] = input.y[i];
@@ -99,7 +98,7 @@ namespace nil {
                             if (i > 0) {
                                 R[i] += C[i - 1];
                             }
-                            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                            if constexpr (stage == GenerationStage::assignment) {
                                 C[i] = (R[i] >= BASE);
                             }
                             allocate(C[i]);
@@ -115,7 +114,6 @@ namespace nil {
                         c = C[num_chunks - 1];
                     }
                 };
-
             }    // namespace components
         }    // namespace bbf
     }    // namespace blueprint

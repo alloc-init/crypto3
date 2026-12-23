@@ -33,12 +33,12 @@
 
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
 #include <nil/blueprint/manifest.hpp>
+#include <nil/blueprint/components/algebra/fields/plonk/range_check.hpp>
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType, typename Ed25519Type>
             class scalar_non_native_range;
 
@@ -46,23 +46,33 @@ namespace nil {
             class scalar_non_native_range<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
                                           typename crypto3::algebra::curves::ed25519>
                 : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
                 using var = typename component_type::var;
                 using manifest_type = nil::blueprint::plonk_component_manifest;
+                using range_component_type = plonk_range_check<BlueprintFieldType>;
+                static constexpr std::size_t limb_bits = 22;
+                static constexpr std::size_t top_limb_bits = 11;
+                static constexpr std::size_t limb_count = 12;
+
+                // Both reconstructed 253-bit integers and the shift must fit without wrapping.
+                using wide_int = typename BlueprintFieldType::extended_integral_type;
+                static_assert(wide_int(BlueprintFieldType::modulus) >=
+                              (wide_int(1) << 254) -
+                                  wide_int(crypto3::algebra::curves::ed25519::scalar_field_type::modulus));
 
                 class gate_manifest_type : public component_gate_manifest {
                 public:
                     std::uint32_t gates_amount() const override {
-                        return scalar_non_native_range::gates_amount;
+                        return 1;
                     }
                 };
 
                 static gate_manifest get_gate_manifest(std::size_t witness_amount) {
-                    static gate_manifest manifest = gate_manifest(gate_manifest_type());
-                    return manifest;
+                    // The odd-width check also uses the main range gate shared by all limbs.
+                    return gate_manifest(gate_manifest_type {})
+                        .merge_with(range_component_type::get_gate_manifest(witness_amount, top_limb_bits, false));
                 }
 
                 static manifest_type get_manifest() {
@@ -73,12 +83,14 @@ namespace nil {
                     return manifest;
                 }
 
-                constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
-                    return 3;
+                static constexpr std::size_t get_rows_amount(std::size_t witness_amount) {
+                    return 3 +
+                           2 * ((limb_count - 1) * range_component_type::get_rows_amount(witness_amount, limb_bits) +
+                                range_component_type::get_rows_amount(witness_amount, top_limb_bits));
                 }
 
                 const std::size_t rows_amount = get_rows_amount(this->witness_amount());
-                constexpr static const std::size_t gates_amount = 1;
+                constexpr static const std::size_t gates_amount = 4;
 
                 struct input_type {
                     var k;
@@ -90,6 +102,7 @@ namespace nil {
 
                 struct result_type {
                     std::array<var, 12> output;
+
                     result_type(const scalar_non_native_range &component, std::uint32_t start_row_index) {
                         output = {var(component.W(1), start_row_index, false),
                                   var(component.W(2), start_row_index, false),
@@ -110,6 +123,24 @@ namespace nil {
                                 output[6], output[7], output[8], output[9], output[10], output[11]};
                     }
                 };
+
+                // The first three rows hold the scalar and its shifted copy in the original layout.
+                template<typename Generate>
+                void range_check_limbs(std::uint32_t start_row, Generate generate) const {
+                    using columns = typename component_type::constant_container_type;
+                    range_component_type full(this->_W, columns {}, columns {}, limb_bits);
+                    range_component_type top(this->_W, columns {}, columns {}, top_limb_bits);
+                    auto scalar_limbs = result_type(*this, start_row).output;
+                    std::uint32_t row = start_row + 3;
+                    for (std::size_t i = 0; i < limb_count; ++i) {
+                        const auto &check = i + 1 == limb_count ? top : full;
+                        var shifted_limb(this->W((5 + i) % 9), start_row + 1 + (5 + i) / 9, false);
+                        for (const auto &limb : {scalar_limbs[i], shifted_limb}) {
+                            generate(check, typename range_component_type::input_type {limb}, row);
+                            row += check.rows_amount;
+                        }
+                    }
+                }
 
                 template<typename ContainerType>
                 scalar_non_native_range(ContainerType witness) : component_type(witness, {}, {}, get_manifest()) {};
@@ -190,6 +221,9 @@ namespace nil {
                 assignment.witness(component.W(6), row) = dk_chunks[10];
                 assignment.witness(component.W(7), row) = dk_chunks[11];
 
+                component.range_check_limbs(start_row_index, [&](const auto &check, const auto &input, auto row) {
+                    generate_assignments(check, assignment, input, row);
+                });
                 return typename plonk_scalar_range<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
@@ -243,15 +277,16 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_scalar_range<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
                 std::size_t j = start_row_index;
                 assignment.enable_selector(selector_index, j + 1);
                 generate_copy_constraints(component, bp, assignment, instance_input, j);
 
+                component.range_check_limbs(start_row_index, [&](const auto &check, const auto &input, auto row) {
+                    generate_circuit(check, bp, assignment, input, row);
+                });
                 return typename plonk_scalar_range<BlueprintFieldType>::result_type(component, start_row_index);
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

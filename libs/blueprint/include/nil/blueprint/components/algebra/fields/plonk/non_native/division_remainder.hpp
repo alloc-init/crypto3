@@ -58,7 +58,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class division_remainder<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
                 using value_type = typename BlueprintFieldType::value_type;
 
                 static std::size_t range_check_amount_internal(bool check_inputs) {
@@ -122,6 +121,7 @@ namespace nil {
                                                              bool check_inputs) {
                     return rows_amount_internal(witness_amount, bits_amount, check_inputs);
                 }
+
                 constexpr static std::size_t get_empty_rows_amount() {
                     return 1;
                 }
@@ -233,7 +233,6 @@ namespace nil {
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_division_remainder<BlueprintFieldType>::input_type &instance_input) {
-
                 using component_type = plonk_division_remainder<BlueprintFieldType>;
                 using var = typename component_type::var;
                 using var_address = typename component_type::var_address;
@@ -259,7 +258,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_division_remainder<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_division_remainder<BlueprintFieldType>;
                 using var = typename component_type::var;
                 using var_address = typename component_type::var_address;
@@ -280,7 +278,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_division_remainder<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
 
                 using component_type = plonk_division_remainder<BlueprintFieldType>;
@@ -332,7 +329,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_division_remainder<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
 
                 using component_type = plonk_division_remainder<BlueprintFieldType>;
@@ -394,7 +390,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_division_remainder<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_division_remainder<BlueprintFieldType>;
                 using value_type = typename BlueprintFieldType::value_type;
 

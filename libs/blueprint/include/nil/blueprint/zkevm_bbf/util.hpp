@@ -24,6 +24,7 @@
 #pragma once
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
@@ -110,6 +111,13 @@ namespace nil {
                 while (d > 0)
                     d /= 256u, ++count;
                 return count;
+            }
+
+            inline constexpr std::size_t exp_base_gas = 10;
+            inline constexpr std::size_t exp_byte_gas = 50;
+
+            inline std::size_t exp_gas(const zkevm_word_type &exponent) {
+                return exp_base_gas + exp_byte_gas * count_significant_bytes(exponent);
             }
 
             std::vector<std::uint8_t> byte_vector_from_hex_string(const std::string &hex_string,

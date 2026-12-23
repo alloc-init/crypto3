@@ -48,7 +48,8 @@ using namespace nil;
 template<typename BlueprintFieldType, std::size_t WitnessColumns, std::size_t ArraySize>
 void test_flexible_addition(
     const std::vector<std::pair<typename BlueprintFieldType::value_type, typename BlueprintFieldType::value_type>>
-        &array) {
+        &array,
+    bool check_each_output = false) {
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 1;
@@ -78,14 +79,14 @@ void test_flexible_addition(
     }
 
     auto result_check = [&array](AssignmentType &assignment, typename component_type::result_type &real_res) {
-        BOOST_ASSERT(real_res.output.size() == ArraySize);
+        BOOST_REQUIRE(real_res.output.size() == ArraySize);
         for (std::size_t i = 0; i < ArraySize; i++) {
             if (var_value(assignment, real_res.output[i]) != (array[i].first + array[i].second)) {
                 std::cout << "Block " << i << ": var = " << real_res.output[i]
                           << " values = " << var_value(assignment, real_res.output[i])
                           << " != " << (array[i].first + array[i].second) << std::endl;
             }
-            BOOST_ASSERT(var_value(assignment, real_res.output[i]) == (array[i].first + array[i].second));
+            BOOST_REQUIRE(var_value(assignment, real_res.output[i]) == (array[i].first + array[i].second));
         }
     };
 
@@ -96,10 +97,24 @@ void test_flexible_addition(
 
     component_type component_instance =
         component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, ArraySize);
+    // Each output must connect to the inputs of its own independent operation.
+    auto connectedness = nil::blueprint::connectedness_check_type::type::WEAK;
     nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
-        component_instance, desc, public_input, result_check, instance_input,
-        // Each sum depends on its own pair, independently of the other rows.
-        nil::blueprint::connectedness_check_type::type::WEAK, ArraySize);
+        component_instance, desc, public_input, result_check, instance_input, connectedness, ArraySize);
+
+    if (check_each_output) {
+        constexpr std::size_t per_row = WitnessColumns / 3;
+        for (std::size_t i = 0; i < ArraySize; ++i) {
+            const value_type wrong = (array[i].first + array[i].second) + value_type::one();
+            const std::map<std::pair<std::size_t, std::size_t>, value_type> patch = {
+                {{i / per_row, 3 * (i % per_row) + 2}, wrong}};
+            auto assign = crypto3::generate_patched_assignments<BlueprintFieldType, component_type>(patch);
+            nil::crypto3::test_component_to_fail_custom_assignments<component_type, BlueprintFieldType, hash_type,
+                                                                    Lambda>(
+                component_instance, desc, public_input, [](auto &, auto &) { }, assign, instance_input, connectedness,
+                ArraySize);
+        }
+    }
 }
 
 template<typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
@@ -143,6 +158,11 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_test_bls12) {
     using field_type = typename crypto3::algebra::fields::bls12_fr<381>;
 
     flexible_addition_tests<field_type, 13, random_tests_amount>();
+}
+
+BOOST_AUTO_TEST_CASE(blueprint_plonk_rejects_changed_addition_output) {
+    using field_type = crypto3::algebra::curves::pallas::base_field_type;
+    test_flexible_addition<field_type, 9, 4>({{1, 2}, {3, 5}, {7, 11}, {13, 17}}, true);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

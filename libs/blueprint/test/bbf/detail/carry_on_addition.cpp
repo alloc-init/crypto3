@@ -43,7 +43,7 @@ void test_carry_on_addition(const std::vector<typename BlueprintFieldType::value
     using integral_type = typename FieldType::integral_type;
     using TYPE = typename FieldType::value_type;
 
-    typename bbf::components::carry_on_addition<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+    typename bbf::components::carry_on_addition<FieldType, bbf::GenerationStage::assignment>::input_type input;
     input.x = std::vector<TYPE>(public_input.begin(), public_input.begin() + num_chunks);
     input.y = std::vector<TYPE>(public_input.begin() + num_chunks, public_input.end());
     auto B = bbf::circuit_builder<FieldType, bbf::components::carry_on_addition, std::size_t, std::size_t>(
@@ -52,7 +52,7 @@ void test_carry_on_addition(const std::vector<typename BlueprintFieldType::value
     bool pass = B.is_satisfied(at);
     std::cout << "Is_satisfied = " << pass << std::endl;
 
-    assert(pass == true);
+    BOOST_REQUIRE(pass == true);
 
     integral_type BASE = integral_type(1) << bit_size_chunk;    // the representation base
     TYPE expected_res[num_chunks], carry[num_chunks];
@@ -71,9 +71,9 @@ void test_carry_on_addition(const std::vector<typename BlueprintFieldType::value
         std::cout << "Expected res: " << std::dec << expected_res[i] << std::endl;
         std::cout << "Real res:     " << std::dec << A.r[i] << std::endl;
 #endif
-        assert(A.r[i] == expected_res[i]);
+        BOOST_REQUIRE(A.r[i] == expected_res[i]);
     }
-    assert(carry[num_chunks - 1] == A.c);
+    BOOST_REQUIRE(carry[num_chunks - 1] == A.c);
 }
 
 template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk, std::size_t RandomTestsAmount>

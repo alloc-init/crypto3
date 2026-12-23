@@ -1,4 +1,3 @@
-
 //---------------------------------------------------------------------------//
 // Copyright (c) 2023 Tatuzova Elena <e.tatuzova@nil.foundation>
 //
@@ -26,6 +25,7 @@
 #ifndef CRYPTO3_LOOKUP_LIBRARY_HPP
 #define CRYPTO3_LOOKUP_LIBRARY_HPP
 
+#include <array>
 #include <string>
 #include <map>
 
@@ -36,6 +36,8 @@
 #include <nil/blueprint/detail/lookup_table_loaders.hpp>
 #include <nil/blueprint/manifest.hpp>
 #include <nil/blueprint/assert.hpp>
+#include <nil/blueprint/zkevm_bbf/types/bytecode.hpp>
+#include <nil/blueprint/zkevm_bbf/types/opcode_exception_rules.hpp>
 
 namespace nil {
     namespace blueprint {
@@ -81,12 +83,14 @@ namespace nil {
                 byte_range_table_type() : lookup_table_definition("byte_range_table") {
                     this->subtables["full"] = {{0}, 0, 255};
                 }
+
                 virtual void generate() {
                     this->_table.push_back({});
                     for (std::size_t i = 0; i < 256; i++) {
                         this->_table[0].push_back({i});
                     }
                 }
+
                 virtual std::size_t get_columns_number() {
                     return 1;
                 }
@@ -95,72 +99,130 @@ namespace nil {
                 }
             };
 
+            class zkevm_opcode_exception_table : public lookup_table_definition {
+                static constexpr std::size_t rows = [] {
+                    std::size_t count = 1;    // Zero tuple for inactive lookups.
+                    for (std::size_t opcode = 1; opcode < 256; ++opcode) {
+                        const auto rule = bbf::get_opcode_exception_rule(opcode);
+                        count += rule.stack_items != 0 || rule.static_gas != 0;
+                    }
+                    return count;
+                }();
+
+            public:
+                zkevm_opcode_exception_table() : lookup_table_definition("zkevm_opcode_exception") {
+                    this->subtables["full"] = {{0, 1, 2}, 0, rows - 1};
+                }
+
+                void generate() override {
+                    this->_table.resize(3);
+                    for (auto &column : this->_table) {
+                        column.push_back(0);
+                    }
+                    for (std::size_t opcode = 1; opcode < 256; ++opcode) {
+                        const auto rule = bbf::get_opcode_exception_rule(opcode);
+                        if (rule.stack_items != 0 || rule.static_gas != 0) {
+                            this->_table[0].push_back(opcode);
+                            this->_table[1].push_back(rule.static_gas);
+                            this->_table[2].push_back(rule.stack_items);
+                        }
+                    }
+                }
+
+                std::size_t get_columns_number() override {
+                    return 3;
+                }
+                std::size_t get_rows_number() override {
+                    return rows;
+                }
+            };
+
             class zkevm_opcode_table : public lookup_table_definition {
             public:
-                static constexpr std::size_t opcodes_num = 149;
+                static constexpr std::size_t opcodes_num = 150;
+                static constexpr std::size_t byte_values = 256;
 
                 zkevm_opcode_table() : lookup_table_definition("zkevm_opcodes") {
                     this->subtables["full"] = {{0, 1, 2}, 0, opcodes_num};
                     this->subtables["opcodes_only"] = {{0}, 0, opcodes_num};
+                    this->subtables["bytecode"] = {{0, 1, 2}, 0, byte_values};
                 }
+
                 virtual void generate() {
-                    // opcodes
-                    this->_table.push_back({
-                        0x0,  0x1,  0x2,  0x3,  0x4,  0x5,  0x6,  0x7,  0x8,  0x9,  0xa,  0xb,                 // 12
-                        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d,    // 14
-                        0x20,                                                                                  // 1
-                        0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x3b, 0x3c, 0x3d,
-                        0x3e, 0x3f,                                                          // 16
+                    constexpr std::array<std::uint8_t, opcodes_num> opcodes = {
+                        0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xa, 0xb,    // 12
+                        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d,
+                        0x1e,    // 15
+                        0x20,    // 1
+                        0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f,
+                        // 16
                         0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a,    // 11
-                        0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d,
-                        0x5e, 0x5f,    // 16
-                        0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x6b, 0x6c, 0x6d,
-                        0x6e, 0x6f,    // 16
-                        0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x7b, 0x7c, 0x7d,
-                        0x7e, 0x7f,    // 16
-                        0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x8c, 0x8d,
-                        0x8e, 0x8f,    // 16
-                        0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0x9b, 0x9c, 0x9d,
-                        0x9e, 0x9f,                                                   // 16
+                        0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f,
+                        // 16
+                        0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x6b, 0x6c, 0x6d, 0x6e, 0x6f,
+                        // 16
+                        0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x7b, 0x7c, 0x7d, 0x7e, 0x7f,
+                        // 16
+                        0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x8c, 0x8d, 0x8e, 0x8f,
+                        // 16
+                        0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0x9b, 0x9c, 0x9d, 0x9e, 0x9f,
+                        // 16
                         0xa0, 0xa1, 0xa2, 0xa3, 0xa4,                                 // 5
                         0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xfa, 0xfd, 0xfe, 0xff    // 10
-                    });
-                    // push_size
-                    this->_table.push_back({
-                        0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,                // 12
-                        0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,    // 14
-                        0x0,                                                                                  // 1
-                        0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,
-                        0x0,  0x0,                                                          // 16
-                        0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,    // 11
-                        0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,
-                        0x0,  0x0,    // 16
-                        0x1,  0x2,  0x3,  0x4,  0x5,  0x6,  0x7,  0x8,  0x9,  0xa,  0xb,  0xc,  0xd,  0xe,
-                        0xf,  0x10,    // 16
-                        0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e,
-                        0x1f, 0x20,    // 16
-                        0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,
-                        0x0,  0x0,    // 16
-                        0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,
-                        0x0,  0x0,                                                   // 16
-                        0x0,  0x0,  0x0,  0x0,  0x0,                                 // 5
-                        0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0    // 10
-                    });
-
-                    this->_table.push_back({});
-                    for (std::size_t i = 0; i < opcodes_num; i++)
+                    };
+                    this->_table.resize(3);
+                    auto append = [this](std::uint8_t opcode) {
+                        this->_table[0].push_back(opcode);
+                        this->_table[1].push_back(bbf::legacy_push_data_size(opcode));
                         this->_table[2].push_back(1);
+                    };
+                    std::array<bool, byte_values> present {};
+                    for (auto opcode : opcodes) {
+                        append(opcode);
+                        present[opcode] = true;
+                    }
 
-                    // unselected rows virtualization
+                    // Keep the disabled row in the existing subtables.
                     this->_table[0].push_back(0);
                     this->_table[1].push_back(0);
                     this->_table[2].push_back(0);
+
+                    // Undefined instructions still occupy one byte in legacy code.
+                    for (std::size_t byte = 0; byte < byte_values; ++byte) {
+                        if (!present[byte]) {
+                            append(static_cast<std::uint8_t>(byte));
+                        }
+                    }
                 }
+
                 virtual std::size_t get_columns_number() {
-                    return 1;
+                    return 3;
                 }
                 virtual std::size_t get_rows_number() {
-                    return 256;
+                    return byte_values + 1;
+                }
+            };
+
+            class clz_16_table : public lookup_table_definition {
+            public:
+                clz_16_table() : lookup_table_definition("zkevm_clz_16") {
+                    this->subtables["full"] = {{0, 1, 2}, 0, 16};
+                }
+
+                void generate() override {
+                    this->_table = {{0}, {0}, {0}};
+                    for (std::size_t count = 0; count < 16; ++count) {
+                        this->_table[0].push_back(1);
+                        this->_table[1].push_back(count);
+                        this->_table[2].push_back(std::size_t(1) << (15 - count));
+                    }
+                }
+
+                std::size_t get_columns_number() override {
+                    return 3;
+                }
+                std::size_t get_rows_number() override {
+                    return 17;
                 }
             };
 
@@ -169,9 +231,11 @@ namespace nil {
                 binary_xor_table_type() : lookup_table_definition("binary_xor_table") {
                     this->subtables["full"] = {{0, 1, 2}, 0, 3};
                 }
+
                 virtual void generate() {
                     this->_table = {{0u, 0u, 1u, 1u}, {0u, 1u, 0u, 1u}, {0u, 1u, 1u, 0u}};
                 }
+
                 virtual std::size_t get_columns_number() {
                     return 3;
                 }
@@ -207,6 +271,7 @@ namespace nil {
                     this->subtables["sparse_16bit"] = {{1}, 0, 65535};
                     this->subtables["extended_swap"] = {{2, 1}, 0, 65535};
                 }
+
                 virtual void generate() {
                     this->_table.resize(3);
 
@@ -220,6 +285,7 @@ namespace nil {
                              ((i & typename BlueprintFieldType::integral_type(0xFF00)) >> 8))));
                     }
                 }
+
                 virtual std::size_t get_columns_number() {
                     return 3;
                 }
@@ -234,9 +300,11 @@ namespace nil {
                 binary_and_table_type() : lookup_table_definition("binary_and_table") {
                     this->subtables["full"] = {{0, 1, 2}, 0, 3};
                 }
+
                 virtual void generate() {
                     this->_table = {{0u, 0u, 1u, 1u}, {0u, 1u, 0u, 1u}, {0u, 0u, 0u, 1u}};
                 }
+
                 virtual std::size_t get_columns_number() {
                     return 3;
                 }
@@ -251,6 +319,7 @@ namespace nil {
                     this->subtables["full"] = {{0, 1}, 0, 16383};
                     this->subtables["first_column"] = {{0}, 0, 16383};
                 };
+
                 virtual void generate() {
                     this->_table.resize(2);
                     std::vector<std::size_t> value_sizes = {14};
@@ -308,6 +377,7 @@ namespace nil {
                     this->subtables["first_column"] = {{0}, 0, 16383};
                     this->subtables["second_column"] = {{1}, 0, 16383};
                 };
+
                 virtual void generate() {
                     this->_table.resize(2);
                     std::vector<std::size_t> value_sizes = {14};
@@ -338,6 +408,7 @@ namespace nil {
                 reverse_sparse_sigmas_base7_table() : lookup_table_definition("sha256_reverse_sparse_base7") {
                     this->subtables["full"] = {{0, 1}, 0, 43903};
                 };
+
                 virtual void generate() {
                     bool status =
                         components::detail::load_lookup_table_from_bin<BlueprintFieldType>("8_split_7", this->_table);
@@ -361,6 +432,7 @@ namespace nil {
                     this->subtables["full"] = {{0, 1}, 0, 65535};
                     this->subtables["first_column"] = {{0}, 0, 65535};
                 };
+
                 virtual void generate() {
                     this->_table.resize(2);
                     std::vector<std::size_t> value_sizes = {8};
@@ -388,6 +460,7 @@ namespace nil {
                     this->subtables["full"] = {{0, 1}, 0, 5764800};
                     this->subtables["first_column"] = {{0}, 0, 5764800};
                 };
+
                 virtual void generate() {
                     this->_table.resize(2);
                     std::vector<std::size_t> value_sizes = {8};
@@ -432,6 +505,7 @@ namespace nil {
                     this->subtables["range_check_sparse"] = {{1}, 0, 255};
                     this->subtables["64bit"] = {{0}, 128, 255};
                 }
+
                 virtual void generate() {
                     this->_table.resize(2);
 
@@ -442,6 +516,7 @@ namespace nil {
                         this->_table[1].push_back(to_sparse(i));
                     }
                 }
+
                 virtual std::size_t get_columns_number() {
                     return 2;
                 }
@@ -471,6 +546,7 @@ namespace nil {
                 sparse_values_base8_sign_bit_table() : lookup_table_definition("keccak_sign_bit_table") {
                     this->subtables["full"] = {{0}, 0, 128};
                 }
+
                 virtual void generate() {
                     this->_table.resize(2);
                     this->_table[0].push_back(0);
@@ -482,6 +558,7 @@ namespace nil {
                         this->_table[1].push_back(to_sparse(i));
                     }
                 }
+
                 virtual std::size_t get_columns_number() {
                     return 1;
                 }
@@ -492,6 +569,7 @@ namespace nil {
 
             class normalize_base8_table_type : public lookup_table_definition {
                 std::size_t base;
+
                 virtual std::array<typename BlueprintFieldType::integral_type, 2>
                     to_base(std::size_t base, typename BlueprintFieldType::integral_type num) {
                     typename BlueprintFieldType::integral_type result = 0;
@@ -509,7 +587,6 @@ namespace nil {
             public:
                 normalize_base8_table_type(std::size_t base_) :
                     lookup_table_definition("keccak_normalize" + std::to_string(base_) + "_table"), base(base_) {
-
                     this->subtables["full"] = {{0, 1}, 0, 65535};
                 }
 
@@ -525,6 +602,7 @@ namespace nil {
                         this->_table[1].push_back(value[1]);
                     }
                 }
+
                 virtual std::size_t get_columns_number() {
                     return 2;
                 }
@@ -554,6 +632,7 @@ namespace nil {
                 chi_table_type() : lookup_table_definition("keccak_chi_table") {
                     this->subtables["full"] = {{0, 1}, 0, 65535};
                 }
+
                 virtual void generate() {
                     this->_table.resize(2);
                     std::vector<std::size_t> value_sizes = {8};
@@ -566,6 +645,7 @@ namespace nil {
                         this->_table[1].push_back(value[1]);
                     }
                 }
+
                 virtual std::size_t get_columns_number() {
                     return 2;
                 }
@@ -581,6 +661,7 @@ namespace nil {
                     this->subtables["8bits"] = {{0}, 0, 255};
                     this->subtables["10bits"] = {{0}, 0, 1023};
                 };
+
                 virtual void generate() {
                     this->_table.resize(1);
                     for (std::size_t i = 0; i < 65536; i++) {
@@ -604,6 +685,7 @@ namespace nil {
                     this->subtables["xor"] = {{0, 1, 3}, 0, 65535};
                     this->subtables["word"] = {{0, 1}, 0, 65535};
                 }
+
                 virtual void generate() {
                     this->_table.resize(4);
                     for (std::size_t x = 0; x < 256; x++) {
@@ -615,6 +697,7 @@ namespace nil {
                         }
                     }
                 }
+
                 virtual std::size_t get_columns_number() {
                     return 4;
                 }
@@ -658,6 +741,8 @@ namespace nil {
                 tables["keccak_chi_table"] = std::shared_ptr<lookup_table_definition>(new chi_table_type());
                 tables["byte_range_table"] = std::shared_ptr<lookup_table_definition>(new byte_range_table_type());
                 tables["zkevm_opcodes"] = std::shared_ptr<lookup_table_definition>(new zkevm_opcode_table());
+                tables["zkevm_opcode_exception"] = std::make_shared<zkevm_opcode_exception_table>();
+                tables["zkevm_clz_16"] = std::make_shared<clz_16_table>();
                 tables["byte_and_xor_table"] = std::shared_ptr<lookup_table_definition>(new byte_and_xor_table_type());
             }
 

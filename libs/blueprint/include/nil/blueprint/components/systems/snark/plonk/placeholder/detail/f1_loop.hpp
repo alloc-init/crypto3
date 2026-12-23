@@ -42,11 +42,9 @@ namespace nil {
                 template<typename BlueprintFieldType>
                 class f1_loop<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                     : public plonk_component<BlueprintFieldType> {
-
                     constexpr static const std::uint32_t ConstantsAmount = 0;
 
                     constexpr static const std::size_t rows_amount_internal(std::size_t witness_amount, std::size_t n) {
-
                         std::size_t r = std::ceil(3.0 * n / (witness_amount - 1));
                         if (r < 2)
                             return 2;
@@ -172,7 +170,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_f1_loop<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
                 std::size_t witness_amount = component.witness_amount();
 
@@ -230,7 +227,6 @@ namespace nil {
                                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                                const typename plonk_f1_loop<BlueprintFieldType>::input_type instance_input) {
-
                 using var = typename plonk_f1_loop<BlueprintFieldType>::var;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
                 std::vector<constraint_type> even_row_constraints;
@@ -246,7 +242,6 @@ namespace nil {
                 selectors.push_back(bp.add_gate({constraint_1}));
 
                 if (witness_amount % 3 == 1) {
-
                     auto constraint_2 =
                         var(component.W(3), 0) -
                         var(component.W(witness_amount - 1), -1) *
@@ -298,7 +293,6 @@ namespace nil {
                         selectors.push_back(bp.add_gate({constraint_}));
                     }
                 } else if (witness_amount % 3 == 2) {
-
                     auto constraint_2 =
                         var(component.W(3), 0) -
                         var(component.W(witness_amount - 1), -1) *
@@ -370,7 +364,6 @@ namespace nil {
                         selectors.push_back(bp.add_gate({constraint_}));
                     }
                 } else {
-
                     auto constraint_2 =
                         var(component.W(3), 0) -
                         var(component.W(witness_amount - 1), -1) *
@@ -453,7 +446,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_f1_loop<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 using var = typename plonk_f1_loop<BlueprintFieldType>::var;
                 std::size_t row = start_row_index;
                 std::size_t witness_amount = component.witness_amount();
@@ -502,7 +494,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_f1_loop<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
                 std::size_t witness_amount = component.witness_amount();
 
@@ -588,7 +579,6 @@ namespace nil {
 
                 return typename plonk_f1_loop<BlueprintFieldType>::result_type(component, start_row_index);
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

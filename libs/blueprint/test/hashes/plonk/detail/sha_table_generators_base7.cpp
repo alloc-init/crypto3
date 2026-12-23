@@ -39,17 +39,26 @@ using namespace nil;
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_sha256_reverse_base7_generation) {
-    using curve_type = crypto3::algebra::curves::pallas;
-    using BlueprintFieldType = typename curve_type::base_field_type;
-    using integral_type = typename BlueprintFieldType::integral_type;
-    using value_type = typename BlueprintFieldType::value_type;
-    std::cerr << "Starting sha256 reverse base7 generation" << std::endl;
-    std::unordered_set<
-        std::pair<typename BlueprintFieldType::integral_type, typename BlueprintFieldType::integral_type>,
-        nil::blueprint::components::detail::SumHash<BlueprintFieldType, 15>>
-        output_set;
-    nil::blueprint::components::detail::generate_base7_reverse_table<BlueprintFieldType, 2>(output_set, 32);
-    print_sha_table_to_stream(output_set, std::cout);
+    using field_type = crypto3::algebra::curves::pallas::base_field_type;
+    using integral_type = field_type::integral_type;
+    using table_type = std::unordered_set<std::pair<integral_type, integral_type>,
+                                          blueprint::components::detail::SumHash<field_type, 15>>;
+    table_type actual;
+    std::mutex guard;
+    blueprint::components::detail::base7_reverse_table_worker<field_type>(actual, 0x916de3a7, 0x916de3a8, 32, guard);
+
+    // Low to high bytes of SHA-256 large Sigma1 for input 0x916de3a7.
+    // Each sparse digit counts the contributing set bits before XOR.
+    const table_type expected = {
+        {0xfa, 0x27cdec},
+        {0x49, 0x1b8559},
+        {0x46, 0x1f1aeb},
+        {0x5c, 0x1b8ee8},
+    };
+    BOOST_CHECK_EQUAL(actual.size(), expected.size());
+    for (const auto &row : expected) {
+        BOOST_CHECK_MESSAGE(actual.count(row) == 1, "Missing row " << row.first << ", " << row.second);
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

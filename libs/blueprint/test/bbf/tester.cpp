@@ -50,7 +50,7 @@ using namespace nil::blueprint::bbf;
 template<typename FieldType>
 void test_bbf_tester(std::array<typename FieldType::value_type, 8> public_input) {
 
-    typename bbf_tester<FieldType, GenerationStage::ASSIGNMENT>::input_type input = {
+    typename bbf_tester<FieldType, GenerationStage::assignment>::input_type input = {
         public_input[0], public_input[1], public_input[2], public_input[3],
         public_input[4], public_input[5], public_input[6], public_input[7]};
 

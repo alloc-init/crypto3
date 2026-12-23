@@ -101,8 +101,7 @@ void test_unified_addition_with_zeroes() {
 
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type zero_circuits =
         {0u, 0u};
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P =
-        generate_random_point().to_affine();
+    auto P = generate_random_point().to_affine();
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type Q = -P;
 
     std::vector<typename CurveType::base_field_type::value_type> public_input;
@@ -129,8 +128,7 @@ void test_unified_addition_doubling() {
     boost::random::mt19937 seed_seq;
     generate_random_point.seed(seed_seq);
 
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P =
-        generate_random_point().to_affine();
+    auto P = generate_random_point().to_affine();
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type Q(P);
 
     std::vector<typename CurveType::base_field_type::value_type> public_input;
@@ -148,10 +146,8 @@ void test_unified_addition_random_data() {
     boost::random::mt19937 seed_seq;
     generate_random_point.seed(seed_seq);
 
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type P =
-        generate_random_point().to_affine();
-    typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type Q =
-        generate_random_point().to_affine();
+    auto P = generate_random_point().to_affine();
+    auto Q = generate_random_point().to_affine();
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type zero = {0u,
                                                                                                                  0u};
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type expected_res;

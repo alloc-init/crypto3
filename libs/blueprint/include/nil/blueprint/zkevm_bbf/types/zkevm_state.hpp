@@ -39,36 +39,65 @@ namespace nil {
             class abstract_zkevm_state {
             public:
                 virtual zkevm_word_type stack_top(std::size_t depth = 0) const = 0;
+
                 virtual std::uint8_t memory(std::size_t addr) const = 0;
+
                 virtual zkevm_word_type storage(zkevm_word_type key) const = 0;
+
                 virtual zkevm_word_type initial_storage(zkevm_word_type key) const = 0;
+
                 virtual std::uint8_t calldata(std::size_t addr) const = 0;
+
                 virtual std::uint8_t returndata(std::size_t addr) const = 0;
+
                 virtual zkevm_word_type call_context_value() const = 0;
+
                 virtual std::size_t calldatasize() const = 0;
+
                 virtual std::size_t lastsubcall_id() const = 0;
+
                 virtual std::size_t lastcall_returndata_offset() const = 0;
+
                 virtual std::size_t lastcall_returndata_length() const = 0;
+
                 virtual std::size_t returndatasize() const = 0;
+
                 // virtual std::size_t last_write(state_operation_type op, zkevm_word_type address, std::size_t field,
                 // zkevm_word_type key) const = 0;
                 virtual std::size_t modified_items_amount() const = 0;
+
                 virtual bool was_accessed(zkevm_word_type address, std::size_t field, zkevm_word_type key) const = 0;
+
                 virtual bool was_written(zkevm_word_type address, std::size_t field, zkevm_word_type key) const = 0;
+
                 virtual std::size_t memory_size() const = 0;
+
                 virtual std::size_t stack_size() const = 0;
+
                 virtual std::size_t rw_counter() const = 0;
+
                 virtual std::size_t gas() const = 0;
+
                 virtual std::size_t pc() const = 0;
+
                 virtual std::size_t opcode() const = 0;
+
                 virtual zkevm_word_type bytecode_hash() const = 0;
+
                 virtual std::size_t call_id() const = 0;
+
                 virtual zkevm_word_type additional_input() const = 0;
+
                 virtual std::size_t block_id() const = 0;
+
                 virtual std::size_t tx_id() const = 0;
+
                 virtual zkevm_word_type call_context_address() const = 0;
+
                 virtual std::size_t depth() const = 0;
+
                 virtual std::size_t bytecode_size() const = 0;
+
                 virtual zkevm_word_type keccak_result() const = 0;
             };
 
@@ -97,6 +126,30 @@ namespace nil {
                 bytecode_size = 11
             };
 
+            // Shared by the CALL, START_CALL and END_CALL steps of one child.
+            struct zkevm_call_frame {
+                std::size_t child_id = 0;
+                std::size_t parent_id = 0;
+                std::size_t parent_code = 0;
+                std::size_t parent_pc = 0;
+                std::size_t parent_stack = 0;
+                std::size_t parent_memory = 0;
+                std::size_t return_offset = 0;
+                std::size_t return_limit = 0;
+                std::size_t retained_gas = 0;
+                std::size_t child_gas = 0;
+                std::size_t child_code = 0;
+                std::size_t calldata_size = 0;
+                std::size_t identity = 0;
+                std::size_t parent_depth = 0;
+
+                auto values() const {
+                    return std::array {child_id,      parent_id,     parent_code,  parent_pc,    parent_stack,
+                                       parent_memory, return_offset, return_limit, retained_gas, child_gas,
+                                       child_code,    calldata_size, identity,     parent_depth};
+                }
+            };
+
             class zkevm_state : public abstract_zkevm_state {
             protected:
                 std::vector<zkevm_word_type> stack;
@@ -118,6 +171,11 @@ namespace nil {
                 std::size_t _call_id;
 
             public:
+                zkevm_call_frame call_frame;
+                std::size_t call_access_gas = 0;
+                bool call_status = false;
+                std::size_t full_return_size = 0;
+
                 zkevm_state(std::size_t __call_id,
                             zkevm_word_type __bytecode_hash,
                             std::size_t __pc,
@@ -129,6 +187,7 @@ namespace nil {
                     _bytecode_hash(__bytecode_hash), _opcode(__opcode), _pc(__pc), _memory_size(__memory_size),
                     _stack_size(__stack_size), _gas(__gas), _rw_counter(__rw_counter), _call_id(__call_id) {
                 }
+
                 void load_stack(const std::vector<zkevm_word_type> &_stack, std::size_t depth) {
                     BOOST_ASSERT(stack.size() == 0);
                     if (depth > _stack.size())
@@ -136,6 +195,7 @@ namespace nil {
                     else
                         stack.insert(stack.end(), _stack.end() - depth, _stack.end());
                 }
+
                 void load_memory(const std::vector<std::uint8_t> &_mem, std::size_t offset, std::size_t length) {
                     BOOST_ASSERT(_memory.size() == 0);
                     memory_offset = offset;
@@ -143,12 +203,13 @@ namespace nil {
                         _memory.resize(length, 0);
                         return;
                     }
-                    _memory.insert(
-                        _memory.end(), _mem.begin() + offset, _mem.begin() + std::min(_mem.size(), offset + length));
+                    _memory.insert(_memory.end(), _mem.begin() + offset,
+                                   _mem.begin() + std::min(_mem.size(), offset + length));
                     if (_mem.size() < offset + length) {
                         _memory.resize(offset + length, 0);
                     }
                 }
+
                 void load_calldata(const std::vector<std::uint8_t> &_cdata, std::size_t offset, std::size_t length) {
                     BOOST_ASSERT(_calldata.size() == 0);
                     _calldata.resize(length, 0);
@@ -177,10 +238,12 @@ namespace nil {
                     BOOST_ASSERT(word_fields.count(k) == 0);
                     word_fields[k] = v;
                 }
+
                 void load_size_t_field(zkevm_state_size_t_field k, std::size_t v) {
                     BOOST_ASSERT(size_t_fields.count(k) == 0);
                     size_t_fields[k] = v;
                 }
+
                 virtual zkevm_word_type stack_top(std::size_t depth = 0) const override {
                     if (depth >= stack.size()) {
                         BOOST_LOG_TRIVIAL(fatal)
@@ -189,12 +252,14 @@ namespace nil {
                     BOOST_ASSERT(depth < stack.size());
                     return stack.at(stack.size() - 1 - depth);
                 }
+
                 virtual zkevm_word_type initial_storage(zkevm_word_type key) const override {
                     BOOST_ASSERT(word_fields.count(zkevm_state_word_field::storage_key));
                     BOOST_ASSERT(word_fields.count(zkevm_state_word_field::initial_storage_value));
                     BOOST_ASSERT(word_fields.at(zkevm_state_word_field::storage_key) == key);
                     return word_fields.at(zkevm_state_word_field::initial_storage_value);
                 }
+
                 virtual zkevm_word_type storage(zkevm_word_type key) const override {
                     BOOST_ASSERT(word_fields.count(zkevm_state_word_field::storage_key));
                     BOOST_ASSERT(word_fields.count(zkevm_state_word_field::storage_value));
@@ -220,100 +285,125 @@ namespace nil {
                     BOOST_ASSERT(addr >= memory_offset && addr < memory_offset + _memory.size());
                     return _memory.at(addr - memory_offset);
                 }
+
                 virtual std::uint8_t calldata(std::size_t addr) const override {
                     BOOST_ASSERT(addr >= calldata_offset && addr < calldata_offset + _calldata.size());
                     return _calldata.at(addr - calldata_offset);
                 }
+
                 virtual std::uint8_t returndata(std::size_t addr) const override {
                     BOOST_ASSERT(addr >= returndata_offset && addr < returndata_offset + _returndata.size());
                     return _returndata.at(addr - returndata_offset);
                 }
+
                 virtual std::size_t calldatasize() const override {
                     BOOST_ASSERT(size_t_fields.count(zkevm_state_size_t_field::calldatasize));
                     return size_t_fields.at(zkevm_state_size_t_field::calldatasize);
                 }
+
                 virtual zkevm_word_type call_context_value() const override {
                     BOOST_ASSERT(word_fields.count(zkevm_state_word_field::call_context_value));
                     return word_fields.at(zkevm_state_word_field::call_context_value);
                 }
+
                 virtual std::size_t lastsubcall_id() const override {
                     BOOST_ASSERT(size_t_fields.count(zkevm_state_size_t_field::lastsubcall_id));
                     return size_t_fields.at(zkevm_state_size_t_field::lastsubcall_id);
                 }
+
                 virtual std::size_t lastcall_returndata_offset() const override {
                     BOOST_ASSERT(size_t_fields.count(zkevm_state_size_t_field::lastcall_returndata_offset));
                     return size_t_fields.at(zkevm_state_size_t_field::lastcall_returndata_offset);
                 }
+
                 virtual std::size_t lastcall_returndata_length() const override {
                     BOOST_ASSERT(size_t_fields.count(zkevm_state_size_t_field::lastcall_returndata_length));
                     return size_t_fields.at(zkevm_state_size_t_field::lastcall_returndata_length);
                 }
+
                 virtual std::size_t returndatasize() const override {
                     BOOST_ASSERT(size_t_fields.count(zkevm_state_size_t_field::returndatasize));
                     return size_t_fields.at(zkevm_state_size_t_field::returndatasize);
                 }
+
                 // virtual std::size_t last_write(state_operation_type op, zkevm_word_type address, std::size_t field,
                 // zkevm_word_type key) const = 0;
                 virtual std::size_t modified_items_amount() const override {
                     BOOST_ASSERT(size_t_fields.count(zkevm_state_size_t_field::modified_items_amount));
                     return size_t_fields.at(zkevm_state_size_t_field::modified_items_amount);
                 }
-                virtual bool
-                    was_accessed(zkevm_word_type address, std::size_t field, zkevm_word_type key) const override {
+
+                virtual bool was_accessed(zkevm_word_type address, std::size_t field,
+                                          zkevm_word_type key) const override {
                     BOOST_ASSERT(word_fields.at(zkevm_state_word_field::storage_key) == key);
                     BOOST_ASSERT(word_fields.at(zkevm_state_word_field::call_context_address) == address);
                     BOOST_ASSERT(size_t_fields.count(zkevm_state_size_t_field::was_accessed));
                     return size_t_fields.at(zkevm_state_size_t_field::was_accessed);
                 }
-                virtual bool
-                    was_written(zkevm_word_type address, std::size_t field, zkevm_word_type key) const override {
+
+                virtual bool was_written(zkevm_word_type address, std::size_t field,
+                                         zkevm_word_type key) const override {
                     BOOST_ASSERT(size_t_fields.count(zkevm_state_size_t_field::was_written));
                     return size_t_fields.at(zkevm_state_size_t_field::was_written);
                 }
+
                 virtual std::size_t memory_size() const override {
                     return _memory_size;
                 }
+
                 virtual std::size_t stack_size() const override {
                     return _stack_size;
                 }
+
                 virtual std::size_t rw_counter() const override {
                     return _rw_counter;
                 }
+
                 virtual std::size_t gas() const override {
                     return _gas;
                 }
+
                 virtual std::size_t pc() const override {
                     return _pc;
                 }
+
                 virtual std::size_t opcode() const override {
                     return _opcode;
                 }
+
                 virtual zkevm_word_type bytecode_hash() const override {
                     return _bytecode_hash;
                 }
+
                 virtual std::size_t call_id() const override {
                     return _call_id;
                 }
+
                 virtual zkevm_word_type additional_input() const override {
                     BOOST_ASSERT(word_fields.count(zkevm_state_word_field::additional_input));
                     return word_fields.at(zkevm_state_word_field::additional_input);
                 }
+
                 virtual std::size_t block_id() const override {
                     BOOST_ASSERT(size_t_fields.count(zkevm_state_size_t_field::block_id));
                     return size_t_fields.at(zkevm_state_size_t_field::block_id);
                 }
+
                 virtual std::size_t tx_id() const override {
                     BOOST_ASSERT(size_t_fields.count(zkevm_state_size_t_field::tx_id));
                     return size_t_fields.at(zkevm_state_size_t_field::tx_id);
                 }
+
                 virtual zkevm_word_type call_context_address() const override {
                     BOOST_ASSERT(word_fields.count(zkevm_state_word_field::call_context_address));
                     return word_fields.at(zkevm_state_word_field::call_context_address);
                 }
+
                 virtual std::size_t depth() const override {
                     BOOST_ASSERT(size_t_fields.count(zkevm_state_size_t_field::depth));
                     return size_t_fields.at(zkevm_state_size_t_field::depth);
                 }
+
                 virtual std::size_t bytecode_size() const override {
                     BOOST_ASSERT(size_t_fields.count(zkevm_state_size_t_field::bytecode_size));
                     return size_t_fields.at(zkevm_state_size_t_field::bytecode_size);

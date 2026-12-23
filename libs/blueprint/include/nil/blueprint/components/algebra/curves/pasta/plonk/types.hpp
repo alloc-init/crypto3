@@ -36,7 +36,6 @@ namespace nil {
     namespace crypto3 {
         namespace blueprint {
             namespace components {
-
                 template<typename BlueprintFieldType>
                 struct var_ec_point {
                     using var = snark::plonk_variable<typename BlueprintFieldType::value_type>;

@@ -24,12 +24,24 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/storage.hpp>
+#include <nil/blueprint/zkevm_bbf/input_generators/basic_evm.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/opcodes/error_gas.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/subcomponents/storage_provenance.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/tables/state.hpp>
+
 #include <numeric>
 #include <algorithm>
 
 #include <nil/blueprint/zkevm_bbf/small_field/opcodes/abstract_opcode.hpp>
 
 namespace nil::blueprint::bbf::zkevm_small_field {
+    struct sstore_mode {
+        bool publish_access, prove_rollback, out_of_gas;
+    };
+
     template<typename FieldType, GenerationStage stage>
     class zkevm_sstore_bbf : generic_component<FieldType, stage> {
         using typename generic_component<FieldType, stage>::context_type;
@@ -44,8 +56,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         using value_type = typename FieldType::value_type;
         constexpr static const value_type two_128 = 0x100000000000000000000000000000000_cppui_modular254;
 
-        zkevm_sstore_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state) :
-            generic_component<FieldType, stage>(context_object, false) {
+        zkevm_sstore_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state,
+                         sstore_mode mode) : generic_component<FieldType, stage>(context_object, false) {
             std::array<TYPE, 16> key;
             std::array<TYPE, 16> V;
             std::array<TYPE, 16> previous_V;
@@ -61,12 +73,16 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             std::array<TYPE, 16> equal_chunks;
             TYPE equal_chunks_sum_inv;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                auto key_chunks = w_to_16(current_state.stack_top());
-                auto call_context_address_chunks = w_to_16(current_state.call_context_address());
-                auto v_chunks = w_to_16(current_state.stack_top(1));
-                auto previous_v_chunks = w_to_16(current_state.storage(current_state.stack_top()));
-                auto initial_v_chunks = w_to_16(current_state.initial_storage(current_state.stack_top()));
+            if constexpr (stage == GenerationStage::assignment) {
+                if (mode.prove_rollback && (current_state.stack_size() < 2 || current_state.stack_size() > 1024)) {
+                    throw std::invalid_argument("SSTORE requires two stack operands within the stack limit");
+                }
+                const zkevm_common::storage_write slot(current_state);
+                auto key_chunks = w_to_16(slot.key);
+                auto call_context_address_chunks = w_to_16(slot.address);
+                auto v_chunks = w_to_16(slot.replacement);
+                auto previous_v_chunks = w_to_16(slot.current);
+                auto initial_v_chunks = w_to_16(slot.original);
 
                 for (std::size_t i = 0; i < 10; i++)
                     call_context_address[i] = call_context_address_chunks[i + 6];
@@ -91,11 +107,10 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 clean_chunks_sum_inv = clean_chunks_sum == 0 ? 0 : clean_chunks_sum.inversed();
                 equal_chunks_sum_inv = equal_chunks_sum == 0 ? 0 : equal_chunks_sum.inversed();
                 chunks_sum_inv = chunks_sum == 0 ? 0 : chunks_sum.inversed();
-                is_cold =
-                    1 - current_state.was_accessed(current_state.call_context_address(), 0, current_state.stack_top());
-                was_zero = (chunks_sum == 0) ? 1 : 0;
-                is_clean = clean_chunks_sum == 0 ? 1 : 0;
-                is_equal = equal_chunks_sum == 0 ? 1 : 0;
+                is_cold = 1 - slot.warm;
+                was_zero = slot.flags.was_zero;
+                is_clean = slot.flags.clean;
+                is_equal = slot.flags.equal;
 
                 BOOST_LOG_TRIVIAL(trace) << "\tKey = " << current_state.stack_top()
                                          << " value = " << current_state.stack_top(1) << std::endl;
@@ -118,10 +133,10 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 allocate(clean_chunks[i], i + 16, 2);
 
                 constrain((clean_chunks[i] - initial_V[i] + previous_V[i]) *
-                          (clean_chunks[i] - previous_V[i] +
-                           initial_V[i]));    // clean_chunks[i] = |initial_V[i] - previous_V[i]|
-                constrain((equal_chunks[i] - previous_V[i] + V[i]) *
-                          (equal_chunks[i] - V[i] + previous_V[i]));    // equal_chunks[i] = |previous_V[i] - V[i]|
+                          (clean_chunks[i] - previous_V[i] + initial_V[i]));
+                // clean_chunks[i] = |initial_V[i] - previous_V[i]|
+                constrain((equal_chunks[i] - previous_V[i] + V[i]) * (equal_chunks[i] - V[i] + previous_V[i]));
+                // equal_chunks[i] = |previous_V[i] - V[i]|
 
                 clean_chunks_sum += clean_chunks[i];
                 equal_chunks_sum += equal_chunks[i];
@@ -153,25 +168,74 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             constrain(was_zero * chunks_sum);
             constrain(was_zero * chunks_sum_inv);
 
-            TYPE gas_cost = 100 +                                             // is_clean anyway
-                            is_cold * 2100 +                                  // is_cold
-                            is_clean * (1 - is_equal) * was_zero * 19900 +    // is_clean => is_cold
-                            is_clean * (1 - is_equal) * (1 - was_zero) * 2800;
+            TYPE gas_cost = sstore_cost(is_cold, is_clean, is_equal, was_zero);
             allocate(gas_cost, 40, 2);
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 BOOST_LOG_TRIVIAL(trace) << "\tGas cost = " << gas_cost << std::endl;
             }
 
-            // TODO: Append refunds
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(2) - 1);             // PC transition
-                constrain(current_state.gas(2) - current_state.gas_next() - gas_cost);    // GAS transition
-                constrain(current_state.stack_size(2) - current_state.stack_size_next() -
-                          2);                                                                  // stack_size transition
-                constrain(current_state.memory_size(2) - current_state.memory_size_next());    // memory_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(2) -
-                          4);    // rw_counter transition
+            if (mode.prove_rollback) {
+                // Clean writes that change the slot cost at least 2900. Every other
+                // write costs at most 2200 and needs at least 2301 gas to pass the sentry.
+                const TYPE minimum_gas = 2301 + is_clean * (1 - is_equal) * (gas_cost - 2301);
+                constexpr std::size_t radix = 1u << 16;
+                TYPE low {}, high {};
+                if constexpr (stage == GenerationStage::assignment) {
+                    const auto required = static_cast<std::size_t>(minimum_gas.to_integral());
+                    const auto gas = current_state.gas();
+                    if (gas >= MAX_ZKEVM_GAS_BOUND || (gas < required) != mode.out_of_gas) {
+                        throw std::invalid_argument("SSTORE outcome disagrees with the tariff or stipend");
+                    }
+                    const auto distance = mode.out_of_gas ? required - gas - 1 : gas - required;
+                    low = distance % radix;
+                    high = distance / radix;
+                }
+                allocate(low, 10, 1);
+                lookup(low, "chunk_16_bits/full");
+                if (!mode.out_of_gas) {
+                    allocate(high, 11, 1);
+                    lookup(high, "chunk_16_bits/full");
+                    lookup(TYPE((MAX_ZKEVM_GAS_BOUND - 1) / radix) - high, "chunk_16_bits/full");
+                }
+                if constexpr (stage == GenerationStage::constraints) {
+                    lookup(current_state.stack_size(1) - 2, "chunk_16_bits/full");
+                    lookup(1024 - current_state.stack_size(1), "chunk_16_bits/full");
+                    if (mode.out_of_gas) {
+                        constrain(current_state.gas(1) + low + 1 - minimum_gas);
+                    } else {
+                        constrain(current_state.gas(1) - minimum_gas - low - radix * high);
+                    }
+                }
+            }
+            if (mode.out_of_gas) {
+                // Relay the key from row 0 so every equality spans at most two rotations.
+                auto observed_key = key;
+                for (std::size_t i = 0; i < observed_key.size(); ++i)
+                    allocate(observed_key[i], 41 + i, 2);
+                publish_storage_access(context_object, 3, call_context_address, observed_key);
+            } else if (mode.publish_access || mode.prove_rollback) {
+                publish_storage_access(context_object, 2, call_context_address, key);
+            }
+            if (mode.out_of_gas) {
+                // The last row exports address and key in columns 32..58 (except 40).
+                // Keep the common halt's unbounded depth inverse outside that export.
+                std::vector<std::size_t> columns(33);
+                std::iota(columns.begin(), columns.end(), 0);
+                columns.back() = 59;
+                auto halt_context = context_object.subcontext(columns, 3, 1);
+                zkevm_exception_halt_bbf<FieldType, stage, zkevm_opcode::error_sstore> halt(halt_context, current_state,
+                                                                                            true);
+            }
+            // Every profile uses these nonnegative differences to price the write.
+            for (std::size_t i = 0; i < 16; ++i) {
+                lookup(clean_chunks[i], "chunk_16_bits/full");
+                lookup(equal_chunks[i], "chunk_16_bits/full");
+            }
+            if constexpr (stage == GenerationStage::constraints) {
+                if (!mode.out_of_gas) {
+                    zkevm_common::storage_transition(context_object, current_state, 2, 2, gas_cost);
+                }
 
                 // 1. Read call_context_address from call_context
                 lookup(rw_256_table<FieldType, stage>::call_context_read_only_16_bit_lookup(
@@ -202,40 +266,43 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                                                                          TYPE(0),    // field
                                                                          key,
                                                                          current_state.rw_counter(0) + 2,
-                                                                         TYPE(1),        // value
+                                                                         mode.out_of_gas ? TYPE(1 - is_cold) : TYPE(1),
                                                                          1 - is_cold,    // previous_value
-                                                                         TYPE(0)         // initial_value
-                                                                         ),
+                                                                         TYPE(0),        // initial_value
+                                                                         !mode.out_of_gas),
                        "zkevm_state_opcode");
 
-                // 5. Write storage value
-                lookup(state_table<FieldType, stage>::storage_write_lookup(current_state.call_id(0),
-                                                                           call_context_address,
-                                                                           key,
-                                                                           current_state.rw_counter(0) + 3,
-                                                                           V,
-                                                                           previous_V,
-                                                                           initial_V),
-                       "zkevm_state_opcode");
+                using table = state_table<FieldType, stage>;
+                const TYPE call = current_state.call_id(0), rw = current_state.rw_counter(0) + 3;
+                if (mode.out_of_gas) {
+                    lookup(table::storage_read_lookup(call, call_context_address, key, rw, previous_V, initial_V),
+                           "zkevm_state_opcode");
+                } else {
+                    lookup(table::storage_write_lookup(call, call_context_address, key, rw, V, previous_V, initial_V),
+                           "zkevm_state_opcode");
+                }
             }
         }
     };
 
-    template<typename FieldType>
-    class zkevm_sstore_operation : public opcode_abstract<FieldType> {
+    template<typename Field>
+    class zkevm_sstore_operation
+        : public zkevm_common::mode_component_opcode<opcode_abstract<Field>, zkevm_sstore_bbf, 3, sstore_mode> {
+        using base = zkevm_common::mode_component_opcode<opcode_abstract<Field>, zkevm_sstore_bbf, 3, sstore_mode>;
+
     public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_sstore_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
+        explicit zkevm_sstore_operation(bool publish_access = false, bool prove_rollback = false) :
+            base({publish_access, prove_rollback, false}) {
         }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_sstore_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-        virtual std::size_t rows_amount() override {
-            return 3;
+    };
+
+    template<typename Field>
+    class zkevm_error_sstore_operation
+        : public zkevm_common::mode_component_opcode<opcode_abstract<Field>, zkevm_sstore_bbf, 4, sstore_mode> {
+        using base = zkevm_common::mode_component_opcode<opcode_abstract<Field>, zkevm_sstore_bbf, 4, sstore_mode>;
+
+    public:
+        zkevm_error_sstore_operation() : base({true, true, true}) {
         }
     };
 }    // namespace nil::blueprint::bbf::zkevm_small_field

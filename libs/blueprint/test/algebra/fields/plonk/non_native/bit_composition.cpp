@@ -67,7 +67,7 @@ void test_bit_composition(
 
     using component_type = blueprint::components::bit_composition<ArithmetizationType>;
 
-    assert(bits.size() == BitsAmount);
+    BOOST_REQUIRE(bits.size() == BitsAmount);
 
     bool expected_to_pass = true;
     if (CheckInput) {
@@ -91,13 +91,13 @@ void test_bit_composition(
     component_type component_instance = component_type(witnesses, std::array<std::uint32_t, 1> {0},
                                                        std::array<std::uint32_t, 1> {0}, BitsAmount, CheckInput, Mode);
     // Sanity check.
-    assert(BitsAmount + component_instance.padding_bits_amount() + component_instance.sum_bits_amount() ==
-           WitnessColumns * component_instance.rows_amount);
+    BOOST_REQUIRE(BitsAmount + component_instance.padding_bits_amount() + component_instance.sum_bits_amount() ==
+                  WitnessColumns * component_instance.rows_amount);
 
     auto result_check = [&expected_res, expected_to_pass](AssignmentType &assignment,
                                                           typename component_type::result_type &real_res) {
         if (expected_to_pass) {
-            assert(expected_res == var_value(assignment, real_res.output));
+            BOOST_REQUIRE(expected_res == var_value(assignment, real_res.output));
         }
     };
 
@@ -130,7 +130,7 @@ template<typename BlueprintFieldType, std::uint32_t WitnessesAmount, std::uint32
 void calculate_expected_and_test_bit_composition(std::vector<typename BlueprintFieldType::value_type> &bits) {
     using value_type = typename BlueprintFieldType::value_type;
 
-    assert(bits.size() == BitsAmount);
+    BOOST_REQUIRE(bits.size() == BitsAmount);
 
     value_type composed = 0;
     auto accumulator = [](value_type acc, value_type b) { return value_type(2 * acc + (b == 1 ? 1 : 0)); };

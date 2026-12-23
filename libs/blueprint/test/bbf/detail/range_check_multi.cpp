@@ -46,7 +46,7 @@ void test_range_check(const std::vector<typename BlueprintFieldType::value_type>
     bool pass = B.is_satisfied(at);
     std::cout << "Is_satisfied = " << pass << std::endl;
 
-    assert(pass == to_pass);
+    BOOST_REQUIRE(pass == to_pass);
 }
 
 template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_size_chunk, std::size_t RandomTestsAmount>

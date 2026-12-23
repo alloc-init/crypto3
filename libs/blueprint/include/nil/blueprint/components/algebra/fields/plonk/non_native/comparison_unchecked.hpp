@@ -45,7 +45,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType>
             class comparison_unchecked;
 
@@ -65,7 +64,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class comparison_unchecked<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
                 using value_type = typename BlueprintFieldType::value_type;
 
                 static bool needs_bonus_row_internal(std::size_t witness_amount, comparison_mode mode) {
@@ -188,7 +186,6 @@ namespace nil {
                     component_type(witnesses, constants, public_inputs, get_manifest(bits_amount_, mode_)),
                     bits_amount(bits_amount_), mode(mode_),
                     range_check_subcomponent(witnesses, constants, public_inputs, bits_amount_) {
-
                     check_params(bits_amount, mode);
                 };
             };
@@ -203,7 +200,6 @@ namespace nil {
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_comparison_unchecked<BlueprintFieldType>::input_type &instance_input) {
-
                 using var = typename plonk_comparison_unchecked<BlueprintFieldType>::var;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
 
@@ -239,7 +235,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_comparison_unchecked<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using var = typename plonk_comparison_unchecked<BlueprintFieldType>::var;
                 std::uint32_t row = start_row_index;
 
@@ -267,7 +262,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_comparison_unchecked<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using var = typename plonk_comparison_unchecked<BlueprintFieldType>::var;
                 generate_circuit(
                     component.range_check_subcomponent, bp, assignment,
@@ -290,7 +284,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_comparison_unchecked<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
 
                 using component_type = plonk_comparison_unchecked<BlueprintFieldType>;

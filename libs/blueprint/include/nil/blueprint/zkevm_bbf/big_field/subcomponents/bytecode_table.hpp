@@ -23,6 +23,8 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/types/bytecode.hpp>
+
 #include <utility>
 
 #include <nil/blueprint/zkevm_bbf/types/hashed_buffers.hpp>
@@ -42,7 +44,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     public:
         using typename generic_component<FieldType, stage>::TYPE;
         using input_type =
-            std::conditional_t<stage == GenerationStage::ASSIGNMENT, zkevm_keccak_buffers, std::monostate>;
+            std::conditional_t<stage == GenerationStage::assignment, zkevm_keccak_buffers, std::monostate>;
 
         std::size_t max_bytecode_size;
 
@@ -63,9 +65,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                        std::size_t max_bytecode_size_,
                        bool make_links = true) :
             max_bytecode_size(max_bytecode_size_), generic_component<FieldType, stage>(context_object) {
-
             // if we're in assignment stage, prepare all the values
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto bytecodes = input.get_data();
 
                 std::size_t cur = 0;
@@ -73,14 +74,15 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                     std::cout << "Bytecode " << i << " size = " << bytecodes[i].first.size() << std::endl;
                     TYPE hash_hi_val = w_hi<FieldType>(bytecodes[i].second);
                     TYPE hash_lo_val = w_lo<FieldType>(bytecodes[i].second);
-                    TYPE push_size = 0;
+                    std::size_t push_size = 0;
                     const auto &buffer = bytecodes[i].first;
                     for (std::size_t j = 0; j < buffer.size(); j++, cur++) {
                         BOOST_ASSERT(cur < max_bytecode_size);
                         std::uint8_t byte = buffer[j];
                         hash_hi[cur] = hash_hi_val;
                         hash_lo[cur] = hash_lo_val;
-                        if (j == 0) {    // HEADER
+                        if (j == 0) {
+                            // HEADER
                             value[cur] = buffer.size();
                             tag[cur] = 0;
                             index[cur] = 0;
@@ -96,8 +98,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                         index[cur] = j;
                         if (push_size == 0) {
                             is_opcode[cur] = 1;
-                            if (byte > 0x5f && byte < 0x80)
-                                push_size = byte - 0x5f;
+                            push_size = legacy_push_data_size(byte);
                         } else {
                             is_opcode[cur] = 0;
                             push_size--;

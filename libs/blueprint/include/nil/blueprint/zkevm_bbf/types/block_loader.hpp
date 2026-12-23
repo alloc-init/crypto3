@@ -35,12 +35,21 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
+            enum class account_snapshot_mode { independent_blocks, replace, carry };
+
             class abstract_block_loader {
             public:
                 virtual zkevm_block load_block() = 0;
+
+                // Replay loaders can distinguish a missing snapshot from an explicitly empty one.
+                virtual account_snapshot_mode account_snapshot() const {
+                    return account_snapshot_mode::independent_blocks;
+                }
+
                 virtual std::tuple<zkevm_transaction, std::map<zkevm_word_type, zkevm_account>,
                                    std::set<zkevm_word_type>>
                     load_transaction(std::size_t i) = 0;
+
                 virtual bool are_there_more_blocks() = 0;
 
                 // TODO: implement precompiles and remove this function from interface

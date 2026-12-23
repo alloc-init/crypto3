@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
+
 #include <algorithm>
 #include <numeric>
 
@@ -55,7 +57,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             std::vector<TYPE> V(16);
             std::vector<TYPE> initial_V(16);
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto key = current_state.stack_top();
                 auto call_context_address = current_state.call_context_address();
                 K_hi = w_hi<FieldType>(key);
@@ -89,7 +91,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             auto V_128 = chunks16_to_chunks128<TYPE>(V);
             auto initial_V_128 = chunks16_to_chunks128<TYPE>(initial_V);
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 constrain(current_state.pc_next() - current_state.pc(0) - 1);                  // PC transition
                 constrain(current_state.gas(0) - current_state.gas_next() - 100);              // GAS transition
                 constrain(current_state.stack_size(0) - current_state.stack_size_next());      // stack_size transition
@@ -143,21 +145,6 @@ namespace nil::blueprint::bbf::zkevm_big_field {
         }
     };
 
-    template<typename FieldType>
-    class zkevm_tload_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_tload_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_tload_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-        virtual std::size_t rows_amount() override {
-            return 1;
-        }
-    };
+    template<typename Field>
+    class zkevm_tload_operation : public zkevm_common::component_opcode<opcode_abstract<Field>, zkevm_tload_bbf, 1> { };
 }    // namespace nil::blueprint::bbf::zkevm_big_field

@@ -24,6 +24,7 @@
 #pragma once
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
@@ -53,7 +54,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
 
         struct input_type {
             typename state_table_type::input_type state_trace;
-            typename std::conditional<stage == GenerationStage::ASSIGNMENT,
+            typename std::conditional<stage == GenerationStage::assignment,
                                       std::map<std::size_t, zkevm_call_state_data>,
                                       std::nullptr_t>::type call_state_data;
         };
@@ -192,7 +193,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             op_selector_indices[rw_operation_type::transient_storage] = index++;
             op_selector_indices[rw_operation_type::padding] = index++;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto &state_trace = input.state_trace;
                 auto &call_state_data = input.call_state_data;
 
@@ -370,7 +371,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             constrain(op[0] - START_OP);
             constrain(internal_counter[0]);
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 std::vector<TYPE> every_row_constraints;
                 std::vector<TYPE> non_first_row_constraints;
                 std::vector<TYPE> chunked_16_lookups;

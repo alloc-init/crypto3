@@ -37,7 +37,6 @@ namespace nil {
     namespace blueprint {
         namespace components {
             namespace detail {
-
                 template<typename Iterator, typename BlueprintFieldType>
                 struct value_vector_parser
                     : boost::spirit::qi::grammar<Iterator,
@@ -103,7 +102,6 @@ namespace nil {
                 bool load_lookup_table(const std::set<std::string> &candidate_file_paths,
                                        const std::size_t line_size,
                                        std::vector<std::vector<typename BlueprintFieldType::value_type>> &result) {
-
                     for (const auto &path : candidate_file_paths) {
                         // try opening the file
                         std::ifstream file(path);
@@ -125,7 +123,6 @@ namespace nil {
                 bool load_lookup_table_from_bin(
                     std::string table_name,
                     std::vector<std::vector<typename BlueprintFieldType::value_type>> &result) {
-
                     if (table_name == "8_split_4") {
                         const std::string table_data = _8_SPLIT_4;
                         std::stringstream ss(table_data);

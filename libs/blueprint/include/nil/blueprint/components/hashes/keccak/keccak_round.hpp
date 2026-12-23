@@ -25,6 +25,8 @@
 #ifndef CRYPTO3_BLUEPRINT_COMPONENTS_KECCAK_ROUND_HPP
 #define CRYPTO3_BLUEPRINT_COMPONENTS_KECCAK_ROUND_HPP
 
+#include <tuple>
+
 #include <iostream>
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
@@ -53,7 +55,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class keccak_round<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
                 using component_type = plonk_component<BlueprintFieldType>;
                 using value_type = typename BlueprintFieldType::value_type;
                 using integral_type = typename BlueprintFieldType::integral_type;
@@ -74,6 +75,7 @@ namespace nil {
                     }
                     return chunk_size * 3;
                 }
+
                 static std::size_t calculate_num_chunks(std::size_t num_rows, std::size_t base = 0) {
                     if (base == 0)
                         return 8;
@@ -81,6 +83,7 @@ namespace nil {
                     std::size_t res = 192 / chunk_size + bool(192 % chunk_size);
                     return res;
                 }
+
                 static std::size_t calculate_num_cells(std::size_t num_rows, std::size_t base = 0) {
                     if (base == 0)
                         return 24;
@@ -88,6 +91,7 @@ namespace nil {
                     res += 2 * calculate_num_chunks(num_rows, base);
                     return res;
                 }
+
                 static std::size_t calculate_buff(std::size_t witness_amount, std::size_t num_rows,
                                                   std::size_t base = 0) {
                     std::size_t buff = 0;
@@ -114,6 +118,7 @@ namespace nil {
                     // }
                     return buff;
                 }
+
                 static std::size_t calculate_last_round_call_row(std::size_t witness_amount,
                                                                  bool xor_with_mes,
                                                                  bool last_round_call,
@@ -136,25 +141,25 @@ namespace nil {
                 using manifest_type = nil::blueprint::plonk_component_manifest;
 
                 class gate_manifest_type : public component_gate_manifest {
-                public:
                     std::size_t witness_amount;
-                    bool xor_with_mes;
-                    bool last_round_call;
-                    std::size_t limit_permutation_column;
+                    std::size_t permutation_limit;
+                    std::pair<std::size_t, std::size_t> layout;
+                    std::uint32_t count;
 
-                    static constexpr const std::size_t clamp = 15;
-
-                    gate_manifest_type(std::size_t witness_amount_,
-                                       bool xor_with_mes_,
-                                       bool last_round_call_,
-                                       std::size_t limit_permutation_column_) :
-                        witness_amount(std::min(witness_amount_, clamp)), xor_with_mes(xor_with_mes_),
-                        last_round_call(last_round_call_), limit_permutation_column(limit_permutation_column_) {
+                public:
+                    gate_manifest_type(std::size_t witnesses, std::size_t limit,
+                                       std::pair<std::size_t, std::size_t> layout, std::uint32_t count) :
+                        witness_amount(witnesses), permutation_limit(limit), layout(layout), count(count) {
                     }
 
                     std::uint32_t gates_amount() const override {
-                        return keccak_round::get_gates_amount(witness_amount, xor_with_mes, last_round_call,
-                                                              limit_permutation_column);
+                        return count;
+                    }
+
+                    bool operator<(const component_gate_manifest *other) const override {
+                        const auto &rhs = *static_cast<const gate_manifest_type *>(other);
+                        return std::tie(witness_amount, permutation_limit, layout) <
+                               std::tie(rhs.witness_amount, rhs.permutation_limit, rhs.layout);
                     }
                 };
 
@@ -162,8 +167,19 @@ namespace nil {
                                                        bool xor_with_mes,
                                                        bool last_round_call,
                                                        std::size_t limit_permutation_column) {
-                    gate_manifest manifest = gate_manifest(
-                        gate_manifest_type(witness_amount, xor_with_mes, last_round_call, limit_permutation_column));
+                    const auto layouts =
+                        configure_map(witness_amount, xor_with_mes, last_round_call, limit_permutation_column);
+                    const auto gates =
+                        configure_gates(witness_amount, xor_with_mes, last_round_call, limit_permutation_column);
+                    const auto lookups =
+                        configure_lookup_gates(witness_amount, xor_with_mes, last_round_call, limit_permutation_column);
+                    gate_manifest manifest;
+                    std::size_t i = 0;
+                    for (const auto &entry : layouts) {
+                        manifest.add(gate_manifest_type(witness_amount, limit_permutation_column, entry.first,
+                                                        gates[i].size() + lookups[i].size()));
+                        ++i;
+                    }
                     return manifest;
                 }
 
@@ -296,6 +312,7 @@ namespace nil {
                     }
                     return result;
                 }
+
                 std::array<std::array<typename BlueprintFieldType::integral_type, 2>, 29> calculate_rot_consts() const {
                     std::array<std::array<typename BlueprintFieldType::integral_type, 2>, 29> result;
                     for (int i = 0; i < 5; ++i) {
@@ -340,7 +357,6 @@ namespace nil {
                                                      std::size_t row, std::size_t column, std::size_t num_args,
                                                      std::size_t num_chunks, std::size_t num_cells,
                                                      std::size_t buff = 0) {
-
                     std::pair<std::size_t, std::size_t> first_coordinate = {row, column};
 
                     std::size_t last_row = row, last_column = column;
@@ -840,7 +856,6 @@ namespace nil {
                                                                                bool xor_with_mes,
                                                                                bool last_round_call,
                                                                                std::size_t limit_permutation_column) {
-
                     std::vector<std::vector<configuration>> result;
                     auto gates_configuration_map =
                         configure_map(witness_amount, xor_with_mes, last_round_call, limit_permutation_column);
@@ -1014,6 +1029,7 @@ namespace nil {
                     // }
                     return result;
                 }
+
                 static std::size_t get_gates_amount(std::size_t witness_amount,
                                                     bool xor_with_mes,
                                                     bool last_round_call,
@@ -1618,7 +1634,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename keccak_round_component<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = keccak_round_component<BlueprintFieldType>;
                 using var = typename component_type::var;
 
@@ -1695,7 +1710,8 @@ namespace nil {
                         {{component.W(config[config_index + i].constraints[6][0].column),
                           static_cast<int>(config[config_index + i].constraints[6][0].row + start_row_index), false},
                          var(component.C(0),
-                             static_cast<int>(config[config_index + i].first_coordinate.row + start_row_index), false,
+                             static_cast<int>(config[config_index + i].first_coordinate.row + start_row_index),
+                             false,
                              var::column_type::constant)});
                     additional_rot_vars.push_back(
                         var(component.W(config[config_index + i].constraints[0][1].column),
@@ -1741,7 +1757,8 @@ namespace nil {
                         {{component.W(config[config_index + i].constraints[6][0].column),
                           static_cast<int>(config[config_index + i].constraints[6][0].row + start_row_index), false},
                          var(component.C(0),
-                             static_cast<int>(config[config_index + i].first_coordinate.row + start_row_index), false,
+                             static_cast<int>(config[config_index + i].first_coordinate.row + start_row_index),
+                             false,
                              var::column_type::constant)});
                     additional_rot_vars.push_back(
                         var(component.W(config[config_index + i].constraints[0][1].column),
@@ -1813,7 +1830,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename keccak_round_component<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = keccak_round_component<BlueprintFieldType>;
                 using integral_type = typename BlueprintFieldType::integral_type;
 
@@ -1851,7 +1867,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename keccak_round_component<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = keccak_round_component<BlueprintFieldType>;
                 generate_assignments_constant(component, bp, assignment, instance_input, start_row_index);
                 auto selector_indexes =
@@ -1890,7 +1905,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename keccak_round_component<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = keccak_round_component<BlueprintFieldType>;
                 using value_type = typename BlueprintFieldType::value_type;
                 using integral_type = typename BlueprintFieldType::integral_type;
@@ -2375,7 +2389,6 @@ namespace nil {
 
                 return typename component_type::result_type(component, start_row_index);
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

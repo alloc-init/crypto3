@@ -41,12 +41,10 @@
 
 namespace nil {
     namespace blueprint {
-
         template<typename BlueprintFieldType>
         crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type> generate_random_global_var(
             const assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignments,
             boost::random::mt19937 &random_engine) {
-
             using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
             const std::size_t witness_amount = assignments.witnesses_amount();
             const std::size_t public_input_amount = assignments.public_inputs_amount();
@@ -74,7 +72,6 @@ namespace nil {
         crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type> generate_random_local_var(
             const assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignments,
             boost::random::mt19937 &random_engine) {
-
             using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
             const std::size_t witness_amount = assignments.witnesses_amount();
             const std::size_t constant_amount = assignments.constants_amount();
@@ -99,7 +96,6 @@ namespace nil {
             circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
             const std::size_t num_constraints,
             boost::random::mt19937 &random_engine) {
-
             using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
             for (std::size_t i = 0; i < num_constraints; ++i) {
                 const var a = generate_random_global_var(assignments, random_engine);
@@ -122,7 +118,6 @@ namespace nil {
             assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignments,
             const std::size_t rows_amount,
             boost::random::mt19937 &random_engine) {
-
             using value_type = typename BlueprintFieldType::value_type;
             crypto3::random::algebraic_engine<BlueprintFieldType> engine(random_engine);
             std::array<std::function<value_type &(std::size_t, std::size_t)>, 3> access_functions = {
@@ -154,7 +149,6 @@ namespace nil {
         void fill_selectors(assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignments,
                             const circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                             boost::random::mt19937 &random_engine) {
-
             // We use a separate algorithm for filling selectors, as they are 0/1
             // In practicde the distribution is not uniform, but we ignore that for the purposes of this benchmark
             // TODO: do something more clever
@@ -212,7 +206,6 @@ namespace nil {
             const std::size_t max_linear_comb_size,
             const std::size_t constraints_amount,
             boost::random::mt19937 &random_engine) {
-
             std::vector<typename nil::crypto3::zk::snark::plonk_constraint<BlueprintFieldType>> constraints;
             constraints.reserve(constraints_amount);
             // first, ensure that we have at least one of the constraints with the given max_degree
@@ -239,7 +232,6 @@ namespace nil {
             const std::size_t max_linear_comb_size,
             const std::size_t constraints_amount,
             boost::random::mt19937 &random_engine) {
-
             BOOST_ASSERT_MSG(max_degree > 0, "max_degree must be > 0");
             BOOST_ASSERT_MSG(max_linear_comb_size > 0, "max_linear_comb_size must be > 0");
             BOOST_ASSERT_MSG(constraints_amount > 0, "constraints_amount must be > 0");

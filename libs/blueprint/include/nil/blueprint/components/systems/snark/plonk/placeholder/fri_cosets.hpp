@@ -62,7 +62,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class fri_cosets<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>
                 : public plonk_component<BlueprintFieldType> {
-
                 static std::size_t gates_amount_internal(std::size_t witness_amount, std::size_t n,
                                                          std::size_t total_bits) {
                     const std::size_t l = witness_amount / 9;    // number of 9-blocks per row
@@ -74,26 +73,24 @@ namespace nil {
                     return (nineb_rows > 1) + (nineb_rows > 2) + 1 + (remaining_bits > 0);
                 }
 
-                static std::size_t rows_amount_internal(std::size_t witness_amount, std::size_t n,
-                                                        std::size_t total_bits) {
-
-                    std::size_t trans_9_bl_space =
-                        9 * n % witness_amount;    // space occupied by 9-blocks in transition line
+                static std::size_t
+                    rows_amount_internal(std::size_t witness_amount, std::size_t n, std::size_t total_bits) {
+                    std::size_t trans_9_bl_space = 9 * n % witness_amount;
+                    // space occupied by 9-blocks in transition line
                     // space for 3-bit_blocks in transition line
                     std::size_t trans_line_bits =
                         (trans_9_bl_space > 0) ? (witness_amount - trans_9_bl_space) / 3 - 1 : 0;
 
                     return lfit(9 * n, witness_amount) +
-                           lfit(total_bits - n - trans_line_bits,
-                                witness_amount / 3 - 1)    // 3-bit_blocks in all cols but the 1st three
-                           + 1;                            // the row for storing 0
+                           lfit(total_bits - n - trans_line_bits, witness_amount / 3 - 1)
+                           // 3-bit_blocks in all cols but the 1st three
+                           + 1;    // the row for storing 0
                 }
 
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
                 class gate_manifest_type : public component_gate_manifest {
-
                     std::array<std::size_t, 5> gates_footprint(std::size_t WA, std::size_t N, std::size_t TB) const {
                         std::size_t l = WA / 9;
                         std::size_t last_l = N % l;
@@ -149,12 +146,13 @@ namespace nil {
                                                              value_type omega) {
                     return rows_amount_internal(witness_amount, n, BlueprintFieldType::modulus_bits);
                 }
+
                 // Initialized by constructor
                 std::size_t n;
                 value_type omega;
                 // aliases and derivatives
-                const std::size_t total_bits =
-                    BlueprintFieldType::modulus_bits;    // the total amount of bits for storing a field element
+                const std::size_t total_bits = BlueprintFieldType::modulus_bits;
+                // the total amount of bits for storing a field element
 
                 const std::size_t WA = this->witness_amount();
                 const std::size_t nine_bl_per_line = WA / 9;             // 9-blocks per line
@@ -163,6 +161,7 @@ namespace nil {
                 const std::size_t gates_amount = gates_amount_internal(this->witness_amount(), n, total_bits);
                 const std::size_t rows_amount = rows_amount_internal(this->witness_amount(), n, total_bits);
                 const std::string component_name = "fri cosets component";
+
                 struct input_type {
                     var x = var(0, 0, false);
 
@@ -208,7 +207,7 @@ namespace nil {
                            PublicInputContainerType public_input,
                            std::size_t n_,
                            value_type omega_) :
-                    component_type(witness, constant, public_input, get_manifest(n_, omega_)), n(n_), omega(omega_) {};
+                    component_type(witness, constant, public_input, get_manifest(n_, omega_)), n(n_), omega(omega_) { };
 
                 fri_cosets(std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
                            std::initializer_list<typename component_type::constant_container_type::value_type>
@@ -231,7 +230,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_fri_cosets<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 using value_type = typename BlueprintFieldType::value_type;
 
                 const std::size_t WA = component.WA;
@@ -312,7 +310,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_fri_cosets<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_fri_cosets<BlueprintFieldType>::var;
 
                 // input
@@ -328,7 +325,8 @@ namespace nil {
                 std::size_t last_l = component.n % l;    // 9-blocks in transition row. If 0, no transition row exists
                 std::size_t remaining_bits = component.bits_blocks_count - ((last_l > 0) ? 3 * (l - last_l) - 1 : 0);
 
-                if (remaining_bits % (WA / 3 - 1) > 0) {    // Are there extra bits in the last row?
+                if (remaining_bits % (WA / 3 - 1) > 0) {
+                    // Are there extra bits in the last row?
                     for (std::size_t j = 3 * (remaining_bits % (WA / 3 - 1) + 1); j < WA; j++) {
                         bp.add_copy_constraint(
                             {var(0, start_row_index + 1, false, var::column_type::constant),
@@ -352,7 +350,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_fri_cosets<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_fri_cosets<BlueprintFieldType>::var;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
 
@@ -360,8 +357,8 @@ namespace nil {
 
                 const std::size_t l = component.nine_bl_per_line;
                 const std::size_t nineb_rows = lfit(component.n, l);    // number of rows with 9-blocks
-                const std::size_t last_l =
-                    component.n % l;    // 9-blocks in transition row. If 0, no transition row exists
+                const std::size_t last_l = component.n % l;
+                // 9-blocks in transition row. If 0, no transition row exists
                 const std::size_t bits = component.bits_blocks_count;
 
                 std::size_t selector_index;
@@ -406,12 +403,12 @@ namespace nil {
                 bit_line.resize(WA);
                 bit_line[0] = var(component.W(0), 1);
                 bit_line[1] = var(component.W(1), 1);
-                bit_line[2] = var(component.W(2), 0) -
-                              var(component.W(5), 0);    // the first sign in the bit_line is just a copy of the 2nd
+                bit_line[2] = var(component.W(2), 0) - var(component.W(5), 0);
+                // the first sign in the bit_line is just a copy of the 2nd
                 for (std::size_t j = WA - 3; j > 0; j -= 3) {
                     var Wj = var(component.W(j), 0), Wj1 = var(component.W(j + 1), 0), Wj2 = var(component.W(j + 2), 0),
-                        Wj2next = var(component.W((j + 5) % WA),
-                                      (j + 3 == WA));    // the sign in the next 3-block may be in the next line
+                        Wj2next = var(component.W((j + 5) % WA), (j + 3 == WA));
+                    // the sign in the next 3-block may be in the next line
                     bit_line[0] *= 2;
                     bit_line[0] += Wj;
                     bit_line[1] *= 2;
@@ -424,7 +421,8 @@ namespace nil {
                 bit_line[1] -= var(component.W(1), 0);
 
                 std::vector<constraint_type> cs1;
-                if (nineb_rows > 1) {    // there is a starting row which is not final (gate type 1)
+                if (nineb_rows > 1) {
+                    // there is a starting row which is not final (gate type 1)
                     cs1 = {nine_block[0], nine_block[1], nine_block[2]};
                     cs1.push_back(first_add_W1);
                     cs1.push_back(first_add_W2);
@@ -435,7 +433,8 @@ namespace nil {
                     assignment.enable_selector(selector_index, start_row_index);
                 }
 
-                if (nineb_rows > 2) {                            // there is a middle row (gate type 2)
+                if (nineb_rows > 2) {
+                    // there is a middle row (gate type 2)
                     selector_index = bp.add_gate(nine_block);    // type 2 gate
                     // Applying gate type 2 to lines 1--(nineb_rows - 2)
                     for (std::size_t i = 1; i < nineb_rows - 1; i++) {
@@ -447,8 +446,8 @@ namespace nil {
                 std::vector<constraint_type> cs3;
                 std::size_t last = (last_l > 0) ? last_l : l;    // The number of the last 9-block in the row
                 cs3 = {nine_block[0], nine_block[1], nine_block[2]};
-                if (nineb_rows >
-                    1) {    // if the first 9-block is a regular middle 9-block, otherwise there's no "previous"
+                if (nineb_rows > 1) {
+                    // if the first 9-block is a regular middle 9-block, otherwise there's no "previous"
                     cs3.push_back(nine_block[3]);
                     cs3.push_back(nine_block[4]);
                 } else {
@@ -463,7 +462,8 @@ namespace nil {
                 cs3.push_back(nine_block[9 * (last - 1) + 7]);
                 cs3.push_back(nine_block[9 * (last - 1) + 8]);
 
-                if (last_l > 0) {    // there are bits on the transition line
+                if (last_l > 0) {
+                    // there are bits on the transition line
                     constraint_type mid = var(component.W(0), 1), mid1 = var(component.W(1), 1);
 
                     for (std::size_t j = WA - 3; j > 9 * last_l; j -= 3) {
@@ -508,7 +508,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_fri_cosets<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 assignment.constant(component.C(0), start_row_index) = component.omega;
                 assignment.constant(component.C(0), start_row_index + 1) =
                     0;    // a zero to make a copy-constraint with

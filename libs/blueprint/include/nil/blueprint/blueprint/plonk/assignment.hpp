@@ -99,15 +99,18 @@ namespace nil {
         ;
 
         struct _batch : boost::type_erasure::placeholder { };
+
         struct _component : boost::type_erasure::placeholder { };
+
         struct _input_type : boost::type_erasure::placeholder { };
+
         struct _result_type : boost::type_erasure::placeholder { };
+
         struct _variadics : boost::type_erasure::placeholder { };
 
         template<typename BlueprintFieldType>
         class assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
             : public crypto3::zk::snark::plonk_assignment_table<BlueprintFieldType> {
-
             using zk_type = crypto3::zk::snark::plonk_assignment_table<BlueprintFieldType>;
 
             typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
@@ -177,14 +180,12 @@ namespace nil {
             typename ComponentType::result_type
                 add_input_to_batch_assignment(const typename ComponentType::input_type &input,
                                               ComponentParams... params) {
-
                 return add_input_to_batch<ComponentType>(input, false, params...);
             }
 
             template<typename ComponentType, typename... ComponentParams>
             typename ComponentType::result_type
                 add_input_to_batch_circuit(const typename ComponentType::input_type &input, ComponentParams... params) {
-
                 return add_input_to_batch<ComponentType>(input, true, params...);
             }
 
@@ -327,7 +328,6 @@ namespace nil {
             }
 
             virtual value_type &selector(std::size_t selector_index, std::uint32_t row_index) {
-
                 assert(selector_index < this->_public_table->_selectors.size());
 
                 if (this->_public_table->_selectors[selector_index].size() <= row_index)
@@ -337,7 +337,6 @@ namespace nil {
             }
 
             virtual value_type selector(std::size_t selector_index, std::uint32_t row_index) const {
-
                 assert(selector_index < this->_public_table->_selectors.size());
                 assert(row_index < this->_public_table->_selectors[selector_index].size());
 
@@ -365,7 +364,6 @@ namespace nil {
             }
 
             virtual void enable_selector(const std::size_t selector_index, const std::size_t row_index) {
-
                 selector(selector_index, row_index) = BlueprintFieldType::value_type::one();
                 assignment_allocated_rows =
                     std::uint32_t(std::max(std::size_t(assignment_allocated_rows), row_index + 1));
@@ -375,7 +373,6 @@ namespace nil {
                                          const std::size_t begin_row_index,
                                          const std::size_t end_row_index,
                                          const std::size_t index_step = 1) {
-
                 for (std::size_t row_index = begin_row_index; row_index <= end_row_index; row_index += index_step) {
                     enable_selector(selector_index, row_index);
                 }
@@ -450,7 +447,6 @@ namespace nil {
             }
 
             virtual value_type &public_input(std::uint32_t public_input_index, std::uint32_t row_index) {
-
                 BLUEPRINT_ASSERT(public_input_index < zk_type::public_inputs_amount());
 
                 if (zk_type::public_input_column_size(public_input_index) <= row_index)
@@ -460,7 +456,6 @@ namespace nil {
             }
 
             virtual value_type public_input(std::uint32_t public_input_index, std::uint32_t row_index) const {
-
                 BLUEPRINT_ASSERT(public_input_index < zk_type::public_inputs_amount());
                 BLUEPRINT_ASSERT(row_index < zk_type::public_input_column_size(public_input_index));
 
@@ -480,7 +475,6 @@ namespace nil {
             }
 
             virtual value_type &constant(std::uint32_t constant_index, std::uint32_t row_index) {
-
                 BLUEPRINT_ASSERT(constant_index < zk_type::constants_amount());
 
                 if (zk_type::constant_column_size(constant_index) <= row_index)
@@ -491,7 +485,6 @@ namespace nil {
             }
 
             virtual value_type constant(std::uint32_t constant_index, std::uint32_t row_index) const {
-
                 BLUEPRINT_ASSERT(constant_index < zk_type::constants_amount());
                 BLUEPRINT_ASSERT(row_index < zk_type::constant_column_size(constant_index));
 
@@ -774,7 +767,6 @@ namespace nil {
                     return input_assignment.constant(input_var.index, input_var.rotation);
             }
         }
-
     }    // namespace blueprint
 }    // namespace nil
 #endif    // CRYPTO3_BLUEPRINT_ASSIGNMENT_PLONK_HPP

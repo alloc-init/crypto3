@@ -58,7 +58,7 @@ namespace nil {
                 // zkevm_word_type         initial_root = 0;    // uncomment when MPT will be supported
                 // zkevm_word_type         root = 0;
 
-                bool operator<(const state_operation& other) const {
+                bool operator<(const state_operation &other) const {
                     if (id != other.id)
                         return id < other.id;    // 16 bits
                     if (op != other.op)
@@ -75,7 +75,7 @@ namespace nil {
                 }
             };
 
-            std::ostream& operator<<(std::ostream& os, const state_operation& obj) {
+            std::ostream &operator<<(std::ostream &os, const state_operation &obj) {
                 if (obj.op == rw_operation_type::start)
                     os << "START       : ";
                 if (obj.op == rw_operation_type::state)

@@ -39,7 +39,6 @@ namespace nil {
     namespace crypto3 {
         namespace blueprint {
             namespace components {
-
                 template<typename ArithmetizationType, typename CurveType, std::size_t... WireIndexes>
                 class element_g1_fixed_base_scalar_mul;
 
@@ -47,7 +46,6 @@ namespace nil {
                          std::size_t W2, std::size_t W3, std::size_t W4>
                 class element_g1_fixed_base_scalar_mul<snark::plonk_constraint_system<BlueprintFieldType>, CurveType,
                                                        W0, W1, W2, W3, W4> {
-
                     typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                 public:
@@ -70,7 +68,6 @@ namespace nil {
                 private:
                     static typename CurveType::template g1_type<>::value_type
                         get_omega(typename CurveType::template g1_type<>::value_type B, std::size_t s, std::size_t i) {
-
                         std::size_t coef = i * std::pow(2, 3 * s);
 
                         return coef * B;
@@ -79,7 +76,6 @@ namespace nil {
                     static snark::plonk_constraint<BlueprintFieldType>
                         generate_phi1_constraint(blueprint<ArithmetizationType> &bp, var x_1, var x_2, var x_3, var x_4,
                                                  std::array<typename CurveType::base_field_type::value_type, 8> u) {
-
                         return bp.add_constraint(
                             x_3 * (-u[0] * x_2 * x_1 + u[0] * x_1 + u[0] * x_2 - u[0] + u[2] * x_1 * x_2 - u[2] * x_2 +
                                    u[4] * x_1 * x_2 - u[4] * x_2 - u[6] * x_1 * x_2 + u[1] * x_2 * x_1 - u[1] * x_1 -
@@ -92,7 +88,6 @@ namespace nil {
                     static snark::plonk_constraint<BlueprintFieldType>
                         generate_phi2_constraint(blueprint<ArithmetizationType> &bp, var x_1, var x_2, var x_3, var x_4,
                                                  std::array<typename CurveType::base_field_type::value_type, 8> v) {
-
                         return bp.add_constraint(
                             x_3 * (-v[0] * x_2 * x_1 + v[0] * x_1 + v[0] * x_2 - v[0] + v[2] * x_1 * x_2 - v[2] * x_2 +
                                    v[4] * x_1 * x_2 - v[4] * x_2 - v[6] * x_1 * x_2 + v[1] * x_2 * x_1 - v[1] * x_1 -
@@ -124,7 +119,6 @@ namespace nil {
                                        blueprint_public_assignment_table<ArithmetizationType> &public_assignment,
                                        const init_params_type &init_params,
                                        std::size_t component_start_row) {
-
                         std::size_t j = component_start_row;
 
                         bp.add_bit_check({j, j + 2}, w[1][cur]);
@@ -140,7 +134,6 @@ namespace nil {
 
                         // j+z, z=0 mod 5, z!=0
                         for (std::size_t z = 5; z <= 84; z += 5) {
-
                             bp.add_gate(j + z, w[0][cur] - (w[1][cur] * 4 + w[2][cur] * 2 + w[3][cur] + w[0][m1] * 8));
 
                             std::array<typename CurveType::base_field_type::value_type, 8> u;
@@ -160,7 +153,6 @@ namespace nil {
 
                         // j+z, z=2 mod 5
                         for (std::size_t z = 2; z <= 84; z += 5) {
-
                             bp.add_gate(j + z, w[0][cur] - (w[1][cur] * 4 + w[2][cur] * 2 + w[3][m1] + w[0][m2] * 8));
 
                             std::array<typename CurveType::base_field_type::value_type, 8> u;
@@ -180,7 +172,6 @@ namespace nil {
 
                         // j+z, z=3 mod 5
                         for (std::size_t z = 3; z <= 84; z += 5) {
-
                             std::array<typename CurveType::base_field_type::value_type, 8> u;
                             std::array<typename CurveType::base_field_type::value_type, 8> v;
                             for (std::size_t i = 0; i < 7; i++) {
@@ -196,7 +187,6 @@ namespace nil {
 
                         // j+z, z=4 mod 5
                         for (std::size_t z = 4; z <= 84; z += 5) {
-
                             bp.add_gate(j + z - 1, w[0][p1] - (w[4][m1] * 4 + w[3][m2] * 2 + w[4][m2] + w[0][m1] * 8));
 
                             generate_phi3_gate(j + z, w[1][m2], w[2][cur], w[1][m1], w[2][m1], w[4][p1], w[0][p2]);
@@ -217,7 +207,6 @@ namespace nil {
                         const init_params_type &init_params,
                         const assignment_params_type &params,
                         std::size_t component_start_row) {
-
                         std::array<bool, 9> b {};
                         // = marshalling::unpack(a);
 
@@ -237,7 +226,6 @@ namespace nil {
                         bp.assignment(W4, j + 3) = b[8];
                     }
                 };
-
             }    // namespace components
         }    // namespace blueprint
     }    // namespace crypto3

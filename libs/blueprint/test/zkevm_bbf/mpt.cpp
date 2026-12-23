@@ -96,12 +96,13 @@ public:
     }
 
     template<typename field_type>
-    void test_zkevm_mpt(std::string data_source, std::size_t max_mpt_size, bool expected_result = true) {
+    typename mpt_dynamic<field_type, GenerationStage::assignment>::input_type
+        read_mpt_input(const std::string &data_source) {
         boost::property_tree::ptree src_data = load_json_input(data_source);
 
         auto root = zkevm_word_from_string(src_data.get_child("root").data());
 
-        std::vector<mpt_node> nodes;
+        mpt_nodes_vector nodes;
 
         boost::property_tree::ptree _nodes = src_data.get_child("nodes");
 
@@ -123,11 +124,15 @@ public:
             nodes.push_back(node);
         }
 
-        bool result = test_bbf_component<field_type, mpt_dynamic>(
-            "mpt_dynamic",       //  Circuit name
-            {},                  //  Public input
-            {7, nodes, root},    //  Assignment input: rlc_challenge, paths to prove
-            max_mpt_size         //  Maximum size of mpt circuit
+        return {7, std::move(nodes), root, {}};
+    }
+
+    template<typename field_type>
+    void test_zkevm_mpt(std::string data_source, std::size_t max_mpt_size, bool expected_result = true) {
+        bool result = test_bbf_component<field_type, mpt_dynamic>("mpt_dynamic",    //  Circuit name
+                                                                  {},
+                                                                  read_mpt_input<field_type>(data_source),
+                                                                  max_mpt_size    //  Maximum size of mpt circuit
         );
         BOOST_CHECK((!check_satisfiability && !generate_proof) || result == expected_result);    // Max_rw, Max_mpt
     }
@@ -137,7 +142,7 @@ public:
                              mpt_type type,    // fix this
                              std::size_t max_mpt_leaf_size,
                              bool expected_result = true) {
-        using input_type = typename mpt_leaf_node<field_type, GenerationStage::ASSIGNMENT>::input_type;
+        using input_type = typename mpt_leaf_node<field_type, GenerationStage::assignment>::input_type;
         input_type input;
         input.rlc_challenge = 68;
         boost::property_tree::ptree queries_data = load_json_input(data_source);
@@ -173,13 +178,51 @@ BOOST_GLOBAL_FIXTURE(zkEVMGlobalFixture);
 
 BOOST_FIXTURE_TEST_SUITE(zkevm_bbf_mpt_leaf, zkEVMMPTTestFixture)
 using field_type = nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
+BOOST_AUTO_TEST_CASE(root_is_public) {
+    circuit_builder<field_type, mpt_dynamic, std::size_t> builder(50);
+    const auto input = read_mpt_input<field_type>("mpt_storage_path_0.json");
+    auto [assignment, component, description] = builder.assign(input);
+    BOOST_REQUIRE(builder.is_satisfied(assignment, {.thread_pool_size = 2}));
+
+    assignment.public_input(0, 1) += 1;
+    BOOST_CHECK(!builder.is_satisfied(assignment, {.thread_pool_size = 2}));
+}
+
+BOOST_AUTO_TEST_CASE(extension_rlp_lengths) {
+    // Each digest is Keccak-256 of the canonical RLP [compact path, 32-byte child reference].
+    // The 20-, 21-, and 22-byte keys give list payloads of exactly 54, 55, and 56 bytes.
+    const struct {
+        std::size_t key_bytes;
+        const char *root;
+    } vectors[] = {{1, "24a6e827cfd74117cffa6773b3024e074439b3697f24ee740c168c20b9ecdd63"},
+                   {12, "c99ae51d23d2645c5e66ff98472d677b129c364b63c009c21be89ab9d73a8423"},
+                   {20, "a58bb6b4ea1a4ae33b33974657f18ee9d21a7609f2de114f0553ba5307d18410"},
+                   {21, "19871946394e7650c5430e8a1b99d054c3e640d597e9b701772abc5a9b0871b1"},
+                   {22, "5bd9ef3a2a74107dead6c87d42bdc02b06b68b9cb9a5f6cb2e7609c2faeb006c"},
+                   {28, "da7e774731d8329619dd416c1523b99c40fe72b251b74981164f7a49170eebe5"},
+                   {32, "fda91a4ede2fecaa1f39bdb862b4d01cd37b1762b6aaeaccf5e1f7ccf955fd05"}};
+    const std::string path = "120102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+    const auto child = zkevm_word_from_string("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f");
+    circuit_builder<field_type, mpt_dynamic, std::size_t> builder(8);
+    for (const auto &[key_bytes, digest] : vectors) {
+        BOOST_TEST_CONTEXT("extension key of " << key_bytes << " bytes") {
+            const auto root = zkevm_word_from_string(digest);
+            const auto key = zkevm_word_from_string(path.substr(0, 2 * key_bytes));
+            mpt_dynamic<field_type, GenerationStage::assignment>::input_type input {7, {}, root, {}};
+            input.nodes_vector.push_back({extension, {key, child}, {2 * key_bytes, 64}, root});
+            auto [assignment, component, description] = builder.assign(input);
+            BOOST_CHECK(builder.is_satisfied(assignment, {.thread_pool_size = 2}));
+        }
+    }
+}
 BOOST_AUTO_TEST_CASE(one_mpt_path) {
     test_zkevm_mpt<field_type>("mpt_storage_path_0.json", 500);
     test_zkevm_mpt<field_type>("mpt_storage_two_leaves_batch_0.json", 500);
     test_zkevm_mpt<field_type>("mpt_account_no_leaf_batch_0.json", 2000);
     test_zkevm_mpt<field_type>("mpt_extension_0.json", 500);
     test_zkevm_mpt<field_type>("mpt_extension_batch.json", 2000);
-    test_zkevm_mpt<field_type>("mpt_extension_long_0.json", 50);    // circuit underconstrained
+    test_zkevm_mpt<field_type>("mpt_extension_long_0.json", 50);
+    test_zkevm_mpt<field_type>("mpt_extension_long_1.json", 50);
     // test_zkevm_mpt<field_type>("mpt_account_batch_no_leaf_22140742.json", 25000); // uncomment only if you really
     // want to wait three hours:)
 }

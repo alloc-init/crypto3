@@ -90,17 +90,19 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             std::vector<TYPE> length_left = std::vector<TYPE>(max_bytecode_size);
             std::vector<TYPE> value_rlc = std::vector<TYPE>(max_bytecode_size);
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
+                rlc_challenge[0] = input.rlc_challenge;
                 std::size_t cur = 0;
                 const auto &bytecodes = input.bytecodes.get_data();
                 for (std::size_t i = 0; i < bytecodes.size(); i++) {
-                    TYPE push_size_value = 0;
+                    std::size_t push_size_value = 0;
                     auto buffer = bytecodes[i].first;
                     TYPE length_left_value = buffer.size();
                     for (std::size_t j = 0; j < bytecodes[i].first.size(); j++, cur++) {
                         auto byte = buffer[j];
                         rlc_challenge[cur] = input.rlc_challenge;
-                        if (j == 0) {    // HEADER
+                        if (j == 0) {
+                            // HEADER
                             push_size[cur] = 0;
                             length_left[cur] = length_left_value;
                             value_rlc[cur] = length_left_value;
@@ -112,8 +114,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                         rlc_challenge[cur] = input.rlc_challenge;
                         length_left[cur] = length_left_value;
                         if (push_size_value == 0) {
-                            if (byte > 0x5f && byte < 0x80)
-                                push_size_value = byte - 0x5f;
+                            push_size_value = legacy_push_data_size(byte);
                         } else {
                             push_size_value--;
                         }
@@ -130,65 +131,58 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                 allocate(length_left[i], 8, i);
                 allocate(rlc_challenge[i], 9, i);
             }
-            // constrain all bytecode values
-            // if (make_links) {
-            //     copy_constrain(input.rlc_challenge, rlc_challenge[0]);
-            // }
+            copy_constrain(input.rlc_challenge, rlc_challenge[0]);
 
             static const auto zerohash = zkevm_keccak_hash({});
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 std::vector<TYPE> every;
                 std::vector<TYPE> non_first;
                 std::vector<TYPE> bytes;
 
                 // Every constraints
-                every.push_back(context_object.relativize(
-                    tag[0] * (tag[0] - 1),
-                    -1));    // 0. TAG is zeroes or ones -- maybe there will be third value for non-used rows
-                every.push_back(context_object.relativize((tag[0] - 1) * index[0],
-                                                          -1));    // 1. INDEX for HEADER and unused bytes is zero
-                every.push_back(
-                    context_object.relativize((tag[0] - 1) * (length_left[0] - value[0]),
-                                              -1));    // 4. In contract header length_left == contract length
-                every.push_back(context_object.relativize(is_opcode[0] * (is_opcode[0] - 1),
-                                                          -1));    // 7. is_opcode is zeroes or ones
-                every.push_back(
-                    context_object.relativize((tag[0] - 1) * is_opcode[0], -1));    // 8. is_opcode on HEADER are zeroes
-                every.push_back(context_object.relativize((tag[0] - 1) * (value_rlc[0] - length_left[0]),
-                                                          -1));    // 14. value_rlc for HEADERS == 0;
+                every.push_back(context_object.relativize(tag[0] * (tag[0] - 1), -1));
+                // 0. TAG is zeroes or ones -- maybe there will be third value for non-used rows
+                every.push_back(context_object.relativize((tag[0] - 1) * index[0], -1));
+                // 1. INDEX for HEADER and unused bytes is zero
+                every.push_back(context_object.relativize((tag[0] - 1) * (length_left[0] - value[0]), -1));
+                // 4. In contract header length_left == contract length
+                every.push_back(context_object.relativize(is_opcode[0] * (is_opcode[0] - 1), -1));
+                // 7. is_opcode is zeroes or ones
+                every.push_back(context_object.relativize((tag[0] - 1) * is_opcode[0], -1));
+                // 8. is_opcode on HEADER are zeroes
+                every.push_back(context_object.relativize((tag[0] - 1) * push_size[0], -1));
+                every.push_back(context_object.relativize((tag[0] - 1) * (value_rlc[0] - length_left[0]), -1));
+                // 14. value_rlc for HEADERS == 0;
 
                 // Non-first row constraints
-                non_first.push_back(context_object.relativize((tag[0] - 1) * index[1],
-                                                              -1));    // 2. INDEX for first contract byte is zero
-                non_first.push_back(context_object.relativize(tag[0] * tag[1] * (index[1] - index[0] - 1),
-                                                              -1));    // 3. INDEX is incremented for all bytes
+                non_first.push_back(context_object.relativize((tag[0] - 1) * index[1], -1));
+                // 2. INDEX for first contract byte is zero
+                non_first.push_back(context_object.relativize(tag[0] * tag[1] * (index[1] - index[0] - 1), -1));
+                // 3. INDEX is incremented for all bytes
+                non_first.push_back(context_object.relativize(tag[1] * (length_left[0] - length_left[1] - 1), -1));
+                // 5. In contract bytes each row decrement length_left
+                non_first.push_back(context_object.relativize(tag[0] * (tag[1] - 1) * length_left[0], -1));
+                // 6. Length_left is zero for last byte in the contract
+                non_first.push_back(context_object.relativize((tag[0] - 1) * tag[1] * (is_opcode[1] - 1), -1));
+                // 9. Fist is_opcode on BYTE after HEADER is 1
                 non_first.push_back(
-                    context_object.relativize(tag[1] * (length_left[0] - length_left[1] - 1),
-                                              -1));    // 5. In contract bytes each row decrement length_left
-                non_first.push_back(
-                    context_object.relativize(tag[0] * (tag[1] - 1) * length_left[0],
-                                              -1));    // 6. Length_left is zero for last byte in the contract
-                non_first.push_back(context_object.relativize((tag[0] - 1) * tag[1] * (is_opcode[1] - 1),
-                                                              -1));    // 9. Fist is_opcode on BYTE after HEADER is 1
-                non_first.push_back(
-                    context_object.relativize(tag[1] * (is_opcode[1] - 1) * (push_size[0] - push_size[1] - 1),
-                                              -1));    // 10. PUSH_SIZE decreases for non-opcodes
-                non_first.push_back(context_object.relativize(is_opcode[1] * push_size[0],
-                                                              -1));    // 11. before opcode push_size is always zero
-                non_first.push_back(context_object.relativize(tag[1] * (hash_hi[0] - hash_hi[1]),
-                                                              -1));    // 12. for all bytes hash is similar to previous
-                non_first.push_back(context_object.relativize(tag[1] * (hash_lo[0] - hash_lo[1]),
-                                                              -1));    // 13. for all bytes hash is similar to previous
+                    context_object.relativize(tag[1] * (is_opcode[1] - 1) * (push_size[0] - push_size[1] - 1), -1));
+                // 10. PUSH_SIZE decreases for non-opcodes
+                non_first.push_back(context_object.relativize(is_opcode[1] * push_size[0], -1));
+                // 11. before opcode push_size is always zero
+                non_first.push_back(context_object.relativize(tag[1] * (hash_hi[0] - hash_hi[1]), -1));
+                // 12. for all bytes hash is similar to previous
+                non_first.push_back(context_object.relativize(tag[1] * (hash_lo[0] - hash_lo[1]), -1));
+                // 13. for all bytes hash is similar to previous
                 non_first.push_back(
                     context_object.relativize(tag[1] * (value_rlc[1] - value_rlc[0] * rlc_challenge[1] - value[1]),
                                               -1));    // 15. for all bytes RLC is correct
-                non_first.push_back(context_object.relativize(tag[1] * (rlc_challenge[1] - rlc_challenge[0]),
-                                                              -1));    // 16. for each BYTEs rlc_challenge are similar
+                non_first.push_back(context_object.relativize(tag[1] * (rlc_challenge[1] - rlc_challenge[0]), -1));
+                // 16. for each BYTEs rlc_challenge are similar
 
                 // Bytes constraint
-                bytes.push_back(
-                    context_object.relativize(tag[2] * (rlc_challenge[1] - rlc_challenge[0]),
-                                              -1));    // 17. rlc_challenge is similar for different contracts
+                bytes.push_back(context_object.relativize(tag[2] * (rlc_challenge[1] - rlc_challenge[0]), -1));
+                // 17. rlc_challenge is similar for different contracts
 
                 // Apply constraints
                 for (std::size_t i = 0; i < every.size(); i++) {
@@ -203,9 +197,11 @@ namespace nil::blueprint::bbf::zkevm_big_field {
 
                 std::vector<TYPE> tmp = {context_object.relativize(tag[0] * value[0], -1)};
                 context_object.relative_lookup(tmp, "byte_range_table/full", 0, max_bytecode_size - 1);
+                tmp = {context_object.relativize(tag[0] * push_size[0], -1)};
+                context_object.relative_lookup(tmp, "byte_range_table/full", 0, max_bytecode_size - 1);
                 tmp = {context_object.relativize(
                     std::vector<TYPE>({value[0] * is_opcode[0], push_size[0] * is_opcode[0], is_opcode[0]}), -1)};
-                context_object.relative_lookup(tmp, "zkevm_opcodes/full", 0, max_bytecode_size - 1);
+                context_object.relative_lookup(tmp, "zkevm_opcodes/bytecode", 0, max_bytecode_size - 1);
                 tmp = {context_object.relativize(
                     std::vector<TYPE>(
                         {tag[1] + 1 - tag[1], tag[0] * (1 - tag[1]) * value_rlc[0],

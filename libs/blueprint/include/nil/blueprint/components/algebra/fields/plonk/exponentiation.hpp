@@ -45,7 +45,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             // Input: exponent, base \in Fp
             // Output: base**exponent
             template<typename ArithmetizationType, typename FieldType, std::size_t ExponentSize>
@@ -65,7 +64,6 @@ namespace nil {
             template<typename BlueprintFieldType, std::size_t ExponentSize>
             class exponentiation<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType,
                                  ExponentSize> : public plonk_component<BlueprintFieldType> {
-
                 constexpr static const std::size_t reserved_witnesses = 2;    // base, accumulated_n
 
                 static std::size_t intermediate_results_per_row_intenal(std::size_t witness_amount) {
@@ -118,10 +116,9 @@ namespace nil {
                 }
 
                 constexpr static const std::size_t intermediate_start = 0 + reserved_witnesses;
-                constexpr static const std::size_t bits_per_intermediate_result =
-                    2;    // defines
-                          // max degree of the constraints
-                          // 2 ** bits_per_intermediate_result
+                constexpr static const std::size_t bits_per_intermediate_result = 2;    // defines
+                // max degree of the constraints
+                // 2 ** bits_per_intermediate_result
                 const std::size_t intermediate_results_per_row =
                     intermediate_results_per_row_intenal(this->witness_amount());
                 const std::size_t bits_per_row = bits_per_row_internal(this->witness_amount());
@@ -130,6 +127,7 @@ namespace nil {
 
                 const std::size_t rows_amount = rows_amount_internal(this->witness_amount());
                 constexpr static const std::size_t gates_amount = 1;
+
                 struct input_type {
                     var base;
                     var exponent;
@@ -178,7 +176,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_exponentiation<BlueprintFieldType, ExponentSize>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
                 assignment.enable_selector(selector_index, start_row_index + 1,
                                            start_row_index + 1 + component.main_rows - 1);
@@ -196,7 +193,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_exponentiation<BlueprintFieldType, ExponentSize>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 typename BlueprintFieldType::value_type base = var_value(assignment, instance_input.base);
                 typename BlueprintFieldType::value_type exponent = var_value(assignment, instance_input.exponent);
 
@@ -265,7 +261,6 @@ namespace nil {
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_exponentiation<BlueprintFieldType, ExponentSize>::input_type instance_input) {
-
                 using var = typename plonk_exponentiation<BlueprintFieldType, ExponentSize>::var;
 
                 typename BlueprintFieldType::value_type exponent_shift = 2u;
@@ -318,7 +313,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_exponentiation<BlueprintFieldType, ExponentSize>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using var = typename plonk_exponentiation<BlueprintFieldType, ExponentSize>::var;
 
                 var zero(component.W(0), start_row_index, false, var::column_type::constant);
@@ -345,7 +339,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_exponentiation<BlueprintFieldType, ExponentSize>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
                 assignment.constant(component.C(0), row) = 0u;
                 row++;

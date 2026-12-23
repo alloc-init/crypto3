@@ -47,6 +47,7 @@ namespace nil {
                 public:
                     dfri_proof_wrapper() {
                     }
+
                     template<typename ProofType>
                     dfri_proof_wrapper(val transcript_initial_state,
                                        const std::map<std::size_t, val> &_commitments,
@@ -123,6 +124,7 @@ namespace nil {
                             }
                         }
                     }
+
                     const std::vector<val> &vector() const {
                         return full_input;
                     }
@@ -138,14 +140,14 @@ namespace nil {
                     std::vector<val> fri_roots;
                     std::vector<val> final_polynomial;
                     std::vector<std::vector<val>> merkle_tree_positions;    // Lambda merkle positions
-                    std::vector<std::vector<val>>
-                        initial_proof_values;    // 2 x Lambda x |bathes_sizes_sum| initial proof values
+                    std::vector<std::vector<val>> initial_proof_values;
+                    // 2 x Lambda x |bathes_sizes_sum| initial proof values
                     std::vector<std::vector<val>>
                         initial_proof_hashes;    // 2 x Lambda x batches_num initial proof hashes
-                    std::vector<std::vector<val>>
-                        round_proof_values;    // Keep all values for all rounds into single vector
-                    std::vector<std::vector<val>>
-                        round_proof_hashes;    // Keep all hashes for all rounds into single vector
+                    std::vector<std::vector<val>> round_proof_values;
+                    // Keep all values for all rounds into single vector
+                    std::vector<std::vector<val>> round_proof_hashes;
+                    // Keep all hashes for all rounds into single vector
                     std::vector<val> full_input;
                 };
             }    // namespace detail

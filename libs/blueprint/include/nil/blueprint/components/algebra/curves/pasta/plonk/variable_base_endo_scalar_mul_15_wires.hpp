@@ -26,358 +26,265 @@
 // @file Declaration of interfaces for auxiliary components for the VARIABLE_BASE_ENDO_SCALAR_MUL component.
 //---------------------------------------------------------------------------//
 
-#ifndef CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_CURVE_ELEMENT_VARIABLE_BASE_SCALAR_MUL_COMPONENT_15_WIRES_HPP
-#define CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_CURVE_ELEMENT_VARIABLE_BASE_SCALAR_MUL_COMPONENT_15_WIRES_HPP
+#ifndef CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_VARIABLE_BASE_ENDO_SCALAR_MUL_15_WIRES_HPP
+#define CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_VARIABLE_BASE_ENDO_SCALAR_MUL_15_WIRES_HPP
 
-#include <cmath>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <initializer_list>
+#include <memory>
+#include <type_traits>
+#include <vector>
 
-#include <nil/marshalling/algorithms/pack.hpp>
-
-#include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
-
-#include <nil/blueprint/blueprint/plonk/circuit.hpp>
-#include <nil/blueprint/blueprint/plonk/assignment.hpp>
-#include <nil/blueprint/components/algebra/fields/plonk/field_operations.hpp>
+#include <nil/crypto3/algebra/curves/pallas.hpp>
+#include <nil/crypto3/algebra/curves/vesta.hpp>
+#include <nil/crypto3/algebra/fields/arithmetic_params/pallas.hpp>
+#include <nil/crypto3/algebra/fields/arithmetic_params/vesta.hpp>
 #include <nil/blueprint/components/algebra/curves/pasta/plonk/unified_addition.hpp>
+#include <nil/blueprint/components/algebra/fields/plonk/multiplication.hpp>
 
-namespace nil {
-    namespace crypto3 {
-        namespace blueprint {
-            namespace components {
+namespace nil::blueprint::components {
 
-                template<typename ArithmetizationType, typename CurveType, std::size_t... WireIndexes>
-                class curve_element_variable_base_endo_scalar_mul;
+    // A finite affine Pasta point and a 128-bit challenge. Each two challenge bits select
+    // a signed T or phi(T) for the recurrence P <- 2P + Q.
+    template<typename ArithmetizationType, typename CurveType>
+    class curve_element_variable_base_endo_scalar_mul;
 
-                template<typename BlueprintFieldType,
+    template<typename FieldType, typename CurveType>
+    class curve_element_variable_base_endo_scalar_mul<crypto3::zk::snark::plonk_constraint_system<FieldType>, CurveType>
+        : public plonk_component<FieldType> {
+        using base_type = plonk_component<FieldType>;
+        using multiplication_type = plonk_multiplication<FieldType>;
+        using addition_type = plonk_native_unified_addition<FieldType, CurveType>;
+        static_assert(std::is_same_v<CurveType, crypto3::algebra::curves::pallas> ||
+                      std::is_same_v<CurveType, crypto3::algebra::curves::vesta>);
+        static_assert(std::is_same_v<FieldType, typename CurveType::base_field_type>);
 
-                         typename CurveType,
-                         std::size_t W0,
-                         std::size_t W1,
-                         std::size_t W2,
-                         std::size_t W3,
-                         std::size_t W4,
-                         std::size_t W5,
-                         std::size_t W6,
-                         std::size_t W7,
-                         std::size_t W8,
-                         std::size_t W9,
-                         std::size_t W10,
-                         std::size_t W11,
-                         std::size_t W12,
-                         std::size_t W13,
-                         std::size_t W14>
-                class curve_element_variable_base_endo_scalar_mul<snark::plonk_constraint_system<BlueprintFieldType>,
-                                                                  CurveType,
-                                                                  W0,
-                                                                  W1,
-                                                                  W2,
-                                                                  W3,
-                                                                  W4,
-                                                                  W5,
-                                                                  W6,
-                                                                  W7,
-                                                                  W8,
-                                                                  W9,
-                                                                  W10,
-                                                                  W11,
-                                                                  W12,
-                                                                  W13,
-                                                                  W14> {
-                    typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
+    public:
+        using var = typename base_type::var;
+        using manifest_type = plonk_component_manifest;
+        using value_type = typename FieldType::value_type;
 
-                    using var = snark::plonk_variable<typename BlueprintFieldType::value_type>;
+        static constexpr std::size_t bits_amount = 128;
+        static constexpr std::size_t rounds = bits_amount / 4;
+        static constexpr std::size_t setup_rows =
+            multiplication_type::get_rows_amount(3) + 2 * addition_type::get_rows_amount(11);
+        static constexpr std::size_t rows_amount = setup_rows + rounds + 1;
+        static constexpr std::size_t gates_amount = 1;
+        static constexpr value_type endo =
+            value_type(crypto3::algebra::fields::arithmetic_params<FieldType>::multiplicative_generator)
+                .pow(typename FieldType::integral_type((FieldType::modulus - 1) / 3));
 
-                    using multiplication_component = zk::components::multiplication<ArithmetizationType, 0, 1, 2>;
+        struct gate_manifest_type : component_gate_manifest {
+            std::uint32_t gates_amount() const override {
+                return curve_element_variable_base_endo_scalar_mul::gates_amount;
+            }
+        };
 
-                    using unified_addition_component =
-                        zk::components::curve_element_unified_addition<ArithmetizationType,
-                                                                       CurveType,
-                                                                       0,
-                                                                       1,
-                                                                       2,
-                                                                       3,
-                                                                       4,
-                                                                       5,
-                                                                       6,
-                                                                       7,
-                                                                       8,
-                                                                       9,
-                                                                       10>;
+        static gate_manifest get_gate_manifest(std::size_t) {
+            static const auto manifest = gate_manifest(gate_manifest_type())
+                                             .merge_with(multiplication_type::get_gate_manifest(3))
+                                             .merge_with(addition_type::get_gate_manifest(11));
+            return manifest;
+        }
 
-                public:
-                    constexpr static const typename BlueprintFieldType::value_type endo =
-                        typename BlueprintFieldType::value_type(
-                            algebra::fields::arithmetic_params<BlueprintFieldType>::multiplicative_generator)
-                            .pow(typename BlueprintFieldType::integral_type(
-                                ((BlueprintFieldType::value_type::zero() - BlueprintFieldType::value_type::one()) *
-                                 (typename BlueprintFieldType::value_type(3)).inversed())
-                                    .to_integral()));
-                    constexpr static const std::size_t selector_seed = 0x0f02;
-                    constexpr static const std::size_t rows_amount =
-                        33 + multiplication_component::rows_amount + unified_addition_component::rows_amount * 2;
-                    constexpr static const std::size_t gates_amount = 1;
+        static manifest_type get_manifest() {
+            return manifest_type(std::make_shared<manifest_single_value_param>(15), true);
+        }
 
-                    struct params_type {
-                        struct var_ec_point {
-                            var x;
-                            var y;
-                        };
+        static constexpr std::size_t get_rows_amount(std::size_t) {
+            return rows_amount;
+        }
 
-                        var_ec_point T;
-                        var b;
-                    };
+        struct input_type {
+            struct var_ec_point {
+                var x, y;
+            };
+            var_ec_point T;
+            var b;
 
-                    struct result_type {
-                        var X;
-                        var Y;
-                        result_type(std::size_t start_row_index) {
-                            X = var(W4, start_row_index + rows_amount - 1, false);
-                            Y = var(W5, start_row_index + rows_amount - 1, false);
-                        }
-                    };
+            std::vector<std::reference_wrapper<var>> all_vars() {
+                return {T.x, T.y, b};
+            }
+        };
 
-                    static result_type generate_assignments(blueprint_assignment_table<ArithmetizationType> &assignment,
-                                                            const params_type &params,
-                                                            const std::size_t start_row_index) {
+        struct result_type {
+            var X, Y;
 
-                        std::size_t j = start_row_index;
-                        typename multiplication_component::params_type multiplication_params = {
-                            params.T.x, var(W0, j + 1, false, var::column_type::constant)};
-                        auto mul_res =
-                            multiplication_component::generate_assignments(assignment, multiplication_params, j);
-                        j++;
+            result_type(const curve_element_variable_base_endo_scalar_mul &component, std::uint32_t start_row) :
+                X(component.W(4), start_row + rows_amount - 1, false),
+                Y(component.W(5), start_row + rows_amount - 1, false) {
+            }
 
-                        typename unified_addition_component::params_type addition_params = {
-                            {params.T.x, params.T.y}, {mul_res.output, params.T.y}};
-                        auto add_res = unified_addition_component::generate_assignments(assignment, addition_params, j);
-                        j++;
+            std::vector<std::reference_wrapper<var>> all_vars() {
+                return {X, Y};
+            }
+        };
 
-                        typename unified_addition_component::params_type double_params = {{add_res.X, add_res.Y},
-                                                                                          {add_res.X, add_res.Y}};
-                        unified_addition_component::generate_assignments(assignment, double_params, j);
-                        j++;
+        template<typename Witnesses, typename Constants, typename PublicInputs>
+        curve_element_variable_base_endo_scalar_mul(const Witnesses &witnesses, const Constants &constants,
+                                                    const PublicInputs &public_inputs) :
+            base_type(witnesses, constants, public_inputs, get_manifest()) {
+        }
 
-                        typename BlueprintFieldType::value_type b = assignment.var_value(params.b);
-                        typename BlueprintFieldType::value_type T_x = assignment.var_value(params.T.x);
-                        typename BlueprintFieldType::value_type T_y = assignment.var_value(params.T.y);
-                        typename CurveType::template g1_type<algebra::curves::coordinates::affine>::value_type T(T_x,
-                                                                                                                 T_y);
+        curve_element_variable_base_endo_scalar_mul(std::initializer_list<std::uint32_t> witnesses,
+                                                    std::initializer_list<std::uint32_t>
+                                                        constants,
+                                                    std::initializer_list<std::uint32_t>
+                                                        public_inputs) :
+            base_type(witnesses, constants, public_inputs, get_manifest()) {
+        }
 
-                        typename CurveType::template g1_type<algebra::curves::coordinates::affine>::value_type P;
+        // The first three rows compute 2 * (T + phi(T)), with phi(x,y) = (endo * x,y).
+        template<typename Generate>
+        typename addition_type::result_type initial_accumulator(const input_type &input, std::uint32_t row,
+                                                                Generate generate) const {
+            multiplication_type mul({this->W(0), this->W(1), this->W(2)}, {}, {});
+            addition_type add({this->W(0), this->W(1), this->W(2), this->W(3), this->W(4), this->W(5), this->W(6),
+                               this->W(7), this->W(8), this->W(9), this->W(10)},
+                              {}, {});
+            var coefficient(this->C(0), row + 1, false, var::column_type::constant);
+            auto phi_x = generate(mul, typename multiplication_type::input_type {input.T.x, coefficient}, row);
+            row += mul.rows_amount;
+            auto sum = generate(
+                add, typename addition_type::input_type {{input.T.x, input.T.y}, {phi_x.output, input.T.y}}, row);
+            row += add.rows_amount;
+            return generate(add, typename addition_type::input_type {{sum.X, sum.Y}, {sum.X, sum.Y}}, row);
+        }
+    };
 
-                        typename CurveType::template g1_type<algebra::curves::coordinates::affine>::value_type R;
-                        typename CurveType::template g1_type<algebra::curves::coordinates::affine>::value_type Q;
-                        typename CurveType::scalar_field_type::integral_type integral_b =
-                            typename CurveType::scalar_field_type::integral_type(b.to_integral());
+    template<typename FieldType, typename CurveType>
+    using plonk_curve_element_variable_base_endo_scalar_mul =
+        curve_element_variable_base_endo_scalar_mul<crypto3::zk::snark::plonk_constraint_system<FieldType>, CurveType>;
 
-                        std::array<bool, 128> bits = {false};
-                        {
-                            nil::marshalling::status_type status;
-                            std::array<bool, 255> bits_all =
-                                nil::marshalling::pack<nil::marshalling::option::big_endian>(integral_b, status);
-                            THROW_IF_ERROR_STATUS(status,
-                                                  "curve_element_variable_base_endo_scalar_mul::generate_assignments");
-                            std::copy(bits_all.end() - 128, bits_all.end(), bits.begin());
-                        }
+    template<typename FieldType, typename CurveType>
+    auto generate_assignments(
+        const plonk_curve_element_variable_base_endo_scalar_mul<FieldType, CurveType> &component,
+        assignment<crypto3::zk::snark::plonk_constraint_system<FieldType>> &assignment,
+        const typename plonk_curve_element_variable_base_endo_scalar_mul<FieldType, CurveType>::input_type &input,
+        std::uint32_t start_row) {
+        using component_type = plonk_curve_element_variable_base_endo_scalar_mul<FieldType, CurveType>;
+        using point_type =
+            typename CurveType::template g1_type<crypto3::algebra::curves::coordinates::affine>::value_type;
+        using value_type = typename FieldType::value_type;
 
-                        typename ArithmetizationType::field_type::value_type n = 0;
-                        typename ArithmetizationType::field_type::value_type n_next = 0;
-                        typename ArithmetizationType::field_type::value_type s1 = 0;
-                        typename ArithmetizationType::field_type::value_type s3 = 0;
-                        for (std::size_t i = j; i < j + 32; i++) {
-                            assignment.witness(W0)[i] = T.X;
-                            assignment.witness(W1)[i] = T.Y;
-                            if (i == j) {
-                                Q.X = endo * T.X;
-                                Q.Y = T.Y;
-                                P = T + (T + Q) + Q;
-                                assignment.witness(W4)[i] = P.X;
-                                assignment.witness(W5)[i] = P.Y;
-                                assignment.witness(W6)[i] = n;
-                            } else {
-                                Q.X = (1 + (endo - 1) * bits[(i - j) * 4 - 2]) * T.X;
-                                Q.Y = (2 * bits[(i - j) * 4 - 1] - 1) * T.Y;
-                                /*s4 = 2 * R.Y * (2*R.X + Q.X - s3 * s3).inversed() - s3;
-                                P.X = Q.X + s4*s4 - s3*s3;
-                                P.Y = (R.X - P.X)*s4 -R.Y;*/
-                                P = 2 * R + Q;
-                                assignment.witness(W4)[i] = P.X;
-                                assignment.witness(W5)[i] = P.Y;
-                                n_next = n * 16 + bits[(i - j) * 4 - 4] * 8 + bits[(i - j) * 4 - 3] * 4 +
-                                         bits[(i - j) * 4 - 2] * 2 + bits[(i - j) * 4 - 1];
-                                assignment.witness(W6)[i] = n_next;
-                                n = n_next;
-                            }
-                            assignment.witness(W11)[i] = bits[(i - j) * 4];
-                            assignment.witness(W12)[i] = bits[(i - j) * 4 + 1];
-                            assignment.witness(W13)[i] = bits[(i - j) * 4 + 2];
-                            assignment.witness(W14)[i] = bits[(i - j) * 4 + 3];
-                            Q.X = (1 + (endo - 1) * bits[(i - j) * 4]) * T.X;
-                            Q.Y = (2 * bits[(i - j) * 4 + 1] - 1) * T.Y;
-                            s1 = (Q.Y - P.Y) * (Q.X - P.X).inversed();
-                            // s2 = 2 * P.Y * (2*P.X + Q.X - s1 * s1).inversed() - s1;
+        auto initial = component.initial_accumulator(
+            input, start_row, [&](const auto &subcomponent, const auto &inputs, auto row) {
+                return generate_assignments(subcomponent, assignment, inputs, row);
+            });
+        point_type accumulator(var_value(assignment, initial.X), var_value(assignment, initial.Y));
+        const point_type base(var_value(assignment, input.T.x), var_value(assignment, input.T.y));
+        const auto phi_x = component.endo * base.X;
+        const auto scalar = var_value(assignment, input.b).to_integral();
+        value_type prefix = 0;
+        auto row = start_row + component.setup_rows;
 
-                            assignment.witness(W9)[i] = s1;
-                            /*R.X = Q.X + s2*s2 - s1*s1;
-                            R.Y = (P.X - R.X)*s2 -P.Y;*/
-                            R = 2 * P + Q;
-                            s3 = ((2 * bits[(i - j) * 4 + 3] - 1) * T.Y - R.Y) *
-                                 ((1 + (endo - 1) * bits[(i - j) * 4 + 2]) * T.X - R.X).inversed();
-                            assignment.witness(W10)[i] = s3;
-                            assignment.witness(W7)[i] = R.X;
-                            assignment.witness(W8)[i] = R.Y;
-                        }
+        for (std::size_t round = 0; round < component.rounds; ++round, ++row) {
+            assignment.witness(component.W(0), row) = base.X;
+            assignment.witness(component.W(1), row) = base.Y;
+            assignment.witness(component.W(4), row) = accumulator.X;
+            assignment.witness(component.W(5), row) = accumulator.Y;
+            assignment.witness(component.W(6), row) = prefix;
 
-                        Q.X = (1 + (endo - 1) * bits[126]) * T.X;
-                        Q.Y = (2 * bits[127] - 1) * T.Y;
-                        /*s4 = 2 * R.Y * (2*R.X + Q.X - s3 * s3).inversed() - s3;
-                        P.X = Q.X + s4*s4 - s3*s3;
-                        P.Y = (R.X - P.X)*s4 -R.Y; */
-                        P = R + Q + R;
-                        assignment.witness(W4)[j + 32] = P.X;
-                        assignment.witness(W5)[j + 32] = P.Y;
-                        n_next = n * 16 + bits[124] * 8 + bits[125] * 4 + bits[126] * 2 + bits[127];
-                        assignment.witness(W6)[j + 32] = n_next;
-                    }
+            std::array<bool, 4> bits;
+            for (std::size_t i = 0; i < bits.size(); ++i) {
+                bits[i] = boost::multiprecision::bit_test(scalar, component.bits_amount - 1 - 4 * round - i);
+                assignment.witness(component.W(11 + i), row) = bits[i];
+                prefix = prefix.doubled() + bits[i];
+            }
 
-                    static result_type
-                        generate_circuit(blueprint<ArithmetizationType> &bp,
-                                         blueprint_public_assignment_table<ArithmetizationType> &assignment,
-                                         const params_type &params,
-                                         const std::size_t start_row_index) {
+            // Each pair selects either sign of T or phi(T), then updates P to 2P + Q.
+            for (std::size_t step = 0; step < 2; ++step) {
+                point_type selected(bits[2 * step] ? phi_x : base.X, bits[2 * step + 1] ? base.Y : -base.Y);
+                auto dx = selected.X - accumulator.X;
+                value_type slope = dx.is_zero() ? value_type::zero() : (selected.Y - accumulator.Y) * dx.inversed();
+                auto dx_second = accumulator.X.doubled() + selected.X - slope.squared();
+                value_type second_slope =
+                    dx_second.is_zero() ? value_type::zero() : accumulator.Y.doubled() * dx_second.inversed() - slope;
+                assignment.witness(component.W(9 + step), row) = slope;
+                assignment.witness(component.W(2 + step), row) = second_slope;
+                auto next_x = selected.X + second_slope.squared() - slope.squared();
+                accumulator = point_type(next_x, (accumulator.X - next_x) * second_slope - accumulator.Y);
+                if (step == 0) {
+                    assignment.witness(component.W(7), row) = accumulator.X;
+                    assignment.witness(component.W(8), row) = accumulator.Y;
+                }
+            }
+        }
+        assignment.witness(component.W(4), row) = accumulator.X;
+        assignment.witness(component.W(5), row) = accumulator.Y;
+        assignment.witness(component.W(6), row) = prefix;
+        return typename component_type::result_type(component, start_row);
+    }
 
-                        generate_assignments_constant(bp, assignment, params, start_row_index);
+    template<typename FieldType, typename CurveType>
+    auto generate_circuit(
+        const plonk_curve_element_variable_base_endo_scalar_mul<FieldType, CurveType> &component,
+        circuit<crypto3::zk::snark::plonk_constraint_system<FieldType>> &bp,
+        assignment<crypto3::zk::snark::plonk_constraint_system<FieldType>> &assignment,
+        const typename plonk_curve_element_variable_base_endo_scalar_mul<FieldType, CurveType>::input_type &input,
+        std::uint32_t start_row) {
+        using component_type = plonk_curve_element_variable_base_endo_scalar_mul<FieldType, CurveType>;
+        using var = typename component_type::var;
+        using constraint_type = crypto3::zk::snark::plonk_constraint<FieldType>;
 
-                        auto selector_iterator = assignment.find_selector(selector_seed);
-                        std::size_t first_selector_index;
-                        if (selector_iterator == assignment.selectors_end()) {
-                            first_selector_index = assignment.allocate_selector(selector_seed, gates_amount);
-                            generate_gates(bp, assignment, params, first_selector_index);
-                        } else {
-                            first_selector_index = selector_iterator->second;
-                        }
-                        std::size_t j = start_row_index;
-                        typename multiplication_component::params_type multiplication_params = {
-                            params.T.x, var(W0, j + 1, false, var::column_type::constant)};
-                        zk::components::generate_circuit<multiplication_component>(
-                            bp, assignment, multiplication_params, start_row_index);
-                        typename multiplication_component::result_type mul_res(multiplication_params, j);
-                        j++;
+        assignment.constant(component.C(0), start_row) = 0;
+        assignment.constant(component.C(0), start_row + 1) = component.endo;
+        auto initial = component.initial_accumulator(
+            input, start_row, [&](const auto &subcomponent, const auto &inputs, auto row) {
+                return generate_circuit(subcomponent, bp, assignment, inputs, row);
+            });
+        const auto first_row = start_row + component.setup_rows;
+        const auto final_row = first_row + component.rounds;
+        bp.add_copy_constraint({var(component.W(4), first_row, false), initial.X});
+        bp.add_copy_constraint({var(component.W(5), first_row, false), initial.Y});
+        bp.add_copy_constraint(
+            {var(component.W(6), first_row, false), var(component.C(0), start_row, false, var::column_type::constant)});
+        bp.add_copy_constraint({var(component.W(6), final_row, false), input.b});
+        for (auto row = first_row; row < final_row; ++row) {
+            bp.add_copy_constraint({var(component.W(0), row, false), input.T.x});
+            bp.add_copy_constraint({var(component.W(1), row, false), input.T.y});
+        }
 
-                        typename unified_addition_component::params_type addition_params = {
-                            {params.T.x, params.T.y}, {mul_res.output, params.T.y}};
-                        zk::components::generate_circuit<unified_addition_component>(
-                            bp, assignment, addition_params, j);
-                        typename unified_addition_component::result_type add_res(addition_params, j);
-                        j++;
+        const var base_x(component.W(0), 0), base_y(component.W(1), 0);
+        const var bit0(component.W(11), 0), bit1(component.W(12), 0);
+        const var bit2(component.W(13), 0), bit3(component.W(14), 0);
+        const var acc_x(component.W(4), 0), acc_y(component.W(5), 0);
+        const var mid_x(component.W(7), 0), mid_y(component.W(8), 0);
+        const var next_x(component.W(4), 1), next_y(component.W(5), 1);
 
-                        typename unified_addition_component::params_type double_params = {{add_res.X, add_res.Y},
-                                                                                          {add_res.X, add_res.Y}};
-                        zk::components::generate_circuit<unified_addition_component>(bp, assignment, double_params, j);
-                        j++;
+        using curve_params = typename CurveType::template g1_type<>::params_type;
+        std::vector<constraint_type> constraints = {
+            base_y * base_y - base_x * base_x * base_x - typename FieldType::value_type(curve_params::b),
+            bit0 * (1 - bit0),
+            bit1 * (1 - bit1),
+            bit2 * (1 - bit2),
+            bit3 * (1 - bit3),
+            var(component.W(6), 1) - (16 * var(component.W(6), 0) + 8 * bit0 + 4 * bit1 + 2 * bit2 + bit3)};
+        // Constrain the two slopes and the output of (P + Q) + P. Keeping the second
+        // slope in W2/W3 determines out_x even when out_x equals x. For a finite
+        // Pasta input the additions here are nonexceptional: after k bit pairs,
+        // P = aT + b*phi(T) with 0 < a,b < 3*2^k. For k <= 64 neither P = +/-Q
+        // nor 2P = -Q is possible: the corresponding nonzero Eisenstein norm
+        // A^2 - A*B + B^2 is smaller than the prime group order.
+        auto constrain_step = [&](var x, var y, var out_x, var out_y, var slope, var second_slope, var use_endo,
+                                  var positive) {
+            auto qx = (1 + (component.endo - 1) * use_endo) * base_x;
+            auto qy = (2 * positive - 1) * base_y;
+            auto slope_squared = slope * slope;
+            constraints.emplace_back((qx - x) * slope - qy + y);
+            constraints.emplace_back((2 * x + qx - slope_squared) * (second_slope + slope) - 2 * y);
+            constraints.emplace_back(out_x - qx - second_slope * second_slope + slope_squared);
+            constraints.emplace_back(out_y + y - (x - out_x) * second_slope);
+        };
+        constrain_step(acc_x, acc_y, mid_x, mid_y, var(component.W(9), 0), var(component.W(2), 0), bit0, bit1);
+        constrain_step(mid_x, mid_y, next_x, next_y, var(component.W(10), 0), var(component.W(3), 0), bit2, bit3);
+        auto selector = bp.add_gate(constraints);
+        assignment.enable_selector(selector, first_row, final_row - 1);
+        return typename component_type::result_type(component, start_row);
+    }
+}    // namespace nil::blueprint::components
 
-                        assignment.enable_selector(first_selector_index, j, j + 31);
-
-                        generate_copy_constraints(bp, assignment, params, start_row_index);
-                        return result_type(start_row_index);
-                    }
-
-                    static void generate_gates(blueprint<ArithmetizationType> &bp,
-                                               blueprint_public_assignment_table<ArithmetizationType> &assignment,
-                                               const params_type &params,
-                                               const std::size_t first_selector_index) {
-
-                        auto bit_check_1 = bp.add_bit_check(var(W11, 0));
-                        auto bit_check_2 = bp.add_bit_check(var(W12, 0));
-                        auto bit_check_3 = bp.add_bit_check(var(W13, 0));
-                        auto bit_check_4 = bp.add_bit_check(var(W14, 0));
-
-                        auto constraint_1 =
-                            bp.add_constraint(((1 + (endo - 1) * var(W11, 0)) * var(W0, 0) - var(W4, 0)) * var(W9, 0) -
-                                              2 * var(W12, 0) * var(W1, 0) + var(W1, 0) + var(W5, 0));
-                        auto constraint_2 = bp.add_constraint(
-                            (2 * var(W4, 0) - var(W9, 0) * var(W9, 0) + (1 + (endo - 1) * var(W11, 0)) * var(W0, 0)) *
-                                ((var(W4, 0) - var(W7, 0)) * var(W9, 0) + var(W8, 0) + var(W5, 0)) -
-                            ((var(W4, 0) - var(W7, 0)) * 2 * var(W5, 0)));
-                        auto constraint_3 = bp.add_constraint(
-                            (var(W8, 0) + var(W5, 0)) * (var(W8, 0) + var(W5, 0)) -
-                            ((var(W4, 0) - var(W7, 0)) * (var(W4, 0) - var(W7, 0)) *
-                             (var(W9, 0) * var(W9, 0) - (1 + (endo - 1) * var(W11, 0)) * var(W0, 0) + var(W7, 0))));
-                        auto constraint_4 =
-                            bp.add_constraint(((1 + (endo - 1) * var(W13, 0)) * var(W0, 0) - var(W7, 0)) * var(W10, 0) -
-                                              2 * var(W14, 0) * var(W1, 0) + var(W1, 0) + var(W8, 0));
-                        auto constraint_5 = bp.add_constraint(
-                            (2 * var(W7, 0) - var(W10, 0) * var(W10, 0) + (1 + (endo - 1) * var(W13, 0)) * var(W0, 0)) *
-                                ((var(W7, 0) - var(W4, +1)) * var(W10, 0) + var(W5, +1) + var(W8, 0)) -
-                            ((var(W7, 0) - var(W4, +1)) * 2 * var(W8, 0)));
-                        auto constraint_6 = bp.add_constraint(
-                            (var(W5, +1) + var(W8, 0)) * (var(W5, +1) + var(W8, 0)) -
-                            ((var(W7, 0) - var(W4, +1)) * (var(W7, 0) - var(W4, +1)) *
-                             (var(W10, 0) * var(W10, 0) - (1 + (endo - 1) * var(W13, 0)) * var(W0, 0) + var(W4, +1))));
-                        auto constraint_7 =
-                            bp.add_constraint(var(W6, +1) - (16 * var(W6, 0) + 8 * var(W11, 0) + 4 * var(W12, 0) +
-                                                             2 * var(W13, 0) + var(W14, 0)));
-
-                        bp.add_gate(first_selector_index,
-                                    {bit_check_1, bit_check_2, bit_check_3, bit_check_4, constraint_1, constraint_2,
-                                     constraint_3, constraint_4, constraint_5, constraint_6, constraint_7});
-                    }
-
-                    static void
-                        generate_copy_constraints(blueprint<ArithmetizationType> &bp,
-                                                  blueprint_public_assignment_table<ArithmetizationType> &assignment,
-                                                  const params_type &params,
-                                                  const std::size_t start_row_index) {
-
-                        std::size_t j = start_row_index;
-
-                        typename multiplication_component::params_type multiplication_params = {
-                            params.T.x, var(0, j, false, var::column_type::constant)};
-                        typename multiplication_component::result_type mul_res(multiplication_params, start_row_index);
-                        j++;
-
-                        typename unified_addition_component::params_type addition_params = {
-                            {params.T.x, params.T.y}, {mul_res.output, params.T.y}};
-                        typename unified_addition_component::result_type add_res(addition_params, j);
-                        j++;
-
-                        typename unified_addition_component::params_type double_params = {{add_res.X, add_res.Y},
-                                                                                          {add_res.X, add_res.Y}};
-                        typename unified_addition_component::result_type double_res(double_params, j);
-                        j++;
-
-                        bp.add_copy_constraint({{W4, (std::int32_t)(j), false}, double_res.X});
-                        bp.add_copy_constraint({{W5, (std::int32_t)(j), false}, double_res.Y});
-
-                        for (int z = 0; z < 31; z++) {
-                            bp.add_copy_constraint(
-                                {{W0, (std::int32_t)(j + z), false}, {W0, (std::int32_t)(j + z + 1), false}});
-                            bp.add_copy_constraint(
-                                {{W1, (std::int32_t)(j + z), false}, {W1, (std::int32_t)(j + z + 1), false}});
-                        }
-                        bp.add_copy_constraint(
-                            {{W6, (std::int32_t)(j + 0), false},
-                             {0, (std::int32_t)(start_row_index + 1), false, var::column_type::constant}});
-
-                        // TODO link to params.b
-
-                        bp.add_copy_constraint({{W6, (std::int32_t)(j + 32), false}, params.b});
-                    }
-
-                    static void generate_assignments_constant(
-                        blueprint<ArithmetizationType> &bp,
-                        blueprint_public_assignment_table<ArithmetizationType> &assignment,
-                        const params_type &params,
-                        std::size_t component_start_row) {
-                        std::size_t row = component_start_row;
-
-                        assignment.constant(0)[row] = ArithmetizationType::field_type::value_type::zero();
-                        assignment.constant(0)[row + 1] = endo;
-                    }
-                };
-            }    // namespace components
-        }    // namespace blueprint
-    }    // namespace crypto3
-}    // namespace nil
-
-#endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_CURVE_ELEMENT_VARIABLE_BASE_SCALAR_MUL_COMPONENT_15_WIRES_HPP
+#endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_VARIABLE_BASE_ENDO_SCALAR_MUL_15_WIRES_HPP

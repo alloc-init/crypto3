@@ -29,7 +29,6 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-
             // Component for keccak round
             template<typename FieldType, GenerationStage stage>
             class keccak_round : public generic_component<FieldType, stage> {
@@ -217,7 +216,7 @@ namespace nil {
                         big_rot_constant[j] = value_type(big_rot_const);
                     }
 
-                    if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                    if constexpr (stage == GenerationStage::assignment) {
                         if (xor_with_mes) {
                             int upper_bound = 17;
                             for (int index = 0; index < upper_bound; ++index) {

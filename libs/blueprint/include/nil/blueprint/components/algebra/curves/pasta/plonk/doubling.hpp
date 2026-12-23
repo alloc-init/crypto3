@@ -35,7 +35,6 @@ namespace nil {
     namespace crypto3 {
         namespace blueprint {
             namespace components {
-
                 template<typename ArithmetizationType, typename CurveType, std::size_t... WireIndexes>
                 class element_g1_doubling;
 
@@ -53,7 +52,6 @@ namespace nil {
                                           W2,
                                           W3,
                                           W6> : public component<BlueprintFieldType> {
-
                     typedef snark::plonk_constraint_system<BlueprintFieldType> arithmetization_type;
                     typedef blueprint<arithmetization_type> blueprint_type;
 
@@ -93,7 +91,6 @@ namespace nil {
                         bp.val(W6, i) = ? ;
                     }
                 };
-
             }    // namespace components
         }    // namespace blueprint
     }    // namespace crypto3

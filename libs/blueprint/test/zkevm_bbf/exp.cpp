@@ -24,56 +24,64 @@
 
 #define BOOST_TEST_MODULE blueprint_plonk_exp_test
 
+#include <array>
+#include <cstddef>
+
 #include <boost/test/unit_test.hpp>
 
-#include <nil/crypto3/algebra/curves/pallas.hpp>
-#include <nil/crypto3/algebra/fields/arithmetic_params/pallas.hpp>
-#include <nil/crypto3/algebra/curves/vesta.hpp>
-#include <nil/crypto3/algebra/fields/arithmetic_params/vesta.hpp>
 #include <nil/crypto3/algebra/curves/alt_bn128.hpp>
 #include <nil/crypto3/algebra/fields/arithmetic_params/alt_bn128.hpp>
-#include <nil/crypto3/algebra/random_element.hpp>
-
-#include <nil/crypto3/hash/algorithm/hash.hpp>
-#include <nil/crypto3/hash/sha2.hpp>
-#include <nil/crypto3/hash/keccak.hpp>
-
-#include <nil/crypto3/zk/snark/arithmetization/plonk/params.hpp>
-
-#include <nil/blueprint/blueprint/plonk/circuit.hpp>
-#include <nil/blueprint/blueprint/plonk/assignment.hpp>
+#include <nil/blueprint/bbf/circuit_builder.hpp>
+#include <nil/blueprint/zkevm_bbf/types/zkevm_word.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/circuits/exp.hpp>
 
-#include "./circuit_test_fixture.hpp"
-
-using namespace nil::crypto3;
 using namespace nil::blueprint;
 using namespace nil::blueprint::bbf;
 
-class zkEVMExpTestFixture : public CircuitTestFixture {
-public:
-    template<typename field_type>
-    void test_zkevm_exp(const std::vector<std::pair<zkevm_word_type, zkevm_word_type>> &exps,
-                        std::size_t max_exponentiations,
-                        std::size_t max_exp_rows,
-                        bool expected_result = true) {
-        bool result = test_bbf_component<field_type, exponentiation>(
-            "exp",
-            {},                    //  Public input
-            exps,                  //  Assignment input
-            max_exp_rows,          //  Maximum size of exp circuit
-            max_exponentiations    //  Maximum rows in exponentiation dynamic lookup table
-        );
-        BOOST_CHECK((!check_satisfiability && !generate_proof) || result == expected_result);    // Max_rw, Max_mpt
-    }
-};
+BOOST_AUTO_TEST_CASE(exponentiation_publishes_the_256_bit_results) {
+    using field_type = nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
+    using component_type = zkevm_big_field::exponentiation<field_type, GenerationStage::assignment>;
 
-BOOST_FIXTURE_TEST_SUITE(zkevm_bbf_exp, zkEVMExpTestFixture)
-using field_type = nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
-BOOST_AUTO_TEST_CASE(one_exponent) {
-    std::vector<std::pair<zkevm_word_type, zkevm_word_type>> exp_input;
-    exp_input.push_back({2, 2566798231683721});
-    exp_input.push_back({3, 3});
-    test_zkevm_exp<field_type>(exp_input, 50, 3000);
+    struct power {
+        zkevm_word_type base, exponent, result;
+    };
+    const std::array<power, 4> cases {{
+        {2, 2566798231683721, 0},
+        {3, 3, 27},
+        {0xa00e9bd49962d7b217963a3daed6f4591c2bdbd41562d5f1446dc932ac9e1975_cppui_modular256,
+         0xacab9c07aa7d08b7652965f01307cf5a3ed09cbf08325c10af9d2029e918ac7d_cppui_modular256,
+         0x22fcc8f007a53fb4d231a691075afd85980214380e16a5994ff90de783c28b85_cppui_modular256},
+        {2, 256, 0},
+    }};
+    component_type::input_type input;
+    for (const auto &test : cases) {
+        input.emplace_back(test.base, test.exponent);
+    }
+
+    circuit_builder<field_type, zkevm_big_field::exponentiation, std::size_t, std::size_t> builder(1501,
+                                                                                                   cases.size() + 1);
+    auto [assignment, component, description] = builder.assign(input);
+    BOOST_REQUIRE(builder.is_satisfied(assignment, {.thread_pool_size = 2}));
+
+    const auto &table = builder.get_circuit().get_reserved_dynamic_tables().at("zkevm_exp")->lookup_table;
+    const auto &columns = table.lookup_options.at(0);
+    BOOST_REQUIRE_EQUAL(columns.size(), 7u);
+    for (std::size_t i = 0; i < cases.size(); ++i) {
+        const auto row = component.start_row + i;
+        const auto read_word = [&](std::size_t high_column) -> zkevm_word_type {
+            const auto high = assignment.witness(columns[high_column].index, row).to_integral();
+            const auto low = assignment.witness(columns[high_column + 1].index, row).to_integral();
+            return (zkevm_word_type(high) << 128) | zkevm_word_type(low);
+        };
+        BOOST_TEST_CONTEXT("exponentiation " << i) {
+            BOOST_CHECK(assignment.selector(table.tag_index, row) == 1);
+            BOOST_CHECK(assignment.witness(columns[0].index, row) == 1);
+            BOOST_CHECK_EQUAL(read_word(1), cases[i].base);
+            BOOST_CHECK_EQUAL(read_word(3), cases[i].exponent);
+            BOOST_CHECK_EQUAL(read_word(5), cases[i].result);
+        }
+    }
+
+    assignment.witness(columns[6].index, component.start_row + 1) += 1;
+    BOOST_CHECK(!builder.is_satisfied(assignment, {.thread_pool_size = 2}));
 }
-BOOST_AUTO_TEST_SUITE_END()

@@ -139,7 +139,7 @@ void test_bbf_keccak_round(const std::array<typename field_type::value_type, 25>
                            typename field_type::value_type RC, bool xor_with_mes,
                            const std::array<typename field_type::value_type, 25> &expected_res) {
 
-    typename bbf::keccak_round<field_type, bbf::GenerationStage::ASSIGNMENT>::input_type input = {inner_state,
+    typename bbf::keccak_round<field_type, bbf::GenerationStage::assignment>::input_type input = {inner_state,
                                                                                                   message_chunks, RC};
     auto B = bbf::circuit_builder<field_type, bbf::keccak_round, bool>(xor_with_mes);
     auto [at, A, desc] = B.assign(input);

@@ -58,6 +58,7 @@ namespace nil {
                 virtual ~zkevm_account() {
                 }
             };
+
             std::ostream &operator<<(std::ostream &os, const zkevm_account &obj) {
                 os << "\tAddress = 0x" << obj.address << std::dec << std::endl;
                 os << "\tBalance = " << obj.balance << std::endl;

@@ -40,7 +40,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             // Input:
             // Output:
             template<typename ArithmetizationType>
@@ -49,7 +48,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class sha256<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
@@ -89,6 +87,7 @@ namespace nil {
                     return 2 * sha256_process_type::get_rows_amount(witness_amount) +
                            2 * decomposition_type::get_rows_amount(witness_amount) + 2;
                 }
+
                 constexpr static std::size_t get_empty_rows_amount() {
                     return 1;
                 }
@@ -229,7 +228,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha256<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
 
                 using var = typename plonk_sha256<BlueprintFieldType>::var;
@@ -325,13 +323,13 @@ namespace nil {
                                                           var_value(assignment, second_block_state[0]) * (one << 96);
                 return typename component_type::result_type(component, start_row_index);
             }
+
             template<typename BlueprintFieldType>
             typename plonk_sha256<BlueprintFieldType>::result_type generate_empty_assignments(
                 const plonk_sha256<BlueprintFieldType> &component,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha256<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
 
                 using component_type = plonk_sha256<BlueprintFieldType>;
@@ -356,7 +354,6 @@ namespace nil {
                                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                                const typename plonk_sha256<BlueprintFieldType>::input_type &instance_input) {
-
                 using var = typename plonk_sha256<BlueprintFieldType>::var;
 
                 typename BlueprintFieldType::integral_type one = 1;
@@ -370,12 +367,20 @@ namespace nil {
             }
 
             template<typename BlueprintFieldType>
-            void generate_copy_constraints(
-                const plonk_sha256<BlueprintFieldType> &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_sha256<BlueprintFieldType>::input_type &instance_input,
-                const std::size_t start_row_index) {
+            void
+                generate_copy_constraints(const plonk_sha256<BlueprintFieldType> &component,
+                                          circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                                          assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &,
+                                          const typename plonk_sha256<BlueprintFieldType>::input_type &,
+                                          const std::size_t start_row_index) {
+                using var = typename plonk_sha256<BlueprintFieldType>::var;
+                using process_type = typename plonk_sha256<BlueprintFieldType>::sha256_process_type;
+                const process_type process(component._W, component._C, component._PI);
+                const auto packing_row = start_row_index + component.rows_amount - 2;
+                typename process_type::result_type state(process, packing_row - process.rows_amount);
+                for (std::size_t i = 0; i < state.output_state.size(); ++i) {
+                    bp.add_copy_constraint({var(component.W(i), packing_row, false), state.output_state[i]});
+                }
             }
 
             template<typename BlueprintFieldType>
@@ -385,7 +390,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha256<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t row = start_row_index;
 
                 using var = typename plonk_sha256<BlueprintFieldType>::var;
@@ -458,13 +462,9 @@ namespace nil {
                 typename sha256_process_type::input_type sha256_process_input_2 = {first_block_state.output_state,
                                                                                    input_words2_vars};
 
-                const auto second_block_state =
-                    generate_circuit(sha256_process_instance, bp, assignment, sha256_process_input_2, row);
+                generate_circuit(sha256_process_instance, bp, assignment, sha256_process_input_2, row);
 
                 row = row + sha256_process_instance.rows_amount;
-                for (std::size_t i = 0; i < second_block_state.output_state.size(); ++i) {
-                    bp.add_copy_constraint({second_block_state.output_state[i], var(component.W(i), row, false)});
-                }
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
                 assignment.enable_selector(selector_index, row);
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
@@ -479,7 +479,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha256<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::array<typename BlueprintFieldType::value_type, 8> constants = {
                     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
                 for (std::size_t i = 0; i < constants.size(); i++) {
@@ -501,7 +500,6 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             class input_type_converter<plonk_sha256<BlueprintFieldType>> {
-
                 using component_type = plonk_sha256<BlueprintFieldType>;
                 using input_type = typename component_type::input_type;
                 using var = typename nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -533,7 +531,6 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             class result_type_converter<plonk_sha256<BlueprintFieldType>> {
-
                 using component_type = plonk_sha256<BlueprintFieldType>;
                 using result_type = typename component_type::result_type;
                 using input_type = typename component_type::input_type;

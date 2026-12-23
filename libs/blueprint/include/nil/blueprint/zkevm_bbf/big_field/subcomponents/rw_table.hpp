@@ -37,8 +37,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
 
     public:
         using typename generic_component<FieldType, stage>::TYPE;
-        using input_type = typename std::
-            conditional<stage == GenerationStage::ASSIGNMENT, short_rw_operations_vector, std::nullptr_t>::type;
+        using input_type = typename std::conditional<stage == GenerationStage::assignment, short_rw_operations_vector,
+                                                     std::nullptr_t>::type;
         using integral_type =
             boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
 
@@ -126,8 +126,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                     call_id,
                     calldata_address,
                     rw_counter,
-                    TYPE(0),     // calldata is readonly
-                    is_write,    // hi bytes are 0
+                    is_write,    // CALL writes child calldata; CALLDATACOPY reads it
+                    TYPE(0),     // hi bytes are 0
                     value_lo};
         }
 
@@ -153,14 +153,12 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                     value_lo};
         }
 
-        rw_table(context_type &context_object,
-                 const input_type &input,
-                 std::size_t max_rw_size,
+        rw_table(context_type &context_object, const input_type &input, std::size_t max_rw_size,
                  bool register_dynamic_lookup) :
             generic_component<FieldType, stage>(context_object), op(max_rw_size), id(max_rw_size), address(max_rw_size),
             rw_id(max_rw_size), is_write(max_rw_size), value_hi(max_rw_size), value_lo(max_rw_size),
             internal_counter(max_rw_size), is_filled(max_rw_size) {
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto rw_trace = input;
                 BOOST_ASSERT(rw_trace.size() <= max_rw_size);
                 BOOST_ASSERT(rw_trace[0].op == rw_operation_type::start);

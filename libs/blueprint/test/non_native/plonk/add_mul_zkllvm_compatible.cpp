@@ -218,10 +218,10 @@ void test_mul_per_bit() {
         typename ed25519_type::base_field_type::integral_type base = 1;
         typename ed25519_type::base_field_type::integral_type mask = (base << 66) - 1;
         for (std::size_t i = 0; i < 4; i++) {
-            assert(typename BlueprintFieldType::value_type((Py >> 66 * i) & mask) ==
-                   var_value(assignment, real_res.output.y[i]));
-            assert(typename BlueprintFieldType::value_type((Py >> 66 * i) & mask) ==
-                   var_value(assignment, real_res.output.y[i]));
+            BOOST_REQUIRE(typename BlueprintFieldType::value_type((Px >> 66 * i) & mask) ==
+                          var_value(assignment, real_res.output.x[i]));
+            BOOST_REQUIRE(typename BlueprintFieldType::value_type((Py >> 66 * i) & mask) ==
+                          var_value(assignment, real_res.output.y[i]));
         }
     };
 
@@ -290,10 +290,10 @@ void test_doubling() {
         typename ed25519_type::base_field_type::integral_type base = 1;
         typename ed25519_type::base_field_type::integral_type mask = (base << 66) - 1;
         for (std::size_t i = 0; i < 4; i++) {
-            assert(typename BlueprintFieldType::value_type((Px >> 66 * i) & mask) ==
-                   var_value(assignment, real_res.output.x[i]));
-            assert(typename BlueprintFieldType::value_type((Py >> 66 * i) & mask) ==
-                   var_value(assignment, real_res.output.y[i]));
+            BOOST_REQUIRE(typename BlueprintFieldType::value_type((Px >> 66 * i) & mask) ==
+                          var_value(assignment, real_res.output.x[i]));
+            BOOST_REQUIRE(typename BlueprintFieldType::value_type((Py >> 66 * i) & mask) ==
+                          var_value(assignment, real_res.output.y[i]));
         }
     };
 
@@ -377,10 +377,10 @@ void test_complete_addition() {
         typename ed25519_type::base_field_type::integral_type base = 1;
         typename ed25519_type::base_field_type::integral_type mask = (base << 66) - 1;
         for (std::size_t i = 0; i < 4; i++) {
-            assert(typename BlueprintFieldType::value_type((Px >> 66 * i) & mask) ==
-                   var_value(assignment, real_res.output.x[i]));
-            assert(typename BlueprintFieldType::value_type((Py >> 66 * i) & mask) ==
-                   var_value(assignment, real_res.output.y[i]));
+            BOOST_REQUIRE(typename BlueprintFieldType::value_type((Px >> 66 * i) & mask) ==
+                          var_value(assignment, real_res.output.x[i]));
+            BOOST_REQUIRE(typename BlueprintFieldType::value_type((Py >> 66 * i) & mask) ==
+                          var_value(assignment, real_res.output.y[i]));
         }
     };
 

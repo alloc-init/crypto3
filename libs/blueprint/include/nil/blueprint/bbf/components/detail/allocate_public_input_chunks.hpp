@@ -29,7 +29,6 @@
 #include <nil/blueprint/bbf/generic.hpp>
 
 namespace nil::blueprint::bbf::components {
-
     template<typename FieldType, GenerationStage stage>
     class AllocatePublicInputChunks {
     public:
@@ -40,7 +39,7 @@ namespace nil::blueprint::bbf::components {
         }
 
         void operator()(std::vector<Value> &chunks, size_t col, size_t start_row) {
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 assert(chunks.size() == num_chunks_);
             } else {
                 chunks.resize(num_chunks_);
@@ -60,7 +59,6 @@ namespace nil::blueprint::bbf::components {
         Context &context_;
         const size_t num_chunks_;
     };
-
 }    // namespace nil::blueprint::bbf::components
 
 #endif    // CRYPTO3_BBF_COMPONENTS_DETAIL_ALLOCATE_PUBLIC_INPUT_CHUNKS_HPP_

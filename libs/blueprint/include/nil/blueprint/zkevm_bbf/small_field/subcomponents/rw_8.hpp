@@ -24,6 +24,7 @@
 #pragma once
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
@@ -84,13 +85,13 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
         std::vector<TYPE> internal_counter;
         std::vector<TYPE> is_filled;
+        std::vector<TYPE> memory_selector;
 
-        rw_8_instance(context_type &context_object,
-                      const rw_8_table_instance_type &t,
-                      std::size_t starting_internal_counter) :
+        rw_8_instance(context_type &context_object, const rw_8_table_instance_type &t,
+                      std::size_t starting_internal_counter, bool strict_order = false,
+                      bool public_root_calldata = false) :
             generic_component<FieldType, stage>(context_object), is_filled(t.get_max_rw_size()),
-            internal_counter(t.get_max_rw_size()) {
-
+            internal_counter(t.get_max_rw_size()), memory_selector(t.get_max_rw_size()) {
             const std::vector<TYPE> &op = t.op;                // memory, calldata, returndata
             const std::vector<TYPE> &id = t.id;                // 2 chunks fitted in field element less than 2^25
             const std::vector<TYPE> &address = t.address;      // 2 chunks fitted in field element less than 2^25
@@ -102,7 +103,6 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
             // TODO: When memory opcodes will be finished, maybe we may remove this,
             // because there are no specific constraints for memory, calldata and returndata yet
-            std::vector<TYPE> memory_selector(max_rw_size);
             std::vector<TYPE> calldata_selector(max_rw_size);
             std::vector<TYPE> returndata_selector(max_rw_size);
 
@@ -119,7 +119,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             std::vector<TYPE> sorted(chunks_amount);
             std::vector<TYPE> sorted_prev(chunks_amount);
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 last_assigned_internal_counter = starting_internal_counter;
 
                 for (std::size_t i = 0; i < max_rw_size; i++) {
@@ -203,7 +203,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             _timeline_lookup = {is_filled[1] * rw_id[1], is_filled[1], TYPE(0), TYPE(0),
                                 is_filled[1] * internal_counter[1]};
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 std::vector<std::pair<TYPE, std::string>> every_row_constraints;
                 std::vector<std::pair<TYPE, std::string>> non_first_row_constraints;
                 std::vector<TYPE> chunked_16_lookups;
@@ -273,7 +273,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                                                  "Only one diff_index_selector in the row may be 1"});
 
                 // diff_index (encoded by diff_index_selector) correctness
-                for (std::size_t s_ind = 0; s_ind < sorted.size() - 1; s_ind++) {
+                const std::size_t compared_chunks = sorted.size() - (strict_order ? 0 : 1);
+                for (std::size_t s_ind = 0; s_ind < compared_chunks; s_ind++) {
                     TYPE eq_selector;
                     for (std::size_t d_ind = s_ind + 1; d_ind < chunks_amount; d_ind++) {
                         eq_selector += diff_index_selectors[1][d_ind];
@@ -304,9 +305,30 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                     {inv_diff[1] * (is_diff_non_zero[1] - 1), "Diff,inv_diff,is_diff_non_zero are correct"});
                 non_first_row_constraints.push_back(
                     {is_filled[1] * (is_diff_non_zero[1] - 1), "For all filled rows diff is non-zero"});
+                if (strict_order) {
+                    non_first_row_constraints.push_back(
+                        {is_filled[1] * (diff_ind_selectors_sum - 1), "Every live row advances the sorted key"});
+                }
 
                 // is_write is always 0 or 1
                 every_row_constraints.push_back({is_write[1] * (is_write[1] - 1), "Is_write is always 0 or 1"});
+
+                if (public_root_calldata) {
+                    // Every write initializes a public byte at entry. Strict ordering and
+                    // read-after-write then propagate that value; untouched offsets read zero.
+                    const TYPE select = calldata_selector[1];
+                    const TYPE write = select * is_write[1];
+                    std::vector<TYPE> row {write, write * id[1], write * address[1], write * value[1]};
+                    for (auto &v : row)
+                        v = context_object.relativize(v, -1);
+                    context_object.relative_lookup(row, "zkevm_root_calldata", 0, max_rw_size - 1);
+                    every_row_constraints.push_back({select * (id[1] - (1 + call_context_readonly_field_amount)),
+                                                     "Calldata belongs to the single root after the block frame"});
+                    every_row_constraints.push_back(
+                        {write * (rw_id[1] - id[1] - address[1] - call_context_readonly_field_amount -
+                                  tx_context_fields_amount),
+                         "Root calldata is written only at transaction entry"});
+                }
 
                 // internal counter is incremented only for new item
                 non_first_row_constraints.push_back(
@@ -328,8 +350,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 chunked_16_lookups.push_back(512 - id_chunks[1].first);    // id < 2^25 => id_chunks.first < 2^9
                 chunked_16_lookups.push_back(512 -
                                              rw_id_chunks[1].first);    // rw_id < 2^25 => rw_id_chunks.first < 2^9
-                chunked_16_lookups.push_back(
-                    512 - address_chunks[1].first);    // address < 2^25 => address_chunks.first < 2^9
+                chunked_16_lookups.push_back(512 - address_chunks[1].first);
+                // address < 2^25 => address_chunks.first < 2^9
                 for (std::size_t i = 0; i < chunks_amount; i++) {
                     chunked_16_lookups.push_back(sorted[i]);
                 }
@@ -348,12 +370,15 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 }
             }
         }
+
         std::vector<TYPE> timeline_lookup() const {
             return _timeline_lookup;
         }
+
         static constexpr std::size_t get_is_filled_column_index() {
             return 0;
         }
+
         static constexpr std::size_t get_internal_counter_column_index() {
             return 1;
         }
@@ -409,8 +434,9 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                                            std::size_t instances_rw_8) {
         }
 
-        rw_8(context_type &context_object, const input_type &input, std::size_t max_rw_size,
-             std::size_t instances_rw_8) : generic_component<FieldType, stage>(context_object) {
+        rw_8(context_type &context_object, const input_type &input, std::size_t max_rw_size, std::size_t instances_rw_8,
+             bool strict_order = false, bool public_root_calldata = false, std::vector<TYPE> *frame_writes = nullptr,
+             bool include_call_data = false) : generic_component<FieldType, stage>(context_object) {
             std::size_t current_column = 0;
 
             std::vector<std::size_t> rw_8_table_area;
@@ -426,10 +452,17 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                     instance_area.push_back(current_column++);
                 }
                 context_type instance_context = context_object.subcontext(instance_area, 0, max_rw_size);
-                instances.emplace_back(instance_context,
-                                       t.instances[i],
-                                       i == 0 ? 0 : instances[i - 1].get_last_assigned_internal_counter());
+                instances.emplace_back(instance_context, t.instances[i],
+                                       i == 0 ? 0 : instances[i - 1].get_last_assigned_internal_counter(), strict_order,
+                                       public_root_calldata);
                 _timeline_lookups.push_back(instances.back().timeline_lookup());
+                if (frame_writes) {
+                    // Row zero is the previous instance's last row, or the start sentinel.
+                    for (std::size_t j = 1; j < max_rw_size; ++j)
+                        frame_writes->at(j) +=
+                            (include_call_data ? instances.back().is_filled[j] : instances.back().memory_selector[j]) *
+                            t.instances[i].is_write[j];
+                }
                 rw_8_instance_areas.push_back(instance_area);
             }
 

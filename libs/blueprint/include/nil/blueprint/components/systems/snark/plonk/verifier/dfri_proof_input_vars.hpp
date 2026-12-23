@@ -54,6 +54,7 @@ namespace nil {
 
                     dfri_component_params() {
                     }
+
                     std::size_t r;
                     std::size_t lambda;
                     val omega;
@@ -181,14 +182,14 @@ namespace nil {
                     std::vector<var> fri_roots;
                     std::vector<var> evaluations;
                     std::vector<std::vector<var>> merkle_tree_positions;    // Lambda merkle positions
-                    std::vector<std::vector<var>>
-                        initial_proof_values;    // 2 x Lambda x |bathes_sizes_sum| initial proof values
-                    std::vector<std::vector<var>>
-                        initial_proof_hashes;    // 2 x Lambda x (exteneded_domain size log - 1) initial proof hashes
-                    std::vector<std::vector<var>>
-                        round_proof_values;    // Keep all values for all rounds into single array
-                    std::vector<std::vector<var>>
-                        round_proof_hashes;               // Keep all hashes for all rounds into single array,=
+                    std::vector<std::vector<var>> initial_proof_values;
+                    // 2 x Lambda x |bathes_sizes_sum| initial proof values
+                    std::vector<std::vector<var>> initial_proof_hashes;
+                    // 2 x Lambda x (exteneded_domain size log - 1) initial proof hashes
+                    std::vector<std::vector<var>> round_proof_values;
+                    // Keep all values for all rounds into single array
+                    std::vector<std::vector<var>> round_proof_hashes;
+                    // Keep all hashes for all rounds into single array,=
                     std::vector<var> final_polynomial;    // Keep all hashes for all rounds into single array,=
 
                     std::vector<std::reference_wrapper<var>> all_vars() {

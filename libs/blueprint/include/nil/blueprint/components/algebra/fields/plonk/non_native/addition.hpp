@@ -42,7 +42,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             // Input:
             // Output:
             /*
@@ -62,7 +61,6 @@ namespace nil {
             class addition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
                            typename crypto3::algebra::fields::curve25519_base_field,
                            basic_non_native_policy<BlueprintFieldType>> : public plonk_component<BlueprintFieldType> {
-
                 using operating_field_type = crypto3::algebra::fields::curve25519_base_field;
                 using non_native_policy_type = basic_non_native_policy<BlueprintFieldType>;
 
@@ -102,6 +100,7 @@ namespace nil {
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
                     return rows_amount_internal(witness_amount);
                 }
+
                 constexpr static std::size_t get_empty_rows_amount() {
                     return 1;
                 }
@@ -131,6 +130,7 @@ namespace nil {
                                   var(component.W(2), start_row_index + 2, false),
                                   var(component.W(3), start_row_index + 2, false)};
                     }
+
                     result_type(const addition &component, std::uint32_t start_row_index, bool skip) {
                         output = {
                             var(component.W(0), start_row_index, false), var(component.W(1), start_row_index, false),
@@ -236,7 +236,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_addition<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 using ed25519_field_type = crypto3::algebra::fields::curve25519_base_field;
 
                 using var = typename plonk_ed25519_addition<BlueprintFieldType>::var;
@@ -358,7 +357,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_addition<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_ed25519_addition<BlueprintFieldType>;
 
                 std::array<typename BlueprintFieldType::value_type, 4> a = {
@@ -398,7 +396,6 @@ namespace nil {
                                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                                const typename plonk_ed25519_addition<BlueprintFieldType>::input_type &instance_input) {
-
                 using ed25519_field_type = crypto3::algebra::fields::curve25519_base_field;
                 using var = typename plonk_ed25519_addition<BlueprintFieldType>::var;
 
@@ -440,7 +437,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_addition<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_ed25519_addition<BlueprintFieldType>::var;
 
                 std::size_t row = start_row_index;
@@ -462,7 +458,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_addition<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
 
                 std::size_t j = start_row_index;

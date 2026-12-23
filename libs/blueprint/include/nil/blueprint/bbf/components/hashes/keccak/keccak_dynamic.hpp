@@ -54,13 +54,13 @@ namespace nil {
                     TYPE rlc_challenge;
 
                     std::conditional_t<
-                        stage == GenerationStage::ASSIGNMENT,
+                        stage == GenerationStage::assignment,
                         std::vector<std::tuple<std::vector<std::uint8_t>, std::pair<value_type, value_type>>>,
                         std::monostate>
                         input;
                 };
 
-                const std::size_t block_rows_amount = 6247;
+                static constexpr std::size_t block_rows_amount = 6247;
                 const std::size_t state_rows_amount = 5;
                 const std::size_t chunks_rows_amount = 34;
                 const std::size_t unsparser_rows_amount = 4;
@@ -167,7 +167,7 @@ namespace nil {
                     TYPE ch2;
                     TYPE ch3;           // unpacked 16-bit chunks
                     TYPE hash_chunk;    // 64 bit final chunk -- used only in last block but
-                                        // we compute it for all blocks
+                    // we compute it for all blocks
                 };
 
                 struct keccak_map {
@@ -182,7 +182,7 @@ namespace nil {
                     constexpr std::size_t witness = 16;
                     constexpr std::size_t public_inputs = 1;
                     constexpr std::size_t constants = 1;
-                    std::size_t rows = 6247 * max_blocks;
+                    std::size_t rows = block_rows_amount * max_blocks;
                     rows = rows < 72000 ? 72000 : rows;
                     return {witness, public_inputs, constants, rows};
                 }
@@ -217,7 +217,7 @@ namespace nil {
                     std::pair<TYPE, TYPE> hash;
 
                     TYPE C[26];
-                    std::vector<TYPE> selector(6247 * max_blocks);
+                    std::vector<TYPE> selector(block_rows_amount * max_blocks);
 
                     C[0] = value_type(0);
                     allocate(C[0], 0, 0, column_type::constant);
@@ -229,7 +229,7 @@ namespace nil {
                     }
 
                     std::size_t row = 0;
-                    if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                    if constexpr (stage == GenerationStage::assignment) {
                         TYPE theta = instance_input.rlc_challenge;
                         // std::cout << "RLC challenge = " << theta << std::endl;
 
@@ -511,7 +511,7 @@ namespace nil {
                     row = 0;
                     std::array<TYPE, 25> inner_state;
                     std::fill(inner_state.begin(), inner_state.end(), C[0]);
-                    for (std::size_t i = 0; i < 6247 * max_blocks; i++) {
+                    for (std::size_t i = 0; i < block_rows_amount * max_blocks; i++) {
                         allocate(selector[i], 15, i);
                     }
                     for (std::size_t block_counter = 0; block_counter < max_blocks; block_counter++) {
@@ -568,7 +568,7 @@ namespace nil {
                         }
 
                         size_t old_row = row;
-                        if (stage == GenerationStage::CONSTRAINTS) {
+                        if (stage == GenerationStage::constraints) {
                             for (std::size_t i = 0; i < 5; i++) {
                                 // ST2
                                 copy_constrain(inner_state[5 * i], m[block_counter].s[i].s0);
@@ -628,7 +628,7 @@ namespace nil {
                             allocate(m[block_counter].u[i].hash_chunk, 9, row);
                             row++;
 
-                            if (stage == GenerationStage::CONSTRAINTS) {
+                            if (stage == GenerationStage::constraints) {
                                 copy_constrain(m[block_counter].u[i].SP,
                                                inner_state[i]);    // UN1
                             }
@@ -650,7 +650,7 @@ namespace nil {
                     }
 
                     // gates:
-                    for (std::size_t i = 0; i < 6247 * max_blocks; i++) {
+                    for (std::size_t i = 0; i < block_rows_amount * max_blocks; i++) {
                         constrain(selector[i] * (1 - selector[i]), "KECCAK_DYNAMIC_SELECTOR");
                     }
                     for (std::size_t block_counter = 0; block_counter < max_blocks; block_counter++) {
@@ -950,7 +950,7 @@ namespace nil {
                                    "keccak_pack_table/extended_swap");    // UN6
                         }
                     }
-                    lookup_table("keccak_dynamic", {{15, 1, 2, 3, 9}}, 0, 6247 * max_blocks);
+                    lookup_table("keccak_dynamic", {{15, 1, 2, 3, 9}}, 0, block_rows_amount * max_blocks);
                 }
             };
         }    // namespace bbf

@@ -30,6 +30,10 @@
 #ifndef CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_SHA256_PROCESS_HPP
 #define CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_SHA256_PROCESS_HPP
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
+
 #include <nil/marshalling/algorithms/pack.hpp>
 
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
@@ -41,7 +45,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             // Input: [x_0, x_1, x_2] \in Fp
             // Output: [y_0, y_1, y_2] - SHA256 permutation of [x_0, x_1, x_2]
             template<typename ArithmetizationType>
@@ -50,7 +53,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class sha256_process<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
@@ -77,9 +79,13 @@ namespace nil {
                     return manifest;
                 }
 
+                // Eight chaining words and W[0]. The other message words are decomposed in the schedule.
+                constexpr static std::size_t input_rows = 9;
+
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
-                    return 762;
+                    return input_rows + 240 + 512 + 8;
                 }
+
                 constexpr static std::size_t get_empty_rows_amount() {
                     return 1;
                 }
@@ -102,8 +108,9 @@ namespace nil {
 
                 const std::size_t rows_amount = get_rows_amount(this->witness_amount());
                 const std::size_t empty_rows_amount = get_empty_rows_amount();
-                constexpr static const std::size_t gates_amount = 11;
-                constexpr static const std::size_t lookup_gates_amount = 8;
+                constexpr static const std::size_t gates_amount = 13;
+                constexpr static const std::size_t lookup_gates_amount = 10;
+
                 struct input_type {
                     std::array<var, 8> input_state;
                     std::array<var, 16> input_words;
@@ -156,7 +163,7 @@ namespace nil {
                          typename PublicInputContainerType>
                 sha256_process(WitnessContainerType witness, ConstantContainerType constant,
                                PublicInputContainerType public_input) :
-                    component_type(witness, constant, public_input, get_manifest()) {};
+                    component_type(witness, constant, public_input, get_manifest()) { };
 
                 sha256_process(std::initializer_list<typename component_type::witness_container_type::value_type>
                                    witnesses,
@@ -184,7 +191,6 @@ namespace nil {
                     calculate(std::array<typename BlueprintFieldType::value_type, 8> input_state,
                               std::array<typename BlueprintFieldType::value_type, 16>
                                   input_words) {
-
                     std::size_t row = 0;
                     typename BlueprintFieldType::integral_type one = 1;
                     std::array<typename BlueprintFieldType::value_type, 64> message_scheduling_words;
@@ -438,7 +444,6 @@ namespace nil {
                 sha256_process<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
 
             namespace detail {
-
                 template<typename BlueprintFieldType>
                 void generate_assignments_constant(
                     const plonk_sha256_process<BlueprintFieldType> &component,
@@ -446,8 +451,7 @@ namespace nil {
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                     const typename plonk_sha256_process<BlueprintFieldType>::input_type &instance_input,
                     const std::size_t start_row_index) {
-
-                    std::size_t row = start_row_index + 242 + 3;
+                    std::size_t row = start_row_index + component.input_rows + 240 + 3;
                     for (std::size_t i = 0; i < 64; i++) {
                         assignment.constant(component.C(0), row + i * 8) =
                             plonk_sha256_process<BlueprintFieldType>::round_constant[i];
@@ -608,7 +612,6 @@ namespace nil {
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                     const typename lookup_library<BlueprintFieldType>::left_reserved_type &lookup_tables_indices) {
-
                     using var = typename plonk_sha256_process<BlueprintFieldType>::var;
                     using lookup_constraint = crypto3::zk::snark::plonk_lookup_constraint<BlueprintFieldType>;
 
@@ -1026,7 +1029,6 @@ namespace nil {
 
                     return selectors;
                 }
-
             }    // namespace detail
 
             template<typename BlueprintFieldType>
@@ -1071,104 +1073,62 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha256_process<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
-                std::size_t row = start_row_index + 2;
                 using var = typename plonk_sha256_process<BlueprintFieldType>::var;
+                auto state = instance_input.input_state;
+                for (std::size_t i = 0; i < state.size(); ++i) {
+                    bp.add_copy_constraint({var(component.W(0), start_row_index + i, false), state[i]});
+                }
+                bp.add_copy_constraint(
+                    {var(component.W(0), start_row_index + 8, false), instance_input.input_words[0]});
 
-                for (std::size_t i = 1; i <= 15; ++i) {
-                    bp.add_copy_constraint(
-                        {var(component.W(0), row + (i - 1) * 5 + 0, false), instance_input.input_words[i]});
-                }
-                for (std::size_t i = 9; i <= 15; ++i) {
-                    bp.add_copy_constraint(
-                        {var(component.W(0), row + (i - 9) * 5 + 1, false), instance_input.input_words[i]});
-                }
-                for (std::size_t i = 0; i <= 15; ++i) {
-                    bp.add_copy_constraint(
-                        {var(component.W(1), row + (i - 0) * 5 + 1, false), instance_input.input_words[i]});
-                }
-                for (std::size_t i = 14; i <= 15; ++i) {
-                    bp.add_copy_constraint(
-                        {var(component.W(0), row + (i - 14) * 5 + 4, false), instance_input.input_words[i]});
-                }
-
-                for (std::size_t round = 0; round < 48; round++) {
-                    if (round >= 2) {
-                        bp.add_copy_constraint({var(component.W(0), row + round * 5 + 4, false),
-                                                var(component.W(0), row + (round - 2) * 5 + 2, false)});
-                    }
-                    if (round >= 7) {
-                        bp.add_copy_constraint({var(component.W(0), row + round * 5 + 1, false),
-                                                var(component.W(0), row + (round - 7) * 5 + 2, false)});
-                    }
-                    if (round >= 15) {
-                        bp.add_copy_constraint({var(component.W(0), row + round * 5 + 0, false),
-                                                var(component.W(0), row + (round - 15) * 5 + 2, false)});
-                    }
-                    if (round >= 16) {
-                        bp.add_copy_constraint({var(component.W(1), row + round * 5 + 1, false),
-                                                var(component.W(0), row + (round - 16) * 5 + 2, false)});
-                    }
-
-                    bp.add_copy_constraint({var(component.W(0), row + round * 5 + 2, false),
-                                            var(component.W(8), row + round * 5 + 4, false)});
-                }
-                row = row + 240;
-
-                // Each compression round consumes the corresponding message schedule word.
-                for (std::size_t round = 0; round < 64; ++round) {
-                    const auto word = round < 16 ?
-                                          instance_input.input_words[round] :
-                                          var(component.W(0), start_row_index + 2 + (round - 16) * 5 + 2, false);
-                    bp.add_copy_constraint({var(component.W(3), row + round * 8 + 3, false), word});
+                auto row = start_row_index + component.input_rows;
+                std::array<var, 64> schedule;
+                std::copy(instance_input.input_words.begin(), instance_input.input_words.end(), schedule.begin());
+                for (std::size_t k = 0; k < 48; ++k) {
+                    const auto step = row + 5 * k;
+                    bp.add_copy_constraint({var(component.W(0), step, false), schedule[k + 1]});
+                    bp.add_copy_constraint({var(component.W(0), step + 1, false), schedule[k + 9]});
+                    bp.add_copy_constraint({var(component.W(1), step + 1, false), schedule[k]});
+                    bp.add_copy_constraint({var(component.W(0), step + 4, false), schedule[k + 14]});
+                    schedule[k + 16] = var(component.W(0), step + 2, false);
+                    bp.add_copy_constraint({var(component.W(8), step + 4, false), schedule[k + 16]});
                 }
 
-                for (std::size_t round = 1; round < 64; round++) {
-                    bp.add_copy_constraint({var(component.W(0), row + round * 8 + 0, false),
-                                            var(component.W(4), row + (round - 1) * 8 + 3, false)});    // e = e_new
-                    bp.add_copy_constraint({var(component.W(0), row + round * 8 + 7, false),
-                                            var(component.W(2), row + (round - 1) * 8 + 5, false)});    // a = a_new
+                row += 240;
+                // B, C, F and G enter the majority and choice gates in sparse form.
+                var sparse_b(component.W(1), start_row_index + 1, false);
+                var sparse_c(component.W(1), start_row_index + 2, false);
+                var sparse_f(component.W(1), start_row_index + 5, false);
+                var sparse_g(component.W(1), start_row_index + 6, false);
+                for (std::size_t k = 0; k < 64; ++k) {
+                    const auto round = row + 8 * k;
+                    bp.add_copy_constraint({var(component.W(3), round + 3, false), schedule[k]});
+                    bp.add_copy_constraint({var(component.W(0), round + 7, false), state[0]});
+                    bp.add_copy_constraint({var(component.W(1), round + 3, false), state[3]});
+                    bp.add_copy_constraint({var(component.W(0), round, false), state[4]});
+                    bp.add_copy_constraint({var(component.W(2), round + 3, false), state[7]});
+                    bp.add_copy_constraint({var(component.W(1), round + 5, false), sparse_b});
+                    bp.add_copy_constraint({var(component.W(4), round + 5, false), sparse_c});
+                    bp.add_copy_constraint({var(component.W(1), round + 1, false), sparse_f});
+                    bp.add_copy_constraint({var(component.W(0), round + 3, false), sparse_g});
 
-                    bp.add_copy_constraint({var(component.W(1), row + round * 8 + 5, false),
-                                            var(component.W(0), row + (round - 1) * 8 + 5,
-                                                false)});    // sparse_values[1] = sparse_values[0]
-                    bp.add_copy_constraint({var(component.W(4), row + round * 8 + 5, false),
-                                            var(component.W(1), row + (round - 1) * 8 + 5,
-                                                false)});    // sparse_values[2] = sparse_values[1]
-                    bp.add_copy_constraint({var(component.W(1), row + round * 8 + 1, false),
-                                            var(component.W(0), row + (round - 1) * 8 + 1,
-                                                false)});    // sparse_values[5] = sparse_values[4]
-                    bp.add_copy_constraint({var(component.W(0), row + round * 8 + 3, false),
-                                            var(component.W(1), row + (round - 1) * 8 + 1,
-                                                false)});    // sparse_values[6] = sparse_values[5]
+                    sparse_c = sparse_b;
+                    sparse_b = var(component.W(0), round + 5, false);
+                    sparse_g = sparse_f;
+                    sparse_f = var(component.W(0), round + 1, false);
+                    state = {var(component.W(2), round + 5, false), state[0], state[1], state[2],
+                             var(component.W(4), round + 3, false), state[4], state[5], state[6]};
                 }
 
-                row = row + 512;
-
-                bp.add_copy_constraint({var(component.W(2), row - 3, false), var(component.W(4), row, false)});
-                bp.add_copy_constraint({var(component.W(4), row - 5, false), var(component.W(4), row + 2, false)});
-                bp.add_copy_constraint({var(component.W(0), row - 1, false), var(component.W(5), row, false)});
-                bp.add_copy_constraint({var(component.W(0), row - 9, false), var(component.W(6), row, false)});
-                bp.add_copy_constraint({var(component.W(0), row - 17, false), var(component.W(7), row, false)});
-
-                bp.add_copy_constraint({var(component.W(0), row - 8, false), var(component.W(5), row + 2, false)});
-                bp.add_copy_constraint({var(component.W(0), row - 16, false), var(component.W(6), row + 2, false)});
-                bp.add_copy_constraint({var(component.W(0), row - 24, false), var(component.W(7), row + 2, false)});
-
-                for (std::size_t i = 0; i < 4; i++) {
-                    bp.add_copy_constraint({var(component.W(i), row, false), instance_input.input_state[i]});
-                    bp.add_copy_constraint({var(component.W(i), row + 2, false), instance_input.input_state[i + 4]});
+                row += 512;
+                for (std::size_t i = 0; i < state.size(); ++i) {
+                    const auto sum_row = row + 2 * (i / 4);
+                    bp.add_copy_constraint({var(component.W(i % 4), sum_row, false), instance_input.input_state[i]});
+                    bp.add_copy_constraint({var(component.W(4 + i % 4), sum_row, false), state[i]});
+                    // Range-check the low word of the feed-forward sum used by result_type.
+                    bp.add_copy_constraint({var(component.W(3 + 4 * (i % 2)), row + 4 + i / 2, false),
+                                            var(component.W(i % 4), sum_row + 1, false)});
                 }
-
-                bp.add_copy_constraint({var(component.W(4), row, false), var(component.W(3), row + 4, false)});
-                bp.add_copy_constraint({var(component.W(5), row, false), var(component.W(7), row + 4, false)});
-                bp.add_copy_constraint({var(component.W(6), row, false), var(component.W(3), row + 5, false)});
-                bp.add_copy_constraint({var(component.W(7), row, false), var(component.W(7), row + 5, false)});
-
-                bp.add_copy_constraint({var(component.W(4), row + 2, false), var(component.W(3), row + 6, false)});
-                bp.add_copy_constraint({var(component.W(5), row + 2, false), var(component.W(7), row + 6, false)});
-                bp.add_copy_constraint({var(component.W(6), row + 2, false), var(component.W(3), row + 7, false)});
-                bp.add_copy_constraint({var(component.W(7), row + 2, false), var(component.W(7), row + 7, false)});
             }
 
             template<typename BlueprintFieldType>
@@ -1178,10 +1138,32 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha256_process<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 detail::generate_assignments_constant(component, bp, assignment, instance_input, start_row_index);
-                std::size_t j = start_row_index;
-                j = j + 2;
+                // Represent each input word with 14-, 14- and 4-bit chunks. Lookups bind
+                // the binary and sparse encodings of the same bits before the first round.
+                for (std::size_t base : {component.base4, component.base7}) {
+                    const auto weight = typename BlueprintFieldType::value_type(base).pow(14);
+                    using var = typename plonk_sha256_process<BlueprintFieldType>::var;
+                    auto cell = [&](std::size_t i) { return var(component.W(i), 0); };
+                    auto selector = bp.add_gate({cell(0) - (cell(2) + cell(3) * (1 << 14) + cell(4) * (1 << 28)),
+                                                 cell(1) - (cell(5) + cell(6) * weight + cell(7) * (weight * weight))});
+                    const auto &tables = bp.get_reserved_indices();
+                    auto full =
+                        tables.at(base == component.base4 ? "sha256_sparse_base4/full" : "sha256_sparse_base7/full");
+                    auto lookup =
+                        bp.add_lookup_gate({{full, {cell(2), cell(5)}},
+                                            {full, {cell(3), cell(6)}},
+                                            {full, {cell(4), cell(7)}},
+                                            {tables.at("sha256_sparse_base4/first_column"), {cell(4) * (1 << 10)}}});
+                    const auto begin = start_row_index + (base == component.base4 ? 0 : 4);
+                    assignment.enable_selector(selector, begin, begin + 3);
+                    assignment.enable_selector(lookup, begin, begin + 3);
+                    if (base == component.base4) {
+                        assignment.enable_selector(selector, start_row_index + 8);
+                        assignment.enable_selector(lookup, start_row_index + 8);
+                    }
+                }
+                std::size_t j = start_row_index + component.input_rows;
                 auto selector_indices =
                     generate_gates(component, bp, assignment, instance_input, bp.get_reserved_indices());
 
@@ -1223,7 +1205,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha256_process<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_sha256_process<BlueprintFieldType>;
 
                 std::size_t row = start_row_index;
@@ -1251,49 +1232,28 @@ namespace nil {
                 typename BlueprintFieldType::value_type h = input_state[7];
 
                 std::array<typename BlueprintFieldType::integral_type, 8> sparse_values {};
-                for (std::size_t i = 0; i < 4; i++) {
-                    assignment.witness(component.W(i), row) = input_state[i];
-                    typename BlueprintFieldType::integral_type integral_input_state_sparse =
-                        typename BlueprintFieldType::integral_type(input_state[i].to_integral());
-                    std::vector<bool> input_state_sparse(32);
-                    {
-                        nil::marshalling::status_type status;
-                        std::vector<bool> input_state_sparse_all =
-                            nil::marshalling::pack<nil::marshalling::option::big_endian>(integral_input_state_sparse,
-                                                                                         status);
-                        std::copy(input_state_sparse_all.end() - 32, input_state_sparse_all.end(),
-                                  input_state_sparse.begin());
+                for (std::size_t i = 0; i < component.input_rows; ++i) {
+                    const auto word = i < 8 ? input_state[i] : message_scheduling_words[0];
+                    const auto base = i < 4 || i == 8 ? component.base4 : component.base7;
+                    const auto bits = static_cast<std::uint32_t>(word.to_integral());
+                    std::vector<bool> binary(32);
+                    for (std::size_t bit = 0; bit < binary.size(); ++bit) {
+                        binary[31 - bit] = (bits >> bit) & 1;
                     }
-
-                    std::vector<std::size_t> input_state_sparse_sizes = {32};
-                    std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> input_state_sparse_chunks =
-                        detail::split_and_sparse<BlueprintFieldType>(input_state_sparse, input_state_sparse_sizes,
-                                                                     plonk_sha256_process<BlueprintFieldType>::base4);
-                    assignment.witness(component.W(i), row + 1) = input_state_sparse_chunks[1][0];
-                    sparse_values[i] = input_state_sparse_chunks[1][0];
-                }
-                for (std::size_t i = 4; i < 8; i++) {
-                    assignment.witness(component.W(i), row) = input_state[i];
-                    typename BlueprintFieldType::integral_type integral_input_state_sparse =
-                        typename BlueprintFieldType::integral_type(input_state[i].to_integral());
-                    std::vector<bool> input_state_sparse(32);
-                    {
-                        nil::marshalling::status_type status;
-                        std::vector<bool> input_state_sparse_all =
-                            nil::marshalling::pack<nil::marshalling::option::big_endian>(integral_input_state_sparse,
-                                                                                         status);
-                        std::copy(input_state_sparse_all.end() - 32, input_state_sparse_all.end(),
-                                  input_state_sparse.begin());
+                    const auto chunks = detail::split_and_sparse<BlueprintFieldType>(binary, {14, 14, 4}, base);
+                    const auto weight = detail::cached_pow<BlueprintFieldType>(base, 14);
+                    const auto sparse = chunks[1][0] + weight * chunks[1][1] + weight * weight * chunks[1][2];
+                    assignment.witness(component.W(0), row + i) = word;
+                    assignment.witness(component.W(1), row + i) = sparse;
+                    for (std::size_t k = 0; k < 3; ++k) {
+                        assignment.witness(component.W(2 + k), row + i) = chunks[0][k];
+                        assignment.witness(component.W(5 + k), row + i) = chunks[1][k];
                     }
-
-                    std::vector<std::size_t> input_state_sparse_sizes = {32};
-                    std::array<std::vector<typename BlueprintFieldType::integral_type>, 2> input_state_sparse_chunks =
-                        detail::split_and_sparse<BlueprintFieldType>(input_state_sparse, input_state_sparse_sizes,
-                                                                     plonk_sha256_process<BlueprintFieldType>::base7);
-                    assignment.witness(component.W(i), row + 1) = input_state_sparse_chunks[1][0];
-                    sparse_values[i] = input_state_sparse_chunks[1][0];
+                    if (i < 8) {
+                        sparse_values[i] = sparse;
+                    }
                 }
-                row = row + 2;
+                row += component.input_rows;
                 std::vector<std::size_t> sigma_sizes = {8, 8, 8, 8};
                 std::vector<std::size_t> ch_and_maj_sizes = {8, 8, 8, 8};
                 typename BlueprintFieldType::value_type base4_value = plonk_sha256_process<BlueprintFieldType>::base4;
@@ -1638,20 +1598,16 @@ namespace nil {
                             typename BlueprintFieldType::value_type(2).pow(32).to_integral());
                 }
 
-                row = row + 2;
-                typename BlueprintFieldType::integral_type integral_a2;
-                for (std::size_t i = 0; i < 4; i++) {
-                    integral_a2 = typename BlueprintFieldType::integral_type(output_state[2 * i].to_integral());
-                    assignment.witness(component.W(0), row + i) = (((1 << 14) - 1) & (integral_a2));
-                    assignment.witness(component.W(1), row + i) = (((1 << 14) - 1) & (integral_a2 >> 14));
-                    assignment.witness(component.W(2), row + i) = (((1 << 14) - 1) & (integral_a2 >> 28));
-                    assignment.witness(component.W(3), row + i) = integral_a2;
-
-                    integral_a2 = typename BlueprintFieldType::integral_type(output_state[2 * i + 1].to_integral());
-                    assignment.witness(component.W(4), row + i) = (((1 << 14) - 1) & (integral_a2));
-                    assignment.witness(component.W(5), row + i) = (((1 << 14) - 1) & (integral_a2 >> 14));
-                    assignment.witness(component.W(6), row + i) = (((1 << 14) - 1) & (integral_a2 >> 28));
-                    assignment.witness(component.W(7), row + i) = integral_a2;
+                row += 2;
+                typename plonk_sha256_process<BlueprintFieldType>::result_type result(component, start_row_index);
+                for (std::size_t i = 0; i < result.output_state.size(); ++i) {
+                    const auto word = var_value(assignment, result.output_state[i]).to_integral();
+                    const auto col = 4 * (i % 2);
+                    const auto check_row = row + i / 2;
+                    assignment.witness(component.W(col), check_row) = word & 0x3fff;
+                    assignment.witness(component.W(col + 1), check_row) = (word >> 14) & 0x3fff;
+                    assignment.witness(component.W(col + 2), check_row) = word >> 28;
+                    assignment.witness(component.W(col + 3), check_row) = word;
                 }
                 /*std::vector<std::size_t> value_sizes = {14};
                 // lookup table for sparse values with base = 4
@@ -1714,7 +1670,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha256_process<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_sha256_process<BlueprintFieldType>;
 
                 std::array<typename BlueprintFieldType::value_type, 8> input_state = {

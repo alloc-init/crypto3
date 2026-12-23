@@ -44,7 +44,6 @@ namespace nil {
     namespace crypto3 {
         namespace blueprint {
             namespace components {
-
                 template<typename ArithmetizationType,
                          typename CurveType,
                          std::size_t PointsAmount,
@@ -87,7 +86,6 @@ namespace nil {
                                                   W12,
                                                   W13,
                                                   W14> {
-
                     typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                     using scalar_mul_component =
@@ -148,7 +146,6 @@ namespace nil {
                                          blueprint_public_assignment_table<ArithmetizationType> &assignment,
                                          const params_type &params,
                                          const std::size_t start_row_index) {
-
                         std::size_t row = start_row_index;
                         std::array<var, 2> res;
                         for (std::size_t i = 0; i < PointsAmount; i++) {
@@ -192,7 +189,6 @@ namespace nil {
                     static result_type generate_assignments(blueprint_assignment_table<ArithmetizationType> &assignment,
                                                             const params_type &params,
                                                             const std::size_t start_row_index) {
-
                         std::size_t row = start_row_index;
                         std::array<var, 2> res;
                         for (std::size_t i = 0; i < PointsAmount; i++) {

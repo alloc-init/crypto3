@@ -39,7 +39,6 @@ namespace nil {
         namespace blueprint {
             namespace snark {
                 namespace components {
-
                     template<typename FieldType, typename Hash>
                     class set_membership_proof_variable : public component<FieldType> {
                     public:
@@ -67,6 +66,7 @@ namespace nil {
                                 merkle_path->generate_gates();
                             }
                         }
+
                         void generate_assignments(const set_membership_proof &proof) {
                             if (tree_depth > 0) {
                                 address_bits.fill_with_bits_of_field_element(
@@ -90,7 +90,6 @@ namespace nil {
 
                         static snark::r1cs_variable_assignment<FieldType>
                             as_r1cs_variable_assignment(const set_membership_proof &proof) {
-
                             blueprint<FieldType> bp;
                             const std::size_t max_entries = (1ul << (proof.merkle_path.size()));
                             set_membership_proof_variable<FieldType, Hash> proof_variable(bp, max_entries,

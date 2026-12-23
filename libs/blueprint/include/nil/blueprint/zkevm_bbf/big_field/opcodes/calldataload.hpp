@@ -24,6 +24,10 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/memory_access.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/data_context.hpp>
+
 #include <numeric>
 #include <algorithm>
 
@@ -47,12 +51,10 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             TYPE offset;                    // Offset
             std::vector<TYPE> bytes(32);    // Loaded value
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto address = w_to_16(current_state.stack_top())[15];
                 offset = address;
-                for (std::size_t i = 0; i < 32; i++) {
-                    bytes[i] = current_state.calldata(address + i);
-                }
+                zkevm_common::read_calldata_word(current_state, address, bytes);
             }
             // Allocate bytes in two rows to prevent too much of lookup constraints to rw_table
             for (std::size_t i = 0; i < 16; i++) {
@@ -62,11 +64,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             allocate(offset, 0, 0);
             auto V_128 = chunks8_to_chunks128<TYPE>(bytes);
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(0) - 1);                  // PC transition
-                constrain(current_state.gas(0) - current_state.gas_next() - 3);                // GAS transition
-                constrain(current_state.stack_size_next() - current_state.stack_size(0));      // stack_size transition
-                constrain(current_state.memory_size(0) - current_state.memory_size_next());    // memory_size transition
+            if constexpr (stage == GenerationStage::constraints) {
+                zkevm_common::constrain_calldata_word_load(context_object, current_state, 0);
                 constrain(current_state.rw_counter_next() - current_state.rw_counter(0) -
                           34);    // rw_counter transition
 
@@ -80,17 +79,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                        "zkevm_rw");
 
                 // Read 32 bytes from calldata
-                for (std::size_t i = 0; i < 32; i++) {
-                    if (i < 16) {
-                        lookup(rw_table<FieldType, stage>::calldata_r_lookup(
-                                   current_state.call_id(0), offset + i, current_state.rw_counter(0) + i + 1, bytes[i]),
-                               "zkevm_rw");
-                    } else {
-                        lookup(rw_table<FieldType, stage>::calldata_r_lookup(
-                                   current_state.call_id(1), offset + i, current_state.rw_counter(1) + i + 1, bytes[i]),
-                               "zkevm_rw");
-                    }
-                }
+                zkevm_common::lookup_calldata_word<rw_table<FieldType, stage>>(context_object, current_state, offset,
+                                                                               offset, bytes, "zkevm_rw");
 
                 // Write result to stack
                 lookup(rw_table<FieldType, stage>::stack_lookup(current_state.call_id(1),
@@ -105,20 +95,6 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     };
 
     template<typename FieldType>
-    class zkevm_calldataload_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual std::size_t rows_amount() override {
-            return 2;
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_calldataload_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_calldataload_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-    };
+    class zkevm_calldataload_operation
+        : public zkevm_common::component_opcode<opcode_abstract<FieldType>, zkevm_calldataload_bbf, 2> { };
 }    // namespace nil::blueprint::bbf::zkevm_big_field

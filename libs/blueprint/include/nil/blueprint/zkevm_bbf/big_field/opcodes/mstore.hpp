@@ -24,6 +24,12 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/big_field/subcomponents/rw_table.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/memory_access.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/data_context.hpp>
+
 #include <algorithm>
 #include <numeric>
 
@@ -49,52 +55,28 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             generic_component<FieldType, stage>(context_object, false) {
             using Word_Size = typename zkevm_big_field::word_size<FieldType, stage>;
             using Memory_Cost = typename zkevm_big_field::memory_cost<FieldType, stage>;
-            TYPE offset, length, current_mem, next_mem, memory_expansion_cost, memory_expansion_size, S;
+            TYPE offset, length, current_mem, next_mem, S;
             std::vector<TYPE> value(32);
             length = 32;
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                auto offsetess = w_to_16(current_state.stack_top())[15];
-                offset = offsetess;
+            if constexpr (stage == GenerationStage::assignment) {
+                offset = zkevm_common::packed_memory_address(current_state.stack_top(), 32);
                 current_mem = current_state.memory_size();
                 next_mem = std::max(offset + length, current_mem);
                 BOOST_LOG_TRIVIAL(trace) << "\tCurrent memory size: " << current_mem
                                          << " next memory size: " << next_mem;
                 S = next_mem > current_mem;
-                auto bytes = w_to_8(current_state.stack_top(1));
-                for (std::size_t i = 0; i < 32; i++) {
-                    value[i] = bytes[i];
-                }
+                zkevm_common::assign_word_bytes(value, current_state.stack_top(1));
             }
-            for (std::size_t i = 0; i < 16; i++) {
-                // Values are range-checked by RW circuit, so use
-                // non-range-checked columns
-                allocate(value[i], i + 16, 0);
-                // Values are range-checked by RW circuit, so use
-                // non-range-checked columns
-                allocate(value[i + 16], i + 16, 1);
-            }
+            zkevm_common::allocate_word_bytes<true>(context_object, value, 16);
 
-            allocate(offset, 32, 0);
-            allocate(length, 33, 0);
-            allocate(current_mem, 34, 0);
-            allocate(next_mem, 35, 0);
-            allocate(S, 36, 0);
-            constrain(S * (S - 1));
-            constrain(S * (next_mem - offset - length) + (1 - S) * (next_mem - current_mem));
+            zkevm_common::constrain_byte_memory_access(context_object, offset, length, current_mem, next_mem, S);
 
-            allocate(memory_expansion_cost, 37, 0);
-            allocate(memory_expansion_size, 38, 0);
-            std::vector<std::size_t> memory_cost_lookup_area = {42, 43, 44, 45, 46, 47};
-            context_type current_memory_ct = context_object.subcontext(memory_cost_lookup_area, 0, 1);
-            context_type next_memory_ct = context_object.subcontext(memory_cost_lookup_area, 1, 1);
-            Memory_Cost current_memory = Memory_Cost(current_memory_ct, current_mem);
-            Memory_Cost next_memory = Memory_Cost(next_memory_ct, next_mem);
-            memory_expansion_cost = next_memory.cost - current_memory.cost;
-            memory_expansion_size = (next_memory.word_size - current_memory.word_size) * 32;
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            const TYPE memory_expansion_cost =
+                zkevm_common::memory_expansion_from_bytes<Memory_Cost>(context_object, current_mem, next_mem).first;
+            if constexpr (stage == GenerationStage::constraints) {
                 constrain(current_state.pc_next() - current_state.pc(1) - 1);    // PC transition
-                constrain(current_state.gas(0) - current_state.gas_next() - 3 -
-                          memory_expansion_cost);    // GAS transition
+                constrain(current_state.gas(0) - current_state.gas_next() - 3 - memory_expansion_cost);
+                // GAS transition
                 constrain(current_state.stack_size(1) - current_state.stack_size_next() -
                           2);                                              // stack_size transition
                 constrain(current_state.memory_size(0) - current_mem);     // memory_size transition
@@ -119,42 +101,13 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                                                                V_128.second);
                 lookup(tmp, "zkevm_rw");
 
-                for (std::size_t i = 0; i < 32; i++) {
-                    if (i < 16) {
-                        tmp = rw_table<FieldType, stage>::memory_lookup(current_state.call_id(0),
-                                                                        offset + i,
-                                                                        current_state.rw_counter(0) + 2 + i,
-                                                                        TYPE(1),    // is_write // hi bytes are 0
-                                                                        value[i]);
-                        lookup(tmp, "zkevm_rw");
-                    } else {
-                        tmp = rw_table<FieldType, stage>::memory_lookup(current_state.call_id(1),
-                                                                        offset + i,
-                                                                        current_state.rw_counter(1) + 2 + i,
-                                                                        TYPE(1),    // is_write
-                                                                        value[i]);
-                        lookup(tmp, "zkevm_rw");
-                    }
-                }
+                zkevm_common::lookup_memory_word<true, rw_table<FieldType, stage>>(
+                    context_object, current_state, offset, offset, value, "zkevm_rw");
             }
         }
     };
 
     template<typename FieldType>
-    class zkevm_mstore_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_mstore_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_mstore_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-        virtual std::size_t rows_amount() override {
-            return 2;
-        }
-    };
+    class zkevm_mstore_operation
+        : public zkevm_common::component_opcode<opcode_abstract<FieldType>, zkevm_mstore_bbf, 2> { };
 }    // namespace nil::blueprint::bbf::zkevm_big_field

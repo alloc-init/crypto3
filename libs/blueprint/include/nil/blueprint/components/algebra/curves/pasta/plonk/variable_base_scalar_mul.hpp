@@ -44,7 +44,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             // Using results from https://arxiv.org/pdf/math/0208038.pdf
             // Vesta curve:
             // Input: x \in F_p, P \in E(F_p)
@@ -105,6 +104,7 @@ namespace nil {
                 constexpr static const typename FieldType::value_type shifted_one =
                     0x448d31f81299f237325a61da00000003_cppui_modular255;
             };
+
             ////////////////////////////////
 
             template<typename ArithmetizationType, typename CurveType>
@@ -114,7 +114,6 @@ namespace nil {
             class curve_element_variable_base_scalar_mul<
                 crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, CurveType>
                 : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
@@ -166,13 +165,13 @@ namespace nil {
                     variable_base_scalar_mul_shifted_consts<CurveType>::shifted_one;
 
                 constexpr static const typename BlueprintFieldType::value_type t_q =
-                    0x224698fc0994a8dd8c46eb2100000001_cppui_modular255;    // q =
-                                                                            // 0x40000000000000000000000000000000224698fc0994a8dd8c46eb2100000001_cppui_modular255
-                                                                            // = 2**254 + t_q
+                    0x224698fc0994a8dd8c46eb2100000001_cppui_modular255;
+                // q = 0x40000000000000000000000000000000224698fc0994a8dd8c46eb2100000001_cppui_modular255 = 2**254 +
+                // t_q
                 constexpr static const typename BlueprintFieldType::value_type t_p =
-                    0x224698fc094cf91b992d30ed00000001_cppui_modular255;    // p =
-                                                                            // 0x40000000000000000000000000000000224698fc094cf91b992d30ed00000001_cppui_modular255
-                                                                            // = 2**254 + t_p (q > p)
+                    0x224698fc094cf91b992d30ed00000001_cppui_modular255;
+                // p = 0x40000000000000000000000000000000224698fc094cf91b992d30ed00000001_cppui_modular255 = 2**254 +
+                // t_p (q > p)
                 constexpr static const typename BlueprintFieldType::value_type two = 2;
 
                 struct input_type {
@@ -184,7 +183,9 @@ namespace nil {
                     var_ec_point T;
                     var b;
                     var b_high;
+
                     input_type(var_ec_point _T, var _b) : T(_T), b(_b) { };
+
                     input_type(var_ec_point _T, var _b, var _b_high) : T(_T), b(_b), b_high(_b_high) { };
 
                     std::vector<std::reference_wrapper<var>> all_vars() {
@@ -199,6 +200,7 @@ namespace nil {
                 struct result_type {
                     var X;
                     var Y;
+
                     result_type(const curve_element_variable_base_scalar_mul &component, std::size_t start_row_index) {
                         X = var(component.W(0), start_row_index + component.rows_amount - 1, false,
                                 var::column_type::witness);
@@ -243,7 +245,6 @@ namespace nil {
                     const typename plonk_curve_element_variable_base_scalar_mul<BlueprintFieldType,
                                                                                 CurveType>::input_type instance_input,
                     const std::uint32_t start_row_index) {
-
                 using add_component =
                     typename plonk_curve_element_variable_base_scalar_mul<BlueprintFieldType, CurveType>::add_component;
 
@@ -392,18 +393,22 @@ namespace nil {
                     assignment.witness(component.W(13), i + 1) = u1;
                     assignment.witness(component.W(14), i + 1) = u_next;
                 }
-                assignment.witness(component.W(6), start_row_index + component.aux_bits_start_row +
-                                                       component.aux_bits_rows_amount - 2) = u_next;
+                assignment.witness(component.W(6),
+                                   start_row_index + component.aux_bits_start_row + component.aux_bits_rows_amount -
+                                       2) = u_next;
                 const std::size_t ind = 125 + (component.aux_bits_rows_amount / 2 - 1) * 6;
                 u0 = 4 * aux_bits[ind] + 2 * aux_bits[ind + 1] + aux_bits[ind + 2];
                 u1 = aux_bits[ind + 3];
                 u_next = 16 * u_next + 2 * u0 + u1;
-                assignment.witness(component.W(12), start_row_index + component.aux_bits_start_row +
-                                                        component.aux_bits_rows_amount - 1) = u0;
-                assignment.witness(component.W(13), start_row_index + component.aux_bits_start_row +
-                                                        component.aux_bits_rows_amount - 1) = u1;
-                assignment.witness(component.W(14), start_row_index + component.aux_bits_start_row +
-                                                        component.aux_bits_rows_amount - 1) = u_next;
+                assignment.witness(component.W(12),
+                                   start_row_index + component.aux_bits_start_row + component.aux_bits_rows_amount -
+                                       1) = u0;
+                assignment.witness(component.W(13),
+                                   start_row_index + component.aux_bits_start_row + component.aux_bits_rows_amount -
+                                       1) = u1;
+                assignment.witness(component.W(14),
+                                   start_row_index + component.aux_bits_start_row + component.aux_bits_rows_amount -
+                                       1) = u_next;
 
                 assignment.witness(component.W(9), start_row_index + component.rows_amount - 1) = bits[0];
                 typename BlueprintFieldType::value_type e2 = 0;
@@ -469,7 +474,6 @@ namespace nil {
                     const typename plonk_curve_element_variable_base_scalar_mul<BlueprintFieldType,
                                                                                 CurveType>::input_type &instance_input,
                     const std::uint32_t start_row_index) {
-
                 using add_component =
                     typename plonk_curve_element_variable_base_scalar_mul<BlueprintFieldType, CurveType>::add_component;
 
@@ -507,7 +511,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_curve_element_variable_base_scalar_mul<BlueprintFieldType, CurveType>::input_type
                     instance_input) {
-
                 using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
                 using var = typename curve_element_variable_base_scalar_mul<ArithmetizationType, CurveType>::var;
 
@@ -837,7 +840,6 @@ namespace nil {
                 const typename plonk_curve_element_variable_base_scalar_mul<BlueprintFieldType, CurveType>::input_type
                     instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t j = start_row_index + component.add_component_rows_amount;
                 using var = typename plonk_curve_element_variable_base_scalar_mul<BlueprintFieldType, CurveType>::var;
                 using add_component =
@@ -932,7 +934,6 @@ namespace nil {
 
             template<typename BlueprintFieldType, typename CurveType>
             class input_type_converter<plonk_curve_element_variable_base_scalar_mul<BlueprintFieldType, CurveType>> {
-
                 using component_type = plonk_curve_element_variable_base_scalar_mul<BlueprintFieldType, CurveType>;
                 using input_type = typename component_type::input_type;
                 using var = typename nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -944,7 +945,6 @@ namespace nil {
                                 &assignment,
                             nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                                 &tmp_assignment) {
-
                     tmp_assignment.public_input(0, 0) = var_value(assignment, input.T.x);
                     tmp_assignment.public_input(0, 1) = var_value(assignment, input.T.y);
                     tmp_assignment.public_input(0, 2) = var_value(assignment, input.b);
@@ -991,7 +991,6 @@ namespace nil {
 
             template<typename BlueprintFieldType, typename CurveType>
             class result_type_converter<plonk_curve_element_variable_base_scalar_mul<BlueprintFieldType, CurveType>> {
-
                 using component_type = plonk_curve_element_variable_base_scalar_mul<BlueprintFieldType, CurveType>;
                 using input_type = typename component_type::input_type;
                 using result_type = typename component_type::result_type;

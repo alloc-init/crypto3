@@ -30,14 +30,12 @@
 #include <nil/crypto3/algebra/fields/alt_bn128/scalar_field.hpp>
 #include <nil/crypto3/algebra/fields/pallas/base_field.hpp>
 #include <nil/crypto3/algebra/fields/vesta/base_field.hpp>
-#include <nil/crypto3/math/matrix/matrix.hpp>
 
 namespace nil {
     namespace blueprint {
         namespace bbf {
             namespace components {
                 namespace detail {
-
                     template<typename ConstFieldType>
                     struct poseidon_constants;
 
@@ -548,6 +546,7 @@ namespace nil {
                                 }},
                             }};
                     };
+
                     template<>
                     struct poseidon_constants<nil::crypto3::algebra::fields::alt_bn128_scalar_field<254>> {
                         using FieldType = nil::crypto3::algebra::fields::alt_bn128_scalar_field<254>;

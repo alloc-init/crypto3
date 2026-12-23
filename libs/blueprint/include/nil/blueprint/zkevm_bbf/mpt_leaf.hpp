@@ -23,6 +23,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
 #include <nil/blueprint/zkevm_bbf/types/hashed_buffers.hpp>
 
@@ -39,7 +40,6 @@
 #include <nil/blueprint/zkevm_bbf/mpt_leaf/leaf_node.hpp>
 
 namespace nil::blueprint::bbf {
-
     struct leaf_node_data {
         std::vector<zkevm_word_type> original_key;
         std::array<std::vector<zkevm_word_type>, 2> data;
@@ -65,7 +65,7 @@ namespace nil::blueprint::bbf {
     public:
         using typename generic_component<FieldType, stage>::table_params;
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_inner_string = bbf::node_inner_string<FieldType, stage>;
+        using node_inner_string = node_inner_string<FieldType, stage>;
 
         struct input_type {
             std::vector<mpt_query> queries;
@@ -73,7 +73,7 @@ namespace nil::blueprint::bbf {
         };
 
         // using input_type =
-        //     typename std::conditional<stage == GenerationStage::ASSIGNMENT,
+        //     typename std::conditional<stage == GenerationStage::assignment,
         //                                 _input_type, std::nullptr_t>::type;
 
         using value = typename FieldType::value_type;
@@ -89,13 +89,11 @@ namespace nil::blueprint::bbf {
             else
                 throw "Unsupported trie!";
 
-            return {
-                .witnesses = witnesses,    // change this to dynamic
-                .public_inputs = 0,
-                .constants = 0,
-                .rows = max_mpt_query_size * 3    // two for keccak and one for trie
-                        + 1168                    // rlp_table
-            };
+            return {.witnesses = witnesses,    // change this to dynamic
+                    .public_inputs = 0,
+                    .constants = 0,
+                    .rows = max_mpt_query_size + KeccakTable::get_rows(2 * max_mpt_query_size) +
+                            RLPTable::get_rows_amount()};
         }
 
         static void allocate_public_inputs(context_type &context, input_type &input, std::size_t max_mpt_query_size,
@@ -104,7 +102,6 @@ namespace nil::blueprint::bbf {
 
         mpt_leaf_node(context_type &context_object, const input_type input, std::size_t max_mpt_query_size,
                       mpt_type type) : generic_component<FieldType, stage>(context_object) {
-
             std::vector<std::size_t> keccak_lookup_area;
             std::vector<std::size_t> rlp_lookup_area;
             typename KeccakTable::private_input_type keccak_buffers;
@@ -120,7 +117,7 @@ namespace nil::blueprint::bbf {
                 row_index += s->rows_count();
             }
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 BOOST_ASSERT_MSG(input.queries.size() <= max_mpt_query_size, "number of queries exceeds!");
                 for (size_t i = 0; i < max_mpt_query_size; i++) {
                     auto n = nodes[i];
@@ -147,14 +144,15 @@ namespace nil::blueprint::bbf {
             for (std::size_t i = 0; i < KeccakTable::get_witness_amount(); i++) {
                 keccak_lookup_area.push_back(i);
             }
-            context_type keccak_ct =
-                context_object.subcontext(keccak_lookup_area, max_mpt_query_size, max_mpt_query_size * 2);
+            const auto keccak_rows = KeccakTable::get_rows(2 * max_mpt_query_size);
+            context_type keccak_ct = context_object.subcontext(keccak_lookup_area, max_mpt_query_size, keccak_rows);
             KeccakTable k_t = KeccakTable(keccak_ct, {input.rlc_challenge, keccak_buffers}, max_mpt_query_size * 2);
 
             for (std::size_t i = 0; i < RLPTable::get_witness_amount(); i++) {
                 rlp_lookup_area.push_back(i);
             }
-            context_type rlp_ct = context_object.subcontext(rlp_lookup_area, max_mpt_query_size * 3, 1168);
+            context_type rlp_ct = context_object.subcontext(rlp_lookup_area, max_mpt_query_size + keccak_rows,
+                                                            RLPTable::get_rows_amount());
             RLPTable rlpt = RLPTable(rlp_ct);
 
             for (size_t i = 0; i < max_mpt_query_size; i++)

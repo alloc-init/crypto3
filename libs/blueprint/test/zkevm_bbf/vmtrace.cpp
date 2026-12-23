@@ -27,6 +27,8 @@
 #include <unordered_map>
 #define BOOST_TEST_MODULE blueprint_zkevm_vmtrace_test
 
+#include <sstream>
+
 #include <boost/assert.hpp>
 #include <boost/algorithm/string.hpp>
 #include <boost/test/unit_test.hpp>
@@ -71,15 +73,11 @@ using namespace nil::crypto3;
 using namespace nil::blueprint;
 using namespace nil::blueprint::bbf;
 
-// This circuit does something only if some parameters are set.
-// It's because of this test works long and shouldn't be executed as is in CI
-
 class zkEVMVmTraceTestFixture : public CircuitTestFixture {
 protected:
     bool check_trace = false;
     bool empty_machine_run = false;
     bool assign = false;
-    bool do_something = false;
 
 public:
     zkEVMVmTraceTestFixture() : CircuitTestFixture() {
@@ -97,7 +95,9 @@ public:
             if (arg == "--assign") {
                 assign = true;
             }
-            do_something = empty_machine_run || check_trace || assign;
+        }
+        if (!empty_machine_run && !assign) {
+            check_trace = true;
         }
     }
 
@@ -108,19 +108,21 @@ public:
                 nil::blueprint::bbf::vmtrace_block_loader loader(path);
                 nil::blueprint::bbf::zkevm_basic_evm evm((abstract_block_loader *)(&loader));
                 evm.execute_blocks();
-                BOOST_ASSERT(evm.get_execution_status());
+                BOOST_REQUIRE(evm.get_execution_status());
             }
             if (check_trace) {
                 nil::blueprint::bbf::vmtrace_block_loader loader(path);
                 nil::blueprint::bbf::zkevm_vmtrace_trace_checker trace_checker(&loader);
-                BOOST_ASSERT(trace_checker.get_execution_status());
+                BOOST_REQUIRE(trace_checker.get_execution_status());
             }
             if (!assign)
                 return;
 
             nil::blueprint::bbf::vmtrace_block_loader loader(path);
-            nil::blueprint::bbf::zkevm_basic_input_generator circuit_inputs((abstract_block_loader *)(&loader));
-            BOOST_ASSERT(circuit_inputs.get_execution_status());
+            zkevm_basic_input_generator circuit_inputs((abstract_block_loader *)(&loader),
+                                                       calldata_copy_offsets::native,
+                                                       exceptional_rollback::modified_state);
+            BOOST_REQUIRE(circuit_inputs.get_execution_status());
             BOOST_LOG_TRIVIAL(info) << circuit_inputs.print_statistics();
         }
         std::cout << "Done" << std::endl;
@@ -290,11 +292,142 @@ public:
 // Remember that in production sizes should be preset.
 // Here they are different for different tests just for fast and easy testing
 BOOST_GLOBAL_FIXTURE(zkEVMGlobalFixture);
-BOOST_FIXTURE_TEST_SUITE(zkevm_bbf_hardhat, zkEVMVmTraceTestFixture)
+BOOST_AUTO_TEST_CASE(vmtrace_push_and_stop) {
+    vmtrace_block_loader loader("vmtrace_minimal/");
+    zkevm_vmtrace_trace_checker checker(&loader);
+    BOOST_REQUIRE(checker.get_execution_status());
+}
+
+namespace {
+    class vmtrace_test_loader : public vmtrace_block_loader {
+        std::vector<std::uint8_t> code;
+        boost::property_tree::ptree ops;
+        std::size_t gas;
+
+    public:
+        std::vector<std::uint8_t> child_code {0x00};
+        vmtrace_test_loader(std::vector<std::uint8_t> code, const std::string &trace, std::size_t gas) :
+            vmtrace_block_loader("vmtrace_minimal/"), code(std::move(code)), gas(gas) {
+            std::istringstream input(trace);
+            boost::property_tree::read_json(input, ops);
+        }
+
+        void set_reported_outcome(const std::string &status, const std::string &error) {
+            tx_list.at(0).put("receipt.status", status);
+            tx_list.at(0).put("execution_trace.call_trace.error", error);
+        }
+
+        auto load_transaction(std::size_t order) -> decltype(vmtrace_block_loader::load_transaction(order)) override {
+            auto transaction = vmtrace_block_loader::load_transaction(order);
+            auto &tx = std::get<0>(transaction);
+            auto &accounts = std::get<1>(transaction);
+            tx.gas = gas;
+            accounts.at(tx.to).bytecode = code;
+            accounts[0x40].bytecode = child_code;
+            tx_trace_tree.put_child("vmTrace.ops", ops);
+            return transaction;
+        }
+    };
+
+    bool accepts_trace(std::vector<std::uint8_t> code, const std::string &trace, std::size_t gas = 21010) {
+        vmtrace_test_loader loader(std::move(code), trace, gas);
+        return zkevm_vmtrace_trace_checker(&loader).get_execution_status();
+    }
+}    // namespace
+
+BOOST_AUTO_TEST_CASE(vmtrace_checks_frame_boundaries) {
+    const std::string push = R"({"op":"PUSH1","cost":3,"pc":0,"ex":{"used":7,"push":["0x2a"]}})";
+    const std::string stop = R"({"op":"STOP","cost":0,"pc":2,"ex":{"used":7}})";
+    const std::vector<std::uint8_t> code {0x60, 0x2a, 0x00};
+    BOOST_CHECK(!accepts_trace(code, "[]"));
+    BOOST_CHECK(!accepts_trace(code, "[" + push + "]"));
+    BOOST_CHECK(!accepts_trace(code, "[" + push + "," + stop + "," + stop + "]"));
+    BOOST_CHECK(accepts_trace({0x60, 0x2a}, "[" + push + "]"));
+    BOOST_CHECK(accepts_trace({0x60, 0x2a}, "[" + push + "," + stop + "]"));
+    BOOST_CHECK(accepts_trace({}, "[]"));
+}
+
+BOOST_AUTO_TEST_CASE(vmtrace_accepts_randomness_opcode_names) {
+    BOOST_CHECK(accepts_trace({0x44}, R"([{"op":"PREVRANDAO","cost":2,"pc":0,"ex":{"used":8,"push":["0x0"]}}])"));
+    BOOST_CHECK(accepts_trace({0x44}, R"([{"op":"DIFFICULTY","cost":2,"pc":0,"ex":{"used":8,"push":["0x0"]}}])"));
+    BOOST_CHECK(!accepts_trace({0x43}, R"([{"op":"PREVRANDAO","cost":2,"pc":0,"ex":{"used":8,"push":["0x12"]}}])"));
+}
+
+BOOST_AUTO_TEST_CASE(vmtrace_checks_nested_frame) {
+    // STATICCALL to the STOP at address 0x40 with 100 gas and empty input and output.
+    const std::vector<std::uint8_t> code {0x5f, 0x5f, 0x5f, 0x5f, 0x60, 0x40, 0x60, 0x64, 0xfa, 0x00};
+    const std::string parent = R"([{"op":"PUSH0","cost":2,"pc":0,"ex":{"used":9998}},
+        {"op":"PUSH0","cost":2,"pc":1,"ex":{"used":9996}}, {"op":"PUSH0","cost":2,"pc":2,"ex":{"used":9994}},
+        {"op":"PUSH0","cost":2,"pc":3,"ex":{"used":9992}}, {"op":"PUSH1","cost":3,"pc":4,"ex":{"used":9989}},
+        {"op":"PUSH1","cost":3,"pc":6,"ex":{"used":9986}}, {"op":"STATICCALL","cost":2700,"pc":8,"sub":{"ops":[)";
+    const std::string child = R"({"op":"STOP","cost":0,"pc":0,"ex":{"used":100}})";
+    const std::string end =
+        R"(]},"ex":{"used":7386,"push":["0x1"]}}, {"op":"STOP","cost":0,"pc":9,"ex":{"used":7386}}])";
+    BOOST_CHECK(accepts_trace(code, parent + child + end, 31000));
+    BOOST_CHECK(!accepts_trace(code, parent + end, 31000));
+    BOOST_CHECK(!accepts_trace(code, parent + child + "," + child + end, 31000));
+}
+
+BOOST_AUTO_TEST_CASE(vmtrace_checks_sstore_gas_boundaries) {
+    auto matches = [](std::uint8_t value, std::size_t gas, std::size_t cost, bool succeeds) {
+        std::ostringstream ops;
+        ops << R"([{"op":"PUSH1","cost":3,"pc":0,"ex":{"used":)" << gas + 2 << "}},"
+            << R"({"op":"PUSH0","cost":2,"pc":2,"ex":{"used":)" << gas << "}},"
+            << R"({"op":"SSTORE","pc":3,"cost":)" << cost << R"(,"ex":)";
+        if (succeeds) {
+            ops << R"({"used":)" << gas - cost << R"(}},{"op":"STOP","cost":0,"pc":4,"ex":{"used":)" << gas - cost
+                << "}}]";
+        } else {
+            ops << "null}]";
+        }
+        return accepts_trace({0x60, value, 0x5f, 0x55, 0x00}, ops.str(), 21005 + gas);
+    };
+    BOOST_CHECK(matches(1, 22100, 22100, true));    // Cold zero-to-nonzero write consumes the exact tariff.
+    BOOST_CHECK(matches(1, 22099, 22100, false));
+    BOOST_CHECK(matches(0, 2300, 2200, false));    // An affordable cold no-op still trips the stipend guard.
+    BOOST_CHECK(matches(0, 2301, 2200, true));
+}
+
+BOOST_AUTO_TEST_CASE(vmtrace_checks_nested_sstore_halt) {
+    // CALL a fresh account with 22104 gas. After PUSH1 and PUSH0 the child is one gas short.
+    const std::vector<std::uint8_t> caller {0x5f, 0x5f, 0x5f, 0x5f, 0x5f, 0x60, 0x40, 0x61, 0x56, 0x58, 0xf1, 0x00};
+    const std::string ops = R"([{"op":"PUSH0","cost":2,"pc":0,"ex":{"used":49998}},
+        {"op":"PUSH0","cost":2,"pc":1,"ex":{"used":49996}},{"op":"PUSH0","cost":2,"pc":2,"ex":{"used":49994}},
+        {"op":"PUSH0","cost":2,"pc":3,"ex":{"used":49992}},{"op":"PUSH0","cost":2,"pc":4,"ex":{"used":49990}},
+        {"op":"PUSH1","cost":3,"pc":5,"ex":{"used":49987}},{"op":"PUSH2","cost":3,"pc":7,"ex":{"used":49984}},
+        {"op":"CALL","cost":24704,"pc":10,"ex":{"used":25280,"push":["0x0"]},"sub":{"ops":[
+            {"op":"PUSH1","cost":3,"pc":0,"ex":{"used":22101}}, {"op":"PUSH0","cost":2,"pc":2,"ex":{"used":22099}},
+            {"op":"SSTORE","cost":22100,"pc":3,"ex":null}]}},
+        {"op":"STOP","cost":0,"pc":11,"ex":{"used":25280}}])";
+    vmtrace_test_loader loader(caller, ops, 71000);
+    loader.child_code = {0x60, 0x01, 0x5f, 0x55, 0x00};
+    BOOST_CHECK(zkevm_vmtrace_trace_checker(&loader).get_execution_status());
+}
+
+BOOST_AUTO_TEST_CASE(vmtrace_executes_omitted_invalid) {
+    auto accepts_outcome = [](const std::string &status, const std::string &error) {
+        vmtrace_test_loader loader({0xfe}, "[]", 21010);
+        loader.set_reported_outcome(status, error);
+        return zkevm_vmtrace_trace_checker(&loader).get_execution_status();
+    };
+    BOOST_CHECK(accepts_outcome("0x0", "invalid opcode: INVALID"));
+    BOOST_CHECK(!accepts_outcome("0x1", "invalid opcode: INVALID"));
+    BOOST_CHECK(!accepts_outcome("0x0", "out of gas"));
+}
+
+BOOST_AUTO_TEST_CASE(vmtrace_checks_exceptional_opcodes) {
+    // POP underflows before dispatch. INVALID halts inside dispatch.
+    BOOST_CHECK(accepts_trace({0x50}, R"([{"op":"POP","cost":2,"pc":0,"ex":null}])"));
+    BOOST_CHECK(accepts_trace({0xfe}, R"([{"op":"INVALID","cost":0,"pc":0,"ex":null}])"));
+    BOOST_CHECK(accepts_trace({0x60, 0x2a}, R"([{"op":"PUSH1","cost":3,"pc":0,"ex":null}])", 21000));
+    BOOST_CHECK(!accepts_trace({0x50}, "[]"));
+    BOOST_CHECK(!accepts_trace({0x50}, R"([{"op":"POP","cost":2,"pc":0,"ex":{"used":0}}])"));
+    BOOST_CHECK(!accepts_trace({0x00}, R"([{"op":"STOP","cost":0,"pc":0,"ex":null}])"));
+}
+
+BOOST_FIXTURE_TEST_SUITE(zkevm_bbf_hardhat, zkEVMVmTraceTestFixture, *boost::unit_test::disabled())
 
 BOOST_AUTO_TEST_CASE(sp1_block_18884864) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -312,8 +445,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_18884864) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_18884865) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -331,8 +462,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_18884865) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_18884866) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -350,8 +479,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_18884866) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_18884867) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -369,8 +496,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_18884867) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_18884868) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -388,8 +513,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_18884868) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_18884869) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -407,8 +530,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_18884869) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526624) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -426,8 +547,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526624) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526626) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -445,8 +564,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526626) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526627) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -464,8 +581,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526627) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526628) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -483,8 +598,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526628) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526629) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -502,8 +615,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526629) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526630) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -521,8 +632,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526630) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20526631) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -540,8 +649,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_20526631) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20528708) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -559,8 +666,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_20528708) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_20528709) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 
@@ -578,8 +683,6 @@ BOOST_AUTO_TEST_CASE(sp1_block_20528709) {
 }
 
 BOOST_AUTO_TEST_CASE(sp1_block_22140743) {
-    if (!do_something)
-        return;
     using field_type = typename algebra::curves::pallas::base_field_type;
     l1_size_restrictions max_sizes;
 

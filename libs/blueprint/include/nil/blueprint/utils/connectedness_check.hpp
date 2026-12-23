@@ -52,7 +52,6 @@ namespace nil {
             std::size_t copy_var_address(
                 const std::size_t row_size, const std::size_t start_row_index, const std::size_t rows_amount,
                 const nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type> &variable) {
-
                 using var = nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
                 const std::size_t ouptutless_var_amount = row_size * rows_amount;
 
@@ -75,7 +74,6 @@ namespace nil {
                 const std::vector<std::reference_wrapper<
                     nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &input_variables,
                 const std::size_t start_row_index, std::size_t rows_amount, std::ostream &os) {
-
                 using var = nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
                 const std::size_t row_size = assignment.witnesses_amount() + assignment.constants_amount();
                 const std::size_t end_row = start_row_index + rows_amount;
@@ -99,7 +97,6 @@ namespace nil {
                 }
                 for (std::size_t constant_column = 0; constant_column < assignment.constants_amount();
                      constant_column++) {
-
                     std::size_t last_row =
                         std::min<std::size_t>(end_row, assignment.constant_column_size(constant_column));
                     for (std::size_t row = start_row_index; row < last_row; row++) {
@@ -154,7 +151,6 @@ namespace nil {
                 std::size_t selector_index,
                 std::size_t start_row_index,
                 std::size_t end_row_index) {
-
                 std::size_t last_row =
                     std::min<std::size_t>(end_row_index, assignment.selector_column_size(selector_index));
                 for (std::size_t row = start_row_index; row < last_row; row++) {
@@ -182,7 +178,6 @@ namespace nil {
                 std::size_t selector_index,
                 std::size_t start_row_index,
                 std::size_t end_row_index) {
-
                 std::size_t last_row =
                     std::min<std::size_t>(end_row_index, assignment.selector_column_size(selector_index));
                 for (std::size_t row = start_row_index; row < last_row; row++) {
@@ -206,7 +201,6 @@ namespace nil {
                 const std::vector<std::reference_wrapper<
                     nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &input_variables,
                 const std::size_t start_row_index, std::size_t rows_amount) {
-
                 using var = nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
                 const std::size_t row_size = assignment.witnesses_amount() + assignment.constants_amount();
@@ -265,6 +259,7 @@ namespace nil {
 
             connectedness_check_type(type t) : t(t), it(island_type::ISLANDS) {
             }
+
             connectedness_check_type(type t, island_type it) : t(t), it(it) {
             }
         };
@@ -283,7 +278,6 @@ namespace nil {
             const std::vector<std::reference_wrapper<
                 nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &output_variables,
             std::size_t start_row_index, std::size_t rows_amount) {
-
             using var = nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
 
             std::size_t row_size = assignment.witnesses_amount() + assignment.constants_amount();
@@ -361,7 +355,6 @@ namespace nil {
             const std::vector<std::reference_wrapper<
                 nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &output_variables,
             std::size_t row_size, std::size_t start_row_index, std::size_t rows_amount) {
-
             using detail::copy_var_address;
             std::size_t expected_zone = zones.find_set(
                 copy_var_address<BlueprintFieldType>(row_size, start_row_index, rows_amount, input_variables[0]));
@@ -393,7 +386,6 @@ namespace nil {
             const std::vector<std::reference_wrapper<
                 nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &output_variables,
             std::size_t row_size, std::size_t start_row_index, std::size_t rows_amount) {
-
             using detail::copy_var_address;
             std::set<std::size_t> expected_input_zones, expected_output_zones;
             // check that all outputs are connected to at least some input
@@ -432,7 +424,6 @@ namespace nil {
             const std::vector<std::reference_wrapper<
                 nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> &output_variables,
             std::size_t start_row_index, std::size_t rows_amount, connectedness_check_type type) {
-
             if (type.t == connectedness_check_type::type::NONE) {
                 return true;
             }

@@ -37,10 +37,11 @@ namespace nil {
             struct zkevm_call_context {
                 zkevm_call_context() {
                 }
+
                 std::size_t call_id;                      // Current CALL id
                 std::size_t lastcall_returndataoffset;    // CALL opcode parameters
                 std::size_t lastcall_returndatalength;    // CALL opcode parameters
-                std::size_t lastcall_id;
+                std::size_t lastcall_id = 0;
                 std::vector<std::uint8_t> calldata;    // For CALLDATA proving
                 std::vector<std::uint8_t> returndata;
                 std::vector<std::uint8_t> bytecode;
@@ -62,10 +63,10 @@ namespace nil {
                 // std::map<std::tuple<rw_operation_type, zkevm_word_type, std::size_t, zkevm_word_type>, rw_operation>
                 // cold_write_list;
 
-                std::set<std::tuple<zkevm_word_type, std::size_t, zkevm_word_type>>
-                    was_accessed;    // For SLOAD, SSTORE gas proving
-                std::map<std::pair<zkevm_word_type, zkevm_word_type>, zkevm_word_type>
-                    transient_storage;                             // For TLOAD, TSTORE
+                std::set<std::tuple<zkevm_word_type, std::size_t, zkevm_word_type>> was_accessed;
+                // For SLOAD, SSTORE gas proving
+                std::map<std::pair<zkevm_word_type, zkevm_word_type>, zkevm_word_type> transient_storage;
+                // For TLOAD, TSTORE
                 std::map<zkevm_word_type, zkevm_account> state;    // At the beginning of the CALL
 
                 std::size_t end;    // rw_counter before opcode that finishes CALL -- REVERT, STOP, RETURN
