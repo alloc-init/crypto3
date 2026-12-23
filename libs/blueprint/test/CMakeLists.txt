@@ -68,6 +68,7 @@ foreach(TEST_FILE IN ITEMS
         r1cs/circuit_builder
         r1cs/keccak
         r1cs/arithmetic
+        r1cs/packing
         r1cs/word
 )
     define_blueprint_test(${TEST_FILE})
