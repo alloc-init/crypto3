@@ -612,8 +612,8 @@ namespace nil {
                         encoded_value_type encoded_value {0};
                         // TODO: remove lvalue iterator
                         auto tmp_iter = std::begin(encoded_value);
-                        write_data<encoded_size, endianness>(static_cast<base_integral_type>(point_affine.Y.data),
-                                                             tmp_iter);
+                        write_data<params_type::bit_length(), endianness>(
+                            static_cast<base_integral_type>(point_affine.Y.data), tmp_iter);
                         // TODO: throw catchable error, for example return status
                         assert(!(encoded_value[encoded_size - 1] & 0x80));
                         encoded_value[encoded_size - 1] |=

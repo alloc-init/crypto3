@@ -26,6 +26,7 @@ root
 `-- libs
     |-- algebra              Finite fields, curves, and pairings
     |-- block                Block ciphers
+    |-- blueprint            PLONK circuits, components, and witness assignments
     |-- codec                Encoding and decoding algorithms
     |-- containers           Merkle trees and related containers
     |-- hash                 Hash functions
@@ -73,6 +74,7 @@ ctest --test-dir build --output-on-failure
 Useful CMake options include:
 
 - `BUILD_TESTS`: configure tests; defaults to `ON`
+- `BLUEPRINT_BUILD_OPTIONAL_TESTS`: include all optional Blueprint suites, including BBF, non-native, PLONK component and zkEVM tests; defaults to `OFF`
 - `BUILD_BENCH_TESTS`: configure performance benchmarks; defaults to `OFF`
 - `BUILD_DOCS`: configure Doxygen documentation support; defaults to `OFF`
 - `BUILD_EXAMPLES`: build component examples; defaults to `OFF`
@@ -106,7 +108,8 @@ target_link_libraries(my_target PRIVATE crypto3::hash crypto3::algebra)
 
 Component dependencies are expressed by their CMake targets. Buildable examples
 are located in component-specific `libs/*/example` directories. See the
-[quickstart](docs/manual/quickstart.md) for an in-tree example.
+[quickstart](docs/manual/quickstart.md) for an in-tree example or the
+[Blueprint guide](libs/blueprint/readme.md) to build and check a PLONK circuit.
 
 ## Contributing
 

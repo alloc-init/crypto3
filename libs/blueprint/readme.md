@@ -1,0 +1,58 @@
+# Blueprint
+
+Blueprint builds PLONK circuits and witness assignments for Crypto3's
+[zero-knowledge proof systems](../zk/). A component defines constraints and
+computes the witness values that satisfy them.
+
+Follow the [repository setup instructions](../../README.md#clone-and-build)
+and run the commands below from the repository root. To use Blueprint in
+a CMake project that already includes Crypto3, link the header-only target:
+
+```cmake
+target_link_libraries(my_target PRIVATE crypto3::blueprint)
+```
+
+## Examples
+
+```sh
+cmake -S . -B build -DBUILD_EXAMPLES=ON
+cmake --build build/libs/blueprint/example --parallel 2
+build/libs/blueprint/example/blueprint_plonk_addition_component_example
+build/libs/blueprint/example/blueprint_test_component_example
+build/libs/blueprint/example/blueprint_curves_example
+```
+
+- [Field addition](example/plonk/addition_component.cpp) places two inputs
+  in a public input column and computes their sum in a witness column.
+- [Component composition](example/test_component.cpp) connects multiplication
+  and addition across four rows to evaluate `x³ + x + 5`.
+- [Curve addition](example/curves.cpp) compares a circuit's output with
+  native Pallas point addition.
+
+Each executable checks its result and the circuit constraints. These checks
+run locally and do not generate a proof.
+
+## Tests
+
+Use a build without `NDEBUG` so that assertions run. With the default Unix
+Makefiles generator, build and run only the Blueprint tests with:
+
+```sh
+cmake -S . -B build -DBUILD_TESTS=ON
+cmake --build build/libs/blueprint/test --parallel 4
+ctest --test-dir build -L '^crypto3-blueprint$' --parallel 4 --output-on-failure
+```
+
+By default, Blueprint builds seven core tests to limit compiler memory use.
+Add `-DBLUEPRINT_BUILD_OPTIONAL_TESTS=ON` to the configure command above
+to include all optional suites: BBF, non-native and PLONK components,
+including hash and verifier tests, as well as the zkEVM tests.
+
+To build and run just the zkEVM circuit and opcode tests after configuring
+the optional suites:
+
+```sh
+cmake -S . -B build -DBUILD_TESTS=ON -DBLUEPRINT_BUILD_OPTIONAL_TESTS=ON
+cmake --build build/libs/blueprint/test/zkevm_bbf --parallel 4
+ctest --test-dir build -R '^blueprint_zkevm_bbf_' --parallel 4 --output-on-failure
+```

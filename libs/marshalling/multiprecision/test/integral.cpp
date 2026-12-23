@@ -30,6 +30,9 @@
 #include <boost/algorithm/string/case_conv.hpp>
 #include <boost/random/mersenne_twister.hpp>
 #include <boost/random/uniform_int.hpp>
+#include <algorithm>
+#include <array>
+#include <stdexcept>
 #include <iostream>
 #include <iomanip>
 
@@ -214,6 +217,25 @@ BOOST_AUTO_TEST_CASE(integral_cpp_int_backend_23) {
 BOOST_AUTO_TEST_SUITE_END()
 
 BOOST_AUTO_TEST_SUITE(integral_test_suite_bits)
+
+BOOST_AUTO_TEST_CASE(fixed_width_bit_output_bounds) {
+    using namespace nil::crypto3::marshalling::processing;
+    using boost::multiprecision::uint256_t;
+
+    std::array<bool, 255> bits {};
+    auto out = bits.begin();
+    const uint256_t too_wide = uint256_t(1) << 255;
+    BOOST_CHECK_THROW(write_big_endian<255>(too_wide, out), std::overflow_error);
+    BOOST_CHECK_THROW(write_little_endian<255>(too_wide, out), std::overflow_error);
+    BOOST_CHECK(std::none_of(bits.begin(), bits.end(), [](bool bit) { return bit; }));
+
+    const uint256_t highest_bit = too_wide >> 1;
+    write_big_endian<255>(highest_bit, out);
+    BOOST_CHECK(bits.front() && !bits.back());
+    out = bits.begin();
+    write_little_endian<255>(highest_bit, out);
+    BOOST_CHECK(!bits.front() && bits.back());
+}
 
 BOOST_AUTO_TEST_CASE(integral_checked_int1024_bits) {
     test_round_trip_fixed_precision<boost::multiprecision::uint1024_modular_t, bool>();
