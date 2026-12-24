@@ -22,6 +22,8 @@ target_link_libraries(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE
         Boost::thread
         marshalling::crypto3_zk
         crypto3::algebra
+        crypto3::mac
+        crypto3::stream
         crypto3::zk
         crypto3::random
         crypto3::hash
