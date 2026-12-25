@@ -63,9 +63,12 @@ BOOST_AUTO_TEST_CASE(pow_poseidon_basic_test) {
 
     BOOST_CHECK((integral_type(chal.to_integral()) & expected_mask) == 0);
 
-    using hard_pow_type = nil::crypto3::zk::commitments::field_proof_of_work<poseidon, field_type>;
-    // check that random stuff doesn't pass verify
-    BOOST_CHECK(!hard_pow_type::verify(old_transcript_1, result, 9));
+    pow_type::transcript_type invalid_transcript;
+    auto reference = invalid_transcript;
+    const auto invalid_nonce = field_type::value_type::zero();
+    reference(invalid_nonce);
+    BOOST_REQUIRE((integral_type(reference.challenge<field_type>().to_integral()) & expected_mask) != 0);
+    BOOST_CHECK(!pow_type::verify(invalid_transcript, invalid_nonce, grinding_bits));
 }
 
 BOOST_AUTO_TEST_CASE(pow_basic_test) {
@@ -85,12 +88,15 @@ BOOST_AUTO_TEST_CASE(pow_basic_test) {
     // manually reimplement verify to ensure that changes in implementation didn't break it
     auto bytes = pow_type::to_byte_array(result);
     old_transcript_2(bytes);
-    auto chal = old_transcript_2.template int_challenge<std::uint32_t>();
+    auto chal = old_transcript_2.template int_challenge<std::uint64_t>();
     BOOST_CHECK((chal & expected_mask) == 0);
 
-    // check that random stuff doesn't pass verify
-    using hard_pow_type = nil::crypto3::zk::commitments::proof_of_work<keccak, std::uint32_t>;
-    BOOST_CHECK(!hard_pow_type::verify(old_transcript_1, result, grinding_bits));
+    pow_type::transcript_type invalid_transcript;
+    auto reference = invalid_transcript;
+    constexpr std::uint64_t invalid_nonce = 0;
+    reference(pow_type::to_byte_array(invalid_nonce));
+    BOOST_REQUIRE((reference.int_challenge<std::uint64_t>() & expected_mask) != 0);
+    BOOST_CHECK(!pow_type::verify(invalid_transcript, invalid_nonce, grinding_bits));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

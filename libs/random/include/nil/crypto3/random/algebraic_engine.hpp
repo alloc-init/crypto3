@@ -226,33 +226,26 @@ namespace nil {
                 /** Returns the smallest value that the \algebraic_random_device can produce. */
                 // TODO: evaluate min_value at compile-time
                 constexpr static inline result_type min() {
-                    result_type min_value;
-                    for (auto &coord : min_value.data) {
-                        coord = internal_generator_type::min();
-                    }
-
-                    return min_value;
+                    typename result_type::data_type components;
+                    components.fill(internal_generator_type::min());
+                    return result_type(components);
                 }
 
                 /** Returns the largest value that the \algebraic_random_device can produce. */
                 // TODO: evaluate max_value at compile-time
                 constexpr static inline result_type max() {
-                    result_type max_value;
-                    for (auto &coord : max_value.data) {
-                        coord = internal_generator_type::max();
-                    }
-
-                    return max_value;
+                    typename result_type::data_type components;
+                    components.fill(internal_generator_type::max());
+                    return result_type(components);
                 }
 
                 /** Returns a random value in the range [min, max]. */
                 result_type operator()() {
-                    result_type result;
-                    for (auto &coord : result.data) {
-                        coord = gen();
+                    typename result_type::data_type components;
+                    for (auto &component : components) {
+                        component = gen();
                     }
-
-                    return result;
+                    return result_type(components);
                 }
 
                 /**

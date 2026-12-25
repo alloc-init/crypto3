@@ -214,6 +214,13 @@ namespace nil {
                                                                tx.storage_access_list.size());
                     if (!check(tx.gas >= intrinsic, "Transaction gas limit is below EVM++ intrinsic gas"))
                         return;
+                    // Check the full debit before reducing it to an EVM word or changing the sender's balance.
+                    const extended_integral_type debit =
+                        extended_integral_type(tx.gasprice) * tx.gas + tx.value +
+                        extended_integral_type(tx.blob_versioned_hashes.size()) * 0x20000;
+                    auto &sender_balance = _accounts_current_state[tx.from].balance;
+                    if (!check(extended_integral_type(sender_balance) >= debit, "Insufficient sender balance"))
+                        return;
                     depth++;
                     pc = 0;
                     caller = tx.from;
@@ -221,9 +228,7 @@ namespace nil {
                     call_context_value = call_value = tx.value;
                     current_opcode = opcode_to_number(zkevm_opcode::start_transaction);
                     call_context_address = tx.to;
-                    _accounts_current_state[tx.from].balance -= tx.value;
-                    _accounts_current_state[tx.from].balance -= tx.gasprice * tx.gas;
-                    _accounts_current_state[tx.from].balance -= tx.blob_versioned_hashes.size() * 0x20000;
+                    sender_balance -= zkevm_word_type(debit);
 
                     calldata = tx.calldata;
                     BOOST_LOG_TRIVIAL(trace) << "Calldata: " << byte_vector_to_sparse_hex_string(calldata);

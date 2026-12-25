@@ -125,7 +125,7 @@ namespace nil {
                     table[0][0] = alg_rnd();
                     table[1][0] = alg_rnd();
                     table[2][0] = alg_rnd();
-                    //                    table[3][0] = algebra::random_element<FieldType>();
+                    table[3][0] = alg_rnd();
                     q_add[0] = FieldType::value_type::zero();
                     q_mul[0] = FieldType::value_type::zero();
 
@@ -146,9 +146,9 @@ namespace nil {
                     }
 
                     // fill rows with MUL gate
-                    for (std::size_t i = test_circuit.table_rows - 5; i < test_circuit.table_rows; i++) {
+                    for (std::size_t i = test_circuit.usable_rows - 5; i < test_circuit.usable_rows; i++) {
                         table[0][i] = alg_rnd();
-                        table[1][i] = alg_rnd();
+                        table[1][i] = table[3][0];
                         table[2][i] = table[0][i] * table[1][i];
                         table[3][i] = FieldType::value_type::zero();
                         q_add[i] = FieldType::value_type::zero();

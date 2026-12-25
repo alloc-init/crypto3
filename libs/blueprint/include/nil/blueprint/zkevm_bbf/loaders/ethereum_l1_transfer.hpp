@@ -4,12 +4,15 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <map>
+#include <set>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include <nil/crypto3/algebra/curves/secp_k1.hpp>
+#include <nil/blueprint/zkevm_bbf/loaders/ethereum_paris_logs.hpp>
 #include <nil/blueprint/zkevm_bbf/types/ethereum_rlp.hpp>
 
 namespace nil::blueprint::bbf {
@@ -67,6 +70,7 @@ namespace nil::blueprint::bbf {
             std::array<std::uint8_t, 256> bloom;
             std::uint64_t number, gas_limit, gas_used, timestamp;
             integer base_fee;
+            digest prev_randao;
         };
 
         inline constexpr std::uint64_t mainnet_first_paris_block = 15537394;
@@ -90,12 +94,11 @@ namespace nil::blueprint::bbf {
                  (ommers != empty_ommers || difficulty != 0 || nonce != decltype(nonce) {})) ||
                 (era == header_era::terminal_pow && difficulty == 0))
                 throw std::invalid_argument("Invalid fork-specific ommers, difficulty, nonce or extra data");
-            fixed_string<32>(fields[13]);    // prevRandao is supplied by consensus.
             const auto bloom = fixed_string<256>(fields[6]);
             header out {fixed_string<32>(fields[0]), fixed_string<32>(fields[3]), fixed_string<32>(fields[4]),
                         fixed_string<32>(fields[5]), fixed_string<20>(fields[2]), bloom,
                         uint64(fields[8]),           uint64(fields[9]),           uint64(fields[10]),
-                        uint64(fields[11]),          uint_value(fields[15])};
+                        uint64(fields[11]),          uint_value(fields[15]),      fixed_string<32>(fields[13])};
             if (out.gas_limit < 5000 || out.gas_limit > std::numeric_limits<std::int64_t>::max() ||
                 out.gas_used > out.gas_limit)
                 throw std::invalid_argument("Invalid Ethereum header gas limits");
@@ -118,15 +121,9 @@ namespace nil::blueprint::bbf {
             return keccak(encode_list({encode_bytes(bytes {0x20, 0x80}), encode_bytes(value)}));
         }
 
-        inline bytes typed_payload(unsigned type, bytes payload) {
-            if (type)
-                payload.insert(payload.begin(), static_cast<std::uint8_t>(type));
-            return payload;
-        }
-
         inline bytes transfer_receipt(unsigned type, std::uint64_t cumulative_gas, bool success) {
-            return typed_payload(type, encode_list({encode_uint(success ? 1 : 0), encode_uint(cumulative_gas),
-                                                    encode_bytes(bytes(256, 0)), encode_list({})}));
+            std::array<std::uint8_t, 256> bloom {};
+            return paris_receipt(type, cumulative_gas, success, {}, bloom);
         }
 
         inline bytes successful_transfer_receipt(unsigned type, std::uint64_t cumulative_gas = 21000) {
@@ -178,24 +175,32 @@ namespace nil::blueprint::bbf {
 
         enum class signed_call_scope { empty_transfer, approval, empty_code_call, ordered_settlement };
 
-        inline std::pair<std::size_t, std::size_t> access_list_counts(view encoded) {
+        using paris_access_list = std::map<ethereum_address, std::set<digest>>;
+
+        inline std::pair<std::size_t, std::size_t> access_list_counts(view encoded, paris_access_list *warm = nullptr) {
             const auto entries = split_list(encoded);
             std::size_t slots = 0;
             for (auto item : entries) {
                 const auto entry = split_list(item);
                 if (entry.size() != 2)
                     throw std::invalid_argument("Invalid EIP-2930 access list entry");
-                fixed_string<20>(entry[0]);
+                const auto address = fixed_string<20>(entry[0]);
                 const auto keys = split_list(entry[1]);
-                for (auto key : keys)
-                    fixed_string<32>(key);
+                // An address-only entry still warms BALANCE and EXTCODE*.
+                auto *warm_keys = warm ? &(*warm)[address] : nullptr;
+                for (auto key : keys) {
+                    const auto slot = fixed_string<32>(key);
+                    if (warm_keys)
+                        warm_keys->insert(slot);
+                }
                 slots += keys.size();    // Each key occupies 33 distinct bytes in encoded.
             }
             return {entries.size(), slots};
         }
 
         inline std::uint64_t authenticate_signed_call(view raw, std::uint64_t chain_id, unsigned type,
-                                                      ethereum_paris_transfer &out, signed_call_scope scope) {
+                                                      ethereum_paris_transfer &out, signed_call_scope scope,
+                                                      paris_access_list *warm = nullptr) {
             const auto fields = split_list(type ? raw.subspan(1) : raw);
             const std::size_t arity = type == 2 ? 12 : (type == 1 ? 11 : 9);
             if (fields.size() != arity)
@@ -226,7 +231,7 @@ namespace nil::blueprint::bbf {
             if (scope == signed_call_scope::empty_transfer && !calldata.empty())
                 throw std::invalid_argument("Expected empty calldata for the fixed-gas transfer profile");
             const auto [addresses, slots] =
-                type ? access_list_counts(fields[pos++]) : std::pair<std::size_t, std::size_t> {};
+                type ? access_list_counts(fields[pos++], warm) : std::pair<std::size_t, std::size_t> {};
             const bool variable_call =
                 scope == signed_call_scope::empty_code_call || scope == signed_call_scope::ordered_settlement;
             if (!variable_call && addresses)
@@ -320,23 +325,16 @@ namespace nil::blueprint::bbf {
                 throw std::invalid_argument("Gas used is outside the signed transaction budget");
             constexpr std::string_view event = "Approval(address,address,uint256)";
             const auto signature = keccak(view(reinterpret_cast<const std::uint8_t *>(event.data()), event.size()));
-            digest owner {};
+            digest owner {}, spender {};
             std::copy(tx.sender.begin(), tx.sender.end(), owner.begin() + 12);
-            const view spender = calldata.subspan(4, 32);
+            std::copy_n(calldata.begin() + 4, spender.size(), spender.begin());
+            const ethereum_receipt_log approval {
+                tx.recipient, {signature, owner, spender}, bytes(calldata.end() - 32, calldata.end())};
             std::array<std::uint8_t, 256> bloom {};
-            for (view element : {view(tx.recipient), view(signature), view(owner), spender}) {
-                auto hash = keccak(element);
-                for (std::size_t i = 0; i < 6; i += 2) {
-                    const auto bit = ((std::size_t(hash[i]) << 8) | hash[i + 1]) & 2047;
-                    bloom[255 - bit / 8] |= std::uint8_t(1u << (bit % 8));
-                }
-            }
+            auto receipt = paris_receipt(type, child.gas_used, true, {approval}, bloom);
             if (bloom != child.bloom)
                 throw std::invalid_argument("Approval log bloom differs from the block");
-            auto topics = encode_list({encode_bytes(signature), encode_bytes(owner), encode_bytes(spender)});
-            auto log = encode_list({encode_bytes(tx.recipient), topics, encode_bytes(calldata.last(32))});
-            return typed_payload(type, encode_list({encode_uint(1), encode_uint(child.gas_used), encode_bytes(bloom),
-                                                    encode_list({log})}));
+            return receipt;
         }
     }    // namespace ethereum_paris_detail
 

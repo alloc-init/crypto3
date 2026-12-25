@@ -42,10 +42,8 @@
 #include <boost/test/data/test_case.hpp>
 #include <boost/test/data/monomorphic.hpp>
 
-#include <chrono>
-#include <cstdio>
-#include <limits>
-#include <type_traits>
+#include <algorithm>
+#include <cstdlib>
 #include <nil/crypto3/hash/algorithm/hash.hpp>
 
 #include <nil/crypto3/algebra/curves/jubjub.hpp>
@@ -55,29 +53,23 @@ using namespace nil::crypto3;
 using namespace nil::crypto3::containers;
 
 template<typename ValueType, std::size_t N>
-typename std::enable_if<std::is_unsigned<ValueType>::value, std::vector<std::array<ValueType, N>>>::type
-    generate_random_data(std::size_t leaf_number) {
-    std::vector<std::array<ValueType, N>> v;
-    for (std::size_t i = 0; i < leaf_number; ++i) {
-        std::array<ValueType, N> leaf {};
-        std::generate(std::begin(leaf), std::end(leaf),
-                      [&]() { return std::rand() % (std::numeric_limits<ValueType>::max() + 1); });
-        v.emplace_back(leaf);
-    }
-    return v;
-}
-
-template<typename ValueType, std::size_t N>
-    requires algebra::FieldValue<ValueType>
 std::vector<std::array<ValueType, N>> generate_random_data(std::size_t leaf_number) {
-    std::vector<std::array<ValueType, N>> v;
-    for (std::size_t i = 0; i < leaf_number; ++i) {
-        std::array<ValueType, N> leaf {};
-        std::generate(std::begin(leaf), std::end(leaf),
-                      [&]() { return algebra::random_element<typename ValueType::field_type>(); });
-        v.emplace_back(leaf);
+    std::vector<std::array<ValueType, N>> leaves;
+    while (leaves.size() < leaf_number) {
+        std::array<ValueType, N> leaf;
+        std::generate(leaf.begin(), leaf.end(), []() -> ValueType {
+            if constexpr (algebra::FieldValue<ValueType>) {
+                return algebra::random_element<typename ValueType::field_type>();
+            } else {
+                return static_cast<ValueType>(std::rand());
+            }
+        });
+        // Wrong-leaf checks require distinct leaves and reserve zero for data outside the tree.
+        if (leaf != std::array<ValueType, N>{} && std::find(leaves.begin(), leaves.end(), leaf) == leaves.end()) {
+            leaves.push_back(leaf);
+        }
     }
-    return v;
+    return leaves;
 }
 
 template<typename Hash, size_t Arity, typename ValueType, std::size_t N>
@@ -100,180 +92,61 @@ template<typename Hash, size_t Arity, typename Element>
 void testing_validate_template(std::vector<Element> data) {
     std::array<uint8_t, 7> data_not_in_tree = {'\x6d', '\x65', '\x73', '\x73', '\x61', '\x67', '\x65'};
     merkle_tree<Hash, Arity> tree = make_merkle_tree<Hash, Arity>(data.begin(), data.end());
-    merkle_tree<Hash, Arity> tree2(tree.begin(), tree.end());
-    //    for (auto i = 0; i < tree.size(); ++i) {
-    //        std::cout << tree[i] << std::endl;
-    //    }
-    //    tree.emplace_back(nil::crypto3::hash<typename Hash::hash_type>(data_not_in_tree[0]));
-    merkle_proof<Hash, Arity> proof(tree, 0);
-    bool good_validate = proof.validate(data[0]);
-    bool wrong_leaf_validate = proof.validate(data[1]);
-    bool wrong_data_validate = proof.validate(data_not_in_tree);
-    BOOST_CHECK(true == good_validate);
-    BOOST_CHECK(false == wrong_leaf_validate);
-    BOOST_CHECK(false == wrong_data_validate);
-    BOOST_CHECK(proof.validate_at(data[0], 0, tree.leaves()));
-    BOOST_CHECK(!proof.validate_at(data[0], 1, tree.leaves()));
-    BOOST_CHECK(!proof.validate_at(data[0], 0, tree.leaves() * Arity));
-}
-
-template<typename Hash, size_t Arity, typename ValueType, std::size_t N>
-void testing_validate_template_random_data_compressed_proofs(std::size_t leaf_number) {
-    using merkle_proof_type = typename containers::merkle_proof<Hash, Arity>;
-    using Element = std::array<ValueType, N>;
-    std::array<ValueType, N> data_not_in_tree = {0};
-    auto data = generate_random_data<ValueType, N>(leaf_number);
-    auto tree = make_merkle_tree<Hash, Arity>(data.begin(), data.end());
-
-    std::size_t num_idxs = std::rand() % leaf_number;
-    while (num_idxs == 0) {
-        num_idxs = std::rand() % leaf_number;
-    }
-
-    std::vector<std::size_t> proof_idxs;
-    std::vector<Element> data_for_validation;
-    for (std::size_t i = 0; i < num_idxs; ++i) {
-        proof_idxs.emplace_back(std::rand() % leaf_number);
-    }
-    for (auto idx : proof_idxs) {
-        data_for_validation.emplace_back(data[idx]);
-    }
-
-    // standard case
-    auto start = std::chrono::high_resolution_clock::now();
-    std::vector<merkle_proof<Hash, Arity>> compressed_proofs =
-        merkle_proof_type::generate_compressed_proofs(tree, proof_idxs);
-    bool validate_compressed = merkle_proof_type::validate_compressed_proofs(compressed_proofs, data_for_validation);
-    auto duration =
-        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now() - start);
-    // case for arity == 4
-    if (leaf_number == 16) {
-        std::vector<merkle_proof<Hash, Arity>> compressed_proofs_one_idx =
-            merkle_proof_type::generate_compressed_proofs(tree, {3, 2, 1, 5, 11, 11, 0});
-        bool validate_compressed_one_idx = merkle_proof_type::validate_compressed_proofs(
-            compressed_proofs_one_idx,
-            std::vector<Element>({data[3], data[2], data[1], data[5], data[11], data[11], data[0]}));
-        BOOST_CHECK(validate_compressed_one_idx);
-    }
-    // one index
-    std::size_t one_idx = std::rand() % leaf_number;
-    std::vector<merkle_proof<Hash, Arity>> compressed_proofs_one_idx =
-        merkle_proof_type::generate_compressed_proofs(tree, {one_idx});
-    bool validate_compressed_one_idx =
-        merkle_proof_type::validate_compressed_proofs(compressed_proofs_one_idx, std::vector<Element>({data[one_idx]}));
-    // edge indexes
-    std::vector<merkle_proof<Hash, Arity>> compressed_proofs_edge_idxs =
-        merkle_proof_type::generate_compressed_proofs(tree, {0, leaf_number - 1});
-    bool validate_compressed_edge_idxs = merkle_proof_type::validate_compressed_proofs(
-        compressed_proofs_edge_idxs, std::vector<Element>({data[0], data[leaf_number - 1]}));
-    // repeated indexes
-    std::size_t repeated_idx = std::rand() % leaf_number;
-    std::vector<merkle_proof<Hash, Arity>> compressed_proofs_repeated_idxs =
-        merkle_proof_type::generate_compressed_proofs(tree, {repeated_idx, leaf_number / 2, repeated_idx});
-    bool validate_compressed_repeated_idxs = merkle_proof_type::validate_compressed_proofs(
-        compressed_proofs_repeated_idxs,
-        std::vector<Element>({data[repeated_idx], data[leaf_number / 2], data[repeated_idx]}));
-    // wrong leaf
-    auto sorted_idxs = proof_idxs;
-    std::sort(sorted_idxs.begin(), sorted_idxs.end());
-    std::size_t wrong_leaf_idx = 0;
-    for (auto idx : sorted_idxs) {
-        if (idx == wrong_leaf_idx) {
-            wrong_leaf_idx++;
-        } else {
-            break;
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        BOOST_TEST_CONTEXT("leaf " << i << " of " << data.size()) {
+            merkle_proof<Hash, Arity> proof(tree, i);
+            auto other = (i + 1) % data.size();
+            BOOST_CHECK(proof.validate(data[i]));
+            BOOST_CHECK(!proof.validate(data[other]));
+            BOOST_CHECK(!proof.validate(data_not_in_tree));
+            BOOST_CHECK(proof.validate_at(data[i], i, tree.leaves()));
+            BOOST_CHECK(!proof.validate_at(data[other], i, tree.leaves()));
+            BOOST_CHECK(!proof.validate_at(data[i], other, tree.leaves()));
+            BOOST_CHECK(!proof.validate_at(data[i], i, tree.leaves() * Arity));
+            BOOST_CHECK(!proof.validate_at(data[i], i, tree.leaves() - 1));
+            // The embedded index and the positions encoded by the path must agree.
+            merkle_proof<Hash, Arity> relabeled(other, tree.root(), proof.path());
+            BOOST_CHECK(!relabeled.validate_at(data[i], other, tree.leaves()));
         }
     }
-    auto data_wrong_leaf = data_for_validation;
-    data_wrong_leaf[std::rand() % num_idxs] = data[wrong_leaf_idx];
-    assert(data_wrong_leaf != data_for_validation);
-    bool wrong_leaf_validate_compressed =
-        merkle_proof_type::validate_compressed_proofs(compressed_proofs, data_wrong_leaf);
-    // wrong data
-    auto data_wrong_data = data_for_validation;
-    data_wrong_data[std::rand() % num_idxs] = data_not_in_tree;
-    assert(data_wrong_data != data_for_validation);
-    bool wrong_data_validate_compressed =
-        merkle_proof_type::validate_compressed_proofs(compressed_proofs, data_wrong_data);
-
-    BOOST_CHECK(validate_compressed);
-    BOOST_CHECK(validate_compressed_one_idx);
-    BOOST_CHECK(validate_compressed_edge_idxs);
-    BOOST_CHECK(validate_compressed_repeated_idxs);
-    BOOST_CHECK(!wrong_leaf_validate_compressed);
-    BOOST_CHECK(!wrong_data_validate_compressed);
 }
 
 template<typename Hash, size_t Arity, typename Element>
-void testing_validate_template_compressed_proofs(std::vector<Element> data) {
-    using merkle_proof_type = typename containers::merkle_proof<Hash, Arity>;
-    merkle_tree<Hash, Arity> tree = make_merkle_tree<Hash, Arity>(data.begin(), data.end());
-
-    std::size_t leaf_number = data.size();
-    std::size_t num_idxs = std::rand() % leaf_number;
-    while (num_idxs == 0) {
-        num_idxs = std::rand() % leaf_number;
+void testing_validate_template_compressed_proofs(const std::vector<Element> &data) {
+    using proof_type = merkle_proof<Hash, Arity>;
+    auto tree = make_merkle_tree<Hash, Arity>(data.begin(), data.end());
+    const auto last = data.size() - 1;
+    std::vector<std::vector<std::size_t>> batches = {
+        {data.size() / 2}, {0, last}, {last, 0, last}, {2, 0, 3, 1}};
+    auto &sample = batches.emplace_back(data.size());
+    std::generate(sample.begin(), sample.end(), [&] { return std::rand() % data.size(); });
+    if constexpr (Arity == 4) {
+        batches.push_back({3, 2, 1, 5, 11, 11, 0});
     }
-    std::vector<std::size_t> proof_idxs;
-    std::vector<Element> data_for_validation;
-    for (std::size_t i = 0; i < num_idxs; ++i) {
-        proof_idxs.emplace_back(std::rand() % leaf_number);
-    }
-    for (auto idx : proof_idxs) {
-        data_for_validation.emplace_back(data[idx]);
-    }
-
-    // standart case
-    std::vector<merkle_proof<Hash, Arity>> compressed_proofs =
-        merkle_proof_type::generate_compressed_proofs(tree, proof_idxs);
-    bool validate_compressed = merkle_proof_type::validate_compressed_proofs(compressed_proofs, data_for_validation);
-    // one index
-    std::size_t one_idx = std::rand() % leaf_number;
-    std::vector<merkle_proof<Hash, Arity>> compressed_proofs_one_idx =
-        merkle_proof_type::generate_compressed_proofs(tree, {one_idx});
-    bool validate_compressed_one_idx =
-        merkle_proof_type::validate_compressed_proofs(compressed_proofs_one_idx, std::vector<Element>({data[one_idx]}));
-    // edge indexes
-    std::vector<merkle_proof<Hash, Arity>> compressed_proofs_edge_idxs =
-        merkle_proof_type::generate_compressed_proofs(tree, {0, leaf_number - 1});
-    bool validate_compressed_edge_idxs = merkle_proof_type::validate_compressed_proofs(
-        compressed_proofs_edge_idxs, std::vector<Element>({data[0], data[leaf_number - 1]}));
-    // repeated indexes
-    std::size_t repeated_idx = std::rand() % leaf_number;
-    std::vector<merkle_proof<Hash, Arity>> compressed_proofs_repeated_idxs =
-        merkle_proof_type::generate_compressed_proofs(tree, {repeated_idx, leaf_number - 1, repeated_idx});
-    bool validate_compressed_repeated_idxs = merkle_proof_type::validate_compressed_proofs(
-        compressed_proofs_repeated_idxs,
-        std::vector<Element>({data[repeated_idx], data[leaf_number - 1], data[repeated_idx]}));
-    // wrong leaf
-    auto sorted_idxs = proof_idxs;
-    std::sort(sorted_idxs.begin(), sorted_idxs.end());
-    std::size_t wrong_leaf_idx = 0;
-    for (auto idx : sorted_idxs) {
-        if (idx == wrong_leaf_idx) {
-            wrong_leaf_idx++;
-        } else {
-            break;
+    for (const auto &indices : batches) {
+        auto proofs = proof_type::generate_compressed_proofs(tree, indices);
+        BOOST_REQUIRE_EQUAL(proofs.size(), indices.size());
+        std::vector<Element> leaves;
+        for (std::size_t i = 0; i < indices.size(); ++i) {
+            BOOST_CHECK_EQUAL(proofs[i].leaf_index(), indices[i]);
+            leaves.push_back(data[indices[i]]);
+        }
+        // For each distinct requested index exactly one proof carries its path.
+        auto distinct = indices;
+        std::sort(distinct.begin(), distinct.end());
+        auto distinct_count = std::unique(distinct.begin(), distinct.end()) - distinct.begin();
+        BOOST_CHECK_EQUAL(std::count_if(proofs.begin(), proofs.end(), [](const auto &p) {
+            return !p.path().empty();
+        }), distinct_count);
+        BOOST_CHECK(proof_type::validate_compressed_proofs(proofs, leaves));
+        for (std::size_t i = 0; i < indices.size(); ++i) {
+            auto wrong = leaves;
+            wrong[i] = data[(indices[i] + 1) % data.size()];
+            BOOST_CHECK(!proof_type::validate_compressed_proofs(proofs, wrong));
+            wrong[i] = Element{};
+            BOOST_CHECK(!proof_type::validate_compressed_proofs(proofs, wrong));
         }
     }
-    auto data_wrong_leaf = data_for_validation;
-    data_wrong_leaf[std::rand() % num_idxs] = data[wrong_leaf_idx];
-    assert(data_wrong_leaf != data_for_validation);
-    bool wrong_leaf_validate_compressed =
-        merkle_proof_type::validate_compressed_proofs(compressed_proofs, data_wrong_leaf);
-    // wrong data
-    auto data_wrong_data = data_for_validation;
-    data_wrong_data[std::rand() % num_idxs] = {'9'};
-    assert(data_wrong_data != data_for_validation);
-    bool wrong_data_validate_compressed =
-        merkle_proof_type::validate_compressed_proofs(compressed_proofs, data_wrong_data);
-
-    BOOST_CHECK(validate_compressed);
-    BOOST_CHECK(validate_compressed_one_idx);
-    BOOST_CHECK(validate_compressed_edge_idxs);
-    BOOST_CHECK(validate_compressed_repeated_idxs);
-    BOOST_CHECK(!wrong_leaf_validate_compressed);
-    BOOST_CHECK(!wrong_data_validate_compressed);
 }
 
 template<typename Hash, size_t Arity, typename Element>
@@ -351,8 +224,8 @@ BOOST_AUTO_TEST_CASE(merkletree_validate_test_5) {
     std::vector<std::array<char, 1>> v = {{'0'}, {'1'}, {'2'}, {'3'}, {'4'}, {'5'}, {'6'}, {'7'}, {'8'}};
     testing_validate_template_compressed_proofs<hashes::sha2<256>, 3>(v);
 
-    std::size_t leaf_number = 16;
-    testing_validate_template_random_data_compressed_proofs<hashes::sha2<256>, 4, std::uint8_t, 1>(leaf_number);
+    auto data = generate_random_data<std::uint8_t, 1>(16);
+    testing_validate_template_compressed_proofs<hashes::sha2<256>, 4>(data);
 }
 
 BOOST_AUTO_TEST_CASE(merkletree_hash_test_1) {

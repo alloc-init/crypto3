@@ -2376,13 +2376,13 @@ BOOST_AUTO_TEST_CASE(test70) {
     auto &iniMem1 = iniField.initField_mem1();
     BOOST_CHECK(std::get<0>(iniMem1.value()).value() == 1U);
     BOOST_CHECK(std::get<1>(iniMem1.value()).value() == 0U);
-    BOOST_CHECK(field.current_field() == 0U);
-    BOOST_CHECK(field.length() == 3U);
-    BOOST_CHECK(field.valid());
+    BOOST_CHECK(iniField.current_field() == 0U);
+    BOOST_CHECK(iniField.length() == 3U);
+    BOOST_CHECK(iniField.valid());
 
     std::size_t len4 = 0U;
-    field.current_field_exec(Test70_LengthRetriever(len4));
-    BOOST_CHECK(field.length() == len4);
+    iniField.current_field_exec(Test70_LengthRetriever(len4));
+    BOOST_CHECK(iniField.length() == len4);
 }
 
 struct Test71_Field
@@ -2657,16 +2657,20 @@ public:
 
 BOOST_AUTO_TEST_CASE(test78) {
     Test78_Field field;
+    const Test78_Field &const_field = field;
+    BOOST_CHECK(!field.current_field_valid());
 
-    auto &mem1_1 = field.initField_mem1();
-    static_cast<void>(mem1_1);
-    auto &mem1_2 = field.accessField_mem1();
-    static_cast<void>(mem1_2);
+    auto &first = field.initField_mem1();
+    BOOST_REQUIRE_EQUAL(field.current_field(), 0U);
+    BOOST_CHECK(&field.accessField_mem1() == &first);
+    std::get<1>(first.value()).value() = 0x1234;
+    BOOST_CHECK_EQUAL(std::get<1>(const_field.accessField_mem1().value()).value(), 0x1234U);
 
-    auto &mem2_1 = field.initField_mem2();
-    static_cast<void>(mem2_1);
-    auto &mem2_2 = field.accessField_mem2();
-    static_cast<void>(mem2_2);
+    auto &second = field.initField_mem2();
+    BOOST_REQUIRE_EQUAL(field.current_field(), 1U);
+    BOOST_CHECK(&field.accessField_mem2() == &second);
+    std::get<1>(second.value()).value() = 0x12345678;
+    BOOST_CHECK_EQUAL(std::get<1>(const_field.accessField_mem2().value()).value(), 0x12345678U);
 }
 
 BOOST_AUTO_TEST_CASE(test79) {

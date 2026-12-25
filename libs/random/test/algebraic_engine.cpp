@@ -25,13 +25,9 @@
 
 #define BOOST_TEST_MODULE algebraic_engine_test
 
-#include <string>
-#include <tuple>
-#include <unordered_map>
 #include <sstream>
-#include <cstdlib>
-#include <ctime>
 
+#include <boost/random/seed_seq.hpp>
 #include <boost/test/unit_test.hpp>
 
 #include <nil/crypto3/random/algebraic_random_device.hpp>
@@ -39,199 +35,79 @@
 
 #include <nil/crypto3/algebra/curves/bls12.hpp>
 #include <nil/crypto3/algebra/curves/mnt4.hpp>
+#include <nil/crypto3/algebra/fields/babybear/base_field.hpp>
 
 using namespace nil::crypto3;
 
-template<typename FieldParams>
-void print_field_element(std::ostream &os, const typename algebra::fields::detail::element_fp<FieldParams> &e) {
-    os << std::hex << e;
+template<typename T, typename Generator>
+void check_generator_bounds() {
+    using value_type = typename T::value_type;
+    BOOST_CHECK(Generator::min() == value_type::zero());
+    if constexpr (algebra::CurveGroup<T>) {
+        BOOST_CHECK(Generator::max() == -value_type::one());
+    } else {
+        const auto maximum = Generator::max();
+        for (std::size_t i = 0; i < T::arity; ++i) {
+            BOOST_CHECK(maximum.coordinate(i).to_integral() == T::modulus - 1);
+        }
+    }
 }
-
-template<typename FieldParams>
-void print_field_element(std::ostream &os, const typename algebra::fields::detail::element_fp2<FieldParams> &e) {
-    os << "[" << e.data[0] << ", " << e.data[1] << "]";
-}
-
-template<typename FpCurveGroupElement>
-void print_fp_curve_group_element(std::ostream &os, const FpCurveGroupElement &e) {
-    os << "( " << e.X << " : " << e.Y << " : " << e.Z << " )";
-}
-
-template<typename Fp2CurveGroupElement>
-void print_fp2_curve_group_element(std::ostream &os, const Fp2CurveGroupElement &e) {
-    os << "(" << e.X.data[0] << " , " << e.X.data[1] << ") : (" << e.Y.data[0] << " , " << e.Y.data[1] << ") : ("
-       << e.Z.data[0] << " , " << e.Z.data[1] << ")";
-}
-
-template<typename Fp3CurveGroupElement>
-void print_fp3_curve_group_element(std::ostream &os, const Fp3CurveGroupElement &e) {
-    os << "(" << e.X.data[0] << " , " << e.X.data[1] << " , " << e.X.data[2] << ") : (" << e.Y.data[0] << " , "
-       << e.Y.data[1] << " , " << e.Y.data[2] << ") : (" << e.Z.data[0] << " , " << e.Z.data[1] << " , " << e.Z.data[2]
-       << ")";
-}
-
-namespace boost {
-    namespace test_tools {
-        namespace tt_detail {
-            template<typename FieldParams>
-            struct print_log_value<typename algebra::fields::detail::element_fp<FieldParams>> {
-                void operator()(std::ostream &os, typename algebra::fields::detail::element_fp<FieldParams> const &e) {
-                    print_field_element(os, e);
-                }
-            };
-
-            template<typename FieldParams>
-            struct print_log_value<typename algebra::fields::detail::element_fp2<FieldParams>> {
-                void operator()(std::ostream &os, typename algebra::fields::detail::element_fp2<FieldParams> const &e) {
-                    print_field_element(os, e);
-                }
-            };
-
-            template<typename FieldParams>
-            struct print_log_value<typename algebra::fields::detail::element_fp6_3over2<FieldParams>> {
-                void operator()(std::ostream &os,
-                                typename algebra::fields::detail::element_fp6_3over2<FieldParams> const &e) {
-                    print_field_element(os, e);
-                }
-            };
-
-            template<typename FieldParams>
-            struct print_log_value<typename algebra::fields::detail::element_fp12_2over3over2<FieldParams>> {
-                void operator()(std::ostream &os,
-                                typename algebra::fields::detail::element_fp12_2over3over2<FieldParams> const &e) {
-                    print_field_element(os, e);
-                }
-            };
-
-            template<>
-            struct print_log_value<typename algebra::curves::mnt4<298>::g1_type<>::value_type> {
-                void operator()(std::ostream &os, typename algebra::curves::mnt4<298>::g1_type<>::value_type const &e) {
-                    print_fp_curve_group_element(os, e);
-                }
-            };
-
-            template<>
-            struct print_log_value<typename algebra::curves::mnt4<298>::g2_type<>::value_type> {
-                void operator()(std::ostream &os, typename algebra::curves::mnt4<298>::g2_type<>::value_type const &e) {
-                    print_fp2_curve_group_element(os, e);
-                }
-            };
-
-            template<>
-            struct print_log_value<typename algebra::curves::bls12<381>::g1_type<>::value_type> {
-                void operator()(std::ostream &os,
-                                typename algebra::curves::bls12<381>::g1_type<>::value_type const &e) {
-                    print_fp_curve_group_element(os, e);
-                }
-            };
-
-            template<>
-            struct print_log_value<typename algebra::curves::bls12<381>::g2_type<>::value_type> {
-                void operator()(std::ostream &os,
-                                typename algebra::curves::bls12<381>::g2_type<>::value_type const &e) {
-                    print_fp2_curve_group_element(os, e);
-                }
-            };
-
-            template<template<typename, typename> class P, typename K, typename V>
-            struct print_log_value<P<K, V>> {
-                void operator()(std::ostream &, P<K, V> const &) {
-                }
-            };
-        }    // namespace tt_detail
-    }    // namespace test_tools
-}    // namespace boost
 
 template<typename T>
 void test_uniform_random_bit_generator() {
     using generator_type = random::algebraic_random_device<T>;
-    using printer_type = boost::test_tools::tt_detail::print_log_value<typename generator_type::result_type>;
-    generator_type g;
-    printer_type print;
-    std::cout << "min = ";
-    print(std::cout, generator_type::min());
-    std::cout << std::endl;
-    std::cout << "max = ";
-    print(std::cout, generator_type::max());
-    std::cout << std::endl;
-    for (auto i = 0; i < 10; i++) {
-        print(std::cout, g());
-        std::cout << std::endl;
+    check_generator_bounds<T, generator_type>();
+    generator_type device;
+    const auto value = device();
+    if constexpr (algebra::CurveGroup<T>) {
+        BOOST_CHECK(value.is_well_formed());
+    } else {
+        for (std::size_t i = 0; i < T::arity; ++i) {
+            BOOST_CHECK(value.coordinate(i).to_integral() < T::modulus);
+        }
     }
 }
 
-// TODO: add custom Generator
 template<typename T>
 void test_random_number_engine() {
-    std::srand(std::time(nullptr));
-    constexpr std::size_t n = 5;
     using generator_type = random::algebraic_engine<T>;
-    using printer_type = boost::test_tools::tt_detail::print_log_value<typename generator_type::result_type>;
-    generator_type g;
-    printer_type print;
-    boost::random::mt19937 seed_seq;
+    check_generator_bounds<T, generator_type>();
+    generator_type engine;
+    generator_type reference;
+    BOOST_CHECK(engine == reference);
 
-    std::cout << "min = ";
-    print(std::cout, generator_type::min());
-    std::cout << std::endl;
+    engine();
+    BOOST_CHECK(engine != reference);
+    engine.seed();
+    BOOST_CHECK(engine() == reference());
 
-    std::cout << "max = ";
-    print(std::cout, generator_type::max());
-    std::cout << std::endl;
+    engine.seed(37u);
+    generator_type seeded(37u);
+    BOOST_CHECK(engine == seeded);
+    BOOST_CHECK(engine != reference);
+    BOOST_CHECK(engine() == seeded());
 
-    std::cout << "operator():" << std::endl;
-    for (auto i = 0; i < n; i++) {
-        print(std::cout, g());
-        std::cout << std::endl;
+    boost::random::seed_seq first_seed {11u, 13u};
+    boost::random::seed_seq second_seed {11u, 13u};
+    engine.seed(first_seed);
+    generator_type from_sequence(second_seed);
+    BOOST_CHECK(engine == from_sequence);
+    BOOST_CHECK(engine != seeded);
+    engine.discard(5);
+    for (std::size_t i = 0; i < 5; ++i) {
+        from_sequence();
     }
+    BOOST_CHECK(engine == from_sequence);
+    BOOST_CHECK(engine() == from_sequence());
 
-    std::cout << "seed():" << std::endl;
-    g.seed();
-    for (auto i = 0; i < n; i++) {
-        print(std::cout, g());
-        std::cout << std::endl;
-    }
-
-    std::cout << "seed(value):" << std::endl;
-    g.seed(0);
-    for (auto i = 0; i < n; i++) {
-        print(std::cout, g());
-        std::cout << std::endl;
-    }
-
-    std::cout << "seed(Sseq):" << std::endl;
-    g.seed(seed_seq);
-    for (auto i = 0; i < n; i++) {
-        print(std::cout, g());
-        std::cout << std::endl;
-    }
-
-    std::cout << "discard(z):" << std::endl;
-    g.discard(n);
-    for (auto i = 0; i < n; i++) {
-        print(std::cout, g());
-        std::cout << std::endl;
-    }
-
-    std::cout << "operator== and operator!=:" << std::endl;
-    generator_type g1;
-    std::cout << (g == g1) << std::endl;
-    std::cout << (g != g1) << std::endl;
-    g.seed();
-    std::cout << (g == g1) << std::endl;
-    std::cout << (g != g1) << std::endl;
-
-    std::cout << "operator<<:" << std::endl;
-    std::cout << g << std::endl;
-
-    std::cout << "operator>>:" << std::endl;
-    std::stringstream test_stream;
-    test_stream << std::rand();
-    test_stream >> g;
-    for (auto i = 0; i < n; i++) {
-        print(std::cout, g());
-        std::cout << std::endl;
-    }
+    std::stringstream state;
+    state << engine << '\n' << '#';
+    BOOST_REQUIRE(state);
+    state >> reference;
+    BOOST_REQUIRE(state);
+    BOOST_CHECK_EQUAL(state.peek(), '#');
+    BOOST_CHECK(engine == reference);
+    BOOST_CHECK(engine() == reference());
 }
 
 BOOST_AUTO_TEST_SUITE(algebraic_random_device_interface_tests)
@@ -258,6 +134,11 @@ BOOST_AUTO_TEST_CASE(bls12_381_test) {
     test_uniform_random_bit_generator<typename curve_type::g2_type<>>();
 }
 
+BOOST_AUTO_TEST_CASE(babybear_extensions) {
+    test_uniform_random_bit_generator<algebra::fields::babybear_fp4>();
+    test_uniform_random_bit_generator<algebra::fields::babybear_fp8>();
+}
+
 BOOST_AUTO_TEST_SUITE_END()
 
 BOOST_AUTO_TEST_SUITE(algebraic_engine_interface_tests)
@@ -282,6 +163,18 @@ BOOST_AUTO_TEST_CASE(bls12_381_test) {
     test_random_number_engine<typename curve_type::g2_type<>::field_type>();
     test_random_number_engine<typename curve_type::g1_type<>>();
     test_random_number_engine<typename curve_type::g2_type<>>();
+}
+
+BOOST_AUTO_TEST_CASE(babybear_extensions) {
+    test_random_number_engine<algebra::fields::babybear_fp4>();
+    test_random_number_engine<algebra::fields::babybear_fp8>();
+
+    random::algebraic_engine<algebra::fields::babybear> base(17u);
+    random::algebraic_engine<algebra::fields::babybear_fp8> extension(17u);
+    const auto value = extension();
+    for (std::size_t i = 0; i < algebra::fields::babybear_fp8::arity; ++i) {
+        BOOST_CHECK_EQUAL(value.coordinate(i), base());
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

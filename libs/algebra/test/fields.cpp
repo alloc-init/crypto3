@@ -27,6 +27,7 @@
 #define BOOST_TEST_MODULE algebra_fields_test
 
 #include <iostream>
+#include <cstdint>
 #include <string>
 
 #include <boost/test/unit_test.hpp>
@@ -408,6 +409,23 @@ BOOST_DATA_TEST_CASE(field_operation_test_babybear, string_data("field_operation
     using policy_type = fields::babybear;
 
     field_operation_test<policy_type>(data_set);
+}
+
+BOOST_AUTO_TEST_CASE(babybear_fp8_binomial_extension) {
+    using value_type = fields::babybear_fp8::value_type;
+    static_assert(value_type::dimension == 8);
+    const value_type x(value_type::data_type {0, 1, 0, 0, 0, 0, 0, 0});
+    BOOST_CHECK_EQUAL(x.pow(8u), value_type(11));
+
+    const value_type value(value_type::data_type {1, 2, 3, 4, 5, 6, 7, 8});
+    const auto characteristic = static_cast<std::uint32_t>(fields::babybear::modulus);
+    auto conjugate = value;
+    for (std::size_t i = 1; i <= value_type::dimension; ++i) {
+        conjugate = conjugate.pow(characteristic);
+        BOOST_CHECK_EQUAL(value.Frobenius_map(i), conjugate);
+    }
+    BOOST_CHECK_EQUAL(conjugate, value);
+    BOOST_CHECK_EQUAL(value * value.inversed(), value_type::one());
 }
 
 BOOST_DATA_TEST_CASE(field_operation_test_bls12_381_fr, string_data("field_operation_test_bls12_381_fr"), data_set) {

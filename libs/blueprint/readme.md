@@ -51,19 +51,27 @@ cmake --build build/libs/blueprint/test --parallel 4
 ctest --test-dir build -L '^crypto3-blueprint$' --parallel 4 --output-on-failure
 ```
 
-By default, Blueprint builds the seven core tests and the R1CS tests.
-Add `-DBLUEPRINT_BUILD_OPTIONAL_TESTS=ON` to the configure command above
-to include all optional suites: BBF, non-native and PLONK components,
-including hash and verifier tests, as well as the zkEVM tests.
+Fresh test builds include the core, R1CS, BBF, non-native, PLONK and zkEVM
+suites. The zkEVM suite generates real proofs and can take hours. Set
+`-DBLUEPRINT_BUILD_OPTIONAL_TESTS=OFF` for just the core and R1CS suites.
+Older CMake caches retain their previous value until explicitly changed.
+
+Python 3.9 or newer enables the cross-process proofs and execution key tests.
+The independent Ethereum trie comparison also uses `rlp`, `trie` and
+`eth_hash` with a Keccak backend. The Nil MPT trace test uses the in-tree
+Marshalling library. The compact VM trace is checked in. The separate historical
+test stays disabled until `test/zkevm_bbf/data/vmtrace` is available at
+configure time. The fixed-size benchmark sweep, the 17-entry Nil fixture
+(`NIL_CO3_TEST_FULL_BLOCK=1`) and per-component `--proof` variants remain
+opt-in except for the proof tests registered in CTest.
 
 See [zkEVM execution and block proofs](docs/zkevm.md) for the Ethereum L1
 and Nil proof suites, fixtures, and supported operations.
 
-To build and run just the zkEVM circuit and opcode tests after configuring
-the optional suites:
+To build and run the zkEVM suite, including in an older build tree, use
 
 ```sh
 cmake -S . -B build -DBUILD_TESTS=ON -DBLUEPRINT_BUILD_OPTIONAL_TESTS=ON
-cmake --build build/libs/blueprint/test/zkevm_bbf --parallel 4
-ctest --test-dir build -R '^blueprint_zkevm_bbf_' --parallel 4 --output-on-failure
+cmake --build build --target blueprint_zkevm_tests --parallel 4
+ctest --test-dir build -R '^blueprint_zkevm_bbf_' --parallel 4 --output-on-failure --no-tests=error
 ```

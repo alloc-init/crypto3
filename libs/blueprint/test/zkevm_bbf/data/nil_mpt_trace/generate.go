@@ -1,18 +1,17 @@
-// Run from Nil d67cbbe8, after generating its SSZ and protobuf sources.
+// Run from Nil d67cbbe8 after generating its SSZ sources.
 // Copy this file to nil/cmd/mpttracefixture/main.go and run
-// go run ./nil/cmd/mpttracefixture > replacement.pb
-// go run ./nil/cmd/mpttracefixture insert > insertion.pb
+// go run ./nil/cmd/mpttracefixture > replacement.bin
+// go run ./nil/cmd/mpttracefixture insert > insertion.bin
 package main
 
 import (
 	"bytes"
+	"encoding/binary"
 	"os"
 
 	"github.com/NilFoundation/nil/nil/common"
 	"github.com/NilFoundation/nil/nil/internal/mpt"
 	"github.com/NilFoundation/nil/nil/internal/types"
-	pb "github.com/NilFoundation/nil/nil/services/synccommittee/prover/proto"
-	"google.golang.org/protobuf/proto"
 )
 
 func must[T any](v T, e error) T {
@@ -42,15 +41,23 @@ func postProof(t *mpt.MerklePatriciaTrie, key common.Hash, oldValue record, oldR
 	if must(p.VerifySet(key.Bytes(), must(oldValue.MarshalSSZ()), t.RootHash(), oldRoot)) != existed {
 		panic("invalid replacement")
 	}
-	return must(p.Encode())
+	raw := must(p.Encode())
+	decoded := must(mpt.DecodeProof(raw))
+	if !bytes.Equal(raw, must(decoded.Encode())) {
+		panic("Set proof round trip failed")
+	}
+	return raw
 }
 
-func number(v *types.Uint256) *pb.Uint256 { return &pb.Uint256{WordParts: v[:]} }
-func account(v *types.SmartContract) *pb.SmartContract {
-	return &pb.SmartContract{Address: v.Address.Hex(), Initialized: v.Initialised,
-		Balance: number(v.Balance.Uint256), StorageRoot: v.StorageRoot.Hex(), CodeHash: v.CodeHash.Hex(),
-		TokenRoot: v.TokenRoot.Hex(), AsyncContextRoot: v.AsyncContextRoot.Hex(), Seqno: uint64(v.Seqno),
-		ExtSeqno: uint64(v.ExtSeqno), RequestId: v.RequestId}
+// NMT1 stores fixed-width SSZ values followed by a self-delimiting Set proof.
+func writeUpdate(w *bytes.Buffer, oldRoot, newRoot common.Hash, before, after record, proof []byte) {
+	// The pinned tracer leaves the reported key zero. The proof carries the actual key.
+	w.Write(common.EmptyHash.Bytes())
+	w.Write(oldRoot.Bytes())
+	w.Write(newRoot.Bytes())
+	w.Write(must(before.MarshalSSZ()))
+	w.Write(must(after.MarshalSSZ()))
+	w.Write(proof)
 }
 
 func main() {
@@ -78,23 +85,15 @@ func main() {
 	after := *before
 	after.StorageRoot = slots.RootHash()
 	insert(accounts, addr.Hash(), &after)
-	// These are the fields produced by tracer/serialization.go:mptTracesToProto.
-	// GetSlotUpdatesTraces/GetAccountTrieTraces leave the separate Key fields zero.
-	trace := &pb.MPTTraces{ProtoHash: "e3ae43a88b195e9b52a55dbdd31d1f05754be052dfeef94560cfbf35e05fe83f", TraceIdx: 7,
-		StorageTracesByAccount: map[string]*pb.StorageTrieUpdatesTraces{addr.Hex(): {
-			UpdatesTraces: []*pb.StorageTrieUpdateTrace{{Key: common.EmptyHash.Hex(), RootBefore: prevSlotRoot.Hex(), RootAfter: slots.RootHash().Hex(),
-				ValueBefore: number(prev), ValueAfter: number(next), SszProof: postProof(slots, key, prev, prevSlotRoot, existing)}}}},
-		ContractTrieTraces: []*pb.ContractTrieUpdateTrace{{Key: common.EmptyHash.Hex(), RootBefore: prevAccountRoot.Hex(), RootAfter: accounts.RootHash().Hex(),
-			ValueBefore: account(before), ValueAfter: account(&after), SszProof: postProof(accounts, addr.Hash(), before, prevAccountRoot, true)}}}
-	wire := must(proto.MarshalOptions{Deterministic: true}.Marshal(trace))
-	var parsed pb.MPTTraces
-	if err := proto.Unmarshal(wire, &parsed); err != nil {
-		panic(err)
-	}
-	if !bytes.Equal(wire, must(proto.MarshalOptions{Deterministic: true}.Marshal(&parsed))) {
-		panic("protobuf round trip failed")
-	}
-	if _, err := os.Stdout.Write(wire); err != nil {
+	var wire bytes.Buffer
+	wire.WriteString("NMT1")
+	wire.Write(binary.LittleEndian.AppendUint64(nil, 7)) // trace index
+	wire.Write(addr.Bytes())
+	writeUpdate(&wire, prevAccountRoot, accounts.RootHash(), before, &after,
+		postProof(accounts, addr.Hash(), before, prevAccountRoot, true))
+	writeUpdate(&wire, prevSlotRoot, slots.RootHash(), prev, next,
+		postProof(slots, key, prev, prevSlotRoot, existing))
+	if _, err := wire.WriteTo(os.Stdout); err != nil {
 		panic(err)
 	}
 }

@@ -30,6 +30,7 @@
 #include <array>
 #include <vector>
 
+#include <boost/mpl/list.hpp>
 #include <boost/test/unit_test.hpp>
 #include <boost/test/data/test_case.hpp>
 #include <boost/test/data/monomorphic.hpp>
@@ -97,46 +98,42 @@ BOOST_AUTO_TEST_CASE(polynomial_dfs_from_coefficients_less_degree) {
     }
 }
 
-BOOST_AUTO_TEST_CASE(extension_from_coefficients_aligns_coordinate_domains) {
+using babybear_extensions = boost::mpl::list<fields::babybear_fp4, fields::babybear_fp8>;
+
+BOOST_AUTO_TEST_CASE_TEMPLATE(extension_from_coefficients_aligns_coordinate_domains, Extension, babybear_extensions) {
     using base_value = fields::babybear::value_type;
-    using extension_value = fields::babybear_fp4::value_type;
+    using extension_value = typename Extension::value_type;
     using base_dfs = polynomial_dfs<base_value>;
     using extension_dfs = polynomial_dfs<extension_value>;
 
     base_dfs linear;
     linear.from_coefficients(std::array {base_value(0), base_value(1)});
+    const auto original_linear = linear;
     base_dfs zero;
-
-    const std::array constant_first = {
-        extension_value({7, 0, 0, 0}),
-        extension_value({0, 1, 0, 0}),
-    };
-    const std::array linear_first = {
-        extension_value({0, 7, 0, 0}),
-        extension_value({1, 0, 0, 0}),
-    };
 
     for (std::size_t constant_domain_size : {1u, 4u}) {
         base_dfs constant(0, constant_domain_size, base_value(7));
-        const auto domain_size = std::max(constant_domain_size, linear.size());
+        const auto original_constant = constant;
+        for (const std::size_t linear_coordinate : {std::size_t(0), Extension::arity - 1}) {
+            const auto constant_coordinate = Extension::arity - 1 - linear_coordinate;
+            std::array<base_dfs *, Extension::arity> components;
+            components.fill(&zero);
+            components[linear_coordinate] = &linear;
+            components[constant_coordinate] = &constant;
 
-        auto combined = extension_dfs::extension_from_coefficients(std::array {&constant, &linear, &zero, &zero});
-        BOOST_CHECK_EQUAL(combined.size(), domain_size);
-        BOOST_CHECK_EQUAL(combined.degree(), 1u);
-        const auto constant_first_coefficients = combined.coefficients();
-        BOOST_CHECK_EQUAL_COLLECTIONS(constant_first_coefficients.begin(), constant_first_coefficients.end(),
-                                      constant_first.begin(), constant_first.end());
+            std::array<extension_value, 2> expected {};
+            expected[0].coordinate(constant_coordinate) = base_value(7);
+            expected[1].coordinate(linear_coordinate) = base_value::one();
+            const auto combined = extension_dfs::extension_from_coefficients(components);
+            BOOST_CHECK_EQUAL(combined.size(), std::max(constant_domain_size, original_linear.size()));
+            BOOST_CHECK_EQUAL(combined.degree(), 1u);
+            const auto coefficients = combined.coefficients();
+            BOOST_CHECK_EQUAL_COLLECTIONS(coefficients.begin(), coefficients.end(), expected.begin(), expected.end());
 
-        combined = extension_dfs::extension_from_coefficients(std::array {&linear, &constant, &zero, &zero});
-        BOOST_CHECK_EQUAL(combined.size(), domain_size);
-        BOOST_CHECK_EQUAL(combined.degree(), 1u);
-        const auto linear_first_coefficients = combined.coefficients();
-        BOOST_CHECK_EQUAL_COLLECTIONS(linear_first_coefficients.begin(), linear_first_coefficients.end(),
-                                      linear_first.begin(), linear_first.end());
-
-        BOOST_CHECK_EQUAL(constant.size(), constant_domain_size);
-        BOOST_CHECK_EQUAL(linear.size(), 2u);
-        BOOST_CHECK_EQUAL(zero.size(), 1u);
+            BOOST_CHECK(constant == original_constant);
+            BOOST_CHECK(linear == original_linear);
+            BOOST_CHECK(zero == base_dfs());
+        }
     }
 }
 

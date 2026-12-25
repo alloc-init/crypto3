@@ -2,6 +2,7 @@
 
 #include <bit>
 #include <map>
+#include <memory>
 #include <optional>
 #include <ostream>
 #include <string>
@@ -69,7 +70,9 @@ namespace nil::blueprint::bbf {
         using bytes = ethereum_rlp::bytes;
         using view = ethereum_rlp::view;
         using digest = ethereum_rlp::digest;
-        std::map<digest, bytes> nodes;
+        // Account and storage tries share an append-only, content-addressed node
+        // store. A later call can open a root produced earlier in the block.
+        std::shared_ptr<std::map<digest, bytes>> nodes = std::make_shared<std::map<digest, bytes>>();
         ethereum_keccak_claims &claims;
         digest root_hash, empty_root;
         static inline const bytes empty = {0x80};
@@ -106,8 +109,8 @@ namespace nil::blueprint::bbf {
             return node;
         }
         const bytes &require_node(const digest &hash) {
-            auto it = nodes.find(hash);
-            if (it == nodes.end())
+            auto it = nodes->find(hash);
+            if (it == nodes->end())
                 throw std::invalid_argument("Missing authenticated Ethereum trie node");
             claims.equal(hash, claims.hash(it->second));
             return it->second;
@@ -116,7 +119,7 @@ namespace nil::blueprint::bbf {
             if (node.size() < 32)
                 return node;
             const auto digest = claims.hash(node);
-            nodes.emplace(digest, node);
+            nodes->emplace(digest, node);
             return ethereum_rlp::encode_bytes(digest);
         }
         static std::pair<bool, bytes> unpack(view encoded) {
@@ -191,8 +194,12 @@ namespace nil::blueprint::bbf {
                 match_or_diverge(prefix, key, shared);
                 if (shared != prefix.size())
                     return {};
-                if (leaf)
-                    return copy(ethereum_rlp::string_value(fields[1]));
+                if (leaf) {
+                    const auto value = ethereum_rlp::string_value(fields[1]);
+                    if (value.empty())
+                        throw std::invalid_argument("Empty value in Ethereum trie leaf");
+                    return copy(value);
+                }
                 return read(open(fields[1]), key.subspan(prefix.size()));
             }
             check_branch(fields);
@@ -273,11 +280,16 @@ namespace nil::blueprint::bbf {
             for (const auto &node : witness) {
                 if (node.size() > 532 || node.empty())
                     throw std::invalid_argument("Invalid Ethereum trie node size");
-                nodes.emplace(ethereum_rlp::keccak(node), node);
+                nodes->emplace(ethereum_rlp::keccak(node), node);
             }
         }
         const digest &root() const {
             return root_hash;
+        }
+        ethereum_authenticated_trie storage_trie(const digest &storage_root) const {
+            auto storage = *this;
+            storage.root_hash = storage_root;
+            return storage;
         }
         bytes get(view raw_key) {
             const auto key = path(raw_key);
@@ -287,7 +299,7 @@ namespace nil::blueprint::bbf {
             const auto key = path(raw_key);
             const auto node = update(root_hash == empty_root ? empty : require_node(root_hash), key, raw_value);
             root_hash = claims.hash(node);
-            nodes.emplace(root_hash, node);
+            nodes->emplace(root_hash, node);
         }
     };
 

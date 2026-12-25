@@ -169,10 +169,10 @@ BOOST_AUTO_TEST_CASE(ecdsa_dummy_test) {
     std::vector<std::uint8_t> text_bytes(text.begin(), text.end());
     signature_type sig = sign<policy_type>(text_bytes, privkey);
     bool result = verify<policy_type>(text_bytes, sig, privkey);
-    std::cout << result << std::endl;
+    BOOST_CHECK(result);
 
     bool wrong_result = verify<policy_type>(text_bytes.begin(), text_bytes.end() - 1, sig, privkey);
-    std::cout << wrong_result << std::endl;
+    BOOST_CHECK(!wrong_result);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -23,6 +23,7 @@
 //---------------------------------------------------------------------------//
 
 #include <cstdlib>
+#include <optional>
 #include <string_view>
 #include <unordered_map>
 #define BOOST_TEST_MODULE blueprint_zkevm_vmtrace_test
@@ -306,6 +307,7 @@ namespace {
 
     public:
         std::vector<std::uint8_t> child_code {0x00};
+        std::optional<std::size_t> sender_balance;
         vmtrace_test_loader(std::vector<std::uint8_t> code, const std::string &trace, std::size_t gas) :
             vmtrace_block_loader("vmtrace_minimal/"), code(std::move(code)), gas(gas) {
             std::istringstream input(trace);
@@ -322,6 +324,8 @@ namespace {
             auto &tx = std::get<0>(transaction);
             auto &accounts = std::get<1>(transaction);
             tx.gas = gas;
+            if (sender_balance)
+                accounts.at(tx.from).balance = *sender_balance;
             accounts.at(tx.to).bytecode = code;
             accounts[0x40].bytecode = child_code;
             tx_trace_tree.put_child("vmTrace.ops", ops);
@@ -400,8 +404,15 @@ BOOST_AUTO_TEST_CASE(vmtrace_checks_nested_sstore_halt) {
             {"op":"SSTORE","cost":22100,"pc":3,"ex":null}]}},
         {"op":"STOP","cost":0,"pc":11,"ex":{"used":25280}}])";
     vmtrace_test_loader loader(caller, ops, 71000);
+    loader.sender_balance = 71000;
     loader.child_code = {0x60, 0x01, 0x5f, 0x55, 0x00};
     BOOST_CHECK(zkevm_vmtrace_trace_checker(&loader).get_execution_status());
+}
+
+BOOST_AUTO_TEST_CASE(vmtrace_checks_upfront_balance) {
+    // The minimal fixture has 0x10000 wei and a gas price of one wei.
+    BOOST_CHECK(accepts_trace({}, "[]", 0x10000));
+    BOOST_CHECK(!accepts_trace({}, "[]", 0x10001));
 }
 
 BOOST_AUTO_TEST_CASE(vmtrace_executes_omitted_invalid) {

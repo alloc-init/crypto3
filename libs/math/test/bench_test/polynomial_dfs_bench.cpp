@@ -25,7 +25,9 @@
 #define BOOST_TEST_MODULE polynomial_dfs_benchmark
 
 #include <algorithm>
+#include <bit>
 #include <cctype>
+#include <cstdint>
 #include <iomanip>
 #include <iostream>
 #include <map>
@@ -38,6 +40,7 @@
 #include <boost/accumulators/statistics/stats.hpp>
 #include <boost/accumulators/statistics/extended_p_square_quantile.hpp>
 #include <boost/algorithm/string.hpp>
+#include <boost/multiprecision/cpp_int.hpp>
 #include <boost/test/unit_test.hpp>
 #include <boost/timer/progress_display.hpp>
 #include <boost/timer/timer.hpp>
@@ -136,39 +139,47 @@ struct F {
 BOOST_FIXTURE_TEST_SUITE(polynomial_dfs_benchmark_test_suite, F)
 
 BENCHMARK_AUTO_TEST_CASE(dummy_test, 100) {
-    std::size_t tmp = 1;
+    constexpr std::size_t iterations = 10'000'000;
+    const std::uint64_t factor = rnd_engine() | 1u;
+    std::uint64_t product = 1;
     START_TIMER("dummy")
-    for (std::size_t i = 1; i < 10000000; ++i)
-        tmp *= i;
+    for (std::size_t i = 0; i < iterations; ++i) {
+        product *= factor;
+    }
     STOP_TIMER("dummy")
+    using boost::multiprecision::cpp_int;
+    const cpp_int expected = boost::multiprecision::powm(cpp_int(factor), iterations, cpp_int(1) << 64);
+    BOOST_CHECK_EQUAL(product, expected.convert_to<std::uint64_t>());
 }
 
 BENCHMARK_AUTO_TEST_CASE(polynomial_product_test, 20) {
     using FieldType = nil::crypto3::algebra::fields::bls12_fr<381>;
 
-    std::vector<polynomial_dfs<typename FieldType::value_type>> random_polynomials;
-    random_polynomials.reserve(8);
-    FieldType::value_type a = alg_rnd_engine();
-    // std::vector<std::size_t> sizes = {23, 15, 21, 16, 22, 17, 18};
-    std::vector<std::size_t> sizes = {15};
-    for (auto size : sizes) {
-        random_polynomials.emplace_back(generate_random_polynomial<FieldType>(1u << size, alg_rnd_engine));
-    }
+    auto lhs = generate_random_polynomial<FieldType>(1u << 15, alg_rnd_engine);
+    auto rhs = generate_random_polynomial<FieldType>(1u << 14, alg_rnd_engine);
+    std::vector factors = {lhs, rhs};
 
     START_TIMER("polynomial_product")
-    polynomial_product<FieldType>(std::move(random_polynomials));
+    const auto product = polynomial_product<FieldType>(std::move(factors));
     STOP_TIMER("polynomial_product")
+
+    const auto degree = lhs.degree() + rhs.degree();
+    const auto domain_size = std::bit_ceil(degree + 1);
+    BOOST_REQUIRE_EQUAL(product.degree(), degree);
+    BOOST_REQUIRE_EQUAL(product.size(), domain_size);
+    lhs.resize(domain_size);
+    rhs.resize(domain_size);
+    for (std::size_t i = 0; i < domain_size; ++i) {
+        lhs[i] *= rhs[i];
+    }
+    BOOST_CHECK_EQUAL_COLLECTIONS(product.begin(), product.end(), lhs.begin(), lhs.end());
 }
 
 BENCHMARK_AUTO_TEST_CASE(polynomial_sum_real_test, 20) {
     using FieldType = nil::crypto3::algebra::fields::bls12_fr<381>;
 
     std::vector<polynomial_dfs<typename FieldType::value_type>> random_polynomials;
-    random_polynomials.reserve(8);
-    FieldType::value_type a = alg_rnd_engine();
-    // std::vector<std::size_t> sizes = {23, 15, 21, 16, 22, 17, 18};
-    std::vector<std::size_t> sizes = {15};
-    for (auto size : sizes) {
+    for (auto size : {15, 14}) {
         random_polynomials.emplace_back(generate_random_polynomial<FieldType>(1u << size, alg_rnd_engine));
     }
     auto random_polynomials_copy = random_polynomials;

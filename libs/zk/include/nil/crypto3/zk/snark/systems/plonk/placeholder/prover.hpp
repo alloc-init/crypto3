@@ -98,8 +98,6 @@ namespace nil::crypto3::zk::snark {
         constexpr static const std::size_t f_parts = 8;
 
     public:
-    public:
-    public:
         static inline placeholder_proof<FieldType, ParamsType>
             process(const typename public_preprocessor_type::preprocessed_data_type& preprocessed_public_data,
                     typename private_preprocessor_type::preprocessed_data_type preprocessed_private_data,

@@ -22,7 +22,7 @@ include(CheckAVX)
 option(STANDARD_EC_INF_POINTS "Use standard zero points for Eliptic Curves" FALSE)
 
 if(STANDARD_EC_INF_POINTS)
-        add_definitions(-DSTANDARD_EC_INF_POINTS_ENABLED)
+    add_definitions(-DSTANDARD_EC_INF_POINTS_ENABLED)
 endif()
 
 cm_setup_version(VERSION 0.1.0 PREFIX ${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME})
@@ -45,33 +45,33 @@ cm_deploy(TARGETS ${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME}
         NAMESPACE ${CMAKE_WORKSPACE_NAME}::)
 
 if(CMAKE_TARGET_ARCHITECTURE STREQUAL "x86_64" OR CMAKE_TARGET_ARCHITECTURE STREQUAL "x86")
-        check_bmi2()
-        check_adx()
-        check_avx512ifma()
+    check_bmi2()
+    check_adx()
+    check_avx512ifma()
 
-        if(CXX_BMI2_FOUND)
-                target_compile_definitions(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE
-                        "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_BMI2")
-                target_compile_options(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE ${CXX_BMI2_FLAGS})
-        endif()
-        if(CXX_ADX_FOUND)
-                target_compile_definitions(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE
-                        "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_ADX")
-                target_compile_options(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE ${CXX_ADX_FLAGS})
-        endif()
-        if(CXX_AVX512IFMA_FOUND)
-                target_compile_definitions(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE
-                        "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_AVX512IFMA")
-                separate_arguments(CXX_AVX512IFMA_OPTIONS NATIVE_COMMAND "${CXX_AVX512IFMA_FLAGS}")
-                target_compile_options(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE ${CXX_AVX512IFMA_OPTIONS})
-        endif()
+    if(CXX_BMI2_FOUND)
+        target_compile_definitions(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE
+                "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_BMI2")
+        target_compile_options(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE ${CXX_BMI2_FLAGS})
+    endif()
+    if(CXX_ADX_FOUND)
+        target_compile_definitions(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE
+                "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_ADX")
+        target_compile_options(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE ${CXX_ADX_FLAGS})
+    endif()
+    if(CXX_AVX512IFMA_FOUND)
+        target_compile_definitions(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE
+                "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_AVX512IFMA")
+        separate_arguments(CXX_AVX512IFMA_OPTIONS NATIVE_COMMAND "${CXX_AVX512IFMA_FLAGS}")
+        target_compile_options(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE ${CXX_AVX512IFMA_OPTIONS})
+    endif()
 endif()
 
 include(CMTest)
 cm_add_test_subdirectory(test)
 
 if(BUILD_EXAMPLES)
-        add_subdirectory(example)
+    add_subdirectory(example)
 endif()
 
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/

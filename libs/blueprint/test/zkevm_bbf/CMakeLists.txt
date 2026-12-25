@@ -21,6 +21,11 @@ function(add_zkevm_proof_driver target source)
     add_executable(${target} ${source})
     cm_mark_as_test(${target})
     target_compile_features(${target} PRIVATE cxx_std_23)
+    # Match the circuit tests in unconfigured single-config builds.
+    if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_CXX_FLAGS
+       AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(${target} PRIVATE -Og)
+    endif()
     target_link_libraries(${target} PRIVATE crypto3::blueprint marshalling::crypto3_zk
             marshalling::crypto3_containers marshalling::crypto3_math)
 endfunction()
@@ -49,10 +54,14 @@ if(NOT IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/data/vmtrace")
     set_tests_properties(blueprint_zkevm_bbf_vmtrace_historical PROPERTIES DISABLED TRUE)
 endif()
 
-add_test(NAME blueprint_zkevm_bbf_ethereum_l1_state_commitment_proof
-    COMMAND blueprint_zkevm_bbf_ethereum_l1_state_commitment_test -- --proof)
-set_tests_properties(blueprint_zkevm_bbf_ethereum_l1_state_commitment_proof PROPERTIES
-    LABELS crypto3-blueprint ENVIRONMENT "NIL_CO3_TEST_LAMBDA=64")
+# These fixtures check altered public inputs only in proof mode.
+foreach(component IN ITEMS nil_mpt_trace ethereum_l1_state_commitment ethereum_l1_body_roots
+        recursion_settlement_transcript recursion_keccak_merkle_opening recursion_settlement_fri_query)
+    add_test(NAME blueprint_zkevm_bbf_${component}_proof
+        COMMAND blueprint_zkevm_bbf_${component}_test -- --proof)
+    set_tests_properties(blueprint_zkevm_bbf_${component}_proof PROPERTIES
+        LABELS crypto3-blueprint ENVIRONMENT "NIL_CO3_TEST_LAMBDA=64")
+endforeach()
 
 add_test(NAME blueprint_zkevm_bbf_memory_access_halt_proof
     COMMAND blueprint_zkevm_bbf_opcodes_exceptional_halt_test --run_test=nested_memory_access_halts -- --proof)
@@ -159,6 +168,22 @@ if(Python3_Interpreter_FOUND)
     add_dependencies(blueprint_zkevm_bbf_ethereum_l1_block_test
         blueprint_ethereum_l1_reusable_execution blueprint_ethereum_l1_native_keccak blueprint_ethereum_l1_execution_path
         blueprint_ethereum_l1_public_data)
+    add_test(NAME blueprint_zkevm_bbf_ethereum_l1_reusable_execution
+        COMMAND "${Python3_EXECUTABLE}" -I -S -B "${CMAKE_CURRENT_SOURCE_DIR}/ethereum_l1_reusable_execution.py")
+    set_tests_properties(blueprint_zkevm_bbf_ethereum_l1_reusable_execution PROPERTIES
+        LABELS crypto3-blueprint ENVIRONMENT "BLUEPRINT_ETHEREUM_BIN_DIR=$<TARGET_FILE_DIR:blueprint_ethereum_l1_public_data>")
+    # This independent reference check needs the Python trie implementation.
+    execute_process(COMMAND "${Python3_EXECUTABLE}" -B -c
+        "import rlp; from eth_hash.auto import keccak; from trie import HexaryTrie; keccak(b'')"
+        RESULT_VARIABLE ethereum_trie_import OUTPUT_QUIET ERROR_QUIET)
+    if(ethereum_trie_import EQUAL 0)
+        add_test(NAME blueprint_zkevm_bbf_ethereum_l1_native_state
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/ethereum_l1_native_state.py")
+        set_tests_properties(blueprint_zkevm_bbf_ethereum_l1_native_state PROPERTIES
+            LABELS crypto3-blueprint ENVIRONMENT "BLUEPRINT_ETHEREUM_BIN_DIR=$<TARGET_FILE_DIR:blueprint_ethereum_l1_public_data>")
+    else()
+        message(STATUS "Skipping Ethereum reference trie tests (requires Python rlp, eth_hash with Keccak and trie)")
+    endif()
     add_test(NAME blueprint_zkevm_bbf_ethereum_l1_native_execution
         COMMAND "${Python3_EXECUTABLE}" -S -B "${CMAKE_CURRENT_SOURCE_DIR}/ethereum_l1_native_execution.py"
                 "$<TARGET_FILE:blueprint_ethereum_l1_execution_path>")
@@ -182,6 +207,18 @@ if(Python3_Interpreter_FOUND)
                 "$<TARGET_FILE:blueprint_ethereum_l1_block>" 192)
     set_tests_properties(blueprint_zkevm_bbf_ethereum_l1_settlement_bundle blueprint_zkevm_bbf_ethereum_l1_settlement_bundle_192
         PROPERTIES LABELS crypto3-blueprint TIMEOUT 7200)
+    # Prove the archived approval with the general public-code path and a block-bound FP8 body.
+    set(ethereum_storage_bundle "${CMAKE_CURRENT_BINARY_DIR}/ethereum_l1_storage.proof")
+    foreach(action IN ITEMS prove verify)
+        add_test(NAME blueprint_zkevm_bbf_ethereum_l1_storage_bundle_${action}
+            COMMAND "${Python3_EXECUTABLE}" -S -B "${CMAKE_CURRENT_SOURCE_DIR}/ethereum_l1_storage_vm/paris_settlement_bundle.py"
+                    ${action} ${ethereum_storage_args} "${ethereum_storage_bundle}"
+                    --bin-dir "$<TARGET_FILE_DIR:blueprint_ethereum_l1_block>" --transactions 1 --keccak-blocks 16)
+        set_tests_properties(blueprint_zkevm_bbf_ethereum_l1_storage_bundle_${action} PROPERTIES
+            LABELS crypto3-blueprint TIMEOUT 7200)
+    endforeach()
+    set_tests_properties(blueprint_zkevm_bbf_ethereum_l1_storage_bundle_prove PROPERTIES FIXTURES_SETUP ethereum_l1_storage)
+    set_tests_properties(blueprint_zkevm_bbf_ethereum_l1_storage_bundle_verify PROPERTIES FIXTURES_REQUIRED ethereum_l1_storage)
     add_test(NAME blueprint_zkevm_bbf_ethereum_l1_transfers
         COMMAND "${Python3_EXECUTABLE}" -S -B "${CMAKE_CURRENT_SOURCE_DIR}/ethereum_l1_transfers.py"
                 "$<TARGET_FILE:blueprint_ethereum_l1_block>")
@@ -194,6 +231,10 @@ if(Python3_Interpreter_FOUND)
         COMMAND "${Python3_EXECUTABLE}" -I -S -B "${CMAKE_CURRENT_SOURCE_DIR}/ethereum_paris_contract_calls.py"
                 "$<TARGET_FILE:blueprint_ethereum_l1_block>")
     set_tests_properties(blueprint_zkevm_bbf_ethereum_paris_contract_calls PROPERTIES LABELS crypto3-blueprint TIMEOUT 1200)
+    add_test(NAME blueprint_zkevm_bbf_ethereum_paris_contract_storage
+        COMMAND "${Python3_EXECUTABLE}" -I -S -B "${CMAKE_CURRENT_SOURCE_DIR}/ethereum_paris_contract_storage.py"
+                "$<TARGET_FILE:blueprint_ethereum_l1_block>")
+    set_tests_properties(blueprint_zkevm_bbf_ethereum_paris_contract_storage PROPERTIES LABELS crypto3-blueprint TIMEOUT 1200)
     add_test(NAME blueprint_zkevm_bbf_ethereum_l1_keccak_pair
         COMMAND "${Python3_EXECUTABLE}" -S -B "${CMAKE_CURRENT_SOURCE_DIR}/ethereum_l1_keccak_pair.py"
                 "$<TARGET_FILE:blueprint_ethereum_l1_native_keccak>")
@@ -218,21 +259,23 @@ if(Python3_Interpreter_FOUND)
                 blueprint_zkevm_bbf_ethereum_l1_headers_test blueprint_zkevm_bbf_ethereum_l1_block_test
                 blueprint_zkevm_bbf_ethereum_l1_body_roots_test blueprint_ethereum_l1_native_keccak_fp8
                 blueprint_zkevm_bbf_ethereum_paris_heavy_precompiles_test blueprint_zkevm_bbf_ethereum_paris_runtime_test
+                blueprint_zkevm_bbf_ethereum_paris_storage_test
                 blueprint_zkevm_bbf_recursion_settlement_transcript_test
                 blueprint_zkevm_bbf_recursion_keccak_merkle_opening_test
                 blueprint_zkevm_bbf_recursion_settlement_fri_query_test
                 blueprint_zkevm_bbf_recursion_ethereum_transfers_dfri_test
         USES_TERMINAL VERBATIM)
+else()
+    message(STATUS "Skipping zkEVM Python tests and check_ethereum_l1 (requires Python 3.9 or newer)")
 endif()
 
-# Exercise the generated accessors of the pinned node wire schema when its
-# protobuf compiler/runtime are available. The witness adapter is header-only.
-find_package(Protobuf QUIET MODULE)
-if(Protobuf_FOUND AND Protobuf_PROTOC_EXECUTABLE)
-    protobuf_generate_cpp(NIL_MPT_PROTO_SRCS NIL_MPT_PROTO_HEADERS
-        "${CMAKE_CURRENT_SOURCE_DIR}/data/nil_mpt_trace/traces.proto")
-    define_custom_blueprint_test("${BLUEPRINT_TEST_ROOT}/zkevm_bbf/nil_mpt_trace" "blueprint")
-    target_sources(blueprint_zkevm_bbf_nil_mpt_trace_test PRIVATE ${NIL_MPT_PROTO_SRCS} ${NIL_MPT_PROTO_HEADERS})
-    target_include_directories(blueprint_zkevm_bbf_nil_mpt_trace_test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-    target_link_libraries(blueprint_zkevm_bbf_nil_mpt_trace_test protobuf::libprotobuf)
-endif()
+# The subdirectory's implicit "all" target is generator-specific. Include every
+# local test executable and helper, including those gated by optional dependencies.
+add_custom_target(blueprint_zkevm_tests)
+get_property(zkevm_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+foreach(target IN LISTS zkevm_targets)
+    get_target_property(kind "${target}" TYPE)
+    if(kind STREQUAL "EXECUTABLE")
+        add_dependencies(blueprint_zkevm_tests "${target}")
+    endif()
+endforeach()

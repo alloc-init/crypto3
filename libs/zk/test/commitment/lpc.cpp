@@ -127,7 +127,7 @@ BOOST_AUTO_TEST_CASE(fp8_opening_claims_bind_points_and_values_before_batching) 
         zk::commitments::list_polynomial_commitment<field,
                                                     zk::commitments::list_polynomial_commitment_params<hash, hash, 2>>;
     using scheme = zk::commitments::lpc_commitment_scheme<lpc>;
-    auto sample = [](std::size_t batch, unsigned point, unsigned value) {
+    auto sample = [](std::size_t batch, field::value_type point, field::value_type value) {
         scheme verifier(typename lpc::fri_type::params_type(1, 4, 2, 2));
         verifier.set_batch_size(batch, 1);
         verifier.append_eval_point(batch, point);
@@ -143,6 +143,53 @@ BOOST_AUTO_TEST_CASE(fp8_opening_claims_bind_points_and_values_before_batching) 
     BOOST_CHECK(reference != sample(1, 7, 42));
     BOOST_CHECK(reference != sample(0, 8, 42));
     BOOST_CHECK(reference != sample(0, 7, 43));
+    auto extension_unit = field::value_type::zero();
+    extension_unit.coordinate(7) = 1u;
+    BOOST_CHECK(reference != sample(0, field::value_type(7) + extension_unit, 42));
+    BOOST_CHECK(reference != sample(0, 7, field::value_type(42) + extension_unit));
+}
+
+BOOST_AUTO_TEST_CASE(fp8_polynomial_opening) {
+    using field = algebra::fields::babybear_fp8;
+    using hash = hashes::keccak_1600<256>;
+    using lpc = zk::commitments::list_polynomial_commitment<field,
+        zk::commitments::list_polynomial_commitment_params<hash, hash, 2>>;
+    using scheme = zk::commitments::lpc_commitment_scheme<lpc>;
+
+    const lpc::fri_type::params_type params(1, 4, 4, 2);
+    auto point = field::value_type(7);
+    point.coordinate(7) = 3u;
+    scheme::polynomial_type poly;
+    poly.from_coefficients(std::vector<field::value_type>{1, 2, 3});
+    scheme prover(params);
+    prover.append_to_batch(0, poly);
+    const std::map<std::size_t, scheme::commitment_type> commitments{{0, prover.commit(0)}};
+    prover.append_eval_point(0, point);
+    scheme::transcript_type prover_transcript;
+    auto proof = prover.proof_eval(prover_transcript);
+    const auto expected = field::value_type(1) + point * (field::value_type(2) + point * field::value_type(3));
+    BOOST_REQUIRE(proof.z.get(0, 0, 0) == expected);
+
+    auto verify = [&](const auto &opening, const auto &evaluation_point, auto &transcript) {
+        scheme verifier(params);
+        verifier.set_batch_size(0, 1);
+        verifier.append_eval_point(0, evaluation_point);
+        return verifier.verify_eval(opening, commitments, transcript);
+    };
+    scheme::transcript_type verifier_transcript;
+    BOOST_REQUIRE(verify(proof, point, verifier_transcript));
+    BOOST_CHECK(verifier_transcript.challenge<field>() == prover_transcript.challenge<field>());
+
+    auto changed_point = point;
+    changed_point.coordinate(7) += 1u;
+    scheme::transcript_type wrong_point_transcript;
+    BOOST_CHECK(!verify(proof, changed_point, wrong_point_transcript));
+
+    auto changed_value = expected;
+    changed_value.coordinate(7) += 1u;
+    proof.z.set(0, 0, 0, changed_value);
+    scheme::transcript_type wrong_value_transcript;
+    BOOST_CHECK(!verify(proof, point, wrong_value_transcript));
 }
 
 BOOST_FIXTURE_TEST_CASE(lpc_basic_test, test_fixture) {

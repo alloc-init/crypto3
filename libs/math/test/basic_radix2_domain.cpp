@@ -24,11 +24,16 @@
 
 #define BOOST_TEST_MODULE basic_radix2_domain_test
 
-#include <vector>
+#include <algorithm>
+#include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <memory>
+#include <random>
 #include <stdexcept>
+#include <vector>
 
 #include <boost/mpl/list.hpp>
 #include <boost/test/unit_test.hpp>
@@ -219,11 +224,12 @@ BOOST_AUTO_TEST_CASE(basic_radix2_domain_benchmark, *boost::unit_test::disabled(
     const std::size_t fft_count = 5;
     const std::array<std::size_t, fft_count> fft_sizes = {1 << 16, 1 << 17, 1 << 18, 1 << 19, 1 << 20};
     std::array<std::vector<value_type>, fft_count> test_data;
+    std::mt19937 rng(42);
     std::chrono::time_point<std::chrono::high_resolution_clock> gen_start(std::chrono::high_resolution_clock::now());
     for (std::size_t i = 0; i < fft_count; ++i) {
         test_data[i].resize(fft_sizes[i]);
         for (std::size_t j = 0; j < fft_sizes[i]; ++j) {
-            test_data[i][j] = nil::crypto3::algebra::random_element<FieldType>();
+            test_data[i][j] = nil::crypto3::algebra::random_element<FieldType>(rng);
         }
     }
     std::cout << "Generation: "
@@ -232,16 +238,18 @@ BOOST_AUTO_TEST_CASE(basic_radix2_domain_benchmark, *boost::unit_test::disabled(
                      .count()
               << " ms" << std::endl;
 
-    // manually calculate the power, saving all the intermediate powers
+    std::array<value_type, fft_count> roots;
+    std::array<value_type, fft_count> expected_last;
+    for (std::size_t i = 0; i < fft_count; ++i) {
+        roots[i] = unity_root<FieldType>(fft_sizes[i]);
+        expected_last[i] = evaluate_polynomial(test_data[i], roots[i].inversed(), fft_sizes[i]);
+    }
+
     std::chrono::time_point<std::chrono::high_resolution_clock> cache_start(std::chrono::high_resolution_clock::now());
-    std::vector<std::shared_ptr<std::vector<value_type>>> omega_powers(fft_count);
+    std::array<std::shared_ptr<std::vector<value_type>>, fft_count> omega_powers;
     for (std::size_t i = 0; i < fft_count; i++) {
-        omega_powers[i].reset(new std::vector<value_type>);
-        omega_powers[i]->resize(fft_sizes[i]);
-        (*omega_powers[i])[0] = unity_root<FieldType>(fft_sizes[i]);
-        for (std::size_t j = 1; j < fft_sizes[i]; j++) {
-            (*omega_powers[i])[j] = (*omega_powers[i])[j - 1] * (*omega_powers[i])[0];
-        }
+        omega_powers[i] = std::make_shared<std::vector<value_type>>();
+        math_detail::create_fft_cache<FieldType>(fft_sizes[i], roots[i], *omega_powers[i]);
     }
     std::cout << "Cache: "
               << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now() -
@@ -249,11 +257,10 @@ BOOST_AUTO_TEST_CASE(basic_radix2_domain_benchmark, *boost::unit_test::disabled(
                      .count()
               << " ms" << std::endl;
 
+    auto cached_data = test_data;
     std::chrono::time_point<std::chrono::high_resolution_clock> start_fft(std::chrono::high_resolution_clock::now());
     for (std::size_t i = 0; i < fft_count; ++i) {
-        nil::crypto3::math::detail::basic_radix2_fft<FieldType>(
-            test_data[i],
-            unity_root<FieldType>(fft_sizes[i]));    // omega_powers[i]);
+        math_detail::basic_radix2_fft<FieldType>(test_data[i], roots[i]);
     }
 
     std::cout << "Uncached FFT: "
@@ -264,34 +271,42 @@ BOOST_AUTO_TEST_CASE(basic_radix2_domain_benchmark, *boost::unit_test::disabled(
 
     std::chrono::time_point<std::chrono::high_resolution_clock> start_cached(std::chrono::high_resolution_clock::now());
     for (std::size_t i = 0; i < fft_count; ++i) {
-        nil::crypto3::math::detail::basic_radix2_fft<FieldType>(
-            test_data[i], unity_root<FieldType>(fft_sizes[i]), omega_powers[i]);
+        math_detail::basic_radix2_fft<FieldType>(cached_data[i], roots[i], omega_powers[i]);
     }
     std::cout << "Cached FFT: "
               << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now() -
                                                                        start_cached)
                      .count()
               << " ms" << std::endl;
+    for (std::size_t i = 0; i < fft_count; ++i) {
+        BOOST_TEST_CONTEXT("FFT size " << fft_sizes[i]) {
+            BOOST_CHECK_EQUAL(test_data[i].back(), expected_last[i]);
+            BOOST_CHECK(cached_data[i] == test_data[i]);
+        }
+    }
 }
 
 BOOST_AUTO_TEST_CASE(fft_vs_multiplication_benchmark) {
     using value_type = FieldType::value_type;
     const std::size_t fft_size = 1 << 16;
-    std::vector<value_type> test_data(fft_size);
+    std::vector<value_type> coefficients(fft_size);
+    std::mt19937 rng(42);
     std::chrono::time_point<std::chrono::high_resolution_clock> gen_start(std::chrono::high_resolution_clock::now());
     for (std::size_t i = 0; i < fft_size; ++i) {
-        test_data[i] = nil::crypto3::algebra::random_element<FieldType>();
+        coefficients[i] = nil::crypto3::algebra::random_element<FieldType>(rng);
     }
-    std::vector<value_type> duped_data(test_data);
-    value_type random_mult = nil::crypto3::algebra::random_element<FieldType>();
+    const value_type random_mult = nil::crypto3::algebra::random_element<FieldType>(rng);
     std::cout << "Generation: "
               << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now() -
                                                                        gen_start)
                      .count()
               << " ms" << std::endl;
 
+    auto fft_values = coefficients;
+    auto products = coefficients;
+    const auto root = unity_root<FieldType>(fft_size);
     std::chrono::time_point<std::chrono::high_resolution_clock> start_fft(std::chrono::high_resolution_clock::now());
-    nil::crypto3::math::detail::basic_radix2_fft<FieldType>(test_data, unity_root<FieldType>(fft_size));
+    nil::crypto3::math::detail::basic_radix2_fft<FieldType>(fft_values, root);
     std::cout << "FFT: "
               << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now() -
                                                                        start_fft)
@@ -301,13 +316,18 @@ BOOST_AUTO_TEST_CASE(fft_vs_multiplication_benchmark) {
     std::chrono::time_point<std::chrono::high_resolution_clock> start_mult(std::chrono::high_resolution_clock::now());
 
     for (std::size_t i = 0; i < fft_size; ++i) {
-        duped_data[i] *= random_mult;
+        products[i] *= random_mult;
     }
     std::cout << "Multiplication: "
               << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now() -
                                                                        start_mult)
                      .count()
               << " ms" << std::endl;
+    for (const std::size_t index : {std::size_t(0), std::size_t(1), fft_size / 2}) {
+        BOOST_CHECK_EQUAL(fft_values[index], evaluate_polynomial(coefficients, root.pow(index), fft_size));
+    }
+    BOOST_CHECK(std::equal(coefficients.begin(), coefficients.end(), products.begin(),
+        [&](const value_type &coefficient, const value_type &product) { return coefficient * random_mult == product; }));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

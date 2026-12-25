@@ -402,14 +402,14 @@ void test_get_vanishing_polynomial(std::size_t m) {
 
 BOOST_AUTO_TEST_SUITE(fft_evaluation_domain_test_suite)
 
-// BOOST_AUTO_TEST_CASE(fft) {
-//     test_fft<fields::bls12<381>>();
-//     test_fft<fields::mnt4<298>>();
-//     test_fft<fields::goldilocks>();
-//     test_fft<fields::mersenne31>();
-//     test_fft<fields::koalabear>();
-//     test_fft<fields::babybear>();
-// }
+BOOST_AUTO_TEST_CASE(fft) {
+    test_fft<fields::bls12<381>>();
+    test_fft<fields::mnt4<298>>();
+    test_fft<fields::goldilocks>();
+    test_fft<fields::mersenne31>();
+    test_fft<fields::koalabear>();
+    test_fft<fields::babybear>();
+}
 
 // BOOST_AUTO_TEST_CASE(fft_perf_test, *boost::unit_test::disabled()) {
 //     for (int i = 15; i <= 22; ++i) {
@@ -417,30 +417,30 @@ BOOST_AUTO_TEST_SUITE(fft_evaluation_domain_test_suite)
 //     }
 // }
 
-// BOOST_AUTO_TEST_CASE(inverse_fft_to_fft) {
-//     test_inverse_fft_of_fft<fields::bls12<381>>();
-//     test_inverse_fft_of_fft<fields::mnt4<298>>();
-//     test_inverse_fft_of_fft<fields::goldilocks>();
-//     test_inverse_fft_of_fft<fields::mersenne31>();
-//     test_inverse_fft_of_fft<fields::koalabear>();
-//     test_inverse_fft_of_fft<fields::babybear>();
-// }
+BOOST_AUTO_TEST_CASE(inverse_fft_to_fft) {
+    test_inverse_fft_of_fft<fields::bls12<381>>();
+    test_inverse_fft_of_fft<fields::mnt4<298>>();
+    test_inverse_fft_of_fft<fields::goldilocks>();
+    test_inverse_fft_of_fft<fields::mersenne31>();
+    test_inverse_fft_of_fft<fields::koalabear>();
+    test_inverse_fft_of_fft<fields::babybear>();
+}
 
-// BOOST_AUTO_TEST_CASE(inverse_coset_ftt_to_coset_fft) {
-//     test_inverse_coset_ftt_of_coset_fft<fields::bls12<381>>();
-//     test_inverse_coset_ftt_of_coset_fft<fields::mnt4<298>>();
-//     test_inverse_coset_ftt_of_coset_fft<fields::goldilocks>();
-//     test_inverse_coset_ftt_of_coset_fft<fields::mersenne31>();
-//     test_inverse_coset_ftt_of_coset_fft<fields::koalabear>();
-//     test_inverse_coset_ftt_of_coset_fft<fields::babybear>();
-// }
+BOOST_AUTO_TEST_CASE(inverse_coset_ftt_to_coset_fft) {
+    test_inverse_coset_ftt_of_coset_fft<fields::bls12<381>>();
+    test_inverse_coset_ftt_of_coset_fft<fields::mnt4<298>>();
+    test_inverse_coset_ftt_of_coset_fft<fields::goldilocks>();
+    test_inverse_coset_ftt_of_coset_fft<fields::mersenne31>();
+    test_inverse_coset_ftt_of_coset_fft<fields::koalabear>();
+    test_inverse_coset_ftt_of_coset_fft<fields::babybear>();
+}
 
 BOOST_AUTO_TEST_CASE(lagrange_coefficients) {
-    // test_lagrange_coefficients<fields::bls12<381>>();
-    // test_lagrange_coefficients<fields::mnt4<298>>();
-    // test_lagrange_coefficients<fields::goldilocks>();
-    // test_lagrange_coefficients<fields::mersenne31>();
-    // test_lagrange_coefficients<fields::koalabear>();
+    test_lagrange_coefficients<fields::bls12<381>>();
+    test_lagrange_coefficients<fields::mnt4<298>>();
+    test_lagrange_coefficients<fields::goldilocks>();
+    test_lagrange_coefficients<fields::mersenne31>();
+    test_lagrange_coefficients<fields::koalabear>();
     test_lagrange_coefficients<fields::babybear>();
 }
 

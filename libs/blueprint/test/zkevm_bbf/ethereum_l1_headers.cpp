@@ -1,5 +1,6 @@
 #define BOOST_TEST_MODULE blueprint_ethereum_l1_headers
 
+#include <numeric>
 #include <string>
 
 #include <boost/algorithm/hex.hpp>
@@ -104,6 +105,56 @@ BOOST_AUTO_TEST_CASE(london_base_fee_transition) {
     BOOST_CHECK_EQUAL(ethereum_paris_detail::child_base_fee(parent), 2u);
     parent.gas_used = 14999999;
     BOOST_CHECK_EQUAL(ethereum_paris_detail::child_base_fee(parent), 1u);
+}
+
+BOOST_AUTO_TEST_CASE(paris_receipt_log_order_and_bloom) {
+    using namespace ethereum_paris_detail;
+    ethereum_address contract {};
+    std::iota(contract.begin(), contract.end(), std::uint8_t {0});
+    std::vector<ethereum_receipt_log> logs {{contract, {}, {0x11, 0x22}}, {contract, {}, {0x00, 0x80, 0xff}}};
+    for (std::uint8_t i = 0; i < 4; ++i)
+        logs.back().topics.emplace_back().fill(i);
+
+    // Independent Python rlp, eth_bloom and eth_hash vectors for a LOG0 followed by a LOG4.
+    const std::array expected {"5885702e886c8d89bdd8c9bb6a4cc37e341d2dffc7c21fcfb418ed777ac25c50",
+                               "53011f6da6d056a5d2934a162e7db50a392a97a5d538aa81ca7860e9ef9e6037",
+                               "b1de3e8dd3fad9df2aad074f5d464f4f05ff13455dd1ed4db10249db05b3336e"};
+    for (unsigned type = 0; type < expected.size(); ++type) {
+        std::array<std::uint8_t, 256> block_bloom {};
+        block_bloom[0] = 0x80;    // A bit set by a previous transaction.
+        const auto receipt = paris_receipt(type, 54321, true, logs, block_bloom);
+        BOOST_CHECK(keccak(receipt) == hash_from(hex(expected[type])));
+        const auto fields = split_list(view(receipt).subspan(type ? 1 : 0));
+        auto combined = fixed_string<256>(fields.at(2));
+        combined[0] |= 0x80;
+        BOOST_CHECK(block_bloom == combined);
+    }
+
+    std::array<std::uint8_t, 256> block_bloom {};
+    block_bloom[17] = 0x04;
+    const auto previous = block_bloom;
+    const auto reverted = paris_receipt(1, 60000, false, logs, block_bloom);
+    BOOST_CHECK(keccak(reverted) == hash_from(hex("df4e902ac22a0ea5c8b54d4bc6580a5c2844a6479891fe39b270f84d31f88d83")));
+    BOOST_CHECK(block_bloom == previous);
+    logs.back().topics.emplace_back();
+    BOOST_CHECK_THROW(paris_receipt(1, 60000, true, logs, block_bloom), std::invalid_argument);
+    BOOST_CHECK(block_bloom == previous);
+}
+
+BOOST_AUTO_TEST_CASE(paris_approval_receipt_matches_mainnet) {
+    using namespace ethereum_paris_detail;
+    boost::property_tree::ptree fixture;
+    boost::property_tree::read_json(std::string(TEST_DATA_DIR) + "ethereum_l1_storage/mainnet.json", fixture);
+    auto field = [&](const char *key) { return hex(fixture.get<std::string>(key)); };
+    auto child = parse_header(field("header"));
+    ethereum_paris_transfer tx {};
+    tx.base_fee = child.base_fee;
+    const auto raw = field("transaction");
+    const auto type = transaction_type(raw);
+    authenticate_transfer(raw, 1, type, tx, ethereum_paris_profile::erc20_approve);
+    BOOST_CHECK(approval_receipt(tx, type, child) == field("receipt"));
+    child.bloom[0] ^= 1;
+    BOOST_CHECK_THROW(approval_receipt(tx, type, child), std::invalid_argument);
 }
 
 BOOST_AUTO_TEST_CASE(fixture_header_link_signed_transaction_and_receipt) {

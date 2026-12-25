@@ -46,10 +46,6 @@
 
 using namespace nil::crypto3::stream;
 
-#if defined(__AVX2__) || (defined(__SSE2__) && (defined(__x86_64__) || defined(__i386__)))
-#define CRYPTO3_CHACHA_TEST_SELECTED_SIMD
-#endif
-
 namespace {
     using block4_type = std::array<std::uint8_t, 256>;
     using block8_type = std::array<std::uint8_t, 512>;
@@ -254,8 +250,8 @@ BOOST_AUTO_TEST_CASE(chacha_quarter_round_on_state_matches_rfc8439_vector) {
     BOOST_TEST(std::equal(expected.begin(), expected.end(), state.begin()));
 }
 
+#if (defined(__AVX2__) || defined(__SSE2__)) && (defined(__x86_64__) || defined(__i386__))
 BOOST_AUTO_TEST_CASE(selected_chacha_simd_x4_matches_scalar_reference) {
-#if defined(CRYPTO3_CHACHA_TEST_SELECTED_SIMD)
     using functions_type = detail::chacha_functions<20, 96, 256>;
 
     functions_type::key_schedule_type state = rfc8439_block_state();
@@ -271,13 +267,9 @@ BOOST_AUTO_TEST_CASE(selected_chacha_simd_x4_matches_scalar_reference) {
 
     BOOST_TEST(state[12] == 5u);
     BOOST_TEST(state[13] == rfc8439_block_state()[13]);
-#else
-    BOOST_TEST(true);
-#endif
 }
 
 BOOST_AUTO_TEST_CASE(selected_chacha_simd_x8_matches_scalar_reference) {
-#if defined(CRYPTO3_CHACHA_TEST_SELECTED_SIMD)
     using functions_type = detail::chacha_functions<20, 96, 256>;
 
     functions_type::key_schedule_type state = rfc8439_block_state();
@@ -293,13 +285,9 @@ BOOST_AUTO_TEST_CASE(selected_chacha_simd_x8_matches_scalar_reference) {
 
     BOOST_TEST(state[12] == 9u);
     BOOST_TEST(state[13] == rfc8439_block_state()[13]);
-#else
-    BOOST_TEST(true);
-#endif
 }
 
 BOOST_AUTO_TEST_CASE(selected_chacha_simd_ietf_x8_rejects_counter_wrap) {
-#if defined(CRYPTO3_CHACHA_TEST_SELECTED_SIMD)
     using functions_type = detail::chacha_functions<20, 96, 256>;
 
     functions_type::key_schedule_type state = rfc8439_block_state();
@@ -310,13 +298,9 @@ BOOST_AUTO_TEST_CASE(selected_chacha_simd_ietf_x8_rejects_counter_wrap) {
     BOOST_CHECK_THROW(functions_type::impl_type::chacha_x8_ietf(out, state), std::out_of_range);
     BOOST_TEST(state[12] == 0xfffffff8u);
     BOOST_TEST(state[13] == 0x11223344u);
-#else
-    BOOST_TEST(true);
-#endif
 }
 
 BOOST_AUTO_TEST_CASE(selected_chacha_simd_original_x8_carries_counter) {
-#if defined(CRYPTO3_CHACHA_TEST_SELECTED_SIMD)
     using functions_type = detail::chacha_functions<20, 64, 256>;
 
     functions_type::key_schedule_type state = original_chacha_state();
@@ -328,10 +312,8 @@ BOOST_AUTO_TEST_CASE(selected_chacha_simd_original_x8_carries_counter) {
 
     BOOST_TEST(state[12] == 4u);
     BOOST_TEST(state[13] == 8u);
-#else
-    BOOST_TEST(true);
-#endif
 }
+#endif
 
 BOOST_AUTO_TEST_CASE(ietf_chacha20_x4_matches_rfc8439_first_block) {
     using impl_type = detail::chacha_impl<20, 96, 256>;
@@ -1331,7 +1313,5 @@ BOOST_DATA_TEST_CASE(chacha_single_range_encrypt, boost::unit_test::data::xrange
     BOOST_TEST(encrypt_schedule[12] == 1u);
     BOOST_TEST(decrypt_schedule[12] == 1u);
 }
-
-#undef CRYPTO3_CHACHA_TEST_SELECTED_SIMD
 
 BOOST_AUTO_TEST_SUITE_END()

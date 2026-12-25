@@ -54,19 +54,32 @@ def pack(target, body, settlement, queries, empty=False):
         os.replace(staged, target)
 
 
+def archived_inputs(archive):
+    """Reduce a single-transaction capture to public inputs, without traces or post-state paths."""
+    if 'receipts' in archive or 'parent_nodes' in archive or not isinstance(archive.get('accounts'), dict):
+        raise ValueError('Ambiguous or incomplete archived Paris block')
+    if 'code' in archive and 'codes' in archive:
+        raise ValueError('Ambiguous archived Paris runtime')
+    try:
+        nodes = {node for account in archive['accounts'].values() for node in account['before']['proof']}
+        nodes.update(node for slot in archive.get('storage', []) for node in slot['before']['proof'])
+        public = dict(parent_header=archive['parent_header'], block=archive['block'],
+                      receipts=[archive['receipt']], parent_nodes=sorted(nodes))
+    except (KeyError, TypeError) as error:
+        raise ValueError('Invalid archived account or storage path') from error
+    for field in ('header', 'transaction', 'transactions', 'codes', 'ancestors'):
+        if field in archive:
+            public[field] = archive[field]
+    if 'code' in archive:
+        public['codes'] = [archive['code']]
+    return public
+
+
 def process(args):
     raw = read_bounded(args.public, MAX_PUBLIC_FILE)
     public = json.loads(raw, object_pairs_hook=unique_fields)
     if isinstance(public, dict) and 'receipt' in public:
-        # Archived single-transfer captures store one before-path per account.
-        if 'receipts' in public or 'parent_nodes' in public or not isinstance(public.get('accounts'), dict):
-            raise ValueError('Ambiguous or incomplete archived Paris block')
-        try:
-            nodes = {node for account in public['accounts'].values() for node in account['before']['proof']}
-            public['parent_nodes'] = sorted(nodes)
-        except (KeyError, TypeError) as error:
-            raise ValueError('Invalid archived account path') from error
-        public['receipts'] = [public.pop('receipt')]
+        public = archived_inputs(public)
         raw = json.dumps(public).encode()
     receipts = public.get('receipts') if isinstance(public, dict) else None
     if not isinstance(receipts, list) or not len(receipts) <= args.transactions <= 16:

@@ -54,7 +54,7 @@ enum test_set_enum : std::size_t {
 };
 
 template<typename Backend, boost::multiprecision::expression_template_option ExpressionTemplates>
-constexpr void pow_test(const boost::multiprecision::number<Backend, ExpressionTemplates>& a,
+void pow_test(const boost::multiprecision::number<Backend, ExpressionTemplates>& a,
                         const boost::multiprecision::number<Backend, ExpressionTemplates>& b,
                         const boost::multiprecision::number<Backend, ExpressionTemplates>& m) {
     typedef typename Backend::cpp_int_type CppIntBackend;
@@ -79,14 +79,14 @@ constexpr void pow_test(const boost::multiprecision::number<Backend, ExpressionT
     // powm could be used with mixed types
     modular_number a_m_powm_b_m = powm(a_m, b_m);
     modular_number a_m_powm_b = powm(a_m, b);
-    BOOST_ASSERT_MSG(standard_number(a_m_powm_b_m.backend().convert_to_cpp_int()) == a_powm_b, "powm error");
-    BOOST_ASSERT_MSG(standard_number(a_m_powm_b.backend().convert_to_cpp_int()) == a_powm_b, "powm error");
+    BOOST_CHECK_MESSAGE(standard_number(a_m_powm_b_m.backend().convert_to_cpp_int()) == a_powm_b, "powm error");
+    BOOST_CHECK_MESSAGE(standard_number(a_m_powm_b.backend().convert_to_cpp_int()) == a_powm_b, "powm error");
 }
 
 // TODO: test_set is not ref because of constexpr error in gcc-10
 // This test case uses normal boost::cpp_int for comparison to our modular_adaptor with cpp_int_modular_backend.
 template<typename Number>
-bool base_operations_test(std::array<Number, test_set_len> test_set) {
+void base_operations_test(const std::array<Number, test_set_len>& test_set) {
     typedef typename Number::backend_type Backend;
     typedef typename Backend::cpp_int_type CppIntBackend;
 
@@ -136,6 +136,7 @@ bool base_operations_test(std::array<Number, test_set_len> test_set) {
     modular_number a_add_b = a + b;
     modular_number a_sub_b = a - b;
     modular_number a_mul_b = a * b;
+    modular_number a_mod_b = a % b;
     modular_number a_and_b = a & b;
     modular_number a_or_b = a | b;
     modular_number a_xor_b = a ^ b;
@@ -147,45 +148,45 @@ bool base_operations_test(std::array<Number, test_set_len> test_set) {
     modular_number a_bit_flip = a;
     bit_flip(a_bit_flip, 3);
 
-    int b_msb = msb(b_cppint);
-    int b_lsb = lsb(b_cppint);
+    int b_msb = msb(b);
+    int b_lsb = lsb(b);
 
     // We cannot use convert_to here, because there's a bug inside boost, convert_to is constexpr,
     // but it calls function generic_interconvert which is not.
-    BOOST_ASSERT_MSG(standard_number(a_add_b.backend().convert_to_cpp_int()) == a_add_b_s, "addition error");
-    BOOST_ASSERT_MSG(standard_number(a_sub_b.backend().convert_to_cpp_int()) == a_sub_b_s, "subtraction error");
-    BOOST_ASSERT_MSG(standard_number(a_mul_b.backend().convert_to_cpp_int()) == a_mul_b_s, "multiplication error");
+    BOOST_CHECK_MESSAGE(standard_number(a_add_b.backend().convert_to_cpp_int()) == a_add_b_s, "addition error");
+    BOOST_CHECK_MESSAGE(standard_number(a_sub_b.backend().convert_to_cpp_int()) == a_sub_b_s, "subtraction error");
+    BOOST_CHECK_MESSAGE(standard_number(a_mul_b.backend().convert_to_cpp_int()) == a_mul_b_s, "multiplication error");
 
-    BOOST_ASSERT_MSG((a > b) == (a_cppint > b_cppint), "g error");
-    BOOST_ASSERT_MSG((a >= b) == (a_cppint >= b_cppint), "ge error");
-    BOOST_ASSERT_MSG((a == b) == (a_cppint == b_cppint), "e error");
-    BOOST_ASSERT_MSG((a < b) == (a_cppint < b_cppint), "l error");
-    BOOST_ASSERT_MSG((a <= b) == (a_cppint <= b_cppint), "le error");
-    BOOST_ASSERT_MSG((a != b) == (a_cppint != b_cppint), "ne error");
+    BOOST_CHECK_MESSAGE(standard_number(a_mod_b.backend().convert_to_cpp_int()) == a_mod_b_s, "modulus error");
 
-    BOOST_ASSERT_MSG(standard_number(a_and_b.backend().convert_to_cpp_int()) == a_and_b_s, "and error");
-    BOOST_ASSERT_MSG(standard_number(a_or_b.backend().convert_to_cpp_int()) == a_or_b_s, "or error");
-    BOOST_ASSERT_MSG(standard_number(a_xor_b.backend().convert_to_cpp_int()) == a_xor_b_s, "xor error");
+    BOOST_CHECK_MESSAGE((a > b) == (a_cppint > b_cppint), "g error");
+    BOOST_CHECK_MESSAGE((a >= b) == (a_cppint >= b_cppint), "ge error");
+    BOOST_CHECK_MESSAGE((a == b) == (a_cppint == b_cppint), "e error");
+    BOOST_CHECK_MESSAGE((a < b) == (a_cppint < b_cppint), "l error");
+    BOOST_CHECK_MESSAGE((a <= b) == (a_cppint <= b_cppint), "le error");
+    BOOST_CHECK_MESSAGE((a != b) == (a_cppint != b_cppint), "ne error");
 
-    BOOST_ASSERT_MSG(standard_number(a_powm_b.backend().convert_to_cpp_int()) == a_powm_b_s, "powm error");
+    BOOST_CHECK_MESSAGE(standard_number(a_and_b.backend().convert_to_cpp_int()) == a_and_b_s, "and error");
+    BOOST_CHECK_MESSAGE(standard_number(a_or_b.backend().convert_to_cpp_int()) == a_or_b_s, "or error");
+    BOOST_CHECK_MESSAGE(standard_number(a_xor_b.backend().convert_to_cpp_int()) == a_xor_b_s, "xor error");
+
+    BOOST_CHECK_MESSAGE(standard_number(a_powm_b.backend().convert_to_cpp_int()) == a_powm_b_s, "powm error");
     pow_test(test_set[a_e], test_set[b_e], test_set[mod_e]);
 
-    BOOST_ASSERT_MSG(standard_number(a_bit_set.backend().convert_to_cpp_int()) == a_bit_set_s, "bit set error");
-    BOOST_ASSERT_MSG(standard_number(a_bit_unset.backend().convert_to_cpp_int()) == a_bit_unset_s, "bit unset error");
-    BOOST_ASSERT_MSG(standard_number(a_bit_flip.backend().convert_to_cpp_int()) == a_bit_flip_s, "bit flip error");
+    BOOST_CHECK_MESSAGE(standard_number(a_bit_set.backend().convert_to_cpp_int()) == a_bit_set_s, "bit set error");
+    BOOST_CHECK_MESSAGE(standard_number(a_bit_unset.backend().convert_to_cpp_int()) == a_bit_unset_s, "bit unset error");
+    BOOST_CHECK_MESSAGE(standard_number(a_bit_flip.backend().convert_to_cpp_int()) == a_bit_flip_s, "bit flip error");
 
-    BOOST_ASSERT_MSG(b_msb_s == b_msb, "msb error");
-    BOOST_ASSERT_MSG(b_lsb_s == b_lsb, "lsb error");
+    BOOST_CHECK_MESSAGE(b_msb_s == b_msb, "msb error");
+    BOOST_CHECK_MESSAGE(b_lsb_s == b_lsb, "lsb error");
 
-    return true;
 }
 
 template<typename Number, std::size_t N, std::size_t enum_len>
-bool base_operations_test(std::array<std::array<Number, enum_len>, N> test_data) {
-    for (auto test_set : test_data) {
+void base_operations_test(const std::array<std::array<Number, enum_len>, N>& test_data) {
+    for (const auto& test_set : test_data) {
         base_operations_test(test_set);
     }
-    return true;
 }
 
 BOOST_AUTO_TEST_SUITE(static_tests)
@@ -298,7 +299,7 @@ BOOST_AUTO_TEST_CASE(base_ops_prime_mod_backend_130) {
          0xc88c6b7366ae5740e6860d5f1c906c00_cppui_modular130},
     }};
 
-    bool res = base_operations_test(test_data);
+    base_operations_test(test_data);
 }
 
 BOOST_AUTO_TEST_CASE(base_ops_even_mod_backend_130) {
@@ -409,7 +410,7 @@ BOOST_AUTO_TEST_CASE(base_ops_even_mod_backend_130) {
          0x2b711aed3a4d108fd95d3a8c3338bf713_cppui_modular130},
     }};
 
-    bool res = base_operations_test(test_data);
+    base_operations_test(test_data);
 }
 
 // This one tests 64-bit numbers used in Goldilock fields.
@@ -427,7 +428,7 @@ BOOST_AUTO_TEST_CASE(base_ops_even_mod_backend_64) {
         {0xffffffff00000001_cppui_modular64, 0x00_cppui_modular64, 0x1_cppui_modular64},
     }};
 
-    bool res = base_operations_test(test_data);
+    base_operations_test(test_data);
 }
 
 BOOST_AUTO_TEST_CASE(base_ops_even_mod_backend_17) {
@@ -458,7 +459,7 @@ BOOST_AUTO_TEST_CASE(base_ops_even_mod_backend_17) {
         {0x1e240_cppui_modular17, 0x10153_cppui_modular17, 0x2c8a_cppui_modular17},
     }};
 
-    bool res = base_operations_test(test_data);
+    base_operations_test(test_data);
 }
 
 BOOST_AUTO_TEST_CASE(base_ops_odd_mod_backend_17) {
@@ -489,7 +490,7 @@ BOOST_AUTO_TEST_CASE(base_ops_odd_mod_backend_17) {
         {0x1e241_cppui_modular17, 0x10153_cppui_modular17, 0x2c8a_cppui_modular17},
     }};
 
-    bool res = base_operations_test(test_data);
+    base_operations_test(test_data);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
@@ -524,9 +525,9 @@ BOOST_AUTO_TEST_CASE(bad_negation) {
         0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f_cppui_modular256;
     constexpr modular_number x(modular_backend(0u, modulus.backend()));
     constexpr modular_number res = -x;
-    assert(res == 0u);
-    assert(res == x);
-    assert(-res == x);
+    BOOST_CHECK(res == 0u);
+    BOOST_CHECK(res == x);
+    BOOST_CHECK(-res == x);
 }
 
 BOOST_AUTO_TEST_CASE(conversion_to_shorter_number) {

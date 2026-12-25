@@ -75,7 +75,7 @@ endforeach()
 set_tests_properties(blueprint_test_plonk_component_test
     PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 
-option(BLUEPRINT_BUILD_OPTIONAL_TESTS "Build all optional Blueprint test suites" OFF)
+option(BLUEPRINT_BUILD_OPTIONAL_TESTS "Build the BBF, non-native, PLONK and zkEVM test suites" ${BUILD_TESTS})
 if(BLUEPRINT_BUILD_OPTIONAL_TESTS)
     include(define_expensive_tests.cmake)
     set_tests_properties(blueprint_hashes_plonk_sha256_test

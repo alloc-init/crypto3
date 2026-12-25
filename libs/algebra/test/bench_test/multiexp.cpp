@@ -116,8 +116,7 @@ run_result_t<GroupType> profile_multiexp(const test_instances_t<GroupType>& grou
 // clang-format on
 
 template<typename GroupType, typename FieldType>
-void print_performance_csv(size_t expn_start, std::size_t expn_end_fast, std::size_t expn_end_naive,
-                           bool compare_answers) {
+void print_performance_csv(size_t expn_start, std::size_t expn_end_fast, std::size_t expn_end_naive) {
     constexpr std::size_t instance_count = 3;
     for (size_t expn = expn_start; expn <= expn_end_fast; expn++) {
         printf("%ld", expn);
@@ -136,9 +135,8 @@ void print_performance_csv(size_t expn_start, std::size_t expn_end_fast, std::si
         printf("\t%lld", result_djb.first);
         fflush(stdout);
 
-        if (compare_answers && (result_bos_coster.second != result_djb.second)) {
-            fprintf(stderr, "Answers NOT MATCHING (bos coster != djb)\n");
-        }
+        BOOST_CHECK_EQUAL_COLLECTIONS(result_bos_coster.second.begin(), result_bos_coster.second.end(),
+                                      result_djb.second.begin(), result_djb.second.end());
 
         if (expn <= expn_end_naive) {
             run_result_t<GroupType> result_naive =
@@ -146,9 +144,8 @@ void print_performance_csv(size_t expn_start, std::size_t expn_end_fast, std::si
             printf("\t%lld", result_naive.first);
             fflush(stdout);
 
-            if (compare_answers && (result_bos_coster.second != result_naive.second)) {
-                fprintf(stderr, "Answers NOT MATCHING (bos coster != naive)\n");
-            }
+            BOOST_CHECK_EQUAL_COLLECTIONS(result_bos_coster.second.begin(), result_bos_coster.second.end(),
+                                          result_naive.second.begin(), result_naive.second.end());
         }
 
         printf("\n");
@@ -160,10 +157,10 @@ BOOST_AUTO_TEST_SUITE(multiexp_test_suite)
 BOOST_AUTO_TEST_CASE(multiexp_test_case) {
 
     std::cout << "Testing BLS12-381 G1" << std::endl;
-    print_performance_csv<curves::bls12<381>::g1_type<>, curves::bls12<381>::scalar_field_type>(2, 12, 8, true);
+    print_performance_csv<curves::bls12<381>::g1_type<>, curves::bls12<381>::scalar_field_type>(2, 12, 8);
 
     std::cout << "Testing BLS12-381 G2" << std::endl;
-    print_performance_csv<curves::bls12<381>::g2_type<>, curves::bls12<381>::scalar_field_type>(2, 12, 8, true);
+    print_performance_csv<curves::bls12<381>::g2_type<>, curves::bls12<381>::scalar_field_type>(2, 12, 8);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -30,6 +30,7 @@
 #include <initializer_list>
 #include <stdexcept>
 
+#include <boost/mpl/list.hpp>
 #include <boost/test/unit_test.hpp>
 
 #include <nil/crypto3/algebra/fields/alt_bn128/base_field.hpp>
@@ -113,12 +114,17 @@ BOOST_AUTO_TEST_CASE(radix2_roots_are_unchanged) {
     }
 }
 
-BOOST_AUTO_TEST_CASE(babybear_fp4_radix2_root_has_exact_order) {
-    using field_type = algebra::fields::babybear_fp4;
-    const auto root = math::unity_root<field_type>(128);
-    BOOST_CHECK_EQUAL(root.pow(128u), field_type::value_type::one());
-    BOOST_CHECK_NE(root.pow(64u), field_type::value_type::one());
-    BOOST_CHECK_EQUAL(root.squared(), math::unity_root<field_type>(64));
+using babybear_extensions = boost::mpl::list<algebra::fields::babybear_fp4, algebra::fields::babybear_fp8>;
+
+BOOST_AUTO_TEST_CASE_TEMPLATE(babybear_extension_radix2_roots, Field, babybear_extensions) {
+    using value_type = typename Field::value_type;
+    for (const std::size_t order : {2u, 128u, 1u << 27}) {
+        const auto root = math::unity_root<Field>(order);
+        BOOST_CHECK_EQUAL(root, value_type(math::unity_root<algebra::fields::babybear>(order)));
+        BOOST_CHECK_EQUAL(root.pow(order), value_type::one());
+        BOOST_CHECK_NE(root.pow(order / 2), value_type::one());
+        BOOST_CHECK_EQUAL(root.squared(), math::unity_root<Field>(order / 2));
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

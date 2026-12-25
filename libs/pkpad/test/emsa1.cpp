@@ -112,7 +112,9 @@ BOOST_AUTO_TEST_CASE(emsa1_bls12_fr_single_range_encode) {
 
     std::vector<std::uint8_t> in {0, 0, 0, 0, 1};
     field_value_type out = pubkey::encode<padding_type>(in);
-    print_field_element(std::cout, out);
+    // The full 160-bit SHA-1 digest fits in the BLS12-381 scalar field.
+    field_value_type expected = field_type::integral_type("0xae7fca60943c2ef2f6cf5420477da41acf29b01d");
+    BOOST_CHECK_EQUAL(out, expected);
 }
 
 BOOST_AUTO_TEST_CASE(emsa1_secp256r1_fr_manual_conformity_test) {

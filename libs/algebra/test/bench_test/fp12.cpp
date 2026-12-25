@@ -40,12 +40,15 @@ static std::uint64_t now_ns() {
         std::chrono::duration_cast<std::chrono::nanoseconds>(clock::now().time_since_epoch()).count());
 }
 
-static void do_not_optimize(void const *value) {
+template<typename Value>
+static void do_not_optimize(const Value &value) {
 #if defined(__GNUC__) || defined(__clang__)
-    asm volatile("" : : "g"(value) : "memory");
+    asm volatile("" : : "g"(&value) : "memory");
 #else
-    static volatile void const *sink;
-    sink = value;
+    const volatile unsigned char *bytes = reinterpret_cast<const volatile unsigned char *>(&value);
+    for (std::size_t i = 0; i < sizeof(value); ++i) {
+        static_cast<void>(bytes[i]);
+    }
 #endif
 }
 
@@ -132,25 +135,25 @@ static void run_field_benchmark(const std::string &name, const bench_config &con
     print_stage("Fp12 mul", run_stage(config.iters, config.warmup, config.samples, [&](std::size_t i) {
                     const std::size_t idx = i % config.poolN;
                     acc = xs[idx] * ys[idx];
-                    do_not_optimize(&acc);
+                    do_not_optimize(acc);
                 }));
 
     print_stage("Fp12 square", run_stage(config.iters, config.warmup, config.samples, [&](std::size_t i) {
                     const std::size_t idx = i % config.poolN;
                     acc = xs[idx].squared();
-                    do_not_optimize(&acc);
+                    do_not_optimize(acc);
                 }));
 
     print_stage("Fp12 inverse", run_stage(config.iters, config.warmup, config.samples, [&](std::size_t i) {
                     const std::size_t idx = i % config.poolN;
                     acc = xs[idx].inversed();
-                    do_not_optimize(&acc);
+                    do_not_optimize(acc);
                 }));
 
     print_stage("Fp x Fp12", run_stage(config.iters, config.warmup, config.samples, [&](std::size_t i) {
                     const std::size_t idx = i % config.poolN;
                     acc = scalars[idx] * xs[idx];
-                    do_not_optimize(&acc);
+                    do_not_optimize(acc);
                 }));
 }
 

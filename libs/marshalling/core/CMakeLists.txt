@@ -90,8 +90,8 @@ endif()
 
 find_package(Doxygen)
 if(DOXYGEN_FOUND)
-    set(doc_output_dir "${DOC_INSTALL_DIR}/marshalling")
-    make_directory(${doc_output_dir})
+    set(doc_output_dir "${CMAKE_BINARY_DIR}/marshalling")
+    file(MAKE_DIRECTORY ${doc_output_dir})
 
     set(match_str "OUTPUT_DIRECTORY[^\n]*")
     set(replacement_str "OUTPUT_DIRECTORY = ${doc_output_dir}")

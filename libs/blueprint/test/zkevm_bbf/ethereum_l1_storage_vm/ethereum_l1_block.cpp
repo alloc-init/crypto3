@@ -22,6 +22,8 @@ namespace {
         };
         read_list("receipts", data.receipts);
         read_list("parent_nodes", data.parent_nodes);
+        if (json.get_child_optional("ancestors"))
+            read_list("ancestors", data.ancestors);
         if (json.get_child_optional("codes"))
             read_list("codes", data.codes.emplace());
         return data;

@@ -70,8 +70,76 @@ BOOST_AUTO_TEST_CASE(creation_rules_and_profile_limits) {
     bytes large(128 * 1024 + 1, 0x55);
     BOOST_CHECK_THROW(paris_runtime_create(large, 100000, 0, false), std::length_error);
     check_halt(paris_runtime_create(large, 100000, 0, true), false, false, 100000);
-    BOOST_CHECK_THROW(paris_runtime_create(hex("55"), 100000, 0, false), std::invalid_argument);
+    check_halt(paris_runtime_create(hex("55"), 100000, 0, false), false, false, 100000);
+    BOOST_CHECK_THROW(paris_runtime_create(hex("6001600055"), 100000, 0, false), std::invalid_argument);
+    BOOST_CHECK_THROW(paris_runtime(hex("f1"), {}, 100000, 0), std::invalid_argument);
     BOOST_CHECK_THROW(paris_runtime(hex("5b600056"), {}, 5000000, 0), std::length_error);
+}
+
+BOOST_AUTO_TEST_CASE(top_level_environment_and_log_words) {
+    using namespace nil::blueprint::bbf;
+    ethereum_keccak_claims claims;
+    ethereum_authenticated_trie trie(ethereum_rlp::keccak(bytes {0x80}), {}, claims);
+    paris_storage journal(trie);
+    ethereum_paris_transfer tx {};
+    tx.sender.back() = 0x11;
+    tx.recipient.back() = 0x22;
+    tx.effective_gas_price = 1234567;
+    header block {};
+    block.beneficiary.back() = 0x33;
+    block.timestamp = 1670000012;
+    block.number = 16000001;
+    block.prev_randao[0] = 0xf1;
+    block.gas_limit = 30000000;
+    block.base_fee = 1200000;
+    std::vector<ethereum_receipt_log> logs;
+    paris_runtime_context context {tx, block, 1, 999, journal, logs};
+    // Materialize each environmental opcode as a constructor's returned word.
+    const std::pair<std::uint8_t, integer> fields[] = {
+        {0x30, 0x22},     {0x32, 0x11},       {0x33, 0x11},     {0x3a, 1234567},
+        {0x41, 0x33},     {0x42, 1670000012}, {0x43, 16000001}, {0x44, integer(0xf1) << 248},
+        {0x45, 30000000}, {0x46, 1},          {0x47, 999},      {0x48, 1200000}};
+    for (const auto &[opcode, expected] : fields) {
+        auto code = hex("60005260206000f3");
+        code.insert(code.begin(), opcode);
+        const auto result = paris_runtime_create(code, 7000, 0, false, &context);
+        check_halt(result, true, false, opcode == 0x47 ? 6420 : 6417);
+        BOOST_CHECK(ethereum_rlp::from_big_endian(result.runtime) == expected);
+    }
+
+    // Write 0xab at byte 31. Hash across the page boundary and emit LOG2.
+    const auto code = hex("60ab601f5360126002601f206002601fa2");
+    const auto gas = 7 * 3 + 3 + 6 + 30 + 6 + 3 * 375 + 2 * 8;
+    check_halt(paris_runtime(code, {}, gas - 1, 0, &context), false, false, gas - 1);
+    BOOST_REQUIRE(logs.empty());
+    check_halt(paris_runtime(code, {}, gas, 0, &context), true, false, gas);
+    BOOST_REQUIRE_EQUAL(logs.size(), 1);
+    BOOST_CHECK(logs[0].address == tx.recipient);
+    BOOST_CHECK(logs[0].data == bytes({0xab, 0}));
+    BOOST_REQUIRE_EQUAL(logs[0].topics.size(), 2);
+    BOOST_CHECK(logs[0].topics[0] == ethereum_rlp::keccak(logs[0].data));
+    BOOST_CHECK(ethereum_rlp::from_big_endian(logs[0].topics[1]) == 0x12);
+    context.balance = integer(1) << 256;
+    BOOST_CHECK_THROW(paris_runtime(hex("4760006000a1"), {}, 1000, 0, &context), std::invalid_argument);
+}
+
+BOOST_AUTO_TEST_CASE(empty_return_buffer_and_hash_gas_boundaries) {
+    check_halt(paris_runtime(hex("6000600060ff3e"), {}, 12, 0), true, false, 12);
+    check_halt(paris_runtime(hex("6000600160003e"), {}, 100, 0), false, false, 100);
+    check_halt(paris_runtime(hex("6001600060003e"), {}, 100, 0), false, false, 100);
+    check_halt(paris_runtime(hex("60007f" + std::string(64, 'f') + "20"), {}, 36, 0), true, false, 36);
+    check_halt(paris_runtime(hex("6021600020"), {}, 54, 0), true, false, 54);
+    check_halt(paris_runtime(hex("6021600020"), {}, 53, 0), false, false, 53);
+    BOOST_CHECK_THROW(paris_runtime(hex("62400001600020"), {}, 1000000000, 0), std::length_error);
+}
+
+BOOST_AUTO_TEST_CASE(undefined_paris_bytes_and_unsupported_instructions) {
+    for (const auto *op : {"0c", "1e", "21", "49", "5c", "5d", "5e", "5f", "a5", "ef", "f6", "fe"})
+        check_halt(paris_runtime(hex(op), {}, 1000, 0), false, false, 1000);
+    for (const auto *op : {"f0", "f1", "f2", "f4", "f5", "fa", "ff"})
+        BOOST_CHECK_THROW(paris_runtime(hex(op), {}, 1000, 0), std::invalid_argument);
+    for (const auto *code : {"600131", "60013b", "60006000600060013c", "60013f", "600140"})
+        BOOST_CHECK_THROW(paris_runtime(hex(code), {}, 10000, 0), std::invalid_argument);
 }
 
 BOOST_AUTO_TEST_CASE(jumps_stack_memory_and_arithmetic) {
