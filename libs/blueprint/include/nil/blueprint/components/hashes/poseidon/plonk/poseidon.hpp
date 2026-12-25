@@ -2,6 +2,8 @@
 // Copyright (c) 2021-2022 Mikhail Komarov <nemo@nil.foundation>
 // Copyright (c) 2021-2022 Nikita Kaskov <nbering@nil.foundation>
 // Copyright (c) 2022 Alisa Cherniaeva <a.cherniaeva@nil.foundation>
+// Copyright (c) 2023 Alexey Yashunsky <a.yashunsky@nil.foundation>
+// Copyright (c) 2023 Dmitrii Tabalin <d.tabalin@nil.foundation>
 //
 // MIT License
 //
@@ -27,359 +29,253 @@
 #ifndef CRYPTO3_BLUEPRINT_PLONK_POSEIDON_HPP
 #define CRYPTO3_BLUEPRINT_PLONK_POSEIDON_HPP
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <initializer_list>
+#include <memory>
+#include <span>
+#include <stdexcept>
 #include <string>
-
-#include <nil/crypto3/algebra/fields/pallas/base_field.hpp>
-#include <nil/crypto3/algebra/fields/vesta/base_field.hpp>
-
-#include <nil/crypto3/math/matrix/matrix.hpp>
+#include <vector>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
 #include <nil/blueprint/component.hpp>
-#include <nil/blueprint/manifest.hpp>
 #include <nil/blueprint/components/hashes/poseidon/plonk/poseidon_constants.hpp>
 
-namespace nil {
-    namespace blueprint {
-        namespace components {
-            // Input: [x_0, x_1, x_2] \in Fp
-            // Output: [y_0, y_1, y_2] - Poseidon permutation of [x_0, x_1, x_2]
-            template<typename ArithmetizationType, typename FieldType>
-            class poseidon;
+namespace nil::blueprint::components {
+    template<typename ArithmetizationType, typename FieldType, typename Layout = witness_layout::fixed<15>>
+    class poseidon;
 
-            template<typename BlueprintFieldType, typename FieldType>
-            class poseidon<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, FieldType>
-                : public plonk_component<BlueprintFieldType> {
-            public:
-                using component_type = plonk_component<BlueprintFieldType>;
+    // Pasta Poseidon stores the input and each successive three-word state in row order.
+    template<typename BlueprintFieldType, typename FieldType, typename Layout>
+    class poseidon<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, FieldType, Layout>
+        : public plonk_component<BlueprintFieldType> {
+    public:
+        using component_type = plonk_component<BlueprintFieldType>;
+        using layout_type = Layout;
+        using var = typename component_type::var;
+        using manifest_type = plonk_component_manifest;
 
-                constexpr static const std::uint32_t state_size = 3;
-                constexpr static const std::uint32_t rounds_amount = 55;
+        static constexpr std::size_t state_size = 3;
+        static constexpr std::size_t rounds_amount = 55;
+        static constexpr std::size_t sbox_alpha = 7;
+        static constexpr std::size_t rate = 2;
+        static constexpr std::size_t constraints_amount = rounds_amount * state_size;
+        static constexpr std::size_t cells_amount = (rounds_amount + 1) * state_size;
+        using constants = detail::poseidon_constants<FieldType, state_size, rounds_amount>;
+        static constexpr const auto &mds = constants::mds;
+        static constexpr const auto &round_constant = constants::round_constant;
 
-                constexpr static const std::size_t rounds_per_row = 5;
+        static constexpr auto mds_constants() {
+            return mds;
+        }
 
-                constexpr static const std::size_t sbox_alpha = 7;
-
-                constexpr static const std::array<std::array<typename FieldType::value_type, state_size>, state_size>
-                    mds = detail::poseidon_constants<FieldType, state_size, rounds_amount>::mds;
-                constexpr static const std::array<std::array<typename FieldType::value_type, state_size>, rounds_amount>
-                    round_constant = detail::poseidon_constants<FieldType, state_size, rounds_amount>::round_constant;
-
-                constexpr static const std::size_t rate = 2;
-                constexpr static const std::size_t gates_amount = 11;
-                const std::size_t rows_amount = get_rows_amount(this->witness_amount());
-                const std::string component_name = "poseidon hash";
-
-                using var = typename component_type::var;
-                using manifest_type = nil::blueprint::plonk_component_manifest;
-
-                class gate_manifest_type : public component_gate_manifest {
-                public:
-                    std::uint32_t gates_amount() const override {
-                        return poseidon::gates_amount;
-                    }
-                };
-
-                static gate_manifest get_gate_manifest(std::size_t witness_amount) {
-                    static gate_manifest manifest = gate_manifest(gate_manifest_type());
-                    return manifest;
+        // Each gate advances one row of rounds. Its last state may occupy the
+        // first three columns of the next row, with no extra copy constraints.
+        static constexpr std::size_t states_per_row(std::size_t witnesses) {
+            if constexpr (Layout::is_fixed) {
+                static_assert(Layout::witness_columns % state_size == 0 && Layout::witness_columns <= cells_amount);
+                return Layout::witness_columns / state_size;
+            } else {
+                if (witnesses < state_size) {
+                    throw std::invalid_argument("Poseidon needs at least three witness columns");
                 }
+                return std::min(witnesses, cells_amount) / state_size;
+            }
+        }
 
-                static manifest_type get_manifest() {
-                    using manifest_param = nil::blueprint::manifest_param;
-                    using manifest_single_value_param = nil::blueprint::manifest_single_value_param;
-                    static manifest_type manifest =
-                        manifest_type(std::shared_ptr<manifest_param>(new manifest_single_value_param(15)), false);
-                    return manifest;
+        static constexpr std::size_t get_rows_amount(std::size_t witnesses) {
+            return rounds_amount / states_per_row(witnesses) + 1;
+        }
+
+        static constexpr std::size_t get_gates_amount(std::size_t witnesses) {
+            return (rounds_amount - 1) / states_per_row(witnesses) + 1;
+        }
+
+        // Fixed layouts expose their compile-time counts. Query the actual witness count for dynamic layouts.
+        static constexpr std::size_t rounds_per_row = Layout::is_fixed ? states_per_row(0) : std::dynamic_extent;
+        static constexpr std::size_t gates_amount = Layout::is_fixed ? get_gates_amount(0) : std::dynamic_extent;
+
+        const std::size_t row_capacity = states_per_row(this->witness_amount());
+        const std::size_t rows_amount = get_rows_amount(this->witness_amount());
+        const std::string component_name = "poseidon hash";
+
+        class gate_manifest_type : public component_gate_manifest {
+            std::size_t witnesses;
+
+        public:
+            gate_manifest_type()
+                requires(Layout::is_fixed)
+                : witnesses(Layout::witness_columns) {
+            }
+
+            explicit gate_manifest_type(std::size_t witnesses) : witnesses(witnesses) {
+            }
+
+            bool operator<(const component_gate_manifest *other) const override {
+                return states_per_row(witnesses) <
+                       states_per_row(static_cast<const gate_manifest_type *>(other)->witnesses);
+            }
+
+            std::uint32_t gates_amount() const override {
+                return get_gates_amount(witnesses);
+            }
+        };
+
+        static gate_manifest get_gate_manifest(std::size_t witnesses) {
+            return gate_manifest(gate_manifest_type(witnesses));
+        }
+
+        static manifest_type get_manifest() {
+            return witness_layout::manifest<Layout>(state_size, cells_amount + state_size, state_size);
+        }
+
+        struct input_type {
+            std::array<var, state_size> input_state;
+
+            std::vector<std::reference_wrapper<var>> all_vars() {
+                return {input_state[0], input_state[1], input_state[2]};
+            }
+        };
+
+        struct result_type {
+            std::array<var, state_size> output_state {};
+
+            result_type() = default;
+
+            result_type(const poseidon &component, std::size_t start_row) {
+                const auto row = start_row + component.rows_amount - 1;
+                for (std::size_t i = 0; i < state_size; ++i) {
+                    output_state[i] = var(component.column(rounds_amount, i), row, false);
                 }
+            }
 
-                constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
-                    return rounds_amount / rounds_per_row + 1;
-                }
+            std::vector<std::reference_wrapper<var>> all_vars() {
+                return {output_state[0], output_state[1], output_state[2]};
+            }
+        };
 
-                struct input_type {
-                    std::array<var, state_size> input_state;
+        std::size_t column(std::size_t state, std::size_t lane) const {
+            return this->W((state % row_capacity) * state_size + lane);
+        }
 
-                    std::vector<std::reference_wrapper<var>> all_vars() {
-                        return {input_state[0], input_state[1], input_state[2]};
-                    }
-                };
-
-                struct result_type {
-                    std::array<var, state_size> output_state = {var(0, 0, false), var(0, 0, false), var(0, 0, false)};
-
-                    result_type(const poseidon<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                                               FieldType> &component,
-                                std::uint32_t start_row_index) {
-                        output_state = {var(component.W(0), start_row_index + component.rows_amount - 1, false),
-                                        var(component.W(1), start_row_index + component.rows_amount - 1, false),
-                                        var(component.W(2), start_row_index + component.rows_amount - 1, false)};
-                    }
-
-                    std::vector<std::reference_wrapper<var>> all_vars() {
-                        return {output_state[0], output_state[1], output_state[2]};
-                    }
-                };
-
-                constexpr static std::array<std::array<typename FieldType::value_type, state_size>, state_size>
-                    mds_constants() {
-                    return mds;
-                }
-
-                template<typename ContainerType>
-                explicit poseidon(ContainerType witness) : component_type(witness, {}, {}, get_manifest()) {};
-
-                template<typename WitnessContainerType, typename ConstantContainerType,
-                         typename PublicInputContainerType>
-                poseidon(WitnessContainerType witness, ConstantContainerType constant,
-                         PublicInputContainerType public_input) :
-                    component_type(witness, constant, public_input, get_manifest()) {};
-
-                poseidon(std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
-                         std::initializer_list<typename component_type::constant_container_type::value_type>
-                             constants,
-                         std::initializer_list<typename component_type::public_input_container_type::value_type>
-                             public_inputs) : component_type(witnesses, constants, public_inputs, get_manifest()) { };
+        // The same round expression generates assignment values and gate constraints.
+        template<typename Word>
+        static auto apply_round(const std::array<Word, state_size> &state, std::size_t round) {
+            const auto x = state[0].pow(sbox_alpha);
+            const auto y = state[1].pow(sbox_alpha);
+            const auto z = state[2].pow(sbox_alpha);
+            const auto mix = [&](std::size_t i) {
+                return x * mds[i][0] + y * mds[i][1] + z * mds[i][2] + round_constant[round][i];
             };
+            return std::array {mix(0), mix(1), mix(2)};
+        }
 
-            template<typename BlueprintFieldType, typename FieldType>
-            using plonk_poseidon = poseidon<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, FieldType>;
+        template<typename Witnesses>
+        explicit poseidon(Witnesses witness) :
+            component_type(witness, std::array<std::uint32_t, 0> {}, std::array<std::uint32_t, 0> {}, get_manifest(), Layout {}) {
+        }
 
-            template<typename BlueprintFieldType, typename FieldType>
-            typename plonk_poseidon<BlueprintFieldType, FieldType>::result_type generate_assignments(
-                const plonk_poseidon<BlueprintFieldType, FieldType> &component,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_poseidon<BlueprintFieldType, FieldType>::input_type instance_input,
-                const std::uint32_t start_row_index) {
-                using component_type = plonk_poseidon<BlueprintFieldType, FieldType>;
+        template<typename Witnesses, typename Constants, typename PublicInputs>
+        poseidon(Witnesses witness, Constants constant, PublicInputs public_input) :
+            component_type(witness, constant, public_input, get_manifest(), Layout {}) {
+        }
 
-                constexpr static const std::uint32_t state_size = component_type::state_size;
+        poseidon(std::initializer_list<std::uint32_t> witnesses, std::initializer_list<std::uint32_t> constants,
+                 std::initializer_list<std::uint32_t> public_inputs) :
+            component_type(witnesses, constants, public_inputs, get_manifest(), Layout {}) {
+        }
+    };
 
-                std::array<typename BlueprintFieldType::value_type, state_size> state = {
-                    var_value(assignment, instance_input.input_state[0]),
-                    var_value(assignment, instance_input.input_state[1]),
-                    var_value(assignment, instance_input.input_state[2])};
-                std::array<typename BlueprintFieldType::value_type, state_size> next_state;
+    template<typename BlueprintFieldType, typename FieldType, typename Layout = witness_layout::fixed<15>>
+    using plonk_poseidon = poseidon<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, FieldType, Layout>;
 
-                std::size_t row = start_row_index;
-                assignment.witness(component.W(0), row) = state[0];
-                assignment.witness(component.W(1), row) = state[1];
-                assignment.witness(component.W(2), row) = state[2];
-
-                static_assert(state_size == 3);
-
-                for (std::size_t i = row; i < row + component.rows_amount - 1; i++) {
-                    for (std::size_t j = 0; j < state_size; j++) {
-                        next_state[j] = state[0].pow(component_type::sbox_alpha) * component_type::mds[j][0] +
-                                        state[1].pow(component_type::sbox_alpha) * component_type::mds[j][1] +
-                                        state[2].pow(component_type::sbox_alpha) * component_type::mds[j][2] +
-                                        component_type::round_constant[(i - row) * 5][j];
-                    }
-
-                    assignment.witness(component.W(3), i) = next_state[0];
-                    assignment.witness(component.W(4), i) = next_state[1];
-                    assignment.witness(component.W(5), i) = next_state[2];
-                    state = next_state;
-                    for (std::uint32_t j = 0; j < state_size; j++) {
-                        next_state[j] = state[0].pow(component_type::sbox_alpha) * component_type::mds[j][0] +
-                                        state[1].pow(component_type::sbox_alpha) * component_type::mds[j][1] +
-                                        state[2].pow(component_type::sbox_alpha) * component_type::mds[j][2] +
-                                        component_type::round_constant[(i - row) * 5 + 1][j];
-                    }
-                    assignment.witness(component.W(6), i) = next_state[0];
-                    assignment.witness(component.W(7), i) = next_state[1];
-                    assignment.witness(component.W(8), i) = next_state[2];
-                    state = next_state;
-                    for (std::uint32_t j = 0; j < state_size; j++) {
-                        next_state[j] = state[0].pow(component_type::sbox_alpha) * component_type::mds[j][0] +
-                                        state[1].pow(component_type::sbox_alpha) * component_type::mds[j][1] +
-                                        state[2].pow(component_type::sbox_alpha) * component_type::mds[j][2] +
-                                        component_type::round_constant[(i - row) * 5 + 2][j];
-                    }
-                    assignment.witness(component.W(9), i) = next_state[0];
-                    assignment.witness(component.W(10), i) = next_state[1];
-                    assignment.witness(component.W(11), i) = next_state[2];
-                    state = next_state;
-                    for (std::uint32_t j = 0; j < state_size; j++) {
-                        next_state[j] = state[0].pow(component_type::sbox_alpha) * component_type::mds[j][0] +
-                                        state[1].pow(component_type::sbox_alpha) * component_type::mds[j][1] +
-                                        state[2].pow(component_type::sbox_alpha) * component_type::mds[j][2] +
-                                        component_type::round_constant[(i - row) * 5 + 3][j];
-                    }
-                    assignment.witness(component.W(12), i) = next_state[0];
-                    assignment.witness(component.W(13), i) = next_state[1];
-                    assignment.witness(component.W(14), i) = next_state[2];
-                    state = next_state;
-                    for (std::uint32_t j = 0; j < state_size; j++) {
-                        next_state[j] = state[0].pow(component_type::sbox_alpha) * component_type::mds[j][0] +
-                                        state[1].pow(component_type::sbox_alpha) * component_type::mds[j][1] +
-                                        state[2].pow(component_type::sbox_alpha) * component_type::mds[j][2] +
-                                        component_type::round_constant[(i - row) * 5 + 4][j];
-                    }
-                    assignment.witness(component.W(0), i + 1) = next_state[0];
-                    assignment.witness(component.W(1), i + 1) = next_state[1];
-                    assignment.witness(component.W(2), i + 1) = next_state[2];
-                    state = next_state;
-                }
-
-                return typename plonk_poseidon<BlueprintFieldType, FieldType>::result_type(component, start_row_index);
+    template<typename Field, typename FieldType, typename Layout>
+    typename plonk_poseidon<Field, FieldType, Layout>::result_type
+        generate_assignments(const plonk_poseidon<Field, FieldType, Layout> &component,
+                             assignment<crypto3::zk::snark::plonk_constraint_system<Field>> &assignment,
+                             const typename plonk_poseidon<Field, FieldType, Layout>::input_type &input,
+                             std::size_t start_row) {
+        using component_type = plonk_poseidon<Field, FieldType, Layout>;
+        std::array<typename Field::value_type, component_type::state_size> state;
+        for (std::size_t i = 0; i < state.size(); ++i) {
+            state[i] = var_value(assignment, input.input_state[i]);
+            assignment.witness(component.column(0, i), start_row) = state[i];
+        }
+        for (std::size_t round = 0; round < component_type::rounds_amount; ++round) {
+            state = component_type::apply_round(state, round);
+            const auto row = start_row + (round + 1) / component.row_capacity;
+            for (std::size_t i = 0; i < state.size(); ++i) {
+                assignment.witness(component.column(round + 1, i), row) = state[i];
             }
+        }
+        return {component, start_row};
+    }
 
-            template<typename BlueprintFieldType, typename FieldType>
-            std::array<std::size_t, plonk_poseidon<BlueprintFieldType, FieldType>::rounds_amount /
-                                        plonk_poseidon<BlueprintFieldType, FieldType>::rounds_per_row>
-                generate_gates(
-                    const plonk_poseidon<BlueprintFieldType, FieldType> &component,
-                    circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                    assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                    const typename plonk_poseidon<BlueprintFieldType, FieldType>::input_type &instance_input) {
-                using component_type = plonk_poseidon<BlueprintFieldType, FieldType>;
-                using var = typename component_type::var;
-
-                std::array<std::size_t, component_type::rounds_amount / component_type::rounds_per_row> selectors;
-
-                std::size_t j = 0;
-                for (std::size_t z = 0; z < component_type::rounds_amount; z += component_type::rounds_per_row) {
-                    auto constraint_1 =
-                        var(component.W(3), 0) -
-                        (var(component.W(0), 0).pow(component_type::sbox_alpha) * component_type::mds[0][0] +
-                         var(component.W(1), 0).pow(component_type::sbox_alpha) * component_type::mds[0][1] +
-                         var(component.W(2), 0).pow(component_type::sbox_alpha) * component_type::mds[0][2] +
-                         component_type::round_constant[z][0]);
-                    auto constraint_2 =
-                        var(component.W(4), 0) -
-                        (var(component.W(0), 0).pow(component_type::sbox_alpha) * component_type::mds[1][0] +
-                         var(component.W(1), 0).pow(component_type::sbox_alpha) * component_type::mds[1][1] +
-                         var(component.W(2), 0).pow(component_type::sbox_alpha) * component_type::mds[1][2] +
-                         component_type::round_constant[z][1]);
-                    auto constraint_3 =
-                        var(component.W(5), 0) -
-                        (var(component.W(0), 0).pow(component_type::sbox_alpha) * component_type::mds[2][0] +
-                         var(component.W(1), 0).pow(component_type::sbox_alpha) * component_type::mds[2][1] +
-                         var(component.W(2), 0).pow(component_type::sbox_alpha) * component_type::mds[2][2] +
-                         component_type::round_constant[z][2]);
-
-                    auto constraint_4 =
-                        var(component.W(6), 0) -
-                        (var(component.W(3), 0).pow(component_type::sbox_alpha) * component_type::mds[0][0] +
-                         var(component.W(4), 0).pow(component_type::sbox_alpha) * component_type::mds[0][1] +
-                         var(component.W(5), 0).pow(component_type::sbox_alpha) * component_type::mds[0][2] +
-                         component_type::round_constant[z + 1][0]);
-                    auto constraint_5 =
-                        var(component.W(7), 0) -
-                        (var(component.W(3), 0).pow(component_type::sbox_alpha) * component_type::mds[1][0] +
-                         var(component.W(4), 0).pow(component_type::sbox_alpha) * component_type::mds[1][1] +
-                         var(component.W(5), 0).pow(component_type::sbox_alpha) * component_type::mds[1][2] +
-                         component_type::round_constant[z + 1][1]);
-                    auto constraint_6 =
-                        var(component.W(8), 0) -
-                        (var(component.W(3), 0).pow(component_type::sbox_alpha) * component_type::mds[2][0] +
-                         var(component.W(4), 0).pow(component_type::sbox_alpha) * component_type::mds[2][1] +
-                         var(component.W(5), 0).pow(component_type::sbox_alpha) * component_type::mds[2][2] +
-                         component_type::round_constant[z + 1][2]);
-
-                    auto constraint_7 =
-                        var(component.W(9), 0) -
-                        (var(component.W(6), 0).pow(component_type::sbox_alpha) * component_type::mds[0][0] +
-                         var(component.W(7), 0).pow(component_type::sbox_alpha) * component_type::mds[0][1] +
-                         var(component.W(8), 0).pow(component_type::sbox_alpha) * component_type::mds[0][2] +
-                         component_type::round_constant[z + 2][0]);
-
-                    auto constraint_8 =
-                        var(component.W(10), 0) -
-                        (var(component.W(6), 0).pow(component_type::sbox_alpha) * component_type::mds[1][0] +
-                         var(component.W(7), 0).pow(component_type::sbox_alpha) * component_type::mds[1][1] +
-                         var(component.W(8), 0).pow(component_type::sbox_alpha) * component_type::mds[1][2] +
-                         component_type::round_constant[z + 2][1]);
-                    auto constraint_9 =
-                        var(component.W(11), 0) -
-                        (var(component.W(6), 0).pow(component_type::sbox_alpha) * component_type::mds[2][0] +
-                         var(component.W(7), 0).pow(component_type::sbox_alpha) * component_type::mds[2][1] +
-                         var(component.W(8), 0).pow(component_type::sbox_alpha) * component_type::mds[2][2] +
-                         component_type::round_constant[z + 2][2]);
-
-                    auto constraint_10 =
-                        var(component.W(12), 0) -
-                        (var(component.W(9), 0).pow(component_type::sbox_alpha) * component_type::mds[0][0] +
-                         var(component.W(10), 0).pow(component_type::sbox_alpha) * component_type::mds[0][1] +
-                         var(component.W(11), 0).pow(component_type::sbox_alpha) * component_type::mds[0][2] +
-                         component_type::round_constant[z + 3][0]);
-                    auto constraint_11 =
-                        var(component.W(13), 0) -
-                        (var(component.W(9), 0).pow(component_type::sbox_alpha) * component_type::mds[1][0] +
-                         var(component.W(10), 0).pow(component_type::sbox_alpha) * component_type::mds[1][1] +
-                         var(component.W(11), 0).pow(component_type::sbox_alpha) * component_type::mds[1][2] +
-                         component_type::round_constant[z + 3][1]);
-                    auto constraint_12 =
-                        var(component.W(14), 0) -
-                        (var(component.W(9), 0).pow(component_type::sbox_alpha) * component_type::mds[2][0] +
-                         var(component.W(10), 0).pow(component_type::sbox_alpha) * component_type::mds[2][1] +
-                         var(component.W(11), 0).pow(component_type::sbox_alpha) * component_type::mds[2][2] +
-                         component_type::round_constant[z + 3][2]);
-
-                    auto constraint_13 =
-                        var(component.W(0), +1) -
-                        (var(component.W(12), 0).pow(component_type::sbox_alpha) * component_type::mds[0][0] +
-                         var(component.W(13), 0).pow(component_type::sbox_alpha) * component_type::mds[0][1] +
-                         var(component.W(14), 0).pow(component_type::sbox_alpha) * component_type::mds[0][2] +
-                         component_type::round_constant[z + 4][0]);
-                    auto constraint_14 =
-                        var(component.W(1), +1) -
-                        (var(component.W(12), 0).pow(component_type::sbox_alpha) * component_type::mds[1][0] +
-                         var(component.W(13), 0).pow(component_type::sbox_alpha) * component_type::mds[1][1] +
-                         var(component.W(14), 0).pow(component_type::sbox_alpha) * component_type::mds[1][2] +
-                         component_type::round_constant[z + 4][1]);
-                    auto constraint_15 =
-                        var(component.W(2), +1) -
-                        (var(component.W(12), 0).pow(component_type::sbox_alpha) * component_type::mds[2][0] +
-                         var(component.W(13), 0).pow(component_type::sbox_alpha) * component_type::mds[2][1] +
-                         var(component.W(14), 0).pow(component_type::sbox_alpha) * component_type::mds[2][2] +
-                         component_type::round_constant[z + 4][2]);
-                    selectors[j] =
-                        bp.add_gate({constraint_1, constraint_2, constraint_3, constraint_4, constraint_5, constraint_6,
-                                     constraint_7, constraint_8, constraint_9, constraint_10, constraint_11,
-                                     constraint_12, constraint_13, constraint_14, constraint_15});
-                    j++;
-                }
-                return selectors;
+    template<typename Field, typename FieldType, typename Layout>
+    auto generate_gates(const plonk_poseidon<Field, FieldType, Layout> &component,
+                        circuit<crypto3::zk::snark::plonk_constraint_system<Field>> &bp,
+                        assignment<crypto3::zk::snark::plonk_constraint_system<Field>> &,
+                        const typename plonk_poseidon<Field, FieldType, Layout>::input_type &) {
+        using component_type = plonk_poseidon<Field, FieldType, Layout>;
+        using var = typename component_type::var;
+        auto selectors = [&] {
+            if constexpr (Layout::is_fixed) {
+                return std::array<std::size_t, component_type::gates_amount> {};
+            } else {
+                return std::vector<std::size_t>(component_type::get_gates_amount(component.witness_amount()));
             }
-
-            template<typename BlueprintFieldType, typename FieldType>
-            void generate_copy_constraints(
-                const plonk_poseidon<BlueprintFieldType, FieldType> &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_poseidon<BlueprintFieldType, FieldType>::input_type &instance_input,
-                const std::size_t start_row_index) {
-                // CRITICAL: these copy constraints might not be sufficient, but are definitely required.
-                // I've added copy constraints for the inputs, but internal ones might be missing
-                // Proceed with care
-                using var = typename plonk_poseidon<BlueprintFieldType, FieldType>::var;
-                for (std::size_t i = 0; i < 3; i++) {
-                    bp.add_copy_constraint(
-                        {var(component.W(i), start_row_index, false), instance_input.input_state[i]});
+        }();
+        for (std::size_t row = 0; row < selectors.size(); ++row) {
+            const auto first = row * component.row_capacity;
+            std::vector<crypto3::zk::snark::plonk_constraint<Field>> constraints;
+            const auto end = std::min(first + component.row_capacity, component_type::rounds_amount);
+            for (std::size_t round = first; round < end; ++round) {
+                std::array<var, component_type::state_size> state;
+                for (std::size_t i = 0; i < state.size(); ++i) {
+                    state[i] = var(component.column(round, i), 0, true);
+                }
+                const auto next = component_type::apply_round(state, round);
+                const int rotation = round + 1 == first + component.row_capacity ? 1 : 0;
+                for (std::size_t i = 0; i < state.size(); ++i) {
+                    constraints.emplace_back(var(component.column(round + 1, i), rotation, true) - next[i]);
                 }
             }
+            selectors[row] = bp.add_gate(constraints);
+        }
+        return selectors;
+    }
 
-            template<typename BlueprintFieldType, typename FieldType>
-            typename plonk_poseidon<BlueprintFieldType, FieldType>::result_type generate_circuit(
-                const plonk_poseidon<BlueprintFieldType, FieldType> &component,
-                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_poseidon<BlueprintFieldType, FieldType>::input_type &instance_input,
-                const std::size_t start_row_index) {
-                auto selector_indices = generate_gates(component, bp, assignment, instance_input);
-                for (std::size_t z = 0, i = 0; z < plonk_poseidon<BlueprintFieldType, FieldType>::rounds_amount;
-                     z += plonk_poseidon<BlueprintFieldType, FieldType>::rounds_per_row, i++) {
-                    assignment.enable_selector(selector_indices[i], start_row_index + i);
-                }
+    template<typename Field, typename FieldType, typename Layout>
+    void generate_copy_constraints(const plonk_poseidon<Field, FieldType, Layout> &component,
+                                   circuit<crypto3::zk::snark::plonk_constraint_system<Field>> &bp,
+                                   assignment<crypto3::zk::snark::plonk_constraint_system<Field>> &,
+                                   const typename plonk_poseidon<Field, FieldType, Layout>::input_type &input,
+                                   std::size_t start_row) {
+        using var = typename plonk_poseidon<Field, FieldType, Layout>::var;
+        for (std::size_t i = 0; i < input.input_state.size(); ++i) {
+            bp.add_copy_constraint({var(component.column(0, i), start_row, false), input.input_state[i]});
+        }
+    }
 
-                generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
-                return typename plonk_poseidon<BlueprintFieldType, FieldType>::result_type(component, start_row_index);
-            }
-        }    // namespace components
-    }    // namespace blueprint
-}    // namespace nil
+    template<typename Field, typename FieldType, typename Layout>
+    typename plonk_poseidon<Field, FieldType, Layout>::result_type
+        generate_circuit(const plonk_poseidon<Field, FieldType, Layout> &component,
+                         circuit<crypto3::zk::snark::plonk_constraint_system<Field>> &bp,
+                         assignment<crypto3::zk::snark::plonk_constraint_system<Field>> &assignment,
+                         const typename plonk_poseidon<Field, FieldType, Layout>::input_type &input,
+                         std::size_t start_row) {
+        const auto selectors = generate_gates(component, bp, assignment, input);
+        for (std::size_t row = 0; row < selectors.size(); ++row) {
+            assignment.enable_selector(selectors[row], start_row + row);
+        }
+        generate_copy_constraints(component, bp, assignment, input, start_row);
+        return {component, start_row};
+    }
+}    // namespace nil::blueprint::components
 
 #endif    // CRYPTO3_BLUEPRINT_PLONK_POSEIDON_HPP

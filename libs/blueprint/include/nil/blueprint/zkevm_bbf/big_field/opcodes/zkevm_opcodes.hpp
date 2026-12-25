@@ -102,69 +102,80 @@
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/logx.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/address.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field {
-    template<typename BlueprintFieldType>
-    std::map<zkevm_opcode, std::shared_ptr<opcode_abstract<BlueprintFieldType>>> get_opcode_implementations() {
-        std::map<zkevm_opcode, std::shared_ptr<opcode_abstract<BlueprintFieldType>>> opcodes;
+namespace nil {
+    namespace blueprint {
+        namespace bbf {
+            namespace zkevm_big_field {
+                template<typename BlueprintFieldType>
+                std::map<zkevm_opcode, std::shared_ptr<opcode_abstract<BlueprintFieldType>>>
+                get_opcode_implementations() {
+                    std::map<zkevm_opcode, std::shared_ptr<opcode_abstract<BlueprintFieldType>>> opcodes;
 #include <nil/blueprint/zkevm_bbf/opcodes/common_registry.inc>
 
-        opcodes[zkevm_opcode::EXP] = std::make_shared<zkevm_exp_operation<BlueprintFieldType>>();
-        opcodes[zkevm_opcode::SLT] = std::make_shared<zkevm_scmp_operation<BlueprintFieldType>>(scmp_type::C_SLT);
-        opcodes[zkevm_opcode::SGT] = std::make_shared<zkevm_scmp_operation<BlueprintFieldType>>(scmp_type::C_SGT);
-        opcodes[zkevm_opcode::EQ] = std::make_shared<zkevm_eq_operation<BlueprintFieldType>>();
-        opcodes[zkevm_opcode::KECCAK256] = std::make_shared<zkevm_keccak_operation<BlueprintFieldType>>();
+                    opcodes[zkevm_opcode::EXP] = std::make_shared<zkevm_exp_operation<BlueprintFieldType>>();
+                    opcodes[zkevm_opcode::SLT] = std::make_shared<zkevm_scmp_operation<BlueprintFieldType>>(
+                        scmp_type::C_SLT);
+                    opcodes[zkevm_opcode::SGT] = std::make_shared<zkevm_scmp_operation<BlueprintFieldType>>(
+                        scmp_type::C_SGT);
+                    opcodes[zkevm_opcode::EQ] = std::make_shared<zkevm_eq_operation<BlueprintFieldType>>();
+                    opcodes[zkevm_opcode::KECCAK256] = std::make_shared<zkevm_keccak_operation<BlueprintFieldType>>();
 
-        opcodes[zkevm_opcode::SLOAD] = std::make_shared<zkevm_sload_operation<BlueprintFieldType>>();
-        opcodes[zkevm_opcode::SSTORE] = std::make_shared<zkevm_sstore_operation<BlueprintFieldType>>();
+                    opcodes[zkevm_opcode::SLOAD] = std::make_shared<zkevm_sload_operation<BlueprintFieldType>>();
+                    opcodes[zkevm_opcode::SSTORE] = std::make_shared<zkevm_sstore_operation<BlueprintFieldType>>();
 
-        opcodes[zkevm_opcode::TLOAD] = std::make_shared<zkevm_tload_operation<BlueprintFieldType>>();
-        opcodes[zkevm_opcode::TSTORE] = std::make_shared<zkevm_tstore_operation<BlueprintFieldType>>();
+                    opcodes[zkevm_opcode::TLOAD] = std::make_shared<zkevm_tload_operation<BlueprintFieldType>>();
+                    opcodes[zkevm_opcode::TSTORE] = std::make_shared<zkevm_tstore_operation<BlueprintFieldType>>();
 
-        opcodes[zkevm_opcode::CALLDATACOPY] = std::make_shared<zkevm_calldatacopy_operation<BlueprintFieldType>>();
+                    opcodes[zkevm_opcode::CALLDATACOPY] = std::make_shared<zkevm_calldatacopy_operation<
+                        BlueprintFieldType>>();
 
-        opcodes[zkevm_opcode::MCOPY] = std::make_shared<zkevm_mcopy_operation<BlueprintFieldType>>();
-        opcodes[zkevm_opcode::RETURNDATACOPY] = std::make_shared<zkevm_returndatacopy_operation<BlueprintFieldType>>();
+                    opcodes[zkevm_opcode::MCOPY] = std::make_shared<zkevm_mcopy_operation<BlueprintFieldType>>();
+                    opcodes[zkevm_opcode::RETURNDATACOPY] = std::make_shared<zkevm_returndatacopy_operation<
+                        BlueprintFieldType>>();
 
-        opcodes[zkevm_opcode::RETURNDATASIZE] = std::make_shared<zkevm_returndatasize_operation<BlueprintFieldType>>();
+                    opcodes[zkevm_opcode::RETURNDATASIZE] = std::make_shared<zkevm_returndatasize_operation<
+                        BlueprintFieldType>>();
 
-        zkevm_common::register_log_family<zkevm_logx_operation<BlueprintFieldType>>(opcodes);
+                    zkevm_common::register_log_family<zkevm_logx_operation<BlueprintFieldType>>(opcodes);
 
-        opcodes[zkevm_opcode::REVERT] = std::make_shared<zkevm_revert_operation<BlueprintFieldType>>();
+                    opcodes[zkevm_opcode::REVERT] = std::make_shared<zkevm_revert_operation<BlueprintFieldType>>();
 
-        opcodes[zkevm_opcode::err1] = std::make_shared<zkevm_err1_operation<BlueprintFieldType>>();
-        // This is the packed registry. The authenticated-call overload builds the limb registry
-        // and its bytecode, chronology, copy and frame tables as a single execution relation.
-        opcodes[zkevm_opcode::end_call] = std::make_shared<zkevm_end_call_operation<BlueprintFieldType>>();
-        return opcodes;
-    }
+                    opcodes[zkevm_opcode::err1] = std::make_shared<zkevm_err1_operation<BlueprintFieldType>>();
+                    // This is the packed registry. The authenticated-call overload builds the limb registry
+                    // and its bytecode, chronology, copy and frame tables as a single execution relation.
+                    opcodes[zkevm_opcode::end_call] = std::make_shared<zkevm_end_call_operation<BlueprintFieldType>>();
+                    return opcodes;
+                }
 
-    template<typename FieldType>
-    const std::vector<zkevm_opcode> &get_opcode_selector_list() {
-        static const auto selectors = [] {
-            std::vector<zkevm_opcode> result;
-            for (const auto &[opcode, implementation] : get_opcode_implementations<FieldType>()) {
-                result.push_back(opcode);
+                template<typename FieldType>
+                const std::vector<zkevm_opcode> &get_opcode_selector_list() {
+                    static const auto selectors = [] {
+                        std::vector<zkevm_opcode> result;
+                        for (const auto &[opcode, implementation]: get_opcode_implementations<FieldType>()) {
+                            result.push_back(opcode);
+                        }
+                        return result;
+                    }();
+                    return selectors;
+                }
+
+                template<typename FieldType>
+                std::size_t opcode_selector_index(std::size_t number) {
+                    static const auto indices = [] {
+                        std::map<std::size_t, std::size_t> result;
+                        const auto &selectors = get_opcode_selector_list<FieldType>();
+                        for (std::size_t i = 0; i < selectors.size(); ++i) {
+                            result.emplace(opcode_to_number(selectors[i]), i);
+                        }
+                        return result;
+                    }();
+                    const auto it = indices.find(number);
+                    if (it == indices.end()) {
+                        throw std::invalid_argument("Unsupported big-field zkEVM opcode " + std::to_string(number));
+                    }
+                    return it->second;
+                }
             }
-            return result;
-        }();
-        return selectors;
-    }
-
-    template<typename FieldType>
-    std::size_t opcode_selector_index(std::size_t number) {
-        static const auto indices = [] {
-            std::map<std::size_t, std::size_t> result;
-            const auto &selectors = get_opcode_selector_list<FieldType>();
-            for (std::size_t i = 0; i < selectors.size(); ++i) {
-                result.emplace(opcode_to_number(selectors[i]), i);
-            }
-            return result;
-        }();
-        const auto it = indices.find(number);
-        if (it == indices.end()) {
-            throw std::invalid_argument("Unsupported big-field zkEVM opcode " + std::to_string(number));
         }
-        return it->second;
     }
-
-}    // namespace nil::blueprint::bbf::zkevm_big_field
+} // namespace nil::blueprint::bbf::zkevm_big_field

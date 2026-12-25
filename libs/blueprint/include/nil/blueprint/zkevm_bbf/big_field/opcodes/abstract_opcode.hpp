@@ -27,10 +27,17 @@
 #include <nil/blueprint/zkevm_bbf/opcodes/abstract_opcode.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/subcomponents/zkevm_state_vars.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field {
-    template<typename FieldType, GenerationStage Stage>
-    using opcode_input_type = zkevm_common::opcode_input_type<Stage, zkevm_state_vars<FieldType>>;
+namespace nil {
+    namespace blueprint {
+        namespace bbf {
+            namespace zkevm_big_field {
+                template<typename FieldType, GenerationStage Stage>
+                using opcode_input_type = zkevm_common::opcode_input_type<Stage, zkevm_state_vars<FieldType>>;
 
-    template<typename FieldType>
-    class opcode_abstract : public zkevm_common::opcode_abstract<FieldType, zkevm_state_vars<FieldType>> { };
-}    // namespace nil::blueprint::bbf::zkevm_big_field
+                template<typename FieldType>
+                class opcode_abstract : public zkevm_common::opcode_abstract<FieldType, zkevm_state_vars<FieldType>> {
+                };
+            }
+        }
+    }
+} // namespace nil::blueprint::bbf::zkevm_big_field

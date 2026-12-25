@@ -9,7 +9,10 @@
 #include <utility>
 #include <vector>
 
+#include <nil/blueprint/zkevm_bbf/types/mpt_policies.hpp>
+#include <nil/blueprint/zkevm_bbf/types/ethereum_hash.hpp>
 #include <nil/blueprint/zkevm_bbf/types/ethereum_rlp.hpp>
+#include <nil/blueprint/zkevm_bbf/types/mpt_common.hpp>
 
 namespace nil::blueprint::bbf {
     using ethereum_l1_address = std::array<std::uint8_t, 20>;
@@ -29,16 +32,10 @@ namespace nil::blueprint::bbf {
     namespace ethereum_state_detail {
         using ethereum_rlp::digest;
         using ethereum_rlp::view;
-        using secure_key = std::array<std::uint8_t, 64>;    // Keccak(address), one nibble per element.
+        using secure_key = mpt::bytes;    // Keccak(address), one nibble per element.
 
         inline secure_key key_for(const ethereum_l1_address &address) {
-            const auto hash = ethereum_rlp::keccak(address);
-            secure_key key;
-            for (std::size_t i = 0; i < hash.size(); ++i) {
-                key[2 * i] = hash[i] >> 4;
-                key[2 * i + 1] = hash[i] & 15;
-            }
-            return key;
+            return mpt::ethereum_state_trie_policy<> {}.key(address);
         }
 
         inline digest as_digest(view bytes) {
@@ -71,21 +68,14 @@ namespace nil::blueprint::bbf {
         // Consume an Ethereum hex-prefix encoded path against the secure address key.
         // The odd flag embeds the first nibble in byte zero. Even paths have a zero pad.
         inline bool consume_path(view packed, const secure_key &key, std::size_t &depth) {
-            if (packed.empty() || packed.size() > 33 || packed.front() >> 4 > 3)
-                throw std::invalid_argument("Invalid Ethereum hex-prefix flags or length");
-            const bool odd = packed.front() & 0x10;
-            const bool leaf = packed.front() & 0x20;
-            if (!odd && (packed.front() & 15))
-                throw std::invalid_argument("Invalid even Ethereum path prefix");
-            const std::size_t skip = odd ? 1 : 2;
-            const auto length = 2 * packed.size() - skip;
-            if (length > key.size() - depth || (leaf ? depth + length != key.size() : length == 0))
+            if (packed.size() > 33 || depth > key.size())
+                throw std::invalid_argument("Invalid Ethereum hex-prefix length");
+            const auto [leaf, path] = ethereum_rlp::unpack_hex_prefix(packed);
+            if (leaf ? path.size() != key.size() - depth : path.size() >= key.size() - depth)
                 throw std::invalid_argument("Ethereum compact path has inconsistent key length");
-            for (std::size_t i = skip; i < 2 * packed.size(); ++i) {
-                const auto nibble = (i % 2 == 0) ? (packed[i / 2] >> 4) : (packed[i / 2] & 15);
-                if (nibble != key[depth++])
-                    throw std::invalid_argument("Ethereum proof follows a different address");
-            }
+            if (!std::equal(path.begin(), path.end(), key.begin() + depth))
+                throw std::invalid_argument("Ethereum proof follows a different address");
+            depth += path.size();
             return leaf;
         }
 
@@ -107,7 +97,7 @@ namespace nil::blueprint::bbf {
                 std::array<std::vector<view>, 2> fields;
                 const std::array<view, 2> nodes {before[i], after[i]};
                 for (std::size_t side = 0; side < 2; ++side) {
-                    if (nodes[side].size() > 532 || ethereum_rlp::keccak(nodes[side]) != expected[side])
+                    if (mpt::ethereum_state_trie_policy<> {}.witness_hash(nodes[side]) != expected[side])
                         throw std::invalid_argument("Ethereum account path disagrees with authenticated hash");
                     fields[side] = ethereum_rlp::split_list(nodes[side]);
                 }
@@ -169,7 +159,7 @@ namespace nil::blueprint::bbf {
                                        const std::array<ethereum_account_proof, 3> &after,
                                        std::optional<ethereum_rlp::digest> recipient_code = std::nullopt) {
         using namespace ethereum_state_detail;
-        const auto empty_code = ethereum_rlp::keccak({});
+        const auto &empty_code = ethereum_empty_code_hash;
         const std::array keys {key_for(addresses[0]), key_for(addresses[1]), key_for(addresses[2])};
         if (keys[0] == keys[1] || keys[0] == keys[2] || keys[1] == keys[2])
             throw std::invalid_argument("Ethereum transfer requires distinct sender, recipient and beneficiary");

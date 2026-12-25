@@ -438,10 +438,13 @@ std::pair<test_setup_struct<FieldType>, nil::blueprint::components::detail::dfri
 
     test_setup_struct<FieldType> component_setup = {component_fri_params, batches_sizes, evaluation_points_amount,
                                                     eval_map};
-    nil::blueprint::components::detail::dfri_proof_wrapper<FieldType> public_input(0,    // transcript initial state
-                                                                                   commitments,
-                                                                                   evaluation_points,
-                                                                                   proof);
+    using wrapper = nil::blueprint::components::detail::dfri_proof_wrapper<FieldType>;
+    wrapper public_input(0, commitments, evaluation_points, proof, component_fri_params);
+
+    auto incomplete = proof;
+    incomplete.fri_proof.query_proofs.front().round_proofs.pop_back();
+    BOOST_CHECK_THROW(wrapper(0, commitments, evaluation_points, incomplete, component_fri_params),
+                      std::invalid_argument);
 
     if (print_enabled) {
         export_to_json(proof, fri_params, eval_map, evaluation_points, "data.json");
@@ -450,7 +453,7 @@ std::pair<test_setup_struct<FieldType>, nil::blueprint::components::detail::dfri
     return {component_setup, public_input};
 }
 
-template<typename FieldType, std::size_t WitnessAmount>
+template<typename FieldType, std::size_t WitnessAmount, typename Layout = nil::blueprint::witness_layout::flexible>
 void test_dfri_verifier(const test_setup_struct<FieldType> &test_setup,
                         const nil::blueprint::components::detail::dfri_proof_wrapper<FieldType> &test_input) {
     std::cout << "Test with " << WitnessAmount << " witnesses" << std::endl;
@@ -467,7 +470,7 @@ void test_dfri_verifier(const test_setup_struct<FieldType> &test_setup,
         witnesses[i] = i;
     }
 
-    using component_type = nil::blueprint::components::plonk_dfri_verifier<field_type>;
+    using component_type = nil::blueprint::components::plonk_dfri_verifier<field_type, Layout>;
     using var = crypto3::zk::snark::plonk_variable<val>;
 
     component_type component_instance(
@@ -475,6 +478,13 @@ void test_dfri_verifier(const test_setup_struct<FieldType> &test_setup,
         test_setup.batches_sizes, test_setup.evaluation_points_amount,
         test_setup.eval_map    // fri_params, batches_sizes, evaluation_points_num, eval_map
     );
+
+    BOOST_REQUIRE_EQUAL(component_instance.witness_amount(),
+                        nil::blueprint::witness_layout::columns<Layout>(WitnessAmount));
+    BOOST_REQUIRE_EQUAL(component_instance.rows_amount,
+                        component_type::get_rows_amount(WitnessAmount, test_setup.component_fri_params,
+                                                        test_setup.batches_sizes, test_setup.evaluation_points_amount,
+                                                        test_setup.eval_map));
 
     auto result_check = [](assignment_table_type &, typename component_type::result_type &) { };
 
@@ -495,7 +505,7 @@ void test_dfri_verifier(const test_setup_struct<FieldType> &test_setup,
         component_instance, desc, test_input.vector(), result_check, input_vars,
         nil::blueprint::connectedness_check_type::type::NONE, test_setup.component_fri_params, test_setup.batches_sizes,
         test_setup.evaluation_points_amount, test_setup.eval_map);
-    if constexpr (WitnessAmount == 15) {
+    if constexpr (nil::blueprint::witness_layout::columns<Layout>(WitnessAmount) == 15) {
         auto corrupted = test_input.vector();
         corrupted.at(input_vars.final_polynomial.at(0).rotation) += val::one();
         nil::crypto3::test_component_to_fail<component_type, field_type, hash_type, 9>(
@@ -516,6 +526,7 @@ void test_multiple_arithmetizations(
     std::cout << "Load proof" << std::endl;
 
     test_dfri_verifier<field_type, 15>(test_setup, test_input);
+    test_dfri_verifier<field_type, 21, nil::blueprint::witness_layout::fixed<15>>(test_setup, test_input);
     test_dfri_verifier<field_type, 42>(test_setup, test_input);
     test_dfri_verifier<field_type, 84>(test_setup, test_input);
     test_dfri_verifier<field_type, 168>(test_setup, test_input);

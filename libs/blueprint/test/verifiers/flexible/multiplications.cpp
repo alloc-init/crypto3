@@ -22,7 +22,7 @@
 // SOFTWARE.
 //---------------------------------------------------------------------------//
 
-#define BOOST_TEST_MODULE blueprint_verifiers_placeholder_flexible_multiplications_test
+#define BOOST_TEST_MODULE blueprint_verifiers_placeholder_multiplications_test
 
 #include <boost/test/unit_test.hpp>
 
@@ -39,14 +39,15 @@
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
-#include <nil/blueprint/components/systems/snark/plonk/flexible/multiplications.hpp>
+#include <nil/blueprint/components/systems/snark/plonk/verifier/batch_arithmetic.hpp>
 
 #include "../../test_plonk_component.hpp"
 
 using namespace nil;
 
-template<typename BlueprintFieldType, std::size_t WitnessColumns, std::size_t ArraySize>
-void test_flexible_multiplication(
+template<typename BlueprintFieldType, std::size_t WitnessColumns, std::size_t ArraySize,
+         typename Layout = blueprint::witness_layout::flexible>
+void test_multiplication(
     const std::vector<std::pair<typename BlueprintFieldType::value_type, typename BlueprintFieldType::value_type>>
         &array,
     bool check_each_output = false) {
@@ -63,7 +64,7 @@ void test_flexible_multiplication(
     using value_type = typename BlueprintFieldType::value_type;
     using var = crypto3::zk::snark::plonk_variable<value_type>;
 
-    using component_type = blueprint::components::flexible_multiplications<ArithmetizationType, BlueprintFieldType>;
+    using component_type = blueprint::components::multiplications<ArithmetizationType, BlueprintFieldType, Layout>;
 
     typename component_type::input_type instance_input;
     instance_input.arr.reserve(ArraySize);
@@ -97,13 +98,16 @@ void test_flexible_multiplication(
 
     component_type component_instance =
         component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, ArraySize);
+    constexpr auto width = blueprint::witness_layout::columns<Layout>(WitnessColumns);
+    BOOST_CHECK_EQUAL(component_instance.witness_amount(), width);
+    BOOST_CHECK_EQUAL(component_instance.rows_amount, component_type::get_rows_amount(WitnessColumns, ArraySize));
     // Each output must connect to the inputs of its own independent operation.
     auto connectedness = nil::blueprint::connectedness_check_type::type::WEAK;
     nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
         component_instance, desc, public_input, result_check, instance_input, connectedness, ArraySize);
 
     if (check_each_output) {
-        constexpr std::size_t per_row = WitnessColumns / 3;
+        constexpr std::size_t per_row = width / 3;
         for (std::size_t i = 0; i < ArraySize; ++i) {
             const value_type wrong = (array[i].first * array[i].second) + value_type::one();
             const std::map<std::pair<std::size_t, std::size_t>, value_type> patch = {
@@ -118,23 +122,23 @@ void test_flexible_multiplication(
 }
 
 template<typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
-void flexible_multiplication_tests() {
+void multiplication_tests() {
     static boost::random::mt19937 seed_seq;
     static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
     boost::random::uniform_int_distribution<> t_dist(0, 1);
 
     for (std::size_t i = 0; i < RandomTestsAmount; i++) {
-        test_flexible_multiplication<BlueprintFieldType, WitnessAmount, 3>({{generate_random(), generate_random()},
-                                                                            {generate_random(), generate_random()},
-                                                                            {generate_random(), generate_random()}});
-        test_flexible_multiplication<BlueprintFieldType, WitnessAmount, 8>({{generate_random(), generate_random()},
-                                                                            {generate_random(), generate_random()},
-                                                                            {generate_random(), generate_random()},
-                                                                            {generate_random(), generate_random()},
-                                                                            {generate_random(), generate_random()},
-                                                                            {generate_random(), generate_random()},
-                                                                            {generate_random(), generate_random()},
-                                                                            {generate_random(), generate_random()}});
+        test_multiplication<BlueprintFieldType, WitnessAmount, 3>({{generate_random(), generate_random()},
+                                                                   {generate_random(), generate_random()},
+                                                                   {generate_random(), generate_random()}});
+        test_multiplication<BlueprintFieldType, WitnessAmount, 8>({{generate_random(), generate_random()},
+                                                                   {generate_random(), generate_random()},
+                                                                   {generate_random(), generate_random()},
+                                                                   {generate_random(), generate_random()},
+                                                                   {generate_random(), generate_random()},
+                                                                   {generate_random(), generate_random()},
+                                                                   {generate_random(), generate_random()},
+                                                                   {generate_random(), generate_random()}});
     }
 }
 
@@ -145,24 +149,34 @@ BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
 BOOST_AUTO_TEST_CASE(blueprint_plonk_test_vesta) {
     using field_type = typename crypto3::algebra::curves::vesta::base_field_type;
 
-    flexible_multiplication_tests<field_type, 5, random_tests_amount>();
+    multiplication_tests<field_type, 5, random_tests_amount>();
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_test_pallas) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
 
-    flexible_multiplication_tests<field_type, 9, random_tests_amount>();
+    multiplication_tests<field_type, 9, random_tests_amount>();
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_test_bls12) {
     using field_type = typename crypto3::algebra::fields::bls12_fr<381>;
 
-    flexible_multiplication_tests<field_type, 13, random_tests_amount>();
+    multiplication_tests<field_type, 13, random_tests_amount>();
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_rejects_changed_multiplication_output) {
     using field_type = crypto3::algebra::curves::pallas::base_field_type;
-    test_flexible_multiplication<field_type, 9, 4>({{1, 2}, {3, 5}, {7, 11}, {13, 17}}, true);
+    test_multiplication<field_type, 9, 4>({{1, 2}, {3, 5}, {7, 11}, {13, 17}}, true);
+}
+
+BOOST_AUTO_TEST_CASE(blueprint_plonk_fixed_multiplications_layout) {
+    using field_type = crypto3::algebra::curves::pallas::base_field_type;
+    using layout = blueprint::witness_layout::fixed<6>;
+    using component = blueprint::components::plonk_multiplications<field_type, layout>;
+    static_assert(component::get_rows_amount(12, 5) == 3);
+    static_assert(blueprint::components::plonk_multiplications<field_type>::get_rows_amount(12, 5) == 2);
+    BOOST_CHECK_THROW(component::get_rows_amount(5, 5), std::invalid_argument);
+    test_multiplication<field_type, 12, 5, layout>({{1, 2}, {2, 3}, {4, 5}, {7, 11}, {13, 17}}, true);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

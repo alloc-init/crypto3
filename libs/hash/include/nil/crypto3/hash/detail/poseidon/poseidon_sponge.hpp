@@ -14,13 +14,12 @@
 #include <stdexcept>
 #include <type_traits>
 
-#include <boost/assert.hpp>
+#include </opt/local/libexec/boost/1.88/include/boost/assert.hpp>
 
 namespace nil {
     namespace crypto3 {
         namespace hashes {
             namespace detail {
-
                 enum class poseidon_sponge_absorb_mode { overwrite, add };
 
                 enum class poseidon_sponge_padding_mode { pad10, padding_free };
@@ -278,21 +277,20 @@ namespace nil {
 
                 template<typename PolicyType, typename PermutationType>
                 using poseidon_pad10_sponge_construction =
-                    poseidon_sponge_construction<PolicyType,
-                                                 PermutationType,
-                                                 poseidon_sponge_absorb_mode::overwrite,
-                                                 poseidon_sponge_padding_mode::pad10>;
+                poseidon_sponge_construction<PolicyType,
+                    PermutationType,
+                    poseidon_sponge_absorb_mode::overwrite,
+                    poseidon_sponge_padding_mode::pad10>;
 
                 template<typename PolicyType, typename PermutationType>
                 using poseidon_padding_free_sponge_construction =
-                    poseidon_sponge_construction<PolicyType,
-                                                 PermutationType,
-                                                 poseidon_sponge_absorb_mode::overwrite,
-                                                 poseidon_sponge_padding_mode::padding_free>;
+                poseidon_sponge_construction<PolicyType,
+                    PermutationType,
+                    poseidon_sponge_absorb_mode::overwrite,
+                    poseidon_sponge_padding_mode::padding_free>;
+            } // namespace detail
+        } // namespace hashes
+    } // namespace crypto3
+} // namespace nil
 
-            }    // namespace detail
-        }    // namespace hashes
-    }    // namespace crypto3
-}    // namespace nil
-
-#endif    // CRYPTO3_HASH_DETAIL_POSEIDON_COMMON_SPONGE_HPP
+#endif // CRYPTO3_HASH_DETAIL_POSEIDON_COMMON_SPONGE_HPP

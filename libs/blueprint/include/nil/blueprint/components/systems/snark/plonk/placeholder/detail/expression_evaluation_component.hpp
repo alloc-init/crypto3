@@ -62,9 +62,9 @@ namespace nil {
 
                     expression_to_execution_simple(assignment_type &_assignment,
                                                    const std::unordered_map<var, var> &_variable_map,
-                                                   bool _generate_assignment_call) :
+                                                   bool _generate_circuit_call) :
                         assignment_table(_assignment), variable_map(_variable_map),
-                        generate_assignment_call(_generate_assignment_call) {
+                        generate_circuit_call(_generate_circuit_call) {
                     }
 
                     var visit(const nil::crypto3::zk::snark::expression<var> &expr) {
@@ -80,11 +80,11 @@ namespace nil {
                         std::size_t curr_term = 0;
                         if (term.get_coeff() != value_type::one()) {
                             auto coeff_var = assignment_table.add_batch_constant_variable(term.get_coeff());
-                            result = assignment_table
-                                         .template add_input_to_batch<multiplication_component_type>(
-                                             {coeff_var, variable_map.at(term.get_vars()[curr_term])},
-                                             generate_assignment_call)
-                                         .output;
+                            result =
+                                assignment_table
+                                    .template add_input_to_batch<multiplication_component_type>(
+                                        {coeff_var, variable_map.at(term.get_vars()[curr_term])}, generate_circuit_call)
+                                    .output;
                         } else {
                             result = variable_map.at(term.get_vars()[curr_term]);
                         }
@@ -93,7 +93,7 @@ namespace nil {
                             result =
                                 assignment_table
                                     .template add_input_to_batch<multiplication_component_type>(
-                                        {result, variable_map.at(term.get_vars()[curr_term])}, generate_assignment_call)
+                                        {result, variable_map.at(term.get_vars()[curr_term])}, generate_circuit_call)
                                     .output;
                         }
                         return result;
@@ -111,20 +111,20 @@ namespace nil {
                             if (power % 2 == 0) {
                                 expr_res = assignment_table
                                                .template add_input_to_batch<multiplication_component_type>(
-                                                   {expr_res, expr_res}, generate_assignment_call)
+                                                   {expr_res, expr_res}, generate_circuit_call)
                                                .output;
                                 power /= 2;
                             } else {
                                 result = assignment_table
                                              .template add_input_to_batch<multiplication_component_type>(
-                                                 {result, expr_res}, generate_assignment_call)
+                                                 {result, expr_res}, generate_circuit_call)
                                              .output;
                                 power -= 1;
                             }
                         }
                         return assignment_table
                             .template add_input_to_batch<multiplication_component_type>({result, expr_res},
-                                                                                        generate_assignment_call)
+                                                                                        generate_circuit_call)
                             .output;
                     }
 
@@ -135,17 +135,17 @@ namespace nil {
                             case nil::crypto3::zk::snark::ArithmeticOperator::ADD:
                                 return assignment_table
                                     .template add_input_to_batch<addition_component_type>({res1, res2},
-                                                                                          generate_assignment_call)
+                                                                                          generate_circuit_call)
                                     .output;
                             case nil::crypto3::zk::snark::ArithmeticOperator::SUB:
                                 return assignment_table
                                     .template add_input_to_batch<subtraction_component_type>({res1, res2},
-                                                                                             generate_assignment_call)
+                                                                                             generate_circuit_call)
                                     .output;
                             case nil::crypto3::zk::snark::ArithmeticOperator::MULT:
                                 return assignment_table
-                                    .template add_input_to_batch<multiplication_component_type>(
-                                        {res1, res2}, generate_assignment_call)
+                                    .template add_input_to_batch<multiplication_component_type>({res1, res2},
+                                                                                                generate_circuit_call)
                                     .output;
                             default:
                                 throw std::runtime_error("Unsupported operation");
@@ -155,7 +155,7 @@ namespace nil {
                 private:
                     assignment_type &assignment_table;
                     const std::unordered_map<var, var> &variable_map;
-                    bool generate_assignment_call;
+                    bool generate_circuit_call;
                 };
 
                 template<typename ArithmetizationType>
@@ -273,7 +273,7 @@ namespace nil {
                 using component_type = plonk_expression_evaluation_component<BlueprintFieldType>;
                 using expression_evaluator_type = typename component_type::expression_evaluator_type;
 
-                expression_evaluator_type evaluator(assignment_table, instance_input.variable_mapping, true);
+                expression_evaluator_type evaluator(assignment_table, instance_input.variable_mapping, false);
                 return typename component_type::result_type(evaluator.visit(component.constraint), start_row_index);
             }
 
@@ -287,7 +287,7 @@ namespace nil {
                 using component_type = plonk_expression_evaluation_component<BlueprintFieldType>;
                 using expression_evaluator_type = typename component_type::expression_evaluator_type;
 
-                expression_evaluator_type evaluator(assignment_table, instance_input.variable_mapping, false);
+                expression_evaluator_type evaluator(assignment_table, instance_input.variable_mapping, true);
                 return typename component_type::result_type(evaluator.visit(component.constraint), start_row_index);
             }
         }    // namespace components

@@ -26,11 +26,18 @@
 
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/return.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field {
-    template<typename Field, GenerationStage Stage>
-    using zkevm_revert_bbf = zkevm_return_bbf<Field, Stage, true>;
+namespace nil {
+    namespace blueprint {
+        namespace bbf {
+            namespace zkevm_big_field {
+                template<typename Field, GenerationStage Stage>
+                using zkevm_revert_bbf = zkevm_return_bbf<Field, Stage, true>;
 
-    template<typename Field>
-    class zkevm_revert_operation : public zkevm_common::component_opcode<opcode_abstract<Field>, zkevm_revert_bbf, 2> {
-    };
-}    // namespace nil::blueprint::bbf::zkevm_big_field
+                template<typename Field>
+                class zkevm_revert_operation : public zkevm_common::component_opcode<opcode_abstract<Field>,
+                            zkevm_revert_bbf, 2> {
+                };
+            }
+        }
+    }
+} // namespace nil::blueprint::bbf::zkevm_big_field

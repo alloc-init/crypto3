@@ -4,6 +4,7 @@
 #include <nil/blueprint/zkevm_bbf/loaders/ethereum_paris_curve_precompiles.hpp>
 #include <nil/blueprint/zkevm_bbf/loaders/ethereum_paris_heavy_precompiles.hpp>
 #include <nil/blueprint/zkevm_bbf/types/ethereum_precompile_result.hpp>
+#include <nil/crypto3/hash/algorithm/hash.hpp>
 #include <nil/crypto3/hash/ripemd.hpp>
 #include <nil/crypto3/hash/sha2.hpp>
 

@@ -240,73 +240,61 @@ namespace nil {
                     return start_row_index;
                 }
                 BOOST_ASSERT(start_row_index >= 1);
-                std::vector<bool> used_constants;
-                if (this->constant_column_size(const_column) > start_row_index) {
-                    used_constants.resize(this->constant_column_size(const_column) - start_row_index, false);
-                    const auto &immutable_copy_constraints = bp.copy_constraints();
-                    auto var_check = [const_column, start_row_index](const var &variable) -> bool {
-                        return variable.type == var::column_type::constant && variable.index == const_column &&
-                               variable.rotation >= start_row_index;
-                    };
-                    for (const auto &constraint : immutable_copy_constraints) {
-                        for (const auto variable : {&(constraint.first), &(constraint.second)}) {
-                            if (var_check(*variable)) {
-                                used_constants[variable->rotation - start_row_index] = true;
-                            }
+                std::unordered_set<std::size_t> used_constants;
+                auto in_column = [const_column](const var &variable) {
+                    return variable.type == var::column_type::constant && variable.index == const_column;
+                };
+                auto mark_used = [&](std::int64_t row) {
+                    if (row >= 0 && static_cast<std::size_t>(row) >= start_row_index) {
+                        used_constants.insert(static_cast<std::size_t>(row));
+                    }
+                };
+                // Copy constraints name absolute cells. Gate rotations are relative to each enabled row.
+                for (const auto &constraint : bp.copy_constraints()) {
+                    for (const auto *variable : {&constraint.first, &constraint.second}) {
+                        if (in_column(*variable)) {
+                            mark_used(variable->rotation);
                         }
                     }
-                    const auto &gates = bp.gates();
-                    for (const auto &gate : gates) {
-                        std::unordered_set<var> variable_set;
-                        std::function<void(var)> variable_extractor = [&variable_set, &var_check](const var &variable) {
-                            if (var_check(variable)) {
-                                variable_set.insert(variable);
+                }
+                auto mark_gate_constants = [&](std::size_t selector, const auto &constraints) {
+                    std::unordered_set<std::int32_t> rotations;
+                    crypto3::zk::snark::expression_for_each_variable_visitor<var> visitor([&](const var &variable) {
+                        if (in_column(variable)) {
+                            rotations.insert(variable.rotation);
+                        }
+                    });
+                    for (const auto &constraint : constraints) {
+                        if constexpr (requires { constraint.lookup_input; }) {
+                            for (const auto &input : constraint.lookup_input) {
+                                visitor.visit(input);
                             }
-                        };
-                        nil::crypto3::zk::snark::expression_for_each_variable_visitor<var> visitor(variable_extractor);
-                        for (const auto &constraint : gate.constraints) {
+                        } else {
                             visitor.visit(constraint);
                         }
-                        for (const auto &variable : variable_set) {
-                            for (std::size_t row = start_row_index - 1;
-                                 row < this->selector_column_size(gate.selector_index);
-                                 row++) {
-                                if (this->selector(gate.selector_index, row) == value_type::one()) {
-                                    used_constants[row + variable.rotation - start_row_index] = true;
-                                }
+                    }
+                    if (rotations.empty()) {
+                        return;
+                    }
+                    for (std::size_t row = 0; row < this->selector_column_size(selector); ++row) {
+                        if (this->selector(selector, row) != value_type::zero()) {
+                            for (auto rotation : rotations) {
+                                mark_used(static_cast<std::int64_t>(row) + rotation);
                             }
                         }
                     }
-                    const auto &lookup_gates = bp.lookup_gates();
-                    for (const auto &gate : lookup_gates) {
-                        std::unordered_set<var> variable_set;
-                        std::function<void(var)> variable_extractor = [&variable_set, &var_check](const var &variable) {
-                            if (var_check(variable)) {
-                                variable_set.insert(variable);
-                            }
-                        };
-                        nil::crypto3::zk::snark::expression_for_each_variable_visitor<var> visitor(variable_extractor);
-                        for (const auto &lookup_constraint : gate.constraints) {
-                            for (const auto &constraint : lookup_constraint.lookup_input) {
-                                visitor.visit(constraint);
-                            }
-                        }
-                        for (const auto &variable : variable_set) {
-                            for (std::size_t row = start_row_index - 1;
-                                 row < this->selector_column_size(gate.tag_index);
-                                 row++) {
-                                if (this->selector(gate.tag_index, row) == BlueprintFieldType::value_type::one()) {
-                                    used_constants[row + variable.rotation - start_row_index] = true;
-                                }
-                            }
-                        }
-                    }
+                };
+                for (const auto &gate : bp.gates()) {
+                    mark_gate_constants(gate.selector_index, gate.constraints);
+                }
+                for (const auto &gate : bp.lookup_gates()) {
+                    mark_gate_constants(gate.tag_index, gate.constraints);
                 }
                 std::size_t row = start_row_index;
                 std::unordered_map<var, var> batch_variable_map;
                 for (std::size_t constant_index = 0; constant_index < assignment_batch_constant_storage.size();
                      constant_index++) {
-                    while (row < (used_constants.size() + start_row_index) && used_constants[row - start_row_index]) {
+                    while (used_constants.contains(row)) {
                         row++;
                     }
                     const var curr_batch_var =

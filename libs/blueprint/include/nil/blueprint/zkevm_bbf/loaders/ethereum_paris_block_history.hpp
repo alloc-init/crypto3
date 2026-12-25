@@ -15,7 +15,8 @@ namespace nil::blueprint::bbf {
                                      const std::vector<ethereum_rlp::bytes> &ancestors = {}) {
             using namespace ethereum_rlp;
             using namespace ethereum_paris_detail;
-            if (keccak(current_header) != expected_hash)
+            const digest anchor = crypto3::hash<ethereum_keccak>(current_header.begin(), current_header.end());
+            if (anchor != expected_hash)
                 throw std::invalid_argument("Wrong Paris history anchor");
             auto current = parse_header(current_header);
             if (current.number < mainnet_first_paris_block || current.timestamp >= mainnet_shanghai_time)
@@ -33,7 +34,8 @@ namespace nil::blueprint::bbf {
             remember(previous);
             for (std::size_t i = 0; i < ancestors.size(); ++i) {
                 const auto &encoded = ancestors[i];
-                if (keccak(encoded) != previous)
+                const digest ancestor_hash = crypto3::hash<ethereum_keccak>(encoded);
+                if (ancestor_hash != previous)
                     throw std::invalid_argument("Broken Ethereum ancestor hash link");
                 const auto fields = split_list(encoded);
                 // Every ancestor in the Paris mainnet window has the London

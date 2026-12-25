@@ -27,6 +27,8 @@
 #ifndef CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_DFRI_LINEAR_CHECK_HPP
 #define CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_DFRI_LINEAR_CHECK_HPP
 
+#include <tuple>
+
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
@@ -41,13 +43,15 @@ namespace nil {
             // Input: theta, x, {xi}, {y_i}, {z_ij}
             // Output: sum theta^l (yi - z_ij)/(x - xi_j)
             // DOES NOT CHECK THAT x = xi
-            template<typename ArithmetizationType, typename BlueprintFieldType>
+            template<typename ArithmetizationType, typename BlueprintFieldType,
+                     typename Layout = witness_layout::flexible>
             class dfri_linear_check;
 
-            template<typename BlueprintFieldType>
-            class dfri_linear_check<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>
-                : public plonk_component<BlueprintFieldType> {
+            template<typename BlueprintFieldType, typename Layout>
+            class dfri_linear_check<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType,
+                                    Layout> : public plonk_component<BlueprintFieldType> {
             public:
+                using layout_type = Layout;
                 using component_type = plonk_component<BlueprintFieldType>;
 
                 using var = typename component_type::var;
@@ -70,20 +74,19 @@ namespace nil {
                     };
 
                     bool operator<(const component_gate_manifest *other) const override {
-                        return witness_amount < dynamic_cast<const gate_manifest_type *>(other)->witness_amount &&
-                               m < dynamic_cast<const gate_manifest_type *>(other)->m;
+                        const auto &rhs = *static_cast<const gate_manifest_type *>(other);
+                        return std::tie(witness_amount, m) < std::tie(rhs.witness_amount, rhs.m);
                     }
                 };
 
                 static gate_manifest get_gate_manifest(std::size_t witness_amount, std::size_t m) {
-                    gate_manifest manifest = gate_manifest(gate_manifest_type(witness_amount, m));
+                    gate_manifest manifest =
+                        gate_manifest(gate_manifest_type(witness_layout::columns<Layout>(witness_amount), m));
                     return manifest;
                 }
 
                 static manifest_type get_manifest() {
-                    manifest_type manifest =
-                        manifest_type(std::shared_ptr<manifest_param>(new manifest_range_param(3, 150)), false);
-                    return manifest;
+                    return witness_layout::manifest<Layout>(3, 169, 1, true);
                 }
 
                 const std::size_t m;
@@ -111,6 +114,13 @@ namespace nil {
 
                 static std::vector<std::pair<std::size_t, std::size_t>>
                     search_optimal_layout(std::size_t witness_amount, std::size_t m, bool optimized = true) {
+                    witness_amount = witness_layout::columns<Layout>(witness_amount);
+                    if (witness_amount < 3) {
+                        throw std::invalid_argument("Linear check requires at least three witnesses");
+                    }
+                    if (m == 0) {
+                        throw std::invalid_argument("Linear check requires at least one evaluation");
+                    }
                     std::vector<std::pair<std::size_t, std::size_t>> trace;
                     if (optimized) {
                         std::vector<std::vector<std::size_t>> best_rows;
@@ -252,14 +262,15 @@ namespace nil {
                 template<typename ContainerType>
                 dfri_linear_check(ContainerType witness, std::size_t m_,
                                   std::vector<std::pair<std::size_t, std::size_t>> &eval_map_) :
-                    component_type(witness, {}, {}, get_manifest()), m(m_), eval_map(eval_map_) {};
+                    component_type(witness, {0}, {}, get_manifest(), Layout {}), m(m_), eval_map(eval_map_) {};
 
                 template<typename WitnessContainerType, typename ConstantContainerType,
                          typename PublicInputContainerType>
                 dfri_linear_check(WitnessContainerType witness, ConstantContainerType constant,
                                   PublicInputContainerType public_input, std::size_t m_,
                                   std::vector<std::pair<std::size_t, std::size_t>> &eval_map_) :
-                    component_type(witness, constant, public_input, get_manifest()), m(m_), eval_map(eval_map_) {};
+                    component_type(witness, constant, public_input, get_manifest(), Layout {}), m(m_),
+                    eval_map(eval_map_) {};
 
                 dfri_linear_check(
                     std::initializer_list<typename component_type::witness_container_type::value_type>
@@ -270,21 +281,23 @@ namespace nil {
                         public_inputs,
                     std::size_t m_,
                     std::vector<std::pair<std::size_t, std::size_t>> &eval_map_) :
-                    component_type(witnesses, constants, public_inputs, get_manifest()), m(m_), eval_map(eval_map_) { };
+                    component_type(witnesses, constants, public_inputs, get_manifest(), Layout {}), m(m_),
+                    eval_map(eval_map_) { };
             };
 
-            template<typename BlueprintFieldType>
+            template<typename BlueprintFieldType, typename Layout = witness_layout::flexible>
             using plonk_dfri_linear_check =
-                dfri_linear_check<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>;
+                dfri_linear_check<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType,
+                                  Layout>;
 
-            template<typename BlueprintFieldType>
-            typename plonk_dfri_linear_check<BlueprintFieldType>::result_type generate_assignments(
-                const plonk_dfri_linear_check<BlueprintFieldType> &component,
+            template<typename BlueprintFieldType, typename Layout>
+            typename plonk_dfri_linear_check<BlueprintFieldType, Layout>::result_type generate_assignments(
+                const plonk_dfri_linear_check<BlueprintFieldType, Layout> &component,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_dfri_linear_check<BlueprintFieldType>::input_type &instance_input,
+                const typename plonk_dfri_linear_check<BlueprintFieldType, Layout>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
                 using value_type = typename BlueprintFieldType::value_type;
-                using var = typename plonk_dfri_linear_check<BlueprintFieldType>::var;
+                using var = typename plonk_dfri_linear_check<BlueprintFieldType, Layout>::var;
 
                 BOOST_ASSERT(component.fullconfig.size() == component.m);
                 BOOST_ASSERT(component.optimal_layout.size() == component.gates_amount);
@@ -352,22 +365,24 @@ namespace nil {
                 }
 
                 // std::cout << "rows amount: " << component.rows_amount << std::endl;
-                return typename plonk_dfri_linear_check<BlueprintFieldType>::result_type(component, start_row_index);
+                return typename plonk_dfri_linear_check<BlueprintFieldType, Layout>::result_type(component,
+                                                                                                 start_row_index);
             }
 
-            template<typename BlueprintFieldType>
-            std::vector<std::size_t>
-                generate_gates(const plonk_dfri_linear_check<BlueprintFieldType> &component,
-                               circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                               assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                               const typename plonk_dfri_linear_check<BlueprintFieldType>::input_type &instance_input) {
-                using var = typename plonk_dfri_linear_check<BlueprintFieldType>::var;
+            template<typename BlueprintFieldType, typename Layout>
+            std::vector<std::size_t> generate_gates(
+                const plonk_dfri_linear_check<BlueprintFieldType, Layout> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_dfri_linear_check<BlueprintFieldType, Layout>::input_type &instance_input) {
+                using var = typename plonk_dfri_linear_check<BlueprintFieldType, Layout>::var;
 
                 std::vector<std::size_t> selectors;
                 std::size_t last_col = 0;
                 for (auto &[k, v] : component.optimal_layout) {
                     int shift = (v > 4) ? 0 : -1;
-                    auto single_block = plonk_dfri_linear_check<BlueprintFieldType>::configure_blocks(v, last_col, 0);
+                    auto single_block =
+                        plonk_dfri_linear_check<BlueprintFieldType, Layout>::configure_blocks(v, last_col, 0);
                     last_col += v;
 
                     var x = var(component.W(single_block[0].first), static_cast<int>(single_block[0].second + shift));
@@ -394,14 +409,14 @@ namespace nil {
                 return selectors;
             }
 
-            template<typename BlueprintFieldType>
+            template<typename BlueprintFieldType, typename Layout>
             void generate_copy_constraints(
-                const plonk_dfri_linear_check<BlueprintFieldType> &component,
+                const plonk_dfri_linear_check<BlueprintFieldType, Layout> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_dfri_linear_check<BlueprintFieldType>::input_type &instance_input,
+                const typename plonk_dfri_linear_check<BlueprintFieldType, Layout>::input_type &instance_input,
                 const std::size_t start_row_index) {
-                using var = typename plonk_dfri_linear_check<BlueprintFieldType>::var;
+                using var = typename plonk_dfri_linear_check<BlueprintFieldType, Layout>::var;
 
                 std::size_t il, jl;
                 std::vector<var> reordered_z = {};
@@ -463,12 +478,12 @@ namespace nil {
                 }
             }
 
-            template<typename BlueprintFieldType>
-            typename plonk_dfri_linear_check<BlueprintFieldType>::result_type generate_circuit(
-                const plonk_dfri_linear_check<BlueprintFieldType> &component,
+            template<typename BlueprintFieldType, typename Layout>
+            typename plonk_dfri_linear_check<BlueprintFieldType, Layout>::result_type generate_circuit(
+                const plonk_dfri_linear_check<BlueprintFieldType, Layout> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_dfri_linear_check<BlueprintFieldType>::input_type &instance_input,
+                const typename plonk_dfri_linear_check<BlueprintFieldType, Layout>::input_type &instance_input,
                 const std::size_t start_row_index) {
                 generate_assignments_constant(component, bp, assignment, instance_input, start_row_index);
 
@@ -492,15 +507,16 @@ namespace nil {
 
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
-                return typename plonk_dfri_linear_check<BlueprintFieldType>::result_type(component, start_row_index);
+                return typename plonk_dfri_linear_check<BlueprintFieldType, Layout>::result_type(component,
+                                                                                                 start_row_index);
             }
 
-            template<typename BlueprintFieldType>
+            template<typename BlueprintFieldType, typename Layout>
             void generate_assignments_constant(
-                const plonk_dfri_linear_check<BlueprintFieldType> &component,
+                const plonk_dfri_linear_check<BlueprintFieldType, Layout> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_dfri_linear_check<BlueprintFieldType>::input_type &instance_input,
+                const typename plonk_dfri_linear_check<BlueprintFieldType, Layout>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
                 using value_type = typename BlueprintFieldType::value_type;
 

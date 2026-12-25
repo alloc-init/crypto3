@@ -32,7 +32,7 @@
 #include <nil/blueprint/bbf/components/algebra/curves/weierstrass/ec_scalar_mult.hpp>
 #include <nil/blueprint/bbf/components/algebra/fields/non_native/add_sub_mod_p.hpp>
 #include <nil/blueprint/bbf/components/algebra/fields/non_native/check_mod_p.hpp>
-#include <nil/blueprint/bbf/components/algebra/fields/non_native/flexible_multiplication.hpp>
+#include <nil/blueprint/bbf/components/algebra/fields/non_native/multiplication.hpp>
 #include <nil/blueprint/bbf/components/detail/allocate_public_input_chunks.hpp>
 #include <nil/blueprint/bbf/components/detail/carry_on_addition.hpp>
 #include <nil/blueprint/bbf/components/detail/choice_function.hpp>
@@ -130,14 +130,14 @@ namespace nil {
                         using Substitution_Mod_P =
                             typename bbf::components::add_sub_mod_p<FieldType, stage, BaseField, false>;
                         using Multiplication_Mod_P =
-                            typename bbf::components::flexible_multiplication<FieldType, stage, BaseField>;
+                            typename bbf::components::multiplication<FieldType, stage, BaseField>;
 
                         using Addition_Mod_N =
                             typename bbf::components::add_sub_mod_p<FieldType, stage, ScalarField, true>;
                         using Substitution_Mod_N =
                             typename bbf::components::add_sub_mod_p<FieldType, stage, ScalarField, false>;
                         using Multiplication_Mod_N =
-                            typename bbf::components::flexible_multiplication<FieldType, stage, ScalarField>;
+                            typename bbf::components::multiplication<FieldType, stage, ScalarField>;
 
                         using Ec_Full_Add = typename bbf::components::ec_full_add<FieldType, stage, BaseField>;
                         using Ec_Scalar_Mult = typename bbf::components::ec_scalar_mult<FieldType, stage, BaseField>;

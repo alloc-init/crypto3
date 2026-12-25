@@ -38,8 +38,9 @@ namespace nil::blueprint::bbf {
         const auto tx =
             validate_ethereum_paris_transfer(data.parent_header, body.header, body.transaction, data.receipt,
                                              expected_parent, expected_block, chain_id, profile);
-        const auto recipient_code =
-            profile == ethereum_paris_profile::erc20_approve ? std::optional<digest>(keccak(data.code)) : std::nullopt;
+        std::optional<digest> recipient_code;
+        if (profile == ethereum_paris_profile::erc20_approve)
+            recipient_code.emplace() = crypto3::hash<ethereum_keccak>(data.code);
         const auto accounts = authenticate_l1_transfer_state(tx.parent_state_root, tx.state_root,
                                                              {tx.sender, tx.recipient, tx.beneficiary}, data.before,
                                                              data.after, recipient_code);

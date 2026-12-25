@@ -7,9 +7,11 @@
 #include <stdexcept>
 #include <vector>
 
+#include <nil/crypto3/hash/algorithm/hash.hpp>
+#include <nil/crypto3/hash/poseidon.hpp>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
 #include <nil/blueprint/zkevm_bbf/loaders/nil_abi_bytes.hpp>
 #include <nil/blueprint/zkevm_bbf/types/ethereum_precompile_result.hpp>
-#include <nil/blueprint/zkevm_bbf/types/nil_trie_hash.hpp>
 
 namespace nil::blueprint::bbf {
     inline constexpr std::uint64_t nil_poseidon_call_gas = 10;
@@ -28,7 +30,8 @@ namespace nil::blueprint::bbf {
         const auto payload = nil_poseidon_precompile_payload(calldata, available_gas);
         if (!payload)
             return {available_gas, false, {}};
-        const auto digest = nil_poseidon_hash(*payload);
+        using hash_type = crypto3::hashes::poseidon<nil_byte_policy>;
+        const hash_type::digest_type digest = crypto3::hash<hash_type>(payload->begin(), payload->end());
         return {nil_poseidon_call_gas, true, {digest.begin(), digest.end()}};
     }
 

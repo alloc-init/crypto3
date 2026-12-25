@@ -36,13 +36,14 @@
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
-#include <nil/blueprint/components/systems/snark/plonk/flexible/linear_check.hpp>
+#include <nil/blueprint/components/systems/snark/plonk/verifier/linear_check.hpp>
 
 #include "../../test_plonk_component.hpp"
 
 using namespace nil;
 
-template<typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t GatesAmount>
+template<typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t GatesAmount,
+         typename Layout = blueprint::witness_layout::flexible>
 void test_dfri_linear_check(const std::vector<typename BlueprintFieldType::value_type> &public_input,
                             typename BlueprintFieldType::value_type expected_res, std::size_t m,
                             std::vector<std::pair<std::size_t, std::size_t>> &eval_map) {
@@ -61,7 +62,7 @@ void test_dfri_linear_check(const std::vector<typename BlueprintFieldType::value
     using value_type = typename BlueprintFieldType::value_type;
     using var = crypto3::zk::snark::plonk_variable<value_type>;
 
-    using component_type = blueprint::components::dfri_linear_check<ArithmetizationType, BlueprintFieldType>;
+    using component_type = blueprint::components::dfri_linear_check<ArithmetizationType, BlueprintFieldType, Layout>;
 
     std::vector<var> xi;
     std::vector<var> y;
@@ -111,11 +112,13 @@ void test_dfri_linear_check(const std::vector<typename BlueprintFieldType::value
 
     std::array<std::uint32_t, WitnessColumns> witnesses;
     for (std::uint32_t i = 0; i < WitnessColumns; i++) {
-        witnesses[i] = i;
+        witnesses[i] = Layout::is_fixed ? WitnessColumns - 1 - i : i;
     }
     component_type component_instance(witnesses, std::array<std::uint32_t, 1>(), std::array<std::uint32_t, 1>(), m,
                                       eval_map);
 
+    BOOST_REQUIRE_EQUAL(component_instance.witness_amount(),
+                        blueprint::witness_layout::columns<Layout>(WitnessColumns));
     nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
         component_instance, desc, public_input, result_check, instance_input,
         nil::blueprint::connectedness_check_type::type::STRONG, m);
@@ -262,6 +265,12 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_dfri_linear_check_test_pallas_m_20_k_1) {
 
     test_dfri_linear_check<field_type, 9, 1>(public_inputs, expected_res, m, eval_map);
     test_dfri_linear_check<field_type, 18, 2>(public_inputs, expected_res, m, eval_map);
+    using fixed = blueprint::components::plonk_dfri_linear_check<field_type, blueprint::witness_layout::fixed<9>>;
+    BOOST_CHECK_EQUAL(fixed::get_rows_amount(18, m), m);
+    BOOST_CHECK_THROW(fixed::get_rows_amount(8, m), std::invalid_argument);
+    BOOST_CHECK_THROW(fixed::get_rows_amount(18, 0), std::invalid_argument);
+    test_dfri_linear_check<field_type, 18, 1, blueprint::witness_layout::fixed<9>>(public_inputs, expected_res, m,
+                                                                                   eval_map);
     test_dfri_linear_check<field_type, 27, 3>(public_inputs, expected_res, m, eval_map);
     test_dfri_linear_check<field_type, 15, 3>(public_inputs, expected_res, m, eval_map);
     test_dfri_linear_check<field_type, 21, 3>(public_inputs, expected_res, m, eval_map);

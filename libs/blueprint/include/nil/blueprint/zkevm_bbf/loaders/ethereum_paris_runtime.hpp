@@ -24,7 +24,7 @@ namespace nil::blueprint::bbf::ethereum_paris_detail {
         const std::map<digest, bytes> &codes;
         std::function<ethereum_l1_account_fields(const ethereum_address &)> lookup;
         std::map<ethereum_address, ethereum_l1_account_fields> cache {};
-        const digest empty_hash = keccak({});
+        const digest empty_hash = ethereum_empty_code_hash;
 
         const ethereum_l1_account_fields *read(const integer &word, std::uint64_t &left) {
             ethereum_address address {};
@@ -432,7 +432,8 @@ namespace nil::blueprint::bbf::ethereum_paris_detail {
                 for (std::size_t i = 0; i < data.size(); ++i)
                     data[i] = mem.byte(start + i);
                 if (op == 0x20) {
-                    stack.push_back(ethereum_rlp::from_big_endian(ethereum_rlp::keccak(data)));
+                    const digest hash = crypto3::hash<ethereum_keccak>(data);
+                    stack.push_back(ethereum_rlp::from_big_endian(hash));
                 } else {
                     auto &event = environment().logs.emplace_back();
                     event.address = environment().tx.recipient;

@@ -22,7 +22,7 @@
 // SOFTWARE.
 //---------------------------------------------------------------------------//
 
-#define BOOST_TEST_MODULE blueprint_verifiers_placeholder_flexible_constant_pow_test
+#define BOOST_TEST_MODULE blueprint_verifiers_placeholder_constant_pow_test
 
 #include <boost/test/unit_test.hpp>
 
@@ -39,15 +39,15 @@
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
-#include <nil/blueprint/components/systems/snark/plonk/flexible/constant_pow.hpp>
+#include <nil/blueprint/components/systems/snark/plonk/verifier/constant_pow.hpp>
 
 #include "../../test_plonk_component.hpp"
 
 using namespace nil;
 
-template<typename BlueprintFieldType, std::size_t WitnessColumns>
-void test_flexible_constant_pow(const typename BlueprintFieldType::value_type x,
-                                const typename BlueprintFieldType::integral_type pow) {
+template<typename BlueprintFieldType, std::size_t WitnessColumns, typename Layout = blueprint::witness_layout::flexible>
+void test_constant_pow(const typename BlueprintFieldType::value_type x,
+                       const typename BlueprintFieldType::integral_type pow) {
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 20;
@@ -61,7 +61,7 @@ void test_flexible_constant_pow(const typename BlueprintFieldType::value_type x,
     using value_type = typename BlueprintFieldType::value_type;
     using var = crypto3::zk::snark::plonk_variable<value_type>;
 
-    using component_type = blueprint::components::flexible_constant_pow<ArithmetizationType, BlueprintFieldType>;
+    using component_type = blueprint::components::constant_pow<ArithmetizationType, BlueprintFieldType, Layout>;
 
     typename component_type::input_type instance_input;
     instance_input.x = var(0, 0, false, var::column_type::public_input);
@@ -74,29 +74,28 @@ void test_flexible_constant_pow(const typename BlueprintFieldType::value_type x,
 
     std::array<std::uint32_t, WitnessColumns> witnesses;
     for (std::uint32_t i = 0; i < WitnessColumns; i++) {
-        witnesses[i] = i;
+        witnesses[i] = Layout::is_fixed ? WitnessColumns - 1 - i : i;
     }
 
     component_type component_instance =
         component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, pow);
+    BOOST_REQUIRE_EQUAL(component_instance.witness_amount(),
+                        blueprint::witness_layout::columns<Layout>(WitnessColumns));
     nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
         component_instance, desc, public_input, result_check, instance_input,
         nil::blueprint::connectedness_check_type::type::STRONG, pow);
 }
 
 template<typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
-void flexible_constant_pow_tests() {
+void constant_pow_tests() {
     static boost::random::mt19937 seed_seq;
     static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
     boost::random::uniform_int_distribution<> t_dist(0, 1);
 
-    //    test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(2, 3);
-    //    test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(2, 5);
-    test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(2, 20);
+    test_constant_pow<BlueprintFieldType, WitnessAmount>(2, 20);
     for (std::size_t i = 0; i < RandomTestsAmount; i++) {
-        test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(generate_random(),
-                                                                      (BlueprintFieldType::modulus - 1) / 4294967296);
-        //        test_flexible_constant_pow<BlueprintFieldType, WitnessAmount>(generate_random(), 3);
+        test_constant_pow<BlueprintFieldType, WitnessAmount>(generate_random(),
+                                                             (BlueprintFieldType::modulus - 1) / 4294967296);
     }
 }
 
@@ -107,19 +106,26 @@ BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
 BOOST_AUTO_TEST_CASE(blueprint_plonk_test_vesta) {
     using field_type = typename crypto3::algebra::curves::vesta::base_field_type;
 
-    flexible_constant_pow_tests<field_type, 150, random_tests_amount>();
+    constant_pow_tests<field_type, 150, random_tests_amount>();
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_test_pallas) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
 
-    flexible_constant_pow_tests<field_type, 42, random_tests_amount>();
+    constant_pow_tests<field_type, 42, random_tests_amount>();
+    using fixed = blueprint::components::plonk_constant_pow<field_type, blueprint::witness_layout::fixed<5>>;
+    BOOST_CHECK_EQUAL(fixed::get_rows_amount(15, 63), 1);
+    BOOST_CHECK_EQUAL(fixed::get_rows_amount(15, 64), 2);
+    BOOST_CHECK_THROW(fixed::get_rows_amount(4, 20), std::invalid_argument);
+    for (auto exponent : {0, 1, 4, 20, 63, 64, 4095, 4096}) {
+        test_constant_pow<field_type, 15, blueprint::witness_layout::fixed<5>>(2, exponent);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_test_bls12) {
     using field_type = typename crypto3::algebra::fields::bls12_fr<381>;
 
-    flexible_constant_pow_tests<field_type, 15, random_tests_amount>();
+    constant_pow_tests<field_type, 15, random_tests_amount>();
 }
 
 BOOST_AUTO_TEST_SUITE_END()

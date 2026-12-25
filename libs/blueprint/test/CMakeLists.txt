@@ -67,21 +67,20 @@ foreach(TEST_FILE IN ITEMS
         component_batch
         r1cs/circuit_builder
         r1cs/arithmetic
-        r1cs/word
-)
+        r1cs/word)
     define_blueprint_test(${TEST_FILE})
 endforeach()
 
 set_tests_properties(blueprint_test_plonk_component_test
-    PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+        PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 
 option(BLUEPRINT_BUILD_OPTIONAL_TESTS "Build the BBF, non-native, PLONK and zkEVM test suites" ${BUILD_TESTS})
 if(BLUEPRINT_BUILD_OPTIONAL_TESTS)
     include(define_expensive_tests.cmake)
     set_tests_properties(blueprint_hashes_plonk_sha256_test
-        blueprint_hashes_plonk_keccak_dynamic_test
-        blueprint_verifiers_flexible_poseidon_test
-        PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+            blueprint_hashes_plonk_keccak_dynamic_test
+            blueprint_verifiers_flexible_poseidon_test
+            PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
     include(define_non_native_with_proof_generation.cmake)
     add_subdirectory(zkevm_bbf)
 endif()

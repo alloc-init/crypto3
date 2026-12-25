@@ -48,7 +48,7 @@ namespace nil {
         namespace components {
             template<typename BlueprintFieldType>
             class plonk_component;
-        }    // namespace components
+        } // namespace components
 
         struct compiler_manifest;
 
@@ -403,8 +403,8 @@ namespace nil {
 
             // please do not make finish too large
             // save the optimizers
-            manifest_range_param(std::int32_t start, std::int32_t finish_, std::uint32_t step = 1) :
-                start(start), finish(finish_), step(step) {
+            manifest_range_param(std::int32_t start, std::int32_t finish_, std::uint32_t step = 1) : start(start),
+                finish(finish_), step(step) {
             }
 
             bool is_satisfiable() override {
@@ -549,7 +549,7 @@ namespace nil {
         }
 
         inline std::shared_ptr<manifest_param>
-            manifest_single_value_param::merge_with(std::shared_ptr<manifest_param> other) {
+        manifest_single_value_param::merge_with(std::shared_ptr<manifest_param> other) {
             using type = manifest_param::type;
             type other_type = get_manifest_param_type(other);
             if (other_type == type::UNSAT) {
@@ -651,7 +651,7 @@ namespace nil {
             } else if (other_type == type::SINGLE_VALUE) {
                 std::uint32_t other_value = dynamic_cast<manifest_single_value_param *>(other.get())->value;
                 std::uint32_t new_start =
-                    std::max<std::int32_t>(other_value + (step - (other_value % step)) % step, start);
+                        std::max<std::int32_t>(other_value + (step - (other_value % step)) % step, start);
                 if (new_start < std::uint32_t(finish)) {
                     return std::shared_ptr<manifest_param>(new manifest_range_param(new_start, finish, step));
                 } else {
@@ -692,12 +692,12 @@ namespace nil {
                         new manifest_range_param(other_range->start, other_range->finish, other_range->step));
                 }
                 std::set<std::uint32_t> new_set = {std::uint32_t(new_start)};
-                for (auto value : *this) {
+                for (auto value: *this) {
                     if (value > std::uint32_t(new_start)) {
                         new_set.insert(value);
                     }
                 }
-                for (auto value : *other_range) {
+                for (auto value: *other_range) {
                     if (value > std::uint32_t(new_start)) {
                         new_set.insert(value);
                     }
@@ -742,8 +742,9 @@ namespace nil {
                     }
                     new_step = step * (other_step / step_gcd);
                     std::int32_t modulo_new_step =
-                        (new_step + (other_start * int(step) * m + start * int(other_step) * n) / step_gcd % new_step) %
-                        new_step;
+                            (new_step + (other_start * int(step) * m + start * int(other_step) * n) / step_gcd %
+                             new_step) %
+                            new_step;
                     new_start = std::max(start, other_start);
                     new_start = new_start + (new_step + int(modulo_new_step - new_start) % new_step) % new_step;
                     new_finish = std::min(finish, other_finish);
@@ -758,7 +759,7 @@ namespace nil {
             } else if (other_type == type::SET) {
                 std::set<std::uint32_t> new_set;
                 manifest_set_param *other_set = dynamic_cast<manifest_set_param *>(other.get());
-                for (std::uint32_t value : other_set->set) {
+                for (std::uint32_t value: other_set->set) {
                     if (check_manifest_param(value)) {
                         new_set.insert(value);
                     }
@@ -772,7 +773,7 @@ namespace nil {
 
         inline std::shared_ptr<manifest_param> manifest_range_param::subtract(std::set<std::uint32_t> values) {
             std::set<std::uint32_t> filtered_set;
-            for (std::uint32_t value : values) {
+            for (std::uint32_t value: values) {
                 if (check_manifest_param(value)) {
                     filtered_set.insert(value);
                 }
@@ -788,7 +789,7 @@ namespace nil {
 
                 std::uint32_t count = 0;
                 std::int32_t curr_value = start;
-                for (auto value : filtered_set) {
+                for (auto value: filtered_set) {
                     if (std::int32_t(value) != curr_value) {
                         break;
                     } else {
@@ -856,7 +857,7 @@ namespace nil {
                 }
             } else if (other_type == type::RANGE) {
                 std::set<std::uint32_t> new_set;
-                for (std::uint32_t value : set) {
+                for (std::uint32_t value: set) {
                     if (other->check_manifest_param(value)) {
                         new_set.insert(value);
                     }
@@ -869,7 +870,7 @@ namespace nil {
             } else if (other_type == type::SET) {
                 std::set<std::uint32_t> new_set;
                 manifest_set_param *other_set = dynamic_cast<manifest_set_param *>(other.get());
-                for (std::uint32_t value : other_set->set) {
+                for (std::uint32_t value: other_set->set) {
                     if (check_manifest_param(value)) {
                         new_set.insert(value);
                     }
@@ -903,8 +904,9 @@ namespace nil {
             param_ptr_type witness_amount;
             manifest_constant_type constant_required;
 
-            plonk_component_manifest(param_ptr_type witness_params, manifest_constant_type constant_required) :
-                witness_amount(witness_params), constant_required(constant_required) {
+            plonk_component_manifest(param_ptr_type witness_params,
+                                     manifest_constant_type constant_required) : witness_amount(witness_params),
+                constant_required(constant_required) {
             }
 
             plonk_component_manifest(const plonk_component_manifest &other) {
@@ -929,7 +931,7 @@ namespace nil {
             // This is a runtime check in order to prevent bad intialization of components.
             template<typename BlueprintFieldType>
             bool
-                check_manifest(const nil::blueprint::components::plonk_component<BlueprintFieldType> &component) const {
+            check_manifest(const nil::blueprint::components::plonk_component<BlueprintFieldType> &component) const {
                 return check_manifest(component.witness_amount(), component.constant_amount());
             }
 
@@ -951,7 +953,7 @@ namespace nil {
 
         inline std::ostream &operator<<(std::ostream &os, const plonk_component_manifest &manifest) {
             os << "witness_amount: " << (*manifest.witness_amount) << " "
-               << "constant_required: " << manifest.constant_required;
+                    << "constant_required: " << manifest.constant_required;
             return os;
         }
 
@@ -982,8 +984,8 @@ namespace nil {
                        std::tie(other.max_witness_columns, other.has_constant);
             }
 
-            compiler_manifest(std::uint32_t max_witness_columns, bool has_constant) :
-                max_witness_columns(max_witness_columns), has_constant(has_constant) {
+            compiler_manifest(std::uint32_t max_witness_columns, bool has_constant) : max_witness_columns(
+                max_witness_columns), has_constant(has_constant) {
                 witness_amount = std::shared_ptr<manifest_param>(new manifest_range_param(0, max_witness_columns + 1));
             }
 
@@ -1044,7 +1046,7 @@ namespace nil {
 
             void calc_gates_amount() {
                 std::uint32_t result = 0;
-                for (auto gate : component_gate_manifests) {
+                for (auto gate: component_gate_manifests) {
                     result += gate.get()->gates_amount();
                 }
                 gates_amount = result;
@@ -1054,7 +1056,7 @@ namespace nil {
             virtual ~gate_manifest() = default;
 
             std::set<std::shared_ptr<component_gate_manifest>, component_gate_manifest_comparison>
-                component_gate_manifests = {};
+            component_gate_manifests = {};
 
             gate_manifest() : gates_amount(0) {
             }
@@ -1086,7 +1088,7 @@ namespace nil {
                 return *this;
             }
         };
-    }    // namespace blueprint
-}    // namespace nil
+    } // namespace blueprint
+} // namespace nil
 
-#endif    // CRYPTO3_BLUEPRINT_COMPONENT_MANIFEST_HPP
+#endif // CRYPTO3_BLUEPRINT_COMPONENT_MANIFEST_HPP

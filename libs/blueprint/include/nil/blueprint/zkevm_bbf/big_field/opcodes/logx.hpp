@@ -24,13 +24,22 @@
 
 #pragma once
 
+#include <cstddef>
+
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/memory_slice_layout.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field {
-    template<typename Field, GenerationStage Stage>
-    using zkevm_logx_bbf = zkevm_common::memory_slice_opcode<Field, Stage, memory_slice_layout<Field, Stage>, false>;
+namespace nil {
+    namespace blueprint {
+        namespace bbf {
+            namespace zkevm_big_field {
+                template<typename Field, GenerationStage Stage>
+                using zkevm_logx_bbf = zkevm_common::memory_slice_opcode<Field, Stage, memory_slice_layout<Field, Stage>
+                    , false>;
 
-    template<typename Field>
-    using zkevm_logx_operation =
-        zkevm_common::mode_component_opcode<opcode_abstract<Field>, zkevm_logx_bbf, 2, std::size_t>;
-}    // namespace nil::blueprint::bbf::zkevm_big_field
+                template<typename Field>
+                using zkevm_logx_operation =
+                zkevm_common::mode_component_opcode<opcode_abstract<Field>, zkevm_logx_bbf, 2, std::size_t>;
+            }
+        }
+    }
+} // namespace nil::blueprint::bbf::zkevm_big_field

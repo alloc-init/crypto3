@@ -10,7 +10,8 @@
 #include <utility>
 #include <vector>
 
-#include <nil/blueprint/zkevm_bbf/big_field/subcomponents/nil_poseidon_bytes.hpp>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
+#include <nil/blueprint/bbf/components/hashes/poseidon/plonk/poseidon.hpp>
 #include <nil/blueprint/zkevm_bbf/types/nil_block_data.hpp>
 
 namespace nil::blueprint::bbf::zkevm_big_field {
@@ -38,7 +39,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     template<typename FieldType, GenerationStage stage>
     class nil_execution_headers : public generic_component<FieldType, stage> {
         using base = generic_component<FieldType, stage>;
-        using hash = nil_poseidon_bytes<FieldType, stage>;
+        using hash = components::poseidon<FieldType, stage, nil_byte_policy>;
         using typename base::context_type;
 
     public:

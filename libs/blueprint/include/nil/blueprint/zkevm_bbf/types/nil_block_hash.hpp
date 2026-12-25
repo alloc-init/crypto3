@@ -8,9 +8,11 @@
 #include <utility>
 #include <vector>
 
+#include <nil/crypto3/hash/algorithm/hash.hpp>
+#include <nil/crypto3/hash/poseidon.hpp>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
 #include <nil/blueprint/zkevm_bbf/types/nil_block_data.hpp>
 #include <nil/blueprint/zkevm_bbf/types/nil_storage_change.hpp>
-#include <nil/blueprint/zkevm_bbf/types/nil_trie_hash.hpp>
 
 namespace nil::blueprint::bbf {
     // The verifier supplies the expected identity from its authenticated block source.
@@ -25,7 +27,8 @@ namespace nil::blueprint::bbf {
             throw std::invalid_argument("Nil block identity requires a 32-byte hash and 16-bit shard ID");
         }
         auto roots = block_data::read(header);
-        auto digest = nil_poseidon_hash(header);
+        using hash_type = crypto3::hashes::poseidon<nil_byte_policy>;
+        hash_type::digest_type digest = crypto3::hash<hash_type>(header.begin(), header.end());
         digest[0] = static_cast<std::uint8_t>(shard_id >> 8);
         digest[1] = static_cast<std::uint8_t>(shard_id);
         if (!std::equal(digest.begin(), digest.end(), expected_hash.begin())) {

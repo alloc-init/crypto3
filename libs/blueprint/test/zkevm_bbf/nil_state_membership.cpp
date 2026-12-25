@@ -11,15 +11,20 @@
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/test/unit_test.hpp>
 
+#include <nil/crypto3/hash/poseidon.hpp>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
 #include <nil/crypto3/algebra/fields/arithmetic_params/alt_bn128.hpp>
+#include <nil/crypto3/hash/algorithm/hash.hpp>
 #include <nil/blueprint/bbf/circuit_builder.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/circuits/nil_state_membership.hpp>
+#include <nil/blueprint/zkevm_bbf/types/mpt_policies.hpp>
 #include <nil/blueprint/zkevm_bbf/types/nil_account_code.hpp>
 #include "circuit_test_fixture.hpp"
 
 namespace {
+    using hash_type = nil::crypto3::hashes::poseidon<nil::blueprint::bbf::nil_byte_policy>;
     using namespace nil::blueprint::bbf;
-    using field = nil_poseidon::field_type;
+    using field = hash_type::field_type;
     using circuit = zkevm_big_field::nil_state_membership<field, GenerationStage::assignment>;
     using builder = circuit_builder<field, zkevm_big_field::nil_state_membership, nil_state_membership_shape>;
     using bytes = std::vector<std::uint8_t>;
@@ -40,7 +45,7 @@ namespace {
 
     nil_state_path::proof_bytes proof_nodes(const boost::property_tree::ptree &entries) {
         nil_state_path::proof_bytes nodes;
-        for (const auto &item : entries) {
+        for (const auto &item: entries) {
             nodes.push_back(decode(item.second.data()));
         }
         return nodes;
@@ -48,7 +53,7 @@ namespace {
 
     circuit::proof_type witness(const nil_state_path::proof_bytes &nodes) {
         circuit::proof_type result;
-        for (const auto &node : nodes) {
+        for (const auto &node: nodes) {
             result.emplace_back(node.begin(), node.end());
         }
         return result;
@@ -56,13 +61,13 @@ namespace {
 
     bool check_record(const boost::property_tree::ptree &record, bool mutations, bool prove,
                       const proof_public_input<field> *verifier_inputs = nullptr) {
-        circuit::input_type input {};
+        circuit::input_type input{};
         nil_state_membership_shape shape;
         const auto header = decode(record.get<std::string>("block_data"));
         input.block_data.assign(header.begin(), header.end());
         const auto address = decode(record.get<std::string>("address"));
         fill(input.address, address);
-        std::array<std::uint8_t, 32> account_key {};
+        std::array<std::uint8_t, 32> account_key{};
         std::copy(address.begin(), address.end(), account_key.begin() + 12);
         if (record.get<bool>("account_present")) {
             fill(input.account, decode(record.get<std::string>("account_value")));
@@ -88,7 +93,7 @@ namespace {
             return false;
         }
         if (prove || verifier_inputs) {
-            proof_public_input<field> statement {input.block_data};
+            proof_public_input<field> statement{input.block_data};
             auto append = [&](const auto &data) { statement[0].insert(statement[0].end(), data.begin(), data.end()); };
             append(input.address);
             append(input.account);
@@ -107,9 +112,11 @@ namespace {
             }
         }
         if (mutations) {
-            for (auto pos : {circuit::state_root_offset, circuit::layout::encoded_size,
-                             circuit::layout::encoded_size + 20 + circuit::storage_root_offset,
-                             circuit::statement_size(shape) - 1}) {
+            for (auto pos: {
+                     circuit::state_root_offset, circuit::layout::encoded_size,
+                     circuit::layout::encoded_size + 20 + circuit::storage_root_offset,
+                     circuit::statement_size(shape) - 1
+                 }) {
                 assignment.public_input(0, pos) += 1;
                 BOOST_CHECK(!b.is_satisfied(assignment, {.thread_pool_size = 1}));
                 assignment.public_input(0, pos) -= 1;
@@ -118,9 +125,9 @@ namespace {
             // remaining reason for rejection is the path/encoding constraint.
             auto reject_rerooted = [&](nil_state_path::proof_bytes nodes, std::size_t changed_node,
                                        circuit::input_type changed) {
-                std::array<std::uint8_t, 32> digest {};
+                std::array<std::uint8_t, 32> digest{};
                 for (std::size_t i = changed_node + 1; i-- > 0;) {
-                    digest = nil_poseidon_hash(nodes[i]);
+                    digest = nil::crypto3::hash<hash_type>(nodes[i]);
                     if (i > 0) {
                         auto &parent = nodes[i - 1];
                         std::copy(digest.begin(), digest.end(),
@@ -161,12 +168,49 @@ namespace {
         }
         return true;
     }
-}    // namespace
+} // namespace
 
 BOOST_GLOBAL_FIXTURE(zkEVMGlobalFixture);
+
 BOOST_FIXTURE_TEST_SUITE(nil_state, CircuitTestFixture)
 
-BOOST_AUTO_TEST_CASE(go_account_code_and_membership) {
+BOOST_AUTO_TEST_CASE (go_authenticated_trie_openings) {
+    boost::property_tree::ptree fixture;
+    boost::property_tree::read_json(std::string(TEST_DATA_DIR) + "nil_state_proofs.json", fixture);
+    auto check = [](const boost::property_tree::ptree &record) {
+        auto open = [&](const bytes &parent, std::size_t offset, const char *key_field, const std::string &prefix) {
+            mpt::digest root;
+            BOOST_REQUIRE_GE(parent.size(), offset + root.size());
+            std::copy_n(parent.begin() + offset, root.size(), root.begin());
+            const auto nodes = proof_nodes(record.get_child(prefix + "_proof"));
+            const mpt::nil_authenticated_trie<hash_type> trie(root, nodes);
+            nil_state_path::proof_bytes visited;
+            auto value = trie.get(decode(record.get<std::string>(key_field)), &visited);
+            BOOST_CHECK(visited == nodes);
+            BOOST_CHECK_EQUAL(!value.empty(), record.get<bool>(prefix + "_present"));
+            BOOST_CHECK(value == decode(record.get<std::string>(prefix + "_value")));
+            return value;
+        };
+        // Anchor the second opening in the account returned by the first, including absent slots.
+        const auto header = decode(record.get<std::string>("block_data"));
+        const auto account =
+                open(header, nil_block_data_roots<std::uint8_t>::smart_contracts_offset, "address", "account");
+        if (record.get_optional<bool>("storage_present"))
+            open(account, nil_smart_contract_layout::storage_root_offset, "storage_key", "storage");
+    };
+    for (const auto &item: fixture.get_child("cases")) {
+        BOOST_TEST_CONTEXT(item.second.get<std::string>("name")) {
+            check(item.second);
+        }
+    }
+    for (const auto &item: fixture.get_child("invalid_cases")) {
+        BOOST_TEST_CONTEXT(item.second.get<std::string>("name")) {
+            BOOST_CHECK_THROW(check(item.second), std::invalid_argument);
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE (go_account_code_and_membership) {
     boost::property_tree::ptree fixture;
     boost::property_tree::read_json(std::string(TEST_DATA_DIR) + "nil_state_proofs.json", fixture);
     const auto &replacements = fixture.get_child("replacements");
@@ -176,7 +220,7 @@ BOOST_AUTO_TEST_CASE(go_account_code_and_membership) {
     BOOST_REQUIRE(singleton != replacements.end());
     const auto &test = singleton->second;
     auto pre = test.get_child("before");
-    pre.erase("storage_present");    // Verify the account-only circuit key.
+    pre.erase("storage_present"); // Verify the account-only circuit key.
     const auto header = decode(pre.get<std::string>("block_data"));
     const auto expected_hash = decode(pre.get<std::string>("block_hash"));
     const auto record = decode(pre.get<std::string>("account_value"));
@@ -201,10 +245,10 @@ BOOST_AUTO_TEST_CASE(go_account_code_and_membership) {
     BOOST_CHECK_THROW(prepare(code, agreed_length), std::invalid_argument);
 }
 
-BOOST_AUTO_TEST_CASE(go_membership_proofs) {
+BOOST_AUTO_TEST_CASE (go_membership_proofs) {
     boost::property_tree::ptree fixture;
     boost::property_tree::read_json(std::string(TEST_DATA_DIR) + "nil_state_proofs.json", fixture);
-    for (const auto &item : fixture.get_child("cases")) {
+    for (const auto &item: fixture.get_child("cases")) {
         const auto &record = item.second;
         const auto name = record.get<std::string>("name");
         BOOST_TEST_CONTEXT(name) {
@@ -234,10 +278,11 @@ BOOST_AUTO_TEST_CASE(go_membership_proofs) {
             }
         }
     }
-    for (const auto &item : fixture.get_child("invalid_cases")) {
+    for (const auto &item: fixture.get_child("invalid_cases")) {
         BOOST_TEST_CONTEXT(item.second.get<std::string>("name")) {
             BOOST_CHECK(!check_record(item.second, false, false));
         }
     }
 }
+
 BOOST_AUTO_TEST_SUITE_END()

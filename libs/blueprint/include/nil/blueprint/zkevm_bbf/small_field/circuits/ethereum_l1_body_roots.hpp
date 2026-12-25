@@ -1,15 +1,19 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <span>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include <nil/blueprint/zkevm_bbf/loaders/ethereum_l1_transfer.hpp>
 #include <nil/blueprint/zkevm_bbf/small_field/circuits/ethereum_l1_native_keccak.hpp>
 #include <nil/blueprint/zkevm_bbf/types/ethereum_receipt_logs.hpp>
-#include <optional>
+#include <nil/blueprint/zkevm_bbf/types/mpt_policies.hpp>
 
 namespace nil::blueprint::bbf::zkevm_small_field {
     // Construct the shape locally from the public records on both the prover
@@ -35,13 +39,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
         class ordered_trie {
             using refs = std::vector<keccak_byte_ref>;
-            struct entry {
-                bytes key;
-                refs value;
-            };
             std::vector<keccak_message_shape> messages;
             bytes instance;
-            bool collect_wiring;
 
             static refs literals(view raw) {
                 refs out;
@@ -67,73 +66,66 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 encoded.reserve(node.size());
                 for (auto ref : node)
                     encoded.push_back(octet(ref));
-                return keccak(encoded);
+                return mpt::ethereum_state_trie_policy<> {}.hash(encoded);
             }
             refs frame(std::uint8_t base, refs payload) const {
                 if (base == 0x80 && payload.size() == 1 && octet(payload[0]) < 0x80)
                     return payload;
-                bytes prefix;
-                if (payload.size() < 56) {
-                    prefix.push_back(static_cast<std::uint8_t>(base + payload.size()));
-                } else {
-                    auto length = big_endian(payload.size());
-                    prefix.push_back(static_cast<std::uint8_t>(base + 55 + length.size()));
-                    prefix.insert(prefix.end(), length.begin(), length.end());
-                }
-                auto result = literals(prefix);
+                auto result = literals(length_prefix(base, payload.size()));
                 append(result, payload);
                 return result;
             }
             refs short_node(view path, bool leaf, const refs &value) const {
-                const bool odd = path.size() % 2;
-                bytes packed {static_cast<std::uint8_t>((leaf ? 0x20 : 0) + (odd ? 0x10 + path[0] : 0))};
-                for (std::size_t i = odd; i < path.size(); i += 2)
-                    packed.push_back(static_cast<std::uint8_t>(16 * path[i] + path[i + 1]));
-                auto fields = literals(encode_bytes(packed));
+                auto fields = literals(encode_bytes(ethereum_rlp::hex_prefix(path, leaf)));
                 append(fields, value);
                 return frame(0xc0, std::move(fields));
             }
-            refs child_ref(refs node) {
-                if (node.size() < 32)
-                    return node;    // An embedded list, without an extra string prefix.
-                const auto digest = hash_node(node);
-                if (!collect_wiring)
-                    return literals(encode_bytes(digest));
-                const auto offset = instance.size();
-                instance.insert(instance.end(), digest.begin(), digest.end());
-                messages.push_back({offset, std::move(node)});
-                return frame(0x80, cells(offset, digest.size()));
-            }
-            refs build(std::span<const entry> items, std::size_t depth) {
-                if (items.empty())
-                    return literals(bytes {0x80});
-                const auto first = view(items.front().key).subspan(depth);
-                if (items.size() == 1)
-                    return short_node(first, true, frame(0x80, items.front().value));
-                const auto last = view(items.back().key).subspan(depth);
-                const auto prefix =
-                    std::mismatch(first.begin(), first.end(), last.begin(), last.end()).first - first.begin();
-                if (prefix != 0) {
-                    return short_node(first.first(prefix), false, child_ref(build(items, depth + prefix)));
+            struct ordered_nodes {
+                ordered_trie &trie;
+                std::size_t root_offset;
+                std::vector<std::pair<std::size_t, std::size_t>> records;
+
+                refs leaf(view path, std::size_t index) const {
+                    const auto [offset, size] = records[index];
+                    return trie.short_node(path, true, trie.frame(0x80, cells(offset, size)));
                 }
-                refs fields;
-                for (unsigned nibble = 0; nibble < 16; ++nibble) {
-                    // Canonical integer RLP keys are prefix-free: branch values are always empty.
-                    std::size_t count = 0;
-                    while (count < items.size() && items[count].key.at(depth) == nibble)
-                        ++count;
-                    if (count)
-                        append(fields, child_ref(build(items.first(count), depth + 1)));
-                    else
-                        fields.push_back({keccak_source::literal, 0x80});
-                    items = items.subspan(count);
+                refs extension(view path, const refs &child) const {
+                    return trie.short_node(path, false, child);
                 }
-                fields.push_back({keccak_source::literal, 0x80});
-                return frame(0xc0, std::move(fields));
-            }
+                refs branch(const std::array<refs, 16> &children) const {
+                    refs fields;
+                    for (const auto &child : children) {
+                        if (child.empty())
+                            fields.push_back({keccak_source::literal, 0x80});
+                        else
+                            append(fields, child);
+                    }
+                    fields.push_back({keccak_source::literal, 0x80});    // Empty branch terminal.
+                    return trie.frame(0xc0, std::move(fields));
+                }
+                refs reference(refs node) {
+                    if (node.size() < mpt::inline_limit)
+                        return node;    // An embedded list, without an extra string prefix.
+                    const auto digest = trie.hash_node(node);
+                    const auto offset = trie.instance.size();
+                    trie.instance.insert(trie.instance.end(), digest.begin(), digest.end());
+                    trie.messages.push_back({offset, std::move(node)});
+                    return trie.frame(0x80, cells(offset, digest.size()));
+                }
+                digest root(refs node) {
+                    // The root always commits to the complete RLP, even when shorter than 32 bytes.
+                    const auto computed = trie.hash_node(node);
+                    std::copy(computed.begin(), computed.end(), trie.instance.begin() + root_offset);
+                    trie.messages.push_back({root_offset, std::move(node)});
+                    return computed;
+                }
+                digest empty_root() {
+                    return root(literals(bytes {0x80}));
+                }
+            };
 
         public:
-            explicit ordered_trie(bool collect_wiring = true) : instance(64), collect_wiring(collect_wiring) {
+            ordered_trie() : instance(64) {
             }
 
             std::size_t public_size() const {
@@ -151,29 +143,17 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             }
 
             digest add(std::span<const bytes> records, std::size_t root_offset) {
-                std::vector<entry> entries;
-                entries.reserve(records.size());
-                for (std::size_t i = 0; i < records.size(); ++i) {
-                    if (records[i].empty())
+                if (root_offset != 0 && root_offset != 32)
+                    throw std::invalid_argument("Invalid body root position");
+                ordered_nodes nodes {*this, root_offset, {}};
+                nodes.records.reserve(records.size());
+                for (const auto &record : records) {
+                    if (record.empty())
                         throw std::invalid_argument("Empty Ethereum ordered trie value");
-                    bytes key;
-                    for (auto v : encode_uint(i)) {
-                        key.push_back(v >> 4);
-                        key.push_back(v & 15);
-                    }
-                    entries.push_back({std::move(key), cells(instance.size(), records[i].size())});
-                    instance.insert(instance.end(), records[i].begin(), records[i].end());
+                    nodes.records.emplace_back(instance.size(), record.size());
+                    instance.insert(instance.end(), record.begin(), record.end());
                 }
-                std::ranges::sort(entries, {}, &entry::key);
-                auto root = build(entries, 0);
-                const auto computed = hash_node(root);
-                if (collect_wiring) {
-                    if (root_offset != 0 && root_offset != 32)
-                        throw std::invalid_argument("Invalid body root position");
-                    std::copy(computed.begin(), computed.end(), instance.begin() + root_offset);
-                    messages.push_back({root_offset, std::move(root)});    // Even a short root is hashed.
-                }
-                return computed;
+                return mpt::ordered_root(records.size(), mpt::ethereum_state_trie_policy<>::ordered_key, nodes);
             }
             ethereum_body_commitment finish() && {
                 native_keccak_shape shape;
@@ -226,10 +206,10 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             const auto used = ethereum_paris_detail::uint64(f[1]);
             std::array<std::uint8_t, 256> bloom {};
             auto accumulate = [&](view bytes) {
-                const auto digest = keccak(bytes);
-                hashes.push_back({offset + static_cast<std::size_t>(bytes.data() - raw.data()), bytes.size(), digest});
+                const digest hash = crypto3::hash<ethereum_keccak>(bytes.begin(), bytes.end());
+                hashes.push_back({offset + static_cast<std::size_t>(bytes.data() - raw.data()), bytes.size(), hash});
                 for (std::size_t j = 0; j < 6; j += 2) {
-                    const auto bit = ((digest[j] & 7u) << 8) | digest[j + 1];
+                    const auto bit = ((hash[j] & 7u) << 8) | hash[j + 1];
                     bloom[255 - bit / 8] |= static_cast<std::uint8_t>(1u << (bit % 8));
                 }
             };
@@ -254,12 +234,6 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             return used;
         }
     }    // namespace ethereum_body_detail
-
-    // Ethereum's ordered MPT root of the supplied nonempty wire values. The empty
-    // list gives keccak(0x80). This also works for arbitrary short byte strings.
-    inline ethereum_rlp::digest ethereum_ordered_trie_root(std::span<const ethereum_rlp::bytes> records) {
-        return ethereum_body_detail::ordered_trie(false).add(records, 0);
-    }
 
     struct ethereum_paris_public_body {
         ethereum_rlp::bytes header;
@@ -297,7 +271,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 throw std::invalid_argument("Missing selected receipt");
             selected_logs.emplace();
         }
-        if (ethereum_rlp::keccak(header) != expected_block_hash)
+        const mpt::digest block_hash = crypto3::hash<ethereum_keccak>(header.begin(), header.end());
+        if (block_hash != expected_block_hash)
             throw std::invalid_argument("Ethereum body header differs from the expected block hash");
         const auto verified = ethereum_paris_detail::parse_header(header);
         if (transactions.size() != receipts.size())

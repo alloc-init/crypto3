@@ -50,7 +50,7 @@ namespace nil {
                     TYPE round_constant;
                 };
 
-                TYPE inner_state[25];    // output state
+                TYPE inner_state[25]; // output state
                 const std::size_t normalize3_chunk_size = 30;
                 const std::size_t normalize4_chunk_size = 21;
                 const std::size_t normalize6_chunk_size = 18;
@@ -65,11 +65,15 @@ namespace nil {
 
                 const integral_type big_rot_const = calculate_sparse((integral_type(1) << 64) - 1);
 
-                const std::array<std::size_t, 25> rho_offsets = {0,  1,  3,  6, 10, 15, 21, 28, 36, 45, 55, 2, 14,
-                                                                 27, 41, 56, 8, 25, 43, 62, 18, 39, 61, 20, 44};
+                const std::array<std::size_t, 25> rho_offsets = {
+                    0, 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 2, 14,
+                    27, 41, 56, 8, 25, 43, 62, 18, 39, 61, 20, 44
+                };
 
-                const std::size_t perm[25] = {1,  10, 7,  11, 17, 18, 3,  5,  16, 8, 21, 24, 4,
-                                              15, 23, 19, 13, 12, 2,  20, 14, 22, 9, 6,  1};
+                const std::size_t perm[25] = {
+                    1, 10, 7, 11, 17, 18, 3, 5, 16, 8, 21, 24, 4,
+                    15, 23, 19, 13, 12, 2, 20, 14, 22, 9, 6, 1
+                };
                 const integral_type sparse_3 = 0x6DB6DB6DB6DB6DB6DB6DB6DB6DB6DB6DB6DB6DB6DB6DB6DB_cppui_modular192;
                 const integral_type sparse_x80 = calculate_sparse(integral_type(0x8000000000000000));
                 const integral_type sparse_x7f = calculate_sparse(integral_type(0x8000000000000000 - 1));
@@ -151,45 +155,45 @@ namespace nil {
                     using value_type = typename FieldType::value_type;
 
                     TYPE message[17], state[17], A0[17], A0_sum[17];
-                    TYPE A1[25], A1_copy[25];    // inner_state ^ padded_message_chunk
+                    TYPE A1[25], A1_copy[25]; // inner_state ^ padded_message_chunk
                     std::vector<std::vector<TYPE>> A0_chunks =
-                        std::vector<std::vector<TYPE>>(17, std::vector<TYPE>(normalize3_num_chunks));
+                            std::vector<std::vector<TYPE>>(17, std::vector<TYPE>(normalize3_num_chunks));
                     std::vector<std::vector<TYPE>> A0_normalized_chunks =
-                        std::vector<std::vector<TYPE>>(17, std::vector<TYPE>(normalize3_num_chunks));
+                            std::vector<std::vector<TYPE>>(17, std::vector<TYPE>(normalize3_num_chunks));
                     // theta
                     TYPE C[5], C_sum[5], C_copy[5], C_second_copy[5][5];
                     std::vector<std::vector<TYPE>> C_chunks =
-                        std::vector<std::vector<TYPE>>(5, std::vector<TYPE>(normalize6_num_chunks));
+                            std::vector<std::vector<TYPE>>(5, std::vector<TYPE>(normalize6_num_chunks));
                     std::vector<std::vector<TYPE>> C_chunks_normalized =
-                        std::vector<std::vector<TYPE>>(5, std::vector<TYPE>(normalize6_num_chunks));
+                            std::vector<std::vector<TYPE>>(5, std::vector<TYPE>(normalize6_num_chunks));
                     TYPE C_rot[5], C_rot_shift[5], C_rot_shift_minus[5], C_rot_copy[5][5];
                     TYPE C_smaller_part[5], C_bigger_part[5];
                     TYPE C_bound_smaller[5], C_bound_bigger[5];
                     std::vector<std::vector<TYPE>> C_rot_small_chunks =
-                        std::vector<std::vector<TYPE>>(5, std::vector<TYPE>(rotate_chunk_size));
+                            std::vector<std::vector<TYPE>>(5, std::vector<TYPE>(rotate_chunk_size));
                     std::vector<std::vector<TYPE>> C_rot_big_chunks =
-                        std::vector<std::vector<TYPE>>(5, std::vector<TYPE>(rotate_chunk_size));
+                            std::vector<std::vector<TYPE>>(5, std::vector<TYPE>(rotate_chunk_size));
                     TYPE A2[25], A2_sum[25], A2_copy[25];
                     std::vector<std::vector<TYPE>> A2_chunks =
-                        std::vector<std::vector<TYPE>>(25, std::vector<TYPE>(normalize4_num_chunks));
+                            std::vector<std::vector<TYPE>>(25, std::vector<TYPE>(normalize4_num_chunks));
                     std::vector<std::vector<TYPE>> A2_normalized_chunks =
-                        std::vector<std::vector<TYPE>>(25, std::vector<TYPE>(normalize4_num_chunks));
+                            std::vector<std::vector<TYPE>>(25, std::vector<TYPE>(normalize4_num_chunks));
 
                     // rho/phi
                     TYPE B[25], B_copy[25], B_rot_shift[24], B_rot_shift_minus[24];
                     TYPE B_smaller_part[24], B_bigger_part[24];
                     TYPE B_bound_smaller[24], B_bound_bigger[24];
                     std::vector<std::vector<TYPE>> B_small_chunks =
-                        std::vector<std::vector<TYPE>>(24, std::vector<TYPE>(rotate_chunk_size));
+                            std::vector<std::vector<TYPE>>(24, std::vector<TYPE>(rotate_chunk_size));
                     std::vector<std::vector<TYPE>> B_big_chunks =
-                        std::vector<std::vector<TYPE>>(24, std::vector<TYPE>(rotate_chunk_size));
+                            std::vector<std::vector<TYPE>>(24, std::vector<TYPE>(rotate_chunk_size));
                     TYPE B_extra[25][3];
                     // chi
                     TYPE A3[25], A3_sum[25];
                     std::vector<std::vector<TYPE>> A3_chunks =
-                        std::vector<std::vector<TYPE>>(25, std::vector<TYPE>(chi_num_chunks));
+                            std::vector<std::vector<TYPE>>(25, std::vector<TYPE>(chi_num_chunks));
                     std::vector<std::vector<TYPE>> A3_chi_chunks =
-                        std::vector<std::vector<TYPE>>(25, std::vector<TYPE>(chi_num_chunks));
+                            std::vector<std::vector<TYPE>>(25, std::vector<TYPE>(chi_num_chunks));
 
                     // iota
                     TYPE A3_0copy, A4, RC, A4_sum;
@@ -199,9 +203,9 @@ namespace nil {
                     // additional ROT chunks
                     TYPE ROT_extra[29][2];
                     std::vector<std::vector<TYPE>> ROT_extra_small_chunks =
-                        std::vector<std::vector<TYPE>>(29, std::vector<TYPE>(rotate_chunk_size));
+                            std::vector<std::vector<TYPE>>(29, std::vector<TYPE>(rotate_chunk_size));
                     std::vector<std::vector<TYPE>> ROT_extra_big_chunks =
-                        std::vector<std::vector<TYPE>>(29, std::vector<TYPE>(rotate_chunk_size));
+                            std::vector<std::vector<TYPE>>(29, std::vector<TYPE>(rotate_chunk_size));
 
                     TYPE rot_constants[29][2];
                     TYPE big_rot_constant[29];
@@ -306,10 +310,8 @@ namespace nil {
                             // integral_type bound_smaller = smaller_part - (integral_type(1) << 3)
                             // + (integral_type(1) << 192); integral_type bound_bigger = bigger_part
                             // - (integral_type(1) << 189) + (integral_type(1) << 192);
-                            integral_type bound_smaller = smaller_part + big_rot_const - rot_consts[index][0];
-                            ;
-                            integral_type bound_bigger = bigger_part + big_rot_const - rot_consts[index][1];
-                            ;
+                            integral_type bound_smaller = smaller_part + big_rot_const - rot_consts[index][0];;
+                            integral_type bound_bigger = bigger_part + big_rot_const - rot_consts[index][1];;
                             auto copy_bound_smaller = bound_smaller;
                             auto copy_bound_bigger = bound_bigger;
                             std::vector<integral_type> integral_small_chunks;
@@ -411,7 +413,7 @@ namespace nil {
                             int x = index % 5;
                             int y = index / 5;
                             TYPE sum =
-                                TYPE(sparse_3) - 2 * B[x + 5 * y] + B[(x + 1) % 5 + 5 * y] - B[(x + 2) % 5 + 5 * y];
+                                    TYPE(sparse_3) - 2 * B[x + 5 * y] + B[(x + 1) % 5 + 5 * y] - B[(x + 2) % 5 + 5 * y];
                             integral_type integral_sum = integral_type(sum.to_integral());
                             std::vector<integral_type> integral_chunks;
                             std::vector<integral_type> integral_chi_chunks;
@@ -518,7 +520,7 @@ namespace nil {
                             allocate(C_chunks_normalized[index][j], 3 + j, row_offset + 2 * index + 1);
                         }
                     }
-                    row_offset += 10;    // 2*5
+                    row_offset += 10; // 2*5
 
                     for (int index = 0; index < 5; ++index) {
                         allocate(C_rot[index], 9, row_offset + 3 * index);
@@ -537,7 +539,7 @@ namespace nil {
                         allocate(C_rot_shift[index], 10, row_offset + 3 * index);
                         allocate(C_rot_shift_minus[index], 11, row_offset + 3 * index);
                     }
-                    row_offset += 15;    // 3*5
+                    row_offset += 15; // 3*5
 
                     for (int index = 0; index < 25; ++index) {
                         auto x = index % 5;
@@ -552,7 +554,7 @@ namespace nil {
                             allocate(A2_normalized_chunks[index][j], 1 + j, row_offset + 2 * index + 1);
                         }
                     }
-                    row_offset += 50;    // 2*25
+                    row_offset += 50; // 2*25
 
                     // rho/pi allocations
                     for (int index = 0; index < 24; ++index) {
@@ -637,9 +639,10 @@ namespace nil {
                             TYPE constraint_normalized_chunk = A0[index];
                             for (std::size_t k = 0; k < normalize3_num_chunks; ++k) {
                                 constraint_chunk -=
-                                    A0_chunks[index][k] * (integral_type(1) << (k * normalize3_chunk_size));
+                                        A0_chunks[index][k] * (integral_type(1) << (k * normalize3_chunk_size));
                                 constraint_normalized_chunk -=
-                                    A0_normalized_chunks[index][k] * (integral_type(1) << (k * normalize3_chunk_size));
+                                        A0_normalized_chunks[index][k] * (
+                                            integral_type(1) << (k * normalize3_chunk_size));
                                 lookup({A0_chunks[index][k], A0_normalized_chunks[index][k]},
                                        "keccak_normalize3_table/full");
                             }
@@ -658,7 +661,7 @@ namespace nil {
                         for (std::size_t k = 0; k < normalize6_num_chunks; ++k) {
                             constraint_chunk -= C_chunks[index][k] * (integral_type(1) << (k * normalize6_chunk_size));
                             constraint_normalized_chunk -=
-                                C_chunks_normalized[index][k] * (integral_type(1) << (k * normalize6_chunk_size));
+                                    C_chunks_normalized[index][k] * (integral_type(1) << (k * normalize6_chunk_size));
                             lookup({C_chunks[index][k], C_chunks_normalized[index][k]}, "keccak_normalize6_table/full");
                         }
                         constrain(constraint_chunk);
@@ -680,9 +683,9 @@ namespace nil {
                         TYPE constraint_big_chunks = C_bound_bigger[index];
                         for (std::size_t k = 0; k < rotate_num_chunks; k++) {
                             constraint_small_chunks -=
-                                C_rot_small_chunks[index][k] * (integral_type(1) << (k * rotate_chunk_size));
+                                    C_rot_small_chunks[index][k] * (integral_type(1) << (k * rotate_chunk_size));
                             constraint_big_chunks -=
-                                C_rot_big_chunks[index][k] * (integral_type(1) << (k * rotate_chunk_size));
+                                    C_rot_big_chunks[index][k] * (integral_type(1) << (k * rotate_chunk_size));
                             lookup(C_rot_small_chunks[index][k], "keccak_pack_table/range_check_sparse");
                             lookup(C_rot_big_chunks[index][k], "keccak_pack_table/range_check_sparse");
                         }
@@ -701,9 +704,9 @@ namespace nil {
                         TYPE constrain_A2_normalized_chunks = A2[index];
                         for (std::size_t k = 0; k < normalize4_num_chunks; k++) {
                             constrain_A2_chunks -=
-                                A2_chunks[index][k] * (integral_type(1) << (k * normalize4_chunk_size));
+                                    A2_chunks[index][k] * (integral_type(1) << (k * normalize4_chunk_size));
                             constrain_A2_normalized_chunks -=
-                                A2_normalized_chunks[index][k] * (integral_type(1) << (k * normalize4_chunk_size));
+                                    A2_normalized_chunks[index][k] * (integral_type(1) << (k * normalize4_chunk_size));
                             lookup({A2_chunks[index][k], A2_normalized_chunks[index][k]},
                                    "keccak_normalize4_table/full");
                         }
@@ -728,9 +731,9 @@ namespace nil {
                         TYPE constraint_big_chunks = B_bound_bigger[index];
                         for (std::size_t k = 0; k < rotate_num_chunks; k++) {
                             constraint_small_chunks -=
-                                B_small_chunks[index][k] * (integral_type(1) << (k * rotate_chunk_size));
+                                    B_small_chunks[index][k] * (integral_type(1) << (k * rotate_chunk_size));
                             constraint_big_chunks -=
-                                B_big_chunks[index][k] * (integral_type(1) << (k * rotate_chunk_size));
+                                    B_big_chunks[index][k] * (integral_type(1) << (k * rotate_chunk_size));
                             lookup(B_small_chunks[index][k], "keccak_pack_table/range_check_sparse");
                             lookup(B_big_chunks[index][k], "keccak_pack_table/range_check_sparse");
                         }
@@ -767,7 +770,7 @@ namespace nil {
                         for (std::size_t k = 0; k < chi_num_chunks; k++) {
                             constraint_chunks -= A3_chunks[index][k] * (integral_type(1) << (k * chi_chunk_size));
                             constraint_chi_chunks -=
-                                A3_chi_chunks[index][k] * (integral_type(1) << (k * chi_chunk_size));
+                                    A3_chi_chunks[index][k] * (integral_type(1) << (k * chi_chunk_size));
                             lookup({A3_chunks[index][k], A3_chi_chunks[index][k]}, "keccak_chi_table/full");
                         }
                         constrain(constraint_chunks);
@@ -783,7 +786,7 @@ namespace nil {
                         for (std::size_t k = 0; k < normalize3_num_chunks; k++) {
                             constraint_chunks -= A4_chunks[k] * (integral_type(1) << (k * normalize3_chunk_size));
                             constraint_normalized_chunks -=
-                                A4_normalized_chunks[k] * (integral_type(1) << (k * normalize3_chunk_size));
+                                    A4_normalized_chunks[k] * (integral_type(1) << (k * normalize3_chunk_size));
                             lookup({A4_chunks[k], A4_normalized_chunks[k]}, "keccak_normalize3_table/full");
                         }
                         constrain(constraint_chunks);
@@ -803,9 +806,9 @@ namespace nil {
                         TYPE constraint_big = ROT_extra[index][1];
                         for (std::size_t k = 0; k < rotate_num_chunks; k++) {
                             constraint_small -=
-                                ROT_extra_small_chunks[index][k] * (integral_type(1) << (k * rotate_chunk_size));
+                                    ROT_extra_small_chunks[index][k] * (integral_type(1) << (k * rotate_chunk_size));
                             constraint_big -=
-                                ROT_extra_big_chunks[index][k] * (integral_type(1) << (k * rotate_chunk_size));
+                                    ROT_extra_big_chunks[index][k] * (integral_type(1) << (k * rotate_chunk_size));
                             lookup(ROT_extra_small_chunks[index][k], "keccak_pack_table/range_check_sparse");
                             lookup(ROT_extra_big_chunks[index][k], "keccak_pack_table/range_check_sparse");
                         }
@@ -819,6 +822,6 @@ namespace nil {
                     }
                 };
             };
-        }    // namespace bbf
-    }    // namespace blueprint
-}    // namespace nil
+        } // namespace bbf
+    } // namespace blueprint
+} // namespace nil

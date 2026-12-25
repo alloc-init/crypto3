@@ -39,10 +39,10 @@ namespace nil::blueprint::bbf {
             throw std::invalid_argument("Invalid transfer count");
         decltype(child.bloom) block_bloom {};
         ethereum_transfers_circuit::input_type result;
+        const auto empty_trie = mpt::ethereum_state_trie_policy<> {}.empty_root();
         if (body.transactions.empty()) {
-            const auto empty_root = keccak(bytes {0x80});
-            if (child.gas_used || child.bloom != block_bloom || child.transactions != empty_root ||
-                child.receipts != empty_root || child.state != parent.state)
+            if (child.gas_used || child.bloom != block_bloom || child.transactions != empty_trie ||
+                child.receipts != empty_trie || child.state != parent.state)
                 throw std::invalid_argument("Empty Paris block changed state or body roots");
             const std::array words {expected_parent, expected_block, parent.state, child.state};
             for (std::size_t i = 0; i < words.size(); ++i)
@@ -51,7 +51,7 @@ namespace nil::blueprint::bbf {
         }
         ethereum_keccak_claims claims;
         ethereum_authenticated_trie state(parent.state, data.parent_nodes, claims);
-        const auto empty_code = keccak({}), empty_trie = keccak(bytes {0x80});
+        const auto &empty_code = ethereum_empty_code_hash;
         std::map<digest, bytes> code_by_hash;
         std::optional<ethereum_paris_block_history> history;
         if (data.codes) {
@@ -68,7 +68,8 @@ namespace nil::blueprint::bbf {
             for (const auto &code : *data.codes) {
                 if (code.size() > 24576)
                     throw std::length_error("Paris runtime exceeds this prover's code capacity");
-                if (code.empty() || !code_by_hash.emplace(keccak(code), code).second)
+                const digest code_hash = crypto3::hash<ethereum_keccak>(code);
+                if (code.empty() || !code_by_hash.emplace(code_hash, code).second)
                     throw std::invalid_argument("Invalid or duplicate public Paris runtime");
             }
         }
@@ -112,7 +113,7 @@ namespace nil::blueprint::bbf {
             std::vector<ethereum_receipt_log> logs;
             std::optional<digest> storage_root;
             auto execute = [&](const ethereum_l1_account_fields &account, const bytes &code) {
-                auto storage = state.storage_trie(account.storage_root);
+                auto storage = state.with_root(account.storage_root);
                 paris_storage journal(storage, std::move(warm[tx.recipient]));
                 warm.try_emplace(tx.sender);
                 for (std::uint8_t i = 1; i <= 9; ++i) {
@@ -173,7 +174,7 @@ namespace nil::blueprint::bbf {
                     runtime = std::move(created.runtime);
                 }
                 if (success) {
-                    deployed_code_hash = keccak(runtime);
+                    deployed_code_hash = crypto3::hash<ethereum_keccak>(runtime);
                     if (data.codes && !runtime.empty())
                         code_by_hash.try_emplace(deployed_code_hash, std::move(runtime));
                 }
@@ -226,8 +227,8 @@ namespace nil::blueprint::bbf {
             result.steps.push_back(std::move(settlement));
         }
         if (used != child.gas_used || child.bloom != block_bloom ||
-            zkevm_small_field::ethereum_ordered_trie_root(body.transactions) != child.transactions ||
-            zkevm_small_field::ethereum_ordered_trie_root(data.receipts) != child.receipts ||
+            mpt::ordered_trie_root<mpt::ethereum_state_trie_policy<>>(body.transactions) != child.transactions ||
+            mpt::ordered_trie_root<mpt::ethereum_state_trie_policy<>>(data.receipts) != child.receipts ||
             state.root() != child.state)
             throw std::invalid_argument("Executed transfer batch disagrees with a Paris header root");
         return result;

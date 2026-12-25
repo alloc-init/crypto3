@@ -29,22 +29,30 @@
 
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/abstract_opcode.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field {
-    template<typename FieldType>
-    class zkevm_err0_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::assignment>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::assignment> &current_state) override {
-        }
+namespace nil {
+    namespace blueprint {
+        namespace bbf {
+            namespace zkevm_big_field {
+                template<typename FieldType>
+                class zkevm_err0_operation : public opcode_abstract<FieldType> {
+                public:
+                    virtual void
+                    fill_context(
+                        typename generic_component<FieldType, GenerationStage::assignment>::context_type &context,
+                        const opcode_input_type<FieldType, GenerationStage::assignment> &current_state) override {
+                    }
 
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::constraints>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::constraints> &current_state) override {
-        }
+                    virtual void
+                    fill_context(
+                        typename generic_component<FieldType, GenerationStage::constraints>::context_type &context,
+                        const opcode_input_type<FieldType, GenerationStage::constraints> &current_state) override {
+                    }
 
-        virtual std::size_t rows_amount() override {
-            return 2;
+                    virtual std::size_t rows_amount() override {
+                        return 2;
+                    }
+                };
+            }
         }
-    };
-}    // namespace nil::blueprint::bbf::zkevm_big_field
+    }
+} // namespace nil::blueprint::bbf::zkevm_big_field

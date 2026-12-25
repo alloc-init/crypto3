@@ -24,8 +24,13 @@
 // @file Declaration of interfaces for FRI verification array swapping component.
 //---------------------------------------------------------------------------//
 
-#ifndef CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_FLEXIBLE_constant_pow_HPP
-#define CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_FLEXIBLE_constant_pow_HPP
+#ifndef CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_VERIFIER_CONSTANT_POW_HPP
+#define CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_VERIFIER_CONSTANT_POW_HPP
+
+#include <algorithm>
+#include <set>
+#include <tuple>
+#include <vector>
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
 
@@ -37,50 +42,41 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-            // Input: array of pairs <<a1, b1>, <a2, b2>, ..., <an, bn>>
-            // Output: array <a1+b1, a2+b2, ..., an+bn>
-            // Configuration is suboptimal: we do rows of the form
-            // a1, b1, o1, a2, b2, o2, ...
-            template<typename BlueprintFieldType>
-            std::size_t integral_type_log2(typename BlueprintFieldType::integral_type pow) {
-                std::size_t result = 0;
-                typename BlueprintFieldType::integral_type a = 1;
-                while (a < pow) {
-                    a *= 2;
-                    result++;
-                }
-                return result;
-            }
+            // The first two columns hold x and the incoming accumulator. Each remaining column
+            // consumes one base-four digit of the constant exponent, most significant digit first.
+            template<typename ArithmetizationType, typename FieldType, typename Layout = witness_layout::flexible>
+            class constant_pow;
 
-            template<typename BlueprintFieldType>
-            std::vector<std::size_t> integral_type_four_chunks(typename BlueprintFieldType::integral_type pow) {
-                std::vector<std::size_t> result;
-                typename BlueprintFieldType::integral_type tmp = pow;
-                while (tmp > 0) {
-                    result.push_back(std::size_t(tmp % 4));
-                    tmp /= 4;
-                }
-                std::reverse(result.begin(), result.end());
-                return result;
-            }
-
-            template<typename ArithmetizationType, typename FieldType>
-            class flexible_constant_pow;
-
-            template<typename BlueprintFieldType>
-            class flexible_constant_pow<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                                        BlueprintFieldType> : public plonk_component<BlueprintFieldType> {
+            template<typename BlueprintFieldType, typename Layout>
+            class constant_pow<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType,
+                               Layout> : public plonk_component<BlueprintFieldType> {
             public:
+                using layout_type = Layout;
                 using component_type = plonk_component<BlueprintFieldType>;
 
                 using var = typename component_type::var;
                 using manifest_type = plonk_component_manifest;
 
                 typename BlueprintFieldType::integral_type pow;
-                std::size_t bits;
                 std::vector<std::size_t> four_chunks;
-                std::size_t cells;
-                std::size_t row_capacity;
+
+                static std::vector<std::size_t> base_four_digits(typename BlueprintFieldType::integral_type pow) {
+                    std::vector<std::size_t> result;
+                    do {
+                        result.push_back(std::size_t(pow % 4));
+                        pow /= 4;
+                    } while (pow > 0);
+                    std::reverse(result.begin(), result.end());
+                    return result;
+                }
+
+                static std::size_t digits_per_row(std::size_t witness_amount) {
+                    const auto width = witness_layout::columns<Layout>(witness_amount);
+                    if (width < 5) {
+                        throw std::invalid_argument("Constant exponentiation requires at least five witnesses");
+                    }
+                    return width - 2;
+                }
 
                 class gate_manifest_type : public component_gate_manifest {
                     std::size_t _witness_amount;
@@ -90,49 +86,39 @@ namespace nil {
                     gate_manifest_type(std::size_t witness_amount, typename BlueprintFieldType::integral_type pow) :
                         _witness_amount(witness_amount), _pow(pow) { };
 
+                    bool operator<(const component_gate_manifest *other) const override {
+                        const auto &rhs = *static_cast<const gate_manifest_type *>(other);
+                        return std::tie(_witness_amount, _pow) < std::tie(rhs._witness_amount, rhs._pow);
+                    }
+
                     std::uint32_t gates_amount() const override {
-                        // related to pow
-                        std::size_t one_row_cells = _witness_amount - 2;
-                        std::vector<std::size_t> four_chunks = integral_type_four_chunks<BlueprintFieldType>(_pow);
-                        std::vector<typename BlueprintFieldType::integral_type> larger_chunks;
-                        std::size_t cur = 0;
-                        for (std::size_t i = 0; i < four_chunks.size(); i++) {
-                            if (i % one_row_cells == 0) {
-                                larger_chunks.push_back(0);
-                                cur++;
-                            }
-                            larger_chunks[cur - 1] *= 4;
-                            larger_chunks[cur - 1] += four_chunks[i];
+                        const auto capacity = digits_per_row(_witness_amount);
+                        const auto digits = base_four_digits(_pow);
+                        // Only the first gate initializes the accumulator. Other rows reuse identical gates.
+                        std::set<std::vector<std::size_t>> chunks;
+                        for (std::size_t i = capacity; i < digits.size(); i += capacity) {
+                            chunks.emplace(digits.begin() + i, digits.begin() + std::min(i + capacity, digits.size()));
                         }
-                        std::vector<typename BlueprintFieldType::integral_type> unique_chunks;
-                        std::unique_copy(larger_chunks.begin(), larger_chunks.end(), std::back_inserter(unique_chunks));
-                        return unique_chunks.size();
+                        return 1 + chunks.size();
                     }
                 };
 
                 static gate_manifest get_gate_manifest(std::size_t witness_amount,
                                                        typename BlueprintFieldType::integral_type pow) {
-                    // related to pow
-                    gate_manifest manifest = gate_manifest(gate_manifest_type(witness_amount, pow));
-                    return manifest;
+                    return gate_manifest(gate_manifest_type(witness_layout::columns<Layout>(witness_amount), pow));
                 }
 
                 static manifest_type get_manifest() {
-                    static manifest_type manifest =
-                        manifest_type(std::shared_ptr<manifest_param>(new manifest_range_param(5, 300, 1)), false);
-                    return manifest;
+                    return witness_layout::manifest<Layout>(5, 300);
                 }
 
-                constexpr static std::size_t get_rows_amount(std::size_t witness_amount,
-                                                             typename BlueprintFieldType::integral_type pow) {
-                    std::size_t bits = integral_type_log2<BlueprintFieldType>(pow);
-                    std::size_t cells = (bits + 1) / 2;
-                    std::size_t one_row_cells = witness_amount - 2;
-                    return cells % one_row_cells == 0 ? cells / one_row_cells : cells / one_row_cells + 1;
+                static std::size_t get_rows_amount(std::size_t witness_amount,
+                                                   typename BlueprintFieldType::integral_type pow) {
+                    const auto digits = base_four_digits(pow).size();
+                    return 1 + (digits - 1) / digits_per_row(witness_amount);
                 }
 
-                // constexpr static const std::size_t gates_amount = 1;
-                const std::size_t rows_amount = get_rows_amount(this->witness_amount(), pow);
+                const std::size_t rows_amount = 1 + (four_chunks.size() - 1) / digits_per_row(this->witness_amount());
 
                 struct input_type {
                     var x;
@@ -147,10 +133,11 @@ namespace nil {
                 struct result_type {
                     var y;
 
-                    result_type(const flexible_constant_pow &component, std::size_t start_row_index) {
+                    result_type(const constant_pow &component, std::size_t start_row_index) {
                         // TODO define output var
-                        std::size_t witness_amount = component.witness_amount();
-                        std::size_t last_column_id = component.four_chunks.size() % (witness_amount - 2) + 1;
+                        const auto witness_amount = component.witness_amount();
+                        const auto last_column_id =
+                            2 + (component.four_chunks.size() - 1) % digits_per_row(witness_amount);
                         y = var(component.W(last_column_id), start_row_index + component.rows_amount - 1, false);
                     }
 
@@ -162,56 +149,47 @@ namespace nil {
                 };
 
                 template<typename ContainerType>
-                explicit flexible_constant_pow(ContainerType witness, typename BlueprintFieldType::integral_type _pow) :
-                    component_type(witness, {}, {}, get_manifest()), pow(_pow),
-                    bits(integral_type_log2<BlueprintFieldType>(_pow)),
-                    four_chunks(integral_type_four_chunks<BlueprintFieldType>(_pow)) {
-                    assert(four_chunks.size() == (bits + 1) / 2);
+                explicit constant_pow(ContainerType witness, typename BlueprintFieldType::integral_type _pow) :
+                    component_type(witness, {}, {}, get_manifest(), Layout {}), pow(_pow),
+                    four_chunks(base_four_digits(_pow)) {
                 }
 
                 template<typename WitnessContainerType, typename ConstantContainerType,
                          typename PublicInputContainerType>
-                flexible_constant_pow(WitnessContainerType witness, ConstantContainerType constant,
-                                      PublicInputContainerType public_input,
-                                      typename BlueprintFieldType::integral_type _pow) :
-                    component_type(witness, constant, public_input, get_manifest()), pow(_pow),
-                    bits(integral_type_log2<BlueprintFieldType>(_pow)),
-                    four_chunks(integral_type_four_chunks<BlueprintFieldType>(_pow)) {
-                    assert(four_chunks.size() == (bits + 1) / 2);
-                };
+                constant_pow(WitnessContainerType witness, ConstantContainerType constant,
+                             PublicInputContainerType public_input, typename BlueprintFieldType::integral_type _pow) :
+                    component_type(witness, constant, public_input, get_manifest(), Layout {}), pow(_pow),
+                    four_chunks(base_four_digits(_pow)) {
+                }
 
-                flexible_constant_pow(
-                    std::initializer_list<typename component_type::witness_container_type::value_type>
-                        witnesses,
-                    std::initializer_list<typename component_type::constant_container_type::value_type>
-                        constants,
-                    std::initializer_list<typename component_type::public_input_container_type::value_type>
-                        public_inputs,
-                    typename BlueprintFieldType::integral_type _pow) :
-                    component_type(witnesses, constants, public_inputs, get_manifest()), pow(_pow),
-                    bits(integral_type_log2<BlueprintFieldType>(_pow)),
-                    four_chunks(integral_type_four_chunks<BlueprintFieldType>(_pow)) {
-                    assert(four_chunks.size() == (bits + 1) / 2);
-                };
+                constant_pow(std::initializer_list<typename component_type::witness_container_type::value_type>
+                                 witnesses,
+                             std::initializer_list<typename component_type::constant_container_type::value_type>
+                                 constants,
+                             std::initializer_list<typename component_type::public_input_container_type::value_type>
+                                 public_inputs,
+                             typename BlueprintFieldType::integral_type _pow) :
+                    component_type(witnesses, constants, public_inputs, get_manifest(), Layout {}), pow(_pow),
+                    four_chunks(base_four_digits(_pow)) {
+                }
             };
 
-            template<typename BlueprintFieldType>
-            using plonk_flexible_constant_pow =
-                flexible_constant_pow<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
-                                      BlueprintFieldType>;
+            template<typename BlueprintFieldType, typename Layout = witness_layout::flexible>
+            using plonk_constant_pow = constant_pow<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
+                                                    BlueprintFieldType, Layout>;
 
-            template<typename BlueprintFieldType>
-            typename plonk_flexible_constant_pow<BlueprintFieldType>::result_type generate_assignments(
-                const plonk_flexible_constant_pow<BlueprintFieldType> &component,
+            template<typename BlueprintFieldType, typename Layout>
+            typename plonk_constant_pow<BlueprintFieldType, Layout>::result_type generate_assignments(
+                const plonk_constant_pow<BlueprintFieldType, Layout> &component,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_flexible_constant_pow<BlueprintFieldType>::input_type &instance_input,
+                const typename plonk_constant_pow<BlueprintFieldType, Layout>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-                using component_type = plonk_flexible_constant_pow<BlueprintFieldType>;
+                using component_type = plonk_constant_pow<BlueprintFieldType, Layout>;
                 using value_type = typename BlueprintFieldType::value_type;
 
                 const std::size_t witness_amount = component.witness_amount();
                 const std::size_t rows_amount = component.rows_amount;
-                auto four_chunks = component.four_chunks;
+                const auto &four_chunks = component.four_chunks;
                 auto x = var_value(assignment, instance_input.x);
 
                 std::size_t cur = 0;
@@ -233,28 +211,30 @@ namespace nil {
                 return typename component_type::result_type(component, start_row_index);
             }
 
-            template<typename BlueprintFieldType>
+            template<typename BlueprintFieldType, typename Layout>
             std::vector<std::size_t> generate_gates(
-                const plonk_flexible_constant_pow<BlueprintFieldType> &component,
+                const plonk_constant_pow<BlueprintFieldType, Layout> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_flexible_constant_pow<BlueprintFieldType>::input_type &instance_input) {
-                using component_type = plonk_flexible_constant_pow<BlueprintFieldType>;
+                const typename plonk_constant_pow<BlueprintFieldType, Layout>::input_type &instance_input) {
+                using component_type = plonk_constant_pow<BlueprintFieldType, Layout>;
                 using var = typename component_type::var;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
 
                 std::vector<std::size_t> selectors;
                 const std::size_t witness_amount = component.witness_amount();
-                auto four_chunks = component.four_chunks;
+                const auto &four_chunks = component.four_chunks;
 
                 std::size_t cur = 0;
                 for (std::size_t row = 0; row < component.rows_amount; row++) {
                     std::vector<constraint_type> constraints;
+                    if (row == 0) {
+                        constraints.emplace_back(var(component.W(1), 0, true) - 1);
+                    }
                     var x_var = var(component.W(0), 0, true);
 
                     for (std::size_t cell = 2; cell < witness_amount; cell++) {
                         if (cur < four_chunks.size()) {
-                            var cur_var = var(component.W(cell), 0, true);
                             constraints.push_back(var(component.W(cell), 0, true) -
                                                   var(component.W(cell - 1), 0, true).pow(4) *
                                                       x_var.pow(four_chunks[cur]));
@@ -268,14 +248,14 @@ namespace nil {
                 return selectors;
             }
 
-            template<typename BlueprintFieldType>
+            template<typename BlueprintFieldType, typename Layout>
             void generate_copy_constraints(
-                const plonk_flexible_constant_pow<BlueprintFieldType> &component,
+                const plonk_constant_pow<BlueprintFieldType, Layout> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_flexible_constant_pow<BlueprintFieldType>::input_type &instance_input,
+                const typename plonk_constant_pow<BlueprintFieldType, Layout>::input_type &instance_input,
                 const std::size_t start_row_index) {
-                using component_type = plonk_flexible_constant_pow<BlueprintFieldType>;
+                using component_type = plonk_constant_pow<BlueprintFieldType, Layout>;
                 using var = typename component_type::var;
 
                 // Input variable
@@ -289,14 +269,14 @@ namespace nil {
                 }
             }
 
-            template<typename BlueprintFieldType>
-            typename plonk_flexible_constant_pow<BlueprintFieldType>::result_type generate_circuit(
-                const plonk_flexible_constant_pow<BlueprintFieldType> &component,
+            template<typename BlueprintFieldType, typename Layout>
+            typename plonk_constant_pow<BlueprintFieldType, Layout>::result_type generate_circuit(
+                const plonk_constant_pow<BlueprintFieldType, Layout> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_flexible_constant_pow<BlueprintFieldType>::input_type &instance_input,
+                const typename plonk_constant_pow<BlueprintFieldType, Layout>::input_type &instance_input,
                 const std::size_t start_row_index) {
-                using component_type = plonk_flexible_constant_pow<BlueprintFieldType>;
+                using component_type = plonk_constant_pow<BlueprintFieldType, Layout>;
 
                 auto selector_indices = generate_gates(component, bp, assignment, instance_input);
                 for (std::size_t i = 0; i < selector_indices.size(); i++) {
@@ -310,4 +290,4 @@ namespace nil {
     }    // namespace blueprint
 }    // namespace nil
 
-#endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_FLEXIBLE_constant_pow_HPP
+#endif    // CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_VERIFIER_CONSTANT_POW_HPP

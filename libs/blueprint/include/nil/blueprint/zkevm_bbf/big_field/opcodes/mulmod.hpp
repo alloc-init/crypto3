@@ -27,15 +27,23 @@
 
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/abstract_opcode.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/stack_word_lookup.hpp>
+
 #include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_packed_mulmod.hpp>
 #include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
 #include <nil/blueprint/zkevm_bbf/opcodes/workspace.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field {
-    template<typename Field, GenerationStage Stage>
-    using zkevm_mulmod_bbf = zkevm_common::packed_mulmod<Field, Stage, opcode_input_type<Field, Stage>,
-                                                         stack_word_lookup<Field, Stage>, opcode_workspace>;
+namespace nil {
+    namespace blueprint {
+        namespace bbf {
+            namespace zkevm_big_field {
+                template<typename Field, GenerationStage Stage>
+                using zkevm_mulmod_bbf = zkevm_common::packed_mulmod<Field, Stage, opcode_input_type<Field, Stage>,
+                    stack_word_lookup<Field, Stage>, opcode_workspace>;
 
-    template<typename Field>
-    using zkevm_mulmod_operation = zkevm_common::component_opcode<opcode_abstract<Field>, zkevm_mulmod_bbf, 7>;
-}    // namespace nil::blueprint::bbf::zkevm_big_field
+                template<typename Field>
+                using zkevm_mulmod_operation = zkevm_common::component_opcode<opcode_abstract<Field>, zkevm_mulmod_bbf,
+                    7>;
+            }
+        }
+    }
+} // namespace nil::blueprint::bbf::zkevm_big_field

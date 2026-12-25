@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <numeric>
 #include <vector>
-#include <nil/blueprint/zkevm_bbf/big_field/subcomponents/canonical_field_bytes.hpp>
+#include <nil/blueprint/bbf/components/algebra/fields/canonical_field_bytes.hpp>
 #include <nil/blueprint/zkevm_bbf/small_field/subcomponents/keccak_single_block_bytes.hpp>
 #include <nil/crypto3/algebra/fields/alt_bn128/scalar_field.hpp>
 
@@ -148,7 +148,7 @@ namespace nil::blueprint::bbf::zkevm_recursion {
             typename path::input_type opening {{}, data.root, data.index, data.siblings};
             std::size_t row = 0;
             for (const auto &value : data.evaluations) {
-                auto bytes = zkevm_big_field::canonical_field_bytes<Field, stage>(*this, value, row);
+                auto bytes = components::canonical_field_bytes<Field, stage>(*this, value, row);
                 opening.leaf.insert(opening.leaf.end(), bytes.begin(), bytes.end());
             }
             const auto params = path::get_minimal_requirements(64, height);

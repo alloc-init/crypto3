@@ -49,7 +49,7 @@ namespace nil::blueprint::r1cs {
 
     namespace detail {
         template<typename Integer>
-        concept integer_bound = !std::same_as<std::remove_cvref_t<Integer>, bool> && requires(const Integer &bound) {
+        concept IntegerBound = !std::same_as<std::remove_cvref_t<Integer>, bool> && requires(const Integer &bound) {
             boost::multiprecision::msb(bound);
             boost::multiprecision::lsb(bound);
             boost::multiprecision::bit_test(bound, 0);
@@ -61,7 +61,7 @@ namespace nil::blueprint::r1cs {
 
         // A caller may pass a live size counter. Evaluate even lazy integer expressions once,
         // before allocations can change the integer used to generate this circuit.
-        template<integer_bound Integer>
+        template<IntegerBound Integer>
         auto evaluate_integer(const Integer &input) {
             if constexpr (boost::multiprecision::is_number_expression<Integer>::value) {
                 return typename Integer::result_type(input);
@@ -400,7 +400,7 @@ namespace nil::blueprint::r1cs {
         }
 
         /** Raise a field expression to a public nonnegative integer power. The zeroth power is always one. */
-        template<detail::integer_bound Integer>
+        template<detail::IntegerBound Integer>
         combination_type pow(combination_type base, const Integer &input, std::string_view name = {}) {
             const auto exponent = detail::evaluate_integer(input);
             if (exponent < 0) {

@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include <nil/blueprint/zkevm_bbf/types/ethereum_hash.hpp>
 #include <nil/blueprint/zkevm_bbf/types/ethereum_receipt_logs.hpp>
 
 namespace nil::blueprint::bbf {
@@ -22,7 +23,7 @@ namespace nil::blueprint::bbf {
             using namespace ethereum_rlp;
             std::array<std::uint8_t, 256> bloom {};
             auto add_to_bloom = [&](view element) {
-                const auto hash = keccak(element);
+                const digest hash = crypto3::hash<ethereum_keccak>(element.begin(), element.end());
                 for (std::size_t i = 0; i < 6; i += 2) {
                     const auto bit = ((std::size_t(hash[i]) << 8) | hash[i + 1]) & 2047;
                     bloom[255 - bit / 8] |= std::uint8_t(1u << (bit % 8));

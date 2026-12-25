@@ -100,7 +100,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 ++pos;
             });
             std::size_t row = (pos + hash::witnesses - 1) / hash::witnesses;
-            const auto empty_code = ethereum_rlp::keccak({});
+            const auto &empty_code = ethereum_empty_code_hash;
             for (std::size_t i = 0; i < 3; ++i) {
                 for (std::size_t side = 0; side < 2; ++side) {
                     const auto &a = data.accounts[side][i];
@@ -228,7 +228,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         for (std::size_t i = 0; i < 3; ++i) {
             const auto &change = changes[i];
             std::copy(change.address.begin(), change.address.end(), data.addresses[i].begin());
-            shape.slots[i] = ethereum_rlp::keccak(change.address)[0] >> 4;
+            shape.slots[i] = ethereum_state_detail::key_for(change.address).front();
             for (std::size_t side = 0; side < 2; ++side) {
                 const auto &a = side ? change.after : change.before;
                 shape.nonce_sizes[side][i] = ethereum_rlp::encode_uint(a.nonce).size();

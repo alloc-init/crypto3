@@ -133,7 +133,8 @@ BOOST_AUTO_TEST_CASE(complete_public_block_and_rehashed_state_rejection) {
     // beneficiary one extra wei. All public hashes and paths are now consistent.
     auto &path = data.after[2];
     BOOST_REQUIRE_EQUAL(path.size(), 2u);
-    const auto old_leaf_ref = encode_bytes(keccak(path.back()));
+    const mpt::ethereum_state_trie_policy<> policy;
+    const auto old_leaf_ref = encode_bytes(policy.hash(path.back()));
     auto leaf = fields(path.back());
     auto account = fields(string_value(leaf[1]));
     account[1] = encode_uint(uint_value(account[1]) + 1);
@@ -142,16 +143,17 @@ BOOST_AUTO_TEST_CASE(complete_public_block_and_rehashed_state_rejection) {
     auto branch = fields(path.front());
     const auto it = std::find(branch.begin(), branch.end(), old_leaf_ref);
     BOOST_REQUIRE(it != branch.end());
-    *it = encode_bytes(keccak(path.back()));
+    *it = encode_bytes(policy.hash(path.back()));
     auto new_root_node = encode_list(branch);
     for (auto &proof : data.after)
         proof.front() = new_root_node;
     body = fields(data.block);
     auto header = fields(body[0]);
-    header[3] = encode_bytes(keccak(new_root_node));
+    header[3] = encode_bytes(policy.hash(new_root_node));
     body[0] = encode_list(header);
     data.block = encode_list(body);
-    auto forged = authenticate_ethereum_l1_block(data, parent, keccak(body[0]), 1);
+    const mpt::digest forged_hash = nil::crypto3::hash<ethereum_keccak>(body[0]);
+    auto forged = authenticate_ethereum_l1_block(data, parent, forged_hash, 1);
     BOOST_CHECK(!valid(forged));
 }
 
@@ -172,7 +174,7 @@ BOOST_AUTO_TEST_CASE(serialized_proof_commits_to_the_expected_block) {
     const auto randao = string_value(split_list(header)[13]);
     const auto position = static_cast<std::size_t>(randao.data() - data.block.data());
     data.block[position] ^= 1;
-    const auto other_child = keccak(split_list(data.block).front());
+    const mpt::digest other_child = nil::crypto3::hash<ethereum_keccak>(header.begin(), header.end());
     BOOST_REQUIRE_NO_THROW(authenticate_ethereum_l1_block(data, parent, other_child, 1));
     BOOST_CHECK(!verify_ethereum_l1_block(data, parent, other_child, 1, proof));
     data.block[position] ^= 1;
@@ -228,6 +230,6 @@ BOOST_AUTO_TEST_CASE(erc20_approval_authentication_and_metered_settlement) {
     header[5] = encode_bytes(ethereum_paris_detail::singleton_trie_root(tampered.receipt));
     const auto new_header = encode_list(header);
     tampered.block = encode_list({new_header, bytes(body_fields[1].begin(), body_fields[1].end()), encode_list({})});
-    BOOST_CHECK_THROW(authenticate_ethereum_l1_call_settlement(tampered, parent, keccak(new_header), 1),
-                      std::invalid_argument);
+    const mpt::digest new_hash = nil::crypto3::hash<ethereum_keccak>(new_header);
+    BOOST_CHECK_THROW(authenticate_ethereum_l1_call_settlement(tampered, parent, new_hash, 1), std::invalid_argument);
 }

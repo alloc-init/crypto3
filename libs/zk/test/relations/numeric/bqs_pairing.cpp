@@ -57,13 +57,15 @@ namespace {
     template<std::size_t N>
     using line_source = std::array<lines::line<fq2>, N> (*)(std::size_t);
     template<std::size_t N>
-    concept can_replay_lines = requires(const native &root, line_source<N> lines_at) {
-        loop::evaluate(root, lines_at, [](const native &) { });
+    concept CanReplayLines = requires(const native &root, line_source<N> lines_at)
+    {
+        loop::evaluate(root, lines_at, [](const native &) {
+        });
     };
     template<std::size_t N>
-    concept can_compute_miller_class = requires(line_source<N> lines_at) { loop::miller_class(lines_at); };
-    static_assert(can_replay_lines<2> && !can_replay_lines<1> && !can_replay_lines<3>);
-    static_assert(can_compute_miller_class<2> && !can_compute_miller_class<1> && !can_compute_miller_class<3>);
+    concept CanComputeMillerClass = requires(line_source<N> lines_at) { loop::miller_class(lines_at); };
+    static_assert(CanReplayLines<2> && !CanReplayLines<1> && !CanReplayLines<3>);
+    static_assert(CanComputeMillerClass<2> && !CanComputeMillerClass<1> && !CanComputeMillerClass<3>);
 
     // The proof-point layout supplies the words and checks the integer range of each coordinate.
     fp::witness_type proof_witness(const fp::system_type &prefix, const points &p, const points::proof_type &proof,
@@ -77,7 +79,7 @@ namespace {
 
     // On subgroup points the native integer multiplication by p implements the twist Frobenius.
     std::vector<g2> native_nodes(g2 b) {
-        std::vector<g2> nodes {b};
+        std::vector<g2> nodes{b};
         for (unsigned i = 1; i <= 3; ++i) {
             algebra::curves::detail::scalar_mul_inplace(b, lines::statement::curve_type::base_field_type::modulus);
             nodes.push_back(b);
@@ -118,11 +120,12 @@ namespace {
         const auto a = p.to_affine();
         const auto iy = a.Y.inversed();
         std::vector<lines::line<fq2>> result;
-        for (const auto op : lines::schedule()) {
+        for (const auto op: lines::schedule()) {
             const auto t = nodes.at(op.left), u = op.sign > 0 ? nodes.at(op.right) : -nodes.at(op.right);
             const auto left = t.to_affine(), right = u.to_affine();
-            const auto slope = op.tangent() ? fq(3) * left.X.squared() * left.Y.doubled().inversed() :
-                                              (right.Y - left.Y) * (right.X - left.X).inversed();
+            const auto slope = op.tangent() ?
+                                   fq(3) * left.X.squared() * left.Y.doubled().inversed() :
+                                   (right.Y - left.Y) * (right.X - left.X).inversed();
             result.push_back({(a.X * iy) * slope, iy * (slope * left.X - left.Y)});
             nodes.push_back(t + u);
         }
@@ -140,7 +143,7 @@ namespace {
 
     // Isolate the terminal rows by supplying independent slots for the root and the folded value.
     loop terminal_inputs(fp::system_type &system) {
-        loop inputs {};
+        loop inputs{};
         inputs.root = extension::reserve(system);
         inputs.prefixes.push_back(extension::reserve(system));
         inputs.required_witness_size = system.unknowns + 1;
@@ -150,7 +153,7 @@ namespace {
     const native root_value(sextic({2, 3}, {5, 7}, {11, 13}), sextic::one());
     // 65 doublings, 11 signed additions, 3 extra table products and 2 lines for each G2 step.
     constexpr std::size_t folded_products = 65 + 11 + 3 + 2 * 81;
-}    // namespace
+} // namespace
 
 BOOST_AUTO_TEST_CASE(window_table_lines_and_frobenius_tails_match_native_group_arithmetic) {
     const auto key = groth16_square_fixture::verification_key();
@@ -170,8 +173,8 @@ BOOST_AUTO_TEST_CASE(window_table_lines_and_frobenius_tails_match_native_group_a
     });
     BOOST_REQUIRE_LE(width, 2047U);
     BOOST_TEST_MESSAGE("Finite Miller-line trace: " << layout.required_witness_size - prefix.unknowns - 1
-                                                    << " new bits, " << rows << " rows, widest " << width
-                                                    << " products, " << nonzero << " nonzero coefficients");
+        << " new bits, " << rows << " rows, widest " << width
+        << " products, " << nonzero << " nonzero coefficients");
 
     const auto proof = groth16_square_fixture::proofs().front();
     auto w = proof_witness(prefix, p, proof, layout.required_witness_size);
@@ -200,12 +203,12 @@ BOOST_AUTO_TEST_CASE(window_table_lines_and_frobenius_tails_match_native_group_a
     // permits validating all dense rows and the negative cases on a small machine.
     std::size_t batch_index = 0;
     lines::constrain_batches(prefix.unknowns, p, *st, [&](auto &batch) {
-        fp::system_type block {w.size() - 1, std::move(batch.constraints)};
+        fp::system_type block{w.size() - 1, std::move(batch.constraints)};
         BOOST_REQUIRE(block.is_satisfied(w));
         if (batch_index == 0) {
             reject_flip(block, w, layout.tau.first);
         } else if (batch_index == 2) {
-            reject_flip(block, w, layout.steps[1].result.x[0].first);    // 3B
+            reject_flip(block, w, layout.steps[1].result.x[0].first); // 3B
             reject_flip(block, w, layout.steps[1].through.slope[1].first);
             reject_flip(block, w, layout.steps[1].through.intercept[0].first);
         }
@@ -220,7 +223,8 @@ BOOST_AUTO_TEST_CASE(neutral_terms_still_require_membership_and_bind_the_evaluat
     BOOST_REQUIRE(st);
     fp::system_type prefix;
     const auto p = points::constrain(prefix, st->proof_points);
-    const auto discard = [](const auto &) { };
+    const auto discard = [](const auto &) {
+    };
     const auto layout = lines::constrain_batches(prefix.unknowns, p, *st, discard);
     const auto proof = groth16_square_fixture::proofs().front();
     // x=1 is the first square RHS in the existing BN254 marshalling nonmember fixture.
@@ -247,10 +251,10 @@ BOOST_AUTO_TEST_CASE(neutral_terms_still_require_membership_and_bind_the_evaluat
         terminal[i].clear();
     }
     unchecked.assign(nonmember);
-    for (const auto &s : layout.steps) {
-        for (auto w : {&a0, &bc0}) {
+    for (const auto &s: layout.steps) {
+        for (auto w: {&a0, &bc0}) {
             BOOST_CHECK(lines::read(*w, s.evaluated.slope).is_zero() &&
-                        lines::read(*w, s.evaluated.intercept).is_zero());
+                lines::read(*w, s.evaluated.intercept).is_zero());
         }
         const auto at_infinity = layout.fixed_at_minus_c(bc0, s);
         BOOST_CHECK(at_infinity.slope.is_zero() && at_infinity.intercept.is_zero());
@@ -259,7 +263,7 @@ BOOST_AUTO_TEST_CASE(neutral_terms_still_require_membership_and_bind_the_evaluat
     }
     std::size_t i = 0;
     lines::constrain_batches(prefix.unknowns, p, *st, [&](auto &batch) {
-        fp::system_type block {a0.size() - 1, std::move(batch.constraints)};
+        fp::system_type block{a0.size() - 1, std::move(batch.constraints)};
         BOOST_REQUIRE(block.is_satisfied(a0) && block.is_satisfied(bc0) && block.is_satisfied(finite));
         // The nonmember has a well-defined chain all the way to the second tail. Only the endpoint fails.
         BOOST_REQUIRE_EQUAL(block.is_satisfied(nonmember), i < layout.steps.size());
@@ -283,22 +287,23 @@ BOOST_AUTO_TEST_CASE(folded_witness_with_delta_at_infinity_matches_the_single_pa
     BOOST_REQUIRE(st);
     fp::system_type prefix;
     const auto p = points::constrain(prefix, st->proof_points);
-    const auto trace = lines::constrain_batches(prefix.unknowns, p, *st, [](const auto &) { });
+    const auto trace = lines::constrain_batches(prefix.unknowns, p, *st, [](const auto &) {
+    });
     BOOST_CHECK(!trace.neg_c_inverse_y.size && !trace.neg_c_x_over_y.size);
-    for (const auto &s : trace.steps) {
+    for (const auto &s: trace.steps) {
         BOOST_CHECK(s.fixed.slope.is_zero() && s.fixed.intercept.is_zero());
     }
 
-    fp::system_type inputs {trace.required_witness_size - 1, {}}, final_batch;
+    fp::system_type inputs{trace.required_witness_size - 1, {}}, final_batch;
     const auto root = extension::reserve(inputs);
     std::size_t batches = 0;
     const auto layout = loop::constrain_batches(inputs.unknowns, trace, root, [&](auto &batch, const auto &) {
         if (++batches == folded_products) {
-            final_batch = std::move(batch);    // The last operation applies the neutral fixed line.
+            final_batch = std::move(batch); // The last operation applies the neutral fixed line.
         }
     });
     BOOST_REQUIRE_EQUAL(batches, folded_products);
-    fp::system_type terminal {layout.required_witness_size - 1, {}};
+    fp::system_type terminal{layout.required_witness_size - 1, {}};
     const auto check = pairing_check::constrain(terminal, *st, layout);
     auto w = proof_witness(prefix, p, proof, layout.required_witness_size);
     trace.assign(w);
@@ -326,21 +331,22 @@ BOOST_AUTO_TEST_CASE(folded_prefixes_and_reduced_double_pairing_on_the_five_bn25
     boost::property_tree::read_json(BN254_PAIRING_TEST_VECTORS, data);
     const auto &vectors = data.get_child("pairing_operation_test_alt_bn128_254");
     BOOST_REQUIRE_EQUAL(vectors.size(), 5U);
-    for (const auto &entry : vectors) {
+    for (const auto &entry: vectors) {
         // The algebra pairing fixture stores A1,B1 and A2,B2 as generator multiples in Fr[3,4,6,7].
         std::vector<scalar> scalars;
-        for (const auto &f : entry.second.get_child("Fr")) {
+        for (const auto &f: entry.second.get_child("Fr")) {
             scalars.emplace_back(scalar::integral_type(f.second.data()));
         }
         const auto a = scalars.at(3) * g1::one(), minus_c = scalars.at(6) * g1::one();
         const auto b = scalars.at(4) * g2::one(), delta = scalars.at(7) * g2::one();
         const auto variable = native_lines(a, b), fixed = native_lines(minus_c, delta);
-        const auto lines_at = [&](std::size_t i) { return std::array {variable[i], fixed[i]}; };
-        const auto prefixes = loop::evaluate(root_value, lines_at, [](const native &) { });
+        const auto lines_at = [&](std::size_t i) { return std::array{variable[i], fixed[i]}; };
+        const auto prefixes = loop::evaluate(root_value, lines_at, [](const native &) {
+        });
 
         // Track the integer k and the unshifted Miller function M_k separately. For a negative
         // digit use an actual field inverse. Compare M_k with the folded prefix multiplied by Z^k.
-        std::vector<fp::integer_type> k {1, 0, 0, 0};
+        std::vector<fp::integer_type> k{1, 0, 0, 0};
         std::vector<native> miller(lines::first_result, native::one());
         for (std::size_t i = 0; i < prefixes.size(); ++i) {
             const auto op = lines::schedule()[i];
@@ -373,34 +379,35 @@ BOOST_AUTO_TEST_CASE(folded_witness_binds_table_factors_lines_and_accumulators) 
     BOOST_REQUIRE(st);
     fp::system_type prefix;
     const auto p = points::constrain(prefix, st->proof_points);
-    const auto trace = lines::constrain_batches(prefix.unknowns, p, *st, [](const auto &) { });
-    fp::system_type inputs {trace.required_witness_size - 1, {}};
+    const auto trace = lines::constrain_batches(prefix.unknowns, p, *st, [](const auto &) {
+    });
+    fp::system_type inputs{trace.required_witness_size - 1, {}};
     const auto root = extension::reserve(inputs);
     const auto proof = groth16_square_fixture::proofs().front();
     auto finite = proof_witness(prefix, p, proof, inputs.unknowns + 1);
     auto neutral = proof_witness(prefix, p, {g1::zero(), proof.g_B, proof.g_C}, inputs.unknowns + 1);
     const auto variable = native_lines(proof.g_A, proof.g_B), fixed = native_lines(-proof.g_C, key.delta_g2);
     const auto finite_root =
-        pairing_check::select_root(pairing_check::target_preimage(st->pairing_target),
-                                   [&](std::size_t i) { return std::array {variable[i], fixed[i]}; });
-    for (auto *w : {&finite, &neutral}) {
+            pairing_check::select_root(pairing_check::target_preimage(st->pairing_target),
+                                       [&](std::size_t i) { return std::array{variable[i], fixed[i]}; });
+    for (auto *w: {&finite, &neutral}) {
         trace.assign(*w);
         extension::assign(*w, root, w == &finite ? finite_root : root_value);
     }
     // Derive the values before emitting any rows so both assignments can be checked in one streaming pass.
     const auto values = [&](const native &z, bool a_is_zero) {
-        const lines::line<fq2> zero {fq2::zero(), fq2::zero()};
+        const lines::line<fq2> zero{fq2::zero(), fq2::zero()};
         std::vector<native> out;
         loop::evaluate(
-            z, [&](std::size_t i) { return std::array {a_is_zero ? zero : variable[i], fixed[i]}; },
+            z, [&](std::size_t i) { return std::array{a_is_zero ? zero : variable[i], fixed[i]}; },
             [&](const native &v) { out.push_back(v); });
         return out;
     };
     const auto finite_values = values(finite_root, false), neutral_values = values(root_value, true);
     const auto &chain = lines::schedule();
     const std::size_t negative_step =
-        std::find_if(chain.begin(), chain.end(), [](const auto &step) { return step.sign < 0; }) - chain.begin();
-    BOOST_REQUIRE_LT(negative_step, chain.size() - 2);    // Before either Frobenius tail.
+            std::find_if(chain.begin(), chain.end(), [](const auto &step) { return step.sign < 0; }) - chain.begin();
+    BOOST_REQUIRE_LT(negative_step, chain.size() - 2); // Before either Frobenius tail.
     auto lifted = finite;
     std::size_t count = 0, rows = 0, width = 0, odd_factor = 0;
     const auto layout = loop::constrain_batches(inputs.unknowns, trace, root, [&](const auto &batch, const auto &op) {
@@ -418,9 +425,11 @@ BOOST_AUTO_TEST_CASE(folded_witness_binds_table_factors_lines_and_accumulators) 
         if (count < 3 || count / 3 == negative_step || count >= folded_products - 2) {
             BOOST_REQUIRE(batch.is_satisfied(neutral));
         }
-        if (count == 2) {    // The first fixed line uses the common -C evaluation multiplier.
+        if (count == 2) {
+            // The first fixed line uses the common -C evaluation multiplier.
             reject_flip(batch, finite, trace.neg_c_x_over_y.first);
-        } else if (count == 5) {    // The completed 3B factor is an input to the next table addition.
+        } else if (count == 5) {
+            // The completed 3B factor is an input to the next table addition.
             odd_factor = op.result[0].first;
         } else if (count == 6) {
             reject_flip(batch, finite, odd_factor);
@@ -433,9 +442,9 @@ BOOST_AUTO_TEST_CASE(folded_witness_binds_table_factors_lines_and_accumulators) 
     BOOST_CHECK_EQUAL(count, folded_products);
     BOOST_CHECK_LE(width, 2047U);
     BOOST_TEST_MESSAGE("Folded Miller loop: " << layout.required_witness_size - inputs.unknowns - 1
-                                              << " new bits excluding the shared root, " << rows << " rows, widest "
-                                              << width << " products");
-    fp::system_type terminal {layout.required_witness_size - 1, {}};
+        << " new bits excluding the shared root, " << rows << " rows, widest "
+        << width << " products");
+    fp::system_type terminal{layout.required_witness_size - 1, {}};
     std::size_t terminal_nonzero = 0;
     const auto check = pairing_check::constrain_batches(terminal.unknowns, *st, layout, [&](auto &batch, const auto &) {
         batch.normalize();
@@ -451,22 +460,22 @@ BOOST_AUTO_TEST_CASE(folded_witness_binds_table_factors_lines_and_accumulators) 
     BOOST_REQUIRE(terminal.is_satisfied(lifted));
     BOOST_CHECK_LE(terminal.max_products_per_constraint(), 2047U);
     BOOST_TEST_MESSAGE("Pairing target check: " << check.required_witness_size - layout.required_witness_size
-                                                << " new bits, " << terminal.num_constraints() << " rows, widest "
-                                                << terminal.max_products_per_constraint() << " products, "
-                                                << terminal_nonzero << " nonzero coefficients");
+        << " new bits, " << terminal.num_constraints() << " rows, widest "
+        << terminal.max_products_per_constraint() << " products, "
+        << terminal_nonzero << " nonzero coefficients");
     const fp::integer_type m(lines::params::ate_loop_count.backend().to_cpp_int());
     const auto single = algebra::pair_reduced<curve>(-proof.g_C, key.delta_g2);
     BOOST_REQUIRE(single);
     BOOST_CHECK(algebra::final_exponentiation<curve>(extension::representative(neutral, layout.prefixes.back()) *
-                                                     root_value.pow(m)) == single);
+        root_value.pow(m)) == single);
     // Choose Z with [Z]^3 = [M_3]. Cubing is inverted by (p^6 + 2)/3 in the quotient of order p^6 + 1.
     const auto m3 = line_value(variable[0]) * line_value(fixed[0]) * line_value(variable[1]) * line_value(fixed[1]);
     const fp::integer_type cube_root_exponent = (algebra::fields::field_order<sextic::field_type>() + 2) / 3;
     const auto failing_root = m3.pow(cube_root_exponent);
     const auto products = values(failing_root, false);
     const auto outside_chart =
-        std::find_if(products.begin(), products.end(), [](const native &v) { return v.data[1].is_zero(); });
-    BOOST_REQUIRE_EQUAL(outside_chart - products.begin(), 5);    // The sixth product completes 3B.
+            std::find_if(products.begin(), products.end(), [](const native &v) { return v.data[1].is_zero(); });
+    BOOST_REQUIRE_EQUAL(outside_chart - products.begin(), 5); // The sixth product completes 3B.
     extension::assign(lifted, root, failing_root);
     const auto before = lifted;
     BOOST_CHECK_THROW(layout.assign(lifted, trace), std::invalid_argument);
@@ -484,7 +493,7 @@ BOOST_AUTO_TEST_CASE(bn254_root_image_and_chart_coverage) {
     BOOST_CHECK_EQUAL(order, r * h);
     BOOST_CHECK_EQUAL(boost::multiprecision::gcd(lambda, order), r);
     BOOST_CHECK_EQUAL(boost::multiprecision::gcd(lambda, h), 1);
-    BOOST_CHECK_EQUAL(boost::multiprecision::gcd(order - 2, r), 1);    // Fp6* intersects GT trivially.
+    BOOST_CHECK_EQUAL(boost::multiprecision::gcd(order - 2, r), 1); // Fp6* intersects GT trivially.
     const integer u(lines::params::final_exponent_z.backend().to_cpp_int());
     const integer exact(lines::params::final_exponent.backend().to_cpp_int());
     const integer exponent = exact * 2 * u * (6 * u * u + 3 * u + 1);
@@ -496,9 +505,9 @@ BOOST_AUTO_TEST_CASE(bn254_root_image_and_chart_coverage) {
 
     // The combination and both line products at an edge have the same root exponent -k.
     // Frobenius tail nodes have exponent zero, so a tail inherits its left prefix.
-    std::vector<integer> k {1, 0, 0, 0};
-    std::size_t charts = 1;    // The root itself must be finite.
-    for (const auto op : lines::schedule()) {
+    std::vector<integer> k{1, 0, 0, 0};
+    std::size_t charts = 1; // The root itself must be finite.
+    for (const auto op: lines::schedule()) {
         const integer next = k.at(op.left) + op.sign * k.at(op.right);
         BOOST_REQUIRE(next % r != 0);
         k.push_back(next);
@@ -506,7 +515,7 @@ BOOST_AUTO_TEST_CASE(bn254_root_image_and_chart_coverage) {
     }
     BOOST_CHECK_EQUAL(k.back(), m);
     integer power = 0, pk = 1;
-    for (auto sign : {1, -1, 1}) {
+    for (auto sign: {1, -1, 1}) {
         pk *= p;
         power += sign * pk;
         BOOST_CHECK(power % r != 0);
@@ -520,14 +529,15 @@ BOOST_AUTO_TEST_CASE(pairing_rows_reject_a_wrong_root_and_a_changed_public_targe
     const auto key = groth16_square_fixture::verification_key();
     const auto proof = groth16_square_fixture::proofs().back();
     const auto variable = native_lines(proof.g_A, proof.g_B), fixed = native_lines(-proof.g_C, key.delta_g2);
-    const auto lines_at = [&](std::size_t i) { return std::array {variable[i], fixed[i]}; };
+    const auto lines_at = [&](std::size_t i) { return std::array{variable[i], fixed[i]}; };
     const auto st = lines::statement::prepare(key, {9}, policy::finite_only);
     BOOST_REQUIRE(st);
     const auto h = pairing_check::target_preimage(st->pairing_target);
     BOOST_REQUIRE(algebra::final_exponentiation<pairing_check::curve>(h) == st->pairing_target);
     const auto z = pairing_check::select_root(h, lines_at);
-    const auto folded = loop::evaluate(z, lines_at, [](const native &) { }).back();
-    for (int input : {9, 10}) {
+    const auto folded = loop::evaluate(z, lines_at, [](const native &) {
+    }).back();
+    for (int input: {9, 10}) {
         const auto public_input = lines::statement::prepare(key, {input}, policy::finite_only);
         BOOST_REQUIRE(public_input);
         fp::system_type rows;
@@ -550,7 +560,7 @@ BOOST_AUTO_TEST_CASE(pairing_rows_reject_a_wrong_root_and_a_changed_public_targe
         }
         BOOST_CHECK(!rows.is_satisfied(w));
         const auto before = w;
-        BOOST_CHECK_THROW(check.assign(w), std::invalid_argument);    // Recompute all the terminal auxiliaries.
+        BOOST_CHECK_THROW(check.assign(w), std::invalid_argument); // Recompute all the terminal auxiliaries.
         BOOST_CHECK(w == before);
     }
 }
@@ -568,14 +578,14 @@ BOOST_AUTO_TEST_CASE(identity_target_and_a_second_root_after_an_exceptional_squa
     BOOST_REQUIRE(check.preimage.is_one());
     BOOST_CHECK_EQUAL(check.products.size(), 2U);
     BOOST_TEST_MESSAGE("Identity pairing target check: " << check.required_witness_size - inputs.required_witness_size
-                                                         << " new bits, " << rows.num_constraints() << " rows, widest "
-                                                         << rows.max_products_per_constraint() << " products");
+        << " new bits, " << rows.num_constraints() << " rows, widest "
+        << rows.max_products_per_constraint() << " products");
     const auto generator = algebra::pair_reduced<curve>(g1::one(), g2::one()).value();
     const native omega(sextic::zero(), sextic::one());
-    for (const bool exceptional_square : {false, true}) {
+    for (const bool exceptional_square: {false, true}) {
         const auto lines_at = [&](std::size_t i) {
-            const lines::line<fq2> zero {fq2::zero(), fq2::zero()};
-            std::array pair {zero, zero};
+            const lines::line<fq2> zero{fq2::zero(), fq2::zero()};
+            std::array pair{zero, zero};
             if (exceptional_square && i + 1 == lines::schedule().size()) {
                 // Synthetic chart fixture: (1+omega*v)(1-omega*v/xi) has zero constant
                 // coefficient because v^3=xi. Its class is [omega], whose square is the identity.
@@ -589,10 +599,11 @@ BOOST_AUTO_TEST_CASE(identity_target_and_a_second_root_after_an_exceptional_squa
         BOOST_REQUIRE(same_class(miller, first));
         BOOST_REQUIRE(algebra::final_exponentiation<curve>(miller) == native::one());
         const auto z = pairing_check::select_root(check.preimage, lines_at);
-        BOOST_CHECK(same_class(z, first * generator));    // The first admissible root is the second candidate.
+        BOOST_CHECK(same_class(z, first * generator)); // The first admissible root is the second candidate.
         auto w = fp::make_witness(rows);
         extension::assign(w, inputs.root, z);
-        extension::assign(w, inputs.prefixes.back(), loop::evaluate(z, lines_at, [](const native &) { }).back());
+        extension::assign(w, inputs.prefixes.back(), loop::evaluate(z, lines_at, [](const native &) {
+        }).back());
         check.assign(w);
         BOOST_REQUIRE(rows.is_satisfied(w));
     }

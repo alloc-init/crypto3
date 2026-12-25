@@ -9,7 +9,9 @@
 #endif
 #include <boost/algorithm/hex.hpp>
 #include <boost/property_tree/json_parser.hpp>
+#include <nil/crypto3/hash/algorithm/hash.hpp>
 #include <nil/crypto3/hash/sha2.hpp>
+#include <nil/blueprint/zkevm_bbf/types/ethereum_hash.hpp>
 #include <nil/blueprint/zkevm_bbf/loaders/ethereum_paris_precompiles.hpp>
 
 namespace {
@@ -52,8 +54,10 @@ namespace {
         const auto receipt = string_value(items[2]), code = string_value(items[3]);
         if (body.transaction.empty() || body.transaction.front() != 2 || code.empty() || code.size() > 24576)
             throw std::invalid_argument("Expected a Paris type-2 contract call with runtime bytecode");
-        const auto tx = validate_ethereum_paris_transfer(parent, body.header, body.transaction, receipt, keccak(parent),
-                                                         keccak(body.header), 1, ethereum_paris_profile::erc20_approve);
+        const digest parent_hash = nil::crypto3::hash<ethereum_keccak>(parent.begin(), parent.end());
+        const digest block_hash = nil::crypto3::hash<ethereum_keccak>(body.header.begin(), body.header.end());
+        const auto tx = validate_ethereum_paris_transfer(parent, body.header, body.transaction, receipt, parent_hash,
+                                                         block_hash, 1, ethereum_paris_profile::erc20_approve);
         if (tx.sender == tx.recipient || tx.sender == tx.beneficiary || tx.recipient == tx.beneficiary ||
             from_big_endian(tx.recipient) <= 9)
             throw std::invalid_argument("Expected three distinct accounts and a contract destination");
@@ -65,7 +69,8 @@ namespace {
         result.put("sender", hex(tx.sender));
         result.put("contract", hex(tx.recipient));
         result.put("beneficiary", hex(tx.beneficiary));
-        result.put("code_hash", hex(keccak(code)));
+        const digest code_hash = nil::crypto3::hash<ethereum_keccak>(code.begin(), code.end());
+        result.put("code_hash", hex(code_hash));
         result.put("block_number", ethereum_paris_detail::parse_header(body.header).number);
         result.put("gas_used", tx.gas_used);
         result.put("gas_limit", tx.gas_limit);
@@ -92,9 +97,10 @@ int main(int argc, char **argv) {
         if (std::cin.bad())
             throw std::runtime_error("Unable to read public data");
         auto write = [](view data) { std::cout.write(reinterpret_cast<const char *>(data.data()), data.size()); };
-        if (op == "keccak")
-            write(keccak(input));
-        else if (op == "sha256") {
+        if (op == "keccak") {
+            const digest result = nil::crypto3::hash<ethereum_keccak>(input);
+            write(result);
+        } else if (op == "sha256") {
             using hash = nil::crypto3::hashes::sha2<256>;
             const hash::digest_type result = nil::crypto3::hash<hash>(input);
             write(result);

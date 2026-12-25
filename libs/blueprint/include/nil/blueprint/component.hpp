@@ -26,6 +26,12 @@
 #ifndef CRYPTO3_BLUEPRINT_COMPONENT_HPP
 #define CRYPTO3_BLUEPRINT_COMPONENT_HPP
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <memory>
+#include <stdexcept>
 #include <string>
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
@@ -36,6 +42,45 @@ namespace nil {
     namespace blueprint {
         template<typename ArithmetizationType, std::size_t... BlueprintParams>
         class blueprint;
+
+        namespace witness_layout {
+            // A fixed component uses the same witness columns in every enclosing circuit.
+            template<std::size_t Columns>
+            struct fixed {
+                static_assert(Columns > 0);
+                static constexpr bool is_fixed = true;
+                static constexpr std::size_t witness_columns = Columns;
+            };
+
+            // A flexible component packs its cells into the columns supplied by the caller.
+            struct flexible {
+                static constexpr bool is_fixed = false;
+            };
+
+            // Use the same width for static sizing, column mapping and nested components.
+            template<typename Layout>
+            constexpr std::size_t columns(std::size_t available) {
+                if constexpr (Layout::is_fixed) {
+                    if (available < Layout::witness_columns) {
+                        throw std::invalid_argument("Insufficient witness columns for the fixed layout");
+                    }
+                    return Layout::witness_columns;
+                }
+                return available;
+            }
+
+            template<typename Layout>
+            plonk_component_manifest manifest(std::size_t minimum, std::size_t end, std::size_t step = 1,
+                                              bool constants = false) {
+                if constexpr (Layout::is_fixed) {
+                    if (Layout::witness_columns < minimum) {
+                        throw std::invalid_argument("Fixed layout is too narrow for this component");
+                    }
+                    return {std::make_shared<manifest_single_value_param>(Layout::witness_columns), constants};
+                }
+                return {std::make_shared<manifest_range_param>(minimum, end, step), constants};
+            }
+        }    // namespace witness_layout
 
         namespace components {
             template<typename ArithmetizationType>
@@ -92,14 +137,16 @@ namespace nil {
                  * @param[in] constant Container with constant columns global indices.
                  * @param[in] public_input Container with public input columns global indices.
                  */
-                template<typename WitnessContainerType, typename ConstantContainerType,
-                         typename PublicInputContainerType>
+                template<typename WitnessContainerType,
+                         typename ConstantContainerType = std::initializer_list<std::uint32_t>,
+                         typename PublicInputContainerType = std::initializer_list<std::uint32_t>,
+                         typename Layout = witness_layout::flexible>
                 plonk_component(WitnessContainerType witness, ConstantContainerType constant,
-                                PublicInputContainerType public_input, const manifest_type &manifest) {
-                    _W.resize(witness.size());
+                                PublicInputContainerType public_input, const manifest_type &manifest, Layout = {}) {
+                    _W.resize(witness_layout::columns<Layout>(witness.size()));
                     _C.resize(constant.size());
                     _PI.resize(public_input.size());
-                    std::copy_n(std::make_move_iterator(witness.begin()), witness.size(), _W.begin());
+                    std::copy_n(std::make_move_iterator(witness.begin()), _W.size(), _W.begin());
                     std::copy_n(std::make_move_iterator(constant.begin()), constant.size(), _C.begin());
                     std::copy_n(std::make_move_iterator(public_input.begin()), public_input.size(), _PI.begin());
 

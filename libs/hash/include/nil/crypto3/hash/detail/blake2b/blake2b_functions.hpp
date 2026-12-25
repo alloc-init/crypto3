@@ -70,9 +70,9 @@ namespace nil {
                         g(v[3], v[4], v[9], v[14], M[iE], M[iF]);
                     }
                 };
-            }    // namespace detail
-        }    // namespace hashes
-    }    // namespace crypto3
-}    // namespace nil
+            } // namespace detail
+        } // namespace hashes
+    } // namespace crypto3
+} // namespace nil
 
-#endif    // CRYPTO3_BLAKE2B_FUNCTIONS_HPP
+#endif // CRYPTO3_BLAKE2B_FUNCTIONS_HPP

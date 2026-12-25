@@ -11,13 +11,14 @@
 #include <boost/algorithm/hex.hpp>
 #include <boost/test/unit_test.hpp>
 
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
 #include <nil/crypto3/algebra/fields/arithmetic_params/alt_bn128.hpp>
 #include <nil/blueprint/bbf/circuit_builder.hpp>
 #include <nil/blueprint/zkevm_bbf/loaders/nil_mpt_trace.hpp>
 #include "circuit_test_fixture.hpp"
 
 using namespace nil::blueprint::bbf;
-using field = nil_poseidon::field_type;
+using field = nil::blueprint::bbf::nil_byte_policy::field_type;
 using replacement_builder =
     circuit_builder<field, zkevm_big_field::nil_storage_replacement, nil_storage_replacement_shape>;
 

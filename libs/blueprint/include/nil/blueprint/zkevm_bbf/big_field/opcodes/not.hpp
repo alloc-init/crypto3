@@ -26,14 +26,22 @@
 
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/abstract_opcode.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/stack_word_lookup.hpp>
+
 #include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_unary.hpp>
 #include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field {
-    template<typename Field, GenerationStage Stage>
-    using zkevm_not_bbf =
-        zkevm_common::bitwise_not<Field, Stage, opcode_input_type<Field, Stage>, stack_word_lookup<Field, Stage>, true>;
+namespace nil {
+    namespace blueprint {
+        namespace bbf {
+            namespace zkevm_big_field {
+                template<typename Field, GenerationStage Stage>
+                using zkevm_not_bbf =
+                zkevm_common::bitwise_not<Field, Stage, opcode_input_type<Field, Stage>, stack_word_lookup<Field, Stage>
+                    , true>;
 
-    template<typename Field>
-    using zkevm_not_operation = zkevm_common::one_row_opcode<opcode_abstract<Field>, zkevm_not_bbf>;
-}    // namespace nil::blueprint::bbf::zkevm_big_field
+                template<typename Field>
+                using zkevm_not_operation = zkevm_common::one_row_opcode<opcode_abstract<Field>, zkevm_not_bbf>;
+            }
+        }
+    }
+} // namespace nil::blueprint::bbf::zkevm_big_field

@@ -29,7 +29,7 @@ namespace nil {
                  * The internal linear layer is multiplication by `1 + Diag(v)`, where `v` is
                  * supplied by the concrete constants.
                  */
-                template<poseidon2_policy_type PolicyType>
+                template<Poseidon2Policy PolicyType>
                 struct poseidon2_round_functions {
                     using policy_type = PolicyType;
                     using element_type = typename policy_type::word_type;

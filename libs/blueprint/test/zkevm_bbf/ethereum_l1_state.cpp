@@ -24,11 +24,13 @@ namespace {
     const std::array selected {address(addresses[0]), address(addresses[1]), address(addresses[2])};
     using accounts = std::array<ethereum_l1_account_fields, 5>;
 
+    const mpt::ethereum_state_trie_policy<> policy;
+
     accounts initial_state() {
         accounts out;
-        const auto storage_root = keccak(encode_bytes({}));
+        const auto storage_root = policy.empty_root();
         for (auto &a : out)
-            a = {0, 100000, storage_root, keccak({})};
+            a = {0, 100000, storage_root, ethereum_empty_code_hash};
         return out;
     }
 
@@ -44,21 +46,21 @@ namespace {
             const auto &a = values[i];
             const auto value = encode_list({encode_uint(a.nonce), encode_uint(a.balance), encode_bytes(a.storage_root),
                                             encode_bytes(a.code_hash)});
-            const auto key = keccak(address(addresses[i]));
+            const auto key = policy.hash(address(addresses[i]));
             // Removing one or three nibbles leaves an odd path. The flag 3 replaces
             // the high nibble of the first remaining byte.
             bytes suffix(key.begin() + (i == 4 ? 0 : 1), key.end());
             suffix.front() = 0x30 | (suffix.front() & 15);
             leaves[i] = encode_list({encode_bytes(suffix), encode_bytes(value)});
             if (i < 4)
-                branch[i + 1] = encode_bytes(keccak(leaves[i]));
+                branch[i + 1] = encode_bytes(policy.hash(leaves[i]));
         }
         const auto inner = encode_list(branch);
-        const auto extension = encode_list({encode_bytes(bytes {0x1b}), encode_bytes(keccak(inner))});
-        top[4] = encode_bytes(keccak(leaves[4]));
-        top[10] = encode_bytes(keccak(extension));
+        const auto extension = encode_list({encode_bytes(bytes {0x1b}), encode_bytes(policy.hash(inner))});
+        top[4] = encode_bytes(policy.hash(leaves[4]));
+        top[10] = encode_bytes(policy.hash(extension));
         const auto outer = encode_list(top);
-        trie out {keccak(outer), {}};
+        trie out {policy.hash(outer), {}};
         for (std::size_t i = 0; i < 3; ++i)
             out.paths[i] = {outer, extension, inner, leaves[i]};
         return out;
@@ -187,7 +189,7 @@ BOOST_AUTO_TEST_CASE(secure_trie_updates_match_py_trie_roots) {
                             {"36", "", "0a6a33d5a757c2a57feeaa1a357efc9531df5f91bec70619b30978f951aee29d"},
                             {"a", "", "56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421"}};
     ethereum_keccak_claims claims;
-    ethereum_authenticated_trie tree(keccak(encode_bytes({})), {}, claims);
+    ethereum_authenticated_trie tree(policy.empty_root(), {}, claims);
     for (const auto &[key, value, root] : steps) {
         const std::string_view k(key), v(value);
         const bytes raw_key(k.begin(), k.end()), raw_value(v.begin(), v.end());

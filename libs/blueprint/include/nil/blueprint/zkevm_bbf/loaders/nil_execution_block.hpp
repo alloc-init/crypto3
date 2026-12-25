@@ -10,10 +10,12 @@
 #include <utility>
 #include <vector>
 
+#include <nil/crypto3/hash/poseidon.hpp>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/circuits/nil_execution_block.hpp>
 #include <nil/blueprint/zkevm_bbf/loaders/nil_evmpp_entry.hpp>
 #include <nil/blueprint/zkevm_bbf/types/nil_block_hash.hpp>
-#include <nil/blueprint/zkevm_bbf/types/nil_child_blocks.hpp>
+#include <nil/blueprint/zkevm_bbf/types/mpt_policies.hpp>
 
 namespace nil::blueprint::bbf {
     struct nil_execution_proposal {
@@ -69,7 +71,8 @@ namespace nil::blueprint::bbf {
             proposal.shard_hashes.size() > 4096) {
             throw std::invalid_argument("Invalid forwarding or child-shard count for Nil proposal");
         }
-        const auto child_root = nil_child_blocks_root(proposal.shard_hashes);
+        using trie_policy = mpt::nil_state_trie_policy<crypto3::hashes::poseidon<nil_byte_policy>>;
+        const auto child_root = mpt::nil_child_blocks_root<trie_policy>(proposal.shard_hashes);
         std::vector<typename Field::value_type> column;
         auto append = [&](const auto &bytes) { column.insert(column.end(), bytes.begin(), bytes.end()); };
         append(parent_hash);
@@ -107,7 +110,7 @@ namespace nil::blueprint::bbf {
                                             std::span<const std::uint8_t> block_hash, std::uint32_t shard_id,
                                             double gas_price_scale) {
         using namespace zkevm_big_field;
-        using field = nil_poseidon::field_type;
+        using field = nil_byte_policy::field_type;
         using circuit = nil_execution_block<field, GenerationStage::assignment>;
         using layout = nil_block_data_roots<std::uint8_t>;
         nil_verified_header_pair(data.parent_header, parent_hash, data.header, block_hash, shard_id);

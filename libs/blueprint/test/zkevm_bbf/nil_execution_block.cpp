@@ -4,15 +4,21 @@
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/test/unit_test.hpp>
 
+#include <nil/blueprint/zkevm_bbf/types/mpt_policies.hpp>
+#include <nil/crypto3/hash/poseidon.hpp>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
 #include <nil/crypto3/algebra/fields/arithmetic_params/alt_bn128.hpp>
+#include <nil/crypto3/hash/algorithm/hash.hpp>
 #include <nil/blueprint/bbf/circuit_builder.hpp>
 #include <nil/blueprint/zkevm_bbf/loaders/nil_execution_block_json.hpp>
 #include "circuit_test_fixture.hpp"
 
 namespace {
+    using hash_type = nil::crypto3::hashes::poseidon<nil::blueprint::bbf::nil_byte_policy>;
+    using trie_policy = nil::blueprint::bbf::mpt::nil_state_trie_policy<hash_type>;
     using namespace nil::blueprint::bbf;
     using namespace nil::blueprint::bbf::zkevm_big_field;
-    using field = nil_poseidon::field_type;
+    using field = hash_type::field_type;
     using builder = circuit_builder<field, nil_execution_block, nil_execution_block_shape>;
     using bytes = nil_execution_block_data::bytes;
     using layout = nil_block_data_roots<std::uint8_t>;
@@ -34,7 +40,7 @@ namespace {
         }
 
         bytes block_hash(const bytes &header) const {
-            auto digest = nil_poseidon_hash(header);
+            hash_type::digest_type digest = nil::crypto3::hash<hash_type>(header);
             digest[0] = shard >> 8;
             digest[1] = shard & 255;
             return {digest.begin(), digest.end()};
@@ -93,7 +99,7 @@ BOOST_AUTO_TEST_CASE(refund_requires_the_node_state_change_and_receipt) {
     // change tests refund execution rules independently of SSZ/MPT authentication.
     auto gas = honest;
     gas.data.receipts[0][5] = 1;
-    const auto receipt_root = nil_ordered_trie_root(gas.data.receipts);
+    const auto receipt_root = mpt::ordered_trie_root<trie_policy>(gas.data.receipts);
     std::copy(receipt_root.begin(), receipt_root.end(), gas.data.header.begin() + layout::receipts_offset);
     gas.hash = gas.block_hash(gas.data.header);
     BOOST_CHECK(!satisfied(gas));
@@ -115,12 +121,12 @@ BOOST_AUTO_TEST_CASE(refund_requires_the_node_state_change_and_receipt) {
     // proposal, while retaining the genuine post-state for the original amount.
     auto amount = changed_proposal;
     amount.data.inbound = amount.proposal.inbound;
-    auto id = nil_poseidon_hash(amount.data.inbound[0]);
+    hash_type::digest_type id = nil::crypto3::hash<hash_type>(amount.data.inbound[0]);
     std::copy_n(amount.data.inbound[0].begin() + nil_transaction_shape::to_offset, 2, id.begin());
     std::copy(id.begin(), id.end(), amount.data.receipts[0].begin() + nil_receipt_layout::txn_hash_offset);
-    auto root = nil_ordered_trie_root(amount.data.inbound);
+    auto root = mpt::ordered_trie_root<trie_policy>(amount.data.inbound);
     std::copy(root.begin(), root.end(), amount.data.header.begin() + layout::in_transactions_offset);
-    root = nil_ordered_trie_root(amount.data.receipts);
+    root = mpt::ordered_trie_root<trie_policy>(amount.data.receipts);
     std::copy(root.begin(), root.end(), amount.data.header.begin() + layout::receipts_offset);
     amount.hash = amount.block_hash(amount.data.header);
     BOOST_CHECK(!satisfied(amount));
@@ -134,7 +140,7 @@ BOOST_AUTO_TEST_CASE(refund_rejects_uint256_wraparound) {
             const auto &node = path.nodes[i];
             const auto pos = node.payload_offset() + (node.type == nil_state_path::kind::leaf ? 21 : 0);
             std::copy(value.begin(), value.end(), nodes[i].begin() + pos);
-            value = nil_poseidon_hash(nodes[i]);
+            value = nil::crypto3::hash<hash_type>(nodes[i]);
         }
         return value;
     };
@@ -171,10 +177,10 @@ BOOST_AUTO_TEST_CASE(new_refunds_authenticate_absence_and_exact_created_account)
         auto wrong = honest;
         auto &nodes = wrong.data.refund_account_proofs.front();
         nodes[node_index].at(offset) ^= 1;
-        auto digest = nil_poseidon_hash(nodes[node_index]);
+        hash_type::digest_type digest = nil::crypto3::hash<hash_type>(nodes[node_index]);
         for (std::size_t i = node_index; i-- > 0;) {
             std::copy(digest.begin(), digest.end(), nodes[i].begin() + path.nodes[i].payload_offset());
-            digest = nil_poseidon_hash(nodes[i]);
+            digest = nil::crypto3::hash<hash_type>(nodes[i]);
         }
         std::copy(digest.begin(), digest.end(), wrong.data.header.begin() + layout::smart_contracts_offset);
         wrong.hash = wrong.block_hash(wrong.data.header);
@@ -224,7 +230,7 @@ BOOST_AUTO_TEST_CASE(split_refunds_preserve_the_old_compact_paths) {
         surviving.back().back() ^= 1;
         std::array<std::uint8_t, 32> digest {};
         for (std::size_t i = surviving.size(); i-- > 0;) {
-            digest = nil_poseidon_hash(surviving[i]);
+            digest = nil::crypto3::hash<hash_type>(surviving[i]);
             if (i <= path.nodes.size() - 2)
                 changed.data.refund_account_proofs[0][i] = surviving[i];
             if (i)
@@ -259,9 +265,9 @@ BOOST_AUTO_TEST_CASE(refunds_consume_each_intermediate_state_in_proposal_order) 
     BOOST_CHECK_THROW(reordered.prepare(), std::invalid_argument);
     reordered.data.inbound = reordered.proposal.inbound;
     std::swap(reordered.data.receipts[0], reordered.data.receipts[2]);
-    auto root = nil_ordered_trie_root(reordered.data.inbound);
+    auto root = mpt::ordered_trie_root<trie_policy>(reordered.data.inbound);
     std::copy(root.begin(), root.end(), reordered.data.header.begin() + layout::in_transactions_offset);
-    root = nil_ordered_trie_root(reordered.data.receipts);
+    root = mpt::ordered_trie_root<trie_policy>(reordered.data.receipts);
     std::copy(root.begin(), root.end(), reordered.data.header.begin() + layout::receipts_offset);
     reordered.hash = reordered.block_hash(reordered.data.header);
     BOOST_CHECK(!satisfied(reordered));

@@ -28,22 +28,30 @@
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/stack_word_lookup.hpp>
 #include <nil/blueprint/zkevm_bbf/opcodes/stack_operations.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field {
-    template<typename Field, GenerationStage Stage>
-    class zkevm_dupx_bbf : public zkevm_common::duplicate_stack_word<Field, Stage, opcode_input_type<Field, Stage>,
-                                                                     stack_word_lookup<Field, Stage>> {
-        using base = zkevm_common::duplicate_stack_word<Field, Stage, opcode_input_type<Field, Stage>,
-                                                        stack_word_lookup<Field, Stage>>;
+namespace nil {
+    namespace blueprint {
+        namespace bbf {
+            namespace zkevm_big_field {
+                template<typename Field, GenerationStage Stage>
+                class zkevm_dupx_bbf : public zkevm_common::duplicate_stack_word<Field, Stage, opcode_input_type<Field,
+                                Stage>,
+                            stack_word_lookup<Field, Stage>> {
+                    using base = zkevm_common::duplicate_stack_word<Field, Stage, opcode_input_type<Field, Stage>,
+                        stack_word_lookup<Field, Stage>>;
 
-    public:
-        using base::base;
-    };
+                public:
+                    using base::base;
+                };
 
-    template<typename Field>
-    class zkevm_dupx_operation : public zkevm_common::indexed_stack_operation<opcode_abstract<Field>, zkevm_dupx_bbf> {
-        using base = zkevm_common::indexed_stack_operation<opcode_abstract<Field>, zkevm_dupx_bbf>;
+                template<typename Field>
+                class zkevm_dupx_operation : public zkevm_common::indexed_stack_operation<opcode_abstract<Field>,
+                            zkevm_dupx_bbf> {
+                    using base = zkevm_common::indexed_stack_operation<opcode_abstract<Field>, zkevm_dupx_bbf>;
 
-    public:
-        using base::base;
-    };
-}    // namespace nil::blueprint::bbf::zkevm_big_field
+                public:
+                    using base::base;
+                };
+            }
+        }
+    }
+} // namespace nil::blueprint::bbf::zkevm_big_field

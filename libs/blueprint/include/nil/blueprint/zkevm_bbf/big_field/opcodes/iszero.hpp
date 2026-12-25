@@ -30,11 +30,17 @@
 #include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_unary.hpp>
 #include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field {
-    template<typename Field, GenerationStage Stage>
-    using zkevm_iszero_bbf =
-        zkevm_common::is_zero<Field, Stage, opcode_input_type<Field, Stage>, stack_word_lookup<Field, Stage>>;
+namespace nil {
+    namespace blueprint {
+        namespace bbf {
+            namespace zkevm_big_field {
+                template<typename Field, GenerationStage Stage>
+                using zkevm_iszero_bbf =
+                zkevm_common::is_zero<Field, Stage, opcode_input_type<Field, Stage>, stack_word_lookup<Field, Stage>>;
 
-    template<typename Field>
-    using zkevm_iszero_operation = zkevm_common::one_row_opcode<opcode_abstract<Field>, zkevm_iszero_bbf>;
-}    // namespace nil::blueprint::bbf::zkevm_big_field
+                template<typename Field>
+                using zkevm_iszero_operation = zkevm_common::one_row_opcode<opcode_abstract<Field>, zkevm_iszero_bbf>;
+            }
+        }
+    }
+} // namespace nil::blueprint::bbf::zkevm_big_field

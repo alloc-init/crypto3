@@ -99,7 +99,14 @@ jobs:
         ctest --test-dir "${{ matrix.build_dir }}" -N | tee "${{ matrix.build_dir }}/ctest-tests.txt"
         grep -q 'blueprint_zkevm_bbf_ethereum_paris_contract_storage$' "${{ matrix.build_dir }}/ctest-tests.txt"
         grep -q 'blueprint_zkevm_bbf_ethereum_l1_native_state$' "${{ matrix.build_dir }}/ctest-tests.txt"
-        grep -q 'blueprint_zkevm_bbf_nil_mpt_trace_test$' "${{ matrix.build_dir }}/ctest-tests.txt"
+        grep -q 'crypto3_containers_mpt_policies_test$' "${{ matrix.build_dir }}/ctest-tests.txt"
+        grep -q 'hash_poseidon_test$' "${{ matrix.build_dir }}/ctest-tests.txt"
+        for test in mpt_test mpt_policies_test nil_ordered_trie_test nil_mpt_trace_test \
+                    nil_mpt_trace_proof nil_state_membership_proof nil_storage_replacement_proof \
+                    nil_body_roots_proof nil_block_roots_proof nil_poseidon_precompile_proof \
+                    ethereum_l1_state_commitment_proof ethereum_l1_body_roots_proof; do
+          grep -q "blueprint_zkevm_bbf_${test}$" "${{ matrix.build_dir }}/ctest-tests.txt"
+        done
 
     - name: Compile tests
       run: |

@@ -22,137 +22,146 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 //---------------------------------------------------------------------------//
-// @file Object, that helps to transform dfri proof to public input column for recursive circuit
-//---------------------------------------------------------------------------//
-#ifndef BLUEPRINT_COMPONENTS_FLEXIBLE_VERIFIER_DFRI_PROOF_WRAPPER_HPP
-#define BLUEPRINT_COMPONENTS_FLEXIBLE_VERIFIER_DFRI_PROOF_WRAPPER_HPP
 
+#ifndef BLUEPRINT_COMPONENTS_PLONK_VERIFIER_DFRI_PROOF_WRAPPER_HPP
+#define BLUEPRINT_COMPONENTS_PLONK_VERIFIER_DFRI_PROOF_WRAPPER_HPP
+
+#include <cstddef>
 #include <map>
+#include <stdexcept>
+#include <vector>
 
-#include <nil/crypto3/math/polynomial/polynomial.hpp>
-#include <nil/crypto3/math/algorithms/calculate_domain_set.hpp>
+#include <nil/blueprint/components/systems/snark/plonk/verifier/dfri_proof_input_vars.hpp>
 
-#include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
-#include <nil/crypto3/zk/snark/systems/plonk/placeholder/preprocessor.hpp>
-#include <nil/crypto3/zk/snark/systems/plonk/placeholder/proof.hpp>
+namespace nil::blueprint::components::detail {
+    template<typename Field>
+    class dfri_proof_wrapper {
+        using val = typename Field::value_type;
 
-namespace nil {
-    namespace blueprint {
-        namespace components {
-            namespace detail {
-                template<typename BlueprintFieldType>
-                class dfri_proof_wrapper {
-                    using val = typename BlueprintFieldType::value_type;
+    public:
+        dfri_proof_wrapper() = default;
 
-                public:
-                    dfri_proof_wrapper() {
+        template<typename Proof>
+        dfri_proof_wrapper(val initial_state, const std::map<std::size_t, val> &commitments,
+                           const std::vector<val> &evaluation_points, const Proof &proof,
+                           const dfri_component_params<Field> &params) {
+            const auto batch_sizes = proof.z.get_batch_info();
+            if (commitments.size() != batch_sizes.size()) {
+                throw std::invalid_argument("FRI commitment count does not match the polynomial batches");
+            }
+            full_input.push_back(initial_state);
+            for (const auto &[id, commitment] : commitments) {
+                if (!batch_sizes.contains(id)) {
+                    throw std::invalid_argument("Unknown FRI commitment batch");
+                }
+                full_input.push_back(commitment);
+            }
+            full_input.insert(full_input.end(), evaluation_points.begin(), evaluation_points.end());
+            for (const auto &[id, count] : batch_sizes) {
+                for (const auto &values : proof.z.get(id)) {
+                    if (values.empty() || values.size() > evaluation_points.size()) {
+                        throw std::invalid_argument("Invalid number of polynomial evaluations");
                     }
+                    full_input.insert(full_input.end(), values.begin(), values.end());
+                }
+            }
+            append_fri(full_input, proof.fri_proof, params, batch_sizes);
+        }
 
-                    template<typename ProofType>
-                    dfri_proof_wrapper(val transcript_initial_state,
-                                       const std::map<std::size_t, val> &_commitments,
-                                       const std::vector<val> &evaluation_points,
-                                       const ProofType &proof) {
-                        // initial transcript state
-                        full_input.push_back(transcript_initial_state);
-
-                        // commitments
-                        for (const auto &[k, v] : _commitments)
-                            full_input.push_back(v);
-
-                        // evaluation points
-                        for (std::size_t i = 0; i < evaluation_points.size(); i++)
-                            full_input.push_back(evaluation_points[i]);
-
-                        // evaluations
-                        auto batch_info = proof.z.get_batch_info();
-                        for (const auto &[k, v] : batch_info) {
-                            for (std::size_t i = 0; i < v; i++) {
-                                BOOST_ASSERT(proof.z.get_poly_points_number(k, i) != 0);
-                                for (std::size_t j = 0; j < proof.z.get_poly_points_number(k, i); j++) {
-                                    full_input.push_back(proof.z.get(k, i, j));
-                                }
-                            }
-                        }
-
-                        // fri roots
-                        for (std::size_t i = 0; i < proof.fri_proof.fri_roots.size(); i++) {
-                            full_input.push_back(proof.fri_proof.fri_roots[i]);
-                        }
-                        // final polynomials
-                        for (std::size_t i = 0; i < proof.fri_proof.final_polynomial.size(); i++) {
-                            full_input.push_back(proof.fri_proof.final_polynomial[i]);
-                        }
-                        // query proofs
-                        for (std::size_t q = 0; q < proof.fri_proof.query_proofs.size(); q++) {
-                            const auto &query_proof = proof.fri_proof.query_proofs[q];
-                            // initial proof values
-                            for (const auto &[j, initial_proof] : query_proof.initial_proof) {
-                                for (std::size_t k = 0; k < initial_proof.values.size(); k++) {
-                                    full_input.push_back(initial_proof.values[k][0][0]);
-                                    full_input.push_back(initial_proof.values[k][0][1]);
-                                }
-                            }
-                            // merkle tree positions is stored only for the first initial proof
-                            for (const auto &[j, initial_proof] : query_proof.initial_proof) {
-                                for (std::size_t k = 0; k < initial_proof.p.path().size(); k++) {
-                                    full_input.push_back(initial_proof.p.path()[k][0].position());
-                                }
-                                break;
-                            }
-
-                            // initial proof hashes are stored for all hashes.
-                            for (const auto &[j, initial_proof] : query_proof.initial_proof) {
-                                for (std::size_t k = 0; k < initial_proof.p.path().size(); k++) {
-                                    full_input.push_back(initial_proof.p.path()[k][0].hash());
-                                }
-                            }
-
-                            // round proof values
-                            for (std::size_t j = 0; j < query_proof.round_proofs.size(); j++) {
-                                const auto &round_proof = query_proof.round_proofs[j];
-                                full_input.push_back(round_proof.y[0][0]);
-                                full_input.push_back(round_proof.y[0][1]);
-                            }
-
-                            // round proof hashes
-                            for (std::size_t j = 0; j < query_proof.round_proofs.size(); j++) {
-                                const auto &p = query_proof.round_proofs[j].p;
-                                for (std::size_t k = 0; k < p.path().size(); k++) {
-                                    full_input.push_back(p.path()[k][0].hash());
-                                }
-                            }
-                        }
+        // Match dfri_proof_input_vars::allocate_fri for both standalone and Placeholder proofs.
+        template<typename FRIProof>
+        static void append_fri(std::vector<val> &out, const FRIProof &proof, const dfri_component_params<Field> &params,
+                               const std::map<std::size_t, std::size_t> &batch_sizes) {
+            params.check_batches(batch_sizes);
+            const auto coefficients = params.final_polynomial_size();
+            const auto depth = params.initial_path_length();
+            if (proof.fri_roots.size() != params.r || proof.query_proofs.size() != params.lambda ||
+                proof.final_polynomial.empty() || proof.final_polynomial.size() > coefficients) {
+                throw std::invalid_argument("FRI commitment dimensions do not match the circuit");
+            }
+            for (const auto &query : proof.query_proofs) {
+                if (query.initial_proof.size() != batch_sizes.size() || query.round_proofs.size() != params.r) {
+                    throw std::invalid_argument("Unexpected FRI batch or round count");
+                }
+                const auto leaf = query.initial_proof.begin()->second.p.leaf_index();
+                if (leaf >= params.domain_size / 2) {
+                    throw std::invalid_argument("FRI leaf index outside the initial tree");
+                }
+                for (const auto &[id, initial] : query.initial_proof) {
+                    const auto batch = batch_sizes.find(id);
+                    if (batch == batch_sizes.end() || initial.values.size() != batch->second) {
+                        throw std::invalid_argument("Unexpected FRI initial polynomial batch");
                     }
-
-                    const std::vector<val> &vector() const {
-                        return full_input;
+                    for (const auto &values : initial.values) {
+                        check_pair(values);
                     }
+                    check_path(initial.p, depth, leaf);
+                }
+                for (std::size_t i = 0; i < params.r; ++i) {
+                    const auto &round = query.round_proofs[i];
+                    check_pair(round.y);
+                    // Each fold drops the highest bit of the preceding leaf index.
+                    check_path(round.p, depth - i, leaf % ((params.domain_size / 2) >> i));
+                }
+            }
 
-                private:
-                    // Just for testing purposes. Remove later.
-                    val initial_transcript_state;
-                    std::map<std::size_t, val> commitments;    // Just for placeholder compatibility
-                    std::vector<val> evaluation_points;
+            out.insert(out.end(), proof.fri_roots.begin(), proof.fri_roots.end());
+            out.insert(out.end(), proof.final_polynomial.begin(), proof.final_polynomial.end());
+            out.insert(out.end(), coefficients - proof.final_polynomial.size(), val::zero());
+            for (const auto &query : proof.query_proofs) {
+                for (const auto &[id, initial] : query.initial_proof) {
+                    for (const auto &values : initial.values) {
+                        out.insert(out.end(), values.front().begin(), values.front().end());
+                    }
+                }
+                // Initial paths share these positions. Later rounds use shorter prefixes.
+                for (const auto &layer : query.initial_proof.begin()->second.p.path()) {
+                    out.emplace_back(layer.front().position());
+                }
+                for (const auto &[id, initial] : query.initial_proof) {
+                    for (const auto &layer : initial.p.path()) {
+                        out.push_back(layer.front().hash());
+                    }
+                }
+                for (const auto &round : query.round_proofs) {
+                    out.insert(out.end(), round.y.front().begin(), round.y.front().end());
+                }
+                for (const auto &round : query.round_proofs) {
+                    for (const auto &layer : round.p.path()) {
+                        out.push_back(layer.front().hash());
+                    }
+                }
+            }
+        }
 
-                    // Proof itself.
-                    std::vector<val> evaluations;
-                    std::vector<val> fri_roots;
-                    std::vector<val> final_polynomial;
-                    std::vector<std::vector<val>> merkle_tree_positions;    // Lambda merkle positions
-                    std::vector<std::vector<val>> initial_proof_values;
-                    // 2 x Lambda x |bathes_sizes_sum| initial proof values
-                    std::vector<std::vector<val>>
-                        initial_proof_hashes;    // 2 x Lambda x batches_num initial proof hashes
-                    std::vector<std::vector<val>> round_proof_values;
-                    // Keep all values for all rounds into single vector
-                    std::vector<std::vector<val>> round_proof_hashes;
-                    // Keep all hashes for all rounds into single vector
-                    std::vector<val> full_input;
-                };
-            }    // namespace detail
-        }    // namespace components
-    }    // namespace blueprint
-}    // namespace nil
+        const std::vector<val> &vector() const {
+            return full_input;
+        }
+
+    private:
+        template<typename Values>
+        static void check_pair(const Values &values) {
+            if (values.size() != 1 || values.front().size() != 2) {
+                throw std::invalid_argument("Expected one pair of FRI evaluations");
+            }
+        }
+
+        template<typename MerkleProof>
+        static void check_path(const MerkleProof &proof, std::size_t depth, std::size_t leaf) {
+            if (proof.path().size() != depth || proof.leaf_index() != leaf) {
+                throw std::invalid_argument("Inconsistent FRI Merkle path depth or index");
+            }
+            for (const auto &layer : proof.path()) {
+                // A sibling's position is the complement of the queried leaf's bit.
+                if (layer.size() != 1 || layer.front().position() != 1 - (leaf & 1)) {
+                    throw std::invalid_argument("Inconsistent FRI Merkle sibling position");
+                }
+                leaf >>= 1;
+            }
+        }
+
+        std::vector<val> full_input;
+    };
+}    // namespace nil::blueprint::components::detail
 
 #endif

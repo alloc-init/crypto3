@@ -35,7 +35,8 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-            template<typename ArithmetizationType, typename BlueprintFieldType>
+            template<typename ArithmetizationType, typename BlueprintFieldType,
+                     typename Layout = witness_layout::flexible>
             class pow_factor;
 
             // Efficiently calculating a polynomial of a single variable
@@ -43,42 +44,27 @@ namespace nil {
             // --------------------------------------------------------------------------------
             // |theta|c_14|c_13|c_12|c_11|c_10|c_9|c_8|c_7|r_0|c_6|c_5|c_4|c_3|c_2|c_1|c_0|r_1|
             // --------------------------------------------------------------------------------
-            // Calculating polynomials of 7-th degree at a time
-            // Carrying of the results between rows is done via copy constrainting into the first variable (after theta)
-            // of the next row; the amount of coefficients is padded at the beginning with zeroes to the
-            template<typename BlueprintFieldType>
-            class pow_factor<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>
-                : public plonk_component<BlueprintFieldType> {
+            // Each block consumes seven new coefficients. Pad the first row with leading zeros
+            // and copy the last result of each completed row to the first slot after theta in the next row.
+            template<typename BlueprintFieldType, typename Layout>
+            class pow_factor<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType,
+                             Layout> : public plonk_component<BlueprintFieldType> {
             public:
-                static std::size_t row_capacity(std::size_t witness_amount) {
-                    return witness_amount == 10 ? 8 : 8 + (witness_amount - 10) / 8 * 7;
-                }
-
-                static std::size_t total_rows_amount(std::size_t witness_amount, std::size_t curr_vars,
-                                                     std::size_t rows = 0) {
-                    const std::size_t row_capacity = pow_factor::row_capacity(witness_amount);
-                    if (curr_vars <= row_capacity) {
-                        return rows + 1;
+                static constexpr std::size_t row_capacity(std::size_t witness_amount) {
+                    const auto width = witness_layout::columns<Layout>(witness_amount);
+                    if (width < 10 || (width - 2) % 8 != 0) {
+                        throw std::invalid_argument("Polynomial evaluation requires 2 + 8n witnesses for n >= 1");
                     }
-                    rows += curr_vars / row_capacity;
-                    curr_vars = curr_vars % row_capacity + curr_vars / row_capacity;
-                    return total_rows_amount(witness_amount, curr_vars, rows);
+                    return 1 + 7 * ((width - 2) / 8);
                 }
 
-                static std::size_t calculate_padding(std::size_t witness_amount, std::size_t power) {
-                    const std::size_t row_capacity = pow_factor::row_capacity(witness_amount);
-                    const std::size_t total_rows = total_rows_amount(witness_amount, power + 1);
-                    const std::size_t total_capacity = total_rows * row_capacity;
-                    const std::size_t bonus_vars = total_rows - 1;
-                    return total_capacity - bonus_vars - (power + 1);
-                }
-
-                static std::size_t rows_amount_internal(std::size_t witness_amount, std::size_t power) {
-                    return total_rows_amount(witness_amount, power + 1);
+                static constexpr std::size_t calculate_padding(std::size_t witness_amount, std::size_t power) {
+                    return get_rows_amount(witness_amount, power) * (row_capacity(witness_amount) - 1) - power;
                 }
 
                 std::size_t power;
 
+                using layout_type = Layout;
                 using component_type = plonk_component<BlueprintFieldType>;
 
                 using var = typename component_type::var;
@@ -89,10 +75,10 @@ namespace nil {
                     std::size_t witness_amount;
 
                 public:
-                    gate_manifest_type(std::size_t witness_amount_) : witness_amount((witness_amount_ - 10) / 8) { };
+                    gate_manifest_type(std::size_t witness_amount_) : witness_amount(witness_amount_) { };
 
-                    bool operator<(gate_manifest_type const &other) const {
-                        return witness_amount < other.witness_amount || (witness_amount == other.witness_amount);
+                    bool operator<(const component_gate_manifest *other) const override {
+                        return witness_amount < static_cast<const gate_manifest_type *>(other)->witness_amount;
                     }
 
                     std::uint32_t gates_amount() const override {
@@ -101,23 +87,27 @@ namespace nil {
                 };
 
                 static gate_manifest get_gate_manifest(std::size_t witness_amount, std::size_t power) {
-                    gate_manifest manifest = gate_manifest(gate_manifest_type(witness_amount));
+                    gate_manifest manifest =
+                        gate_manifest(gate_manifest_type(witness_layout::columns<Layout>(witness_amount)));
                     return manifest;
                 }
 
                 static manifest_type get_manifest(std::size_t power) {
-                    static manifest_type manifest = manifest_type(
-                        std::shared_ptr<manifest_param>(new manifest_range_param(10, 10 + power / 6 + 1, 8)), true);
-                    return manifest;
+                    if constexpr (Layout::is_fixed) {
+                        row_capacity(Layout::witness_columns);
+                    }
+                    return witness_layout::manifest<Layout>(10, 10 + power / 6 + 1, 8, true);
                 }
 
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount, std::size_t power) {
-                    return rows_amount_internal(witness_amount, power);
+                    // Every row after the first carries the preceding partial result in its first slot.
+                    const auto capacity = row_capacity(witness_amount) - 1;
+                    return power == 0 ? 1 : 1 + (power - 1) / capacity;
                 }
 
                 constexpr static const std::size_t gates_amount = 1;
                 const std::size_t rows_amount = get_rows_amount(this->witness_amount(), power);
-                const std::string component_name = "fri array swap component";
+                const std::string component_name = "polynomial evaluation";
 
                 struct input_type {
                     var theta;
@@ -147,13 +137,13 @@ namespace nil {
 
                 template<typename ContainerType>
                 explicit pow_factor(ContainerType witness, std::size_t power_) :
-                    component_type(witness, {}, {}, get_manifest(power_)), power(power_) {};
+                    component_type(witness, {0}, {}, get_manifest(power_), Layout {}), power(power_) {};
 
                 template<typename WitnessContainerType, typename ConstantContainerType,
                          typename PublicInputContainerType>
                 pow_factor(WitnessContainerType witness, ConstantContainerType constant,
                            PublicInputContainerType public_input, std::size_t power_) :
-                    component_type(witness, constant, public_input, get_manifest(power_)), power(power_) {};
+                    component_type(witness, constant, public_input, get_manifest(power_), Layout {}), power(power_) {};
 
                 pow_factor(std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
                            std::initializer_list<typename component_type::constant_container_type::value_type>
@@ -161,7 +151,8 @@ namespace nil {
                            std::initializer_list<typename component_type::public_input_container_type::value_type>
                                public_inputs,
                            std::size_t power_) :
-                    component_type(witnesses, constants, public_inputs, get_manifest(power_)), power(power_) { };
+                    component_type(witnesses, constants, public_inputs, get_manifest(power_), Layout {}),
+                    power(power_) { };
 
                 inline std::vector<var> pad_input(const std::vector<var> &input, std::size_t start_row_index,
                                                   std::size_t padding) const {
@@ -177,17 +168,17 @@ namespace nil {
                 }
             };
 
-            template<typename BlueprintFieldType>
+            template<typename BlueprintFieldType, typename Layout = witness_layout::flexible>
             using plonk_pow_factor =
-                pow_factor<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>;
+                pow_factor<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType, Layout>;
 
-            template<typename BlueprintFieldType>
-            typename plonk_pow_factor<BlueprintFieldType>::result_type generate_assignments(
-                const plonk_pow_factor<BlueprintFieldType> &component,
+            template<typename BlueprintFieldType, typename Layout>
+            typename plonk_pow_factor<BlueprintFieldType, Layout>::result_type generate_assignments(
+                const plonk_pow_factor<BlueprintFieldType, Layout> &component,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_pow_factor<BlueprintFieldType>::input_type &instance_input,
+                const typename plonk_pow_factor<BlueprintFieldType, Layout>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-                using component_type = plonk_pow_factor<BlueprintFieldType>;
+                using component_type = plonk_pow_factor<BlueprintFieldType, Layout>;
                 using value_type = typename BlueprintFieldType::value_type;
                 using var = typename component_type::var;
 
@@ -220,13 +211,13 @@ namespace nil {
                 return typename component_type::result_type(component, start_row_index);
             }
 
-            template<typename BlueprintFieldType>
-            std::size_t
-                generate_gates(const plonk_pow_factor<BlueprintFieldType> &component,
-                               circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
-                               assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                               const typename plonk_pow_factor<BlueprintFieldType>::input_type &instance_input) {
-                using component_type = plonk_pow_factor<BlueprintFieldType>;
+            template<typename BlueprintFieldType, typename Layout>
+            std::size_t generate_gates(
+                const plonk_pow_factor<BlueprintFieldType, Layout> &component,
+                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
+                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
+                const typename plonk_pow_factor<BlueprintFieldType, Layout>::input_type &instance_input) {
+                using component_type = plonk_pow_factor<BlueprintFieldType, Layout>;
                 using var = typename component_type::var;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
 
@@ -248,14 +239,14 @@ namespace nil {
                 return bp.add_gate(constraints);
             }
 
-            template<typename BlueprintFieldType>
+            template<typename BlueprintFieldType, typename Layout>
             void generate_copy_constraints(
-                const plonk_pow_factor<BlueprintFieldType> &component,
+                const plonk_pow_factor<BlueprintFieldType, Layout> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_pow_factor<BlueprintFieldType>::input_type &instance_input,
+                const typename plonk_pow_factor<BlueprintFieldType, Layout>::input_type &instance_input,
                 const std::size_t start_row_index) {
-                using component_type = plonk_pow_factor<BlueprintFieldType>;
+                using component_type = plonk_pow_factor<BlueprintFieldType, Layout>;
                 using var = typename component_type::var;
 
                 const std::size_t padding =
@@ -269,7 +260,7 @@ namespace nil {
                 bp.add_copy_constraint(
                     {instance_input.theta, var(component.W(0), start_row_index, false, var::column_type::witness)});
                 while (var_index < padded_arr.size()) {
-                    if ((slot_index - 9) % 8 == 0 && slot_index >= 9) {
+                    if (slot_index >= 9 && (slot_index - 9) % 8 == 0) {
                         slot_index++;
                     }
                     if (slot_index >= component.witness_amount() - 1) {
@@ -297,22 +288,22 @@ namespace nil {
                 BOOST_ASSERT(row == start_row_index + component.rows_amount);
             }
 
-            template<typename BlueprintFieldType>
+            template<typename BlueprintFieldType, typename Layout>
             void generate_assignments_constant(
-                const plonk_pow_factor<BlueprintFieldType> &component,
+                const plonk_pow_factor<BlueprintFieldType, Layout> &component,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const std::size_t start_row_index) {
                 assignment.constant(component.C(0), start_row_index) = BlueprintFieldType::value_type::zero();
             }
 
-            template<typename BlueprintFieldType>
-            typename plonk_pow_factor<BlueprintFieldType>::result_type generate_circuit(
-                const plonk_pow_factor<BlueprintFieldType> &component,
+            template<typename BlueprintFieldType, typename Layout>
+            typename plonk_pow_factor<BlueprintFieldType, Layout>::result_type generate_circuit(
+                const plonk_pow_factor<BlueprintFieldType, Layout> &component,
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
-                const typename plonk_pow_factor<BlueprintFieldType>::input_type &instance_input,
+                const typename plonk_pow_factor<BlueprintFieldType, Layout>::input_type &instance_input,
                 const std::size_t start_row_index) {
-                using component_type = plonk_pow_factor<BlueprintFieldType>;
+                using component_type = plonk_pow_factor<BlueprintFieldType, Layout>;
 
                 BOOST_ASSERT(component.power + 1 == instance_input.coefficients.size());
 

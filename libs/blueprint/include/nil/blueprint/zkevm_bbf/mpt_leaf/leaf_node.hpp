@@ -23,6 +23,9 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <memory>
+#include <utility>
+
 #include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
 #include <nil/blueprint/zkevm_bbf/types/hashed_buffers.hpp>
@@ -61,6 +64,7 @@ namespace nil::blueprint::bbf {
 
         using node_inner_container = node_inner_container<FieldType, stage>;
 
+        // Typed views of the two children owned by node_inner_array::inners.
         node_inner_key *key;
         node_inner_container *value;
         std::array<TYPE, 32> node_hash;
@@ -80,10 +84,12 @@ namespace nil::blueprint::bbf {
                   std::size_t _row_index,
                   query_type _q_type = query_type::full_value_query) :
             node_inner_array(context_object, _q_type), row_index(_row_index) {
-            key = new node_inner_key(context_object, _trie_t);
-            this->inners.push_back(key);
-            value = new node_inner_container(context_object, _trie_t, _q_type);
-            this->inners.push_back(value);
+            auto key_node = std::make_unique<node_inner_key>(context_object, _trie_t);
+            key = key_node.get();
+            this->inners.push_back(std::move(key_node));
+            auto value_node = std::make_unique<node_inner_container>(context_object, _trie_t, _q_type);
+            value = value_node.get();
+            this->inners.push_back(std::move(value_node));
             query_value.resize(value->get_max_length());
             // key_prefix.resize(key->trie_key_size);
         }

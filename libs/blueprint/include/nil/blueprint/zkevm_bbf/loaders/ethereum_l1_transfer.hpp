@@ -12,7 +12,9 @@
 #include <vector>
 
 #include <nil/crypto3/algebra/curves/secp_k1.hpp>
+#include <nil/blueprint/zkevm_bbf/types/mpt_policies.hpp>
 #include <nil/blueprint/zkevm_bbf/loaders/ethereum_paris_logs.hpp>
+#include <nil/blueprint/zkevm_bbf/types/ethereum_hash.hpp>
 #include <nil/blueprint/zkevm_bbf/types/ethereum_rlp.hpp>
 
 namespace nil::blueprint::bbf {
@@ -85,7 +87,7 @@ namespace nil::blueprint::bbf {
             const auto fields = split_list(encoded);
             if (fields.size() != 16)
                 throw std::invalid_argument("Expected a 16-field Paris execution header");
-            static const auto empty_ommers = keccak(bytes {0xc0});
+            static const digest empty_ommers = crypto3::hash<ethereum_keccak>(bytes {0xc0});
             const auto ommers = fixed_string<32>(fields[1]);
             const auto difficulty = uint_value(fields[7]);
             const auto nonce = fixed_string<8>(fields[14]);
@@ -116,9 +118,9 @@ namespace nil::blueprint::bbf {
             return parent.base_fee - parent.base_fee * (target - parent.gas_used) / target / 8;
         }
 
-        // RLP(0) = 0x80. The single leaf's even-length compact path is 0x20,0x80.
         inline digest singleton_trie_root(view value) {
-            return keccak(encode_list({encode_bytes(bytes {0x20, 0x80}), encode_bytes(value)}));
+            const std::array<bytes, 1> records {bytes(value.begin(), value.end())};
+            return mpt::ordered_trie_root<mpt::ethereum_state_trie_policy<>>(records);
         }
 
         inline bytes transfer_receipt(unsigned type, std::uint64_t cumulative_gas, bool success) {
@@ -167,7 +169,7 @@ namespace nil::blueprint::bbf {
                 uncompressed[31 - i] = static_cast<std::uint8_t>((pub.X.to_integral() >> (8 * i)) & 255);
                 uncompressed[63 - i] = static_cast<std::uint8_t>((pub.Y.to_integral() >> (8 * i)) & 255);
             }
-            const auto hashed = keccak(uncompressed);
+            const digest hashed = crypto3::hash<ethereum_keccak>(uncompressed);
             ethereum_address sender;
             std::copy_n(hashed.begin() + 12, sender.size(), sender.begin());
             return sender;
@@ -263,10 +265,11 @@ namespace nil::blueprint::bbf {
             }
             if (v != 0 && v != 1)
                 throw std::invalid_argument("Invalid Ethereum signature chain ID or y parity");
-            const auto hash = keccak(typed_payload(type, encode_list(unsigned_fields)));
+            const digest hash = crypto3::hash<ethereum_keccak>(typed_payload(type, encode_list(unsigned_fields)));
             out.sender = recover(hash, uint_value(fields[pos]), uint_value(fields[pos + 1]), static_cast<unsigned>(v));
             if (out.is_creation) {
-                const auto address_hash = keccak(encode_list({encode_bytes(out.sender), encode_uint(out.nonce)}));
+                const digest address_hash =
+                    crypto3::hash<ethereum_keccak>(encode_list({encode_bytes(out.sender), encode_uint(out.nonce)}));
                 std::copy_n(address_hash.end() - out.recipient.size(), out.recipient.size(), out.recipient.begin());
             }
             return static_cast<std::uint64_t>(intrinsic);
@@ -283,7 +286,9 @@ namespace nil::blueprint::bbf {
         inline std::pair<header, header> validate_headers(view parent_rlp, view child_rlp,
                                                           const digest &expected_parent_hash,
                                                           const digest &expected_child_hash, std::uint64_t chain_id) {
-            if (keccak(parent_rlp) != expected_parent_hash || keccak(child_rlp) != expected_child_hash)
+            const digest parent_hash = crypto3::hash<ethereum_keccak>(parent_rlp.begin(), parent_rlp.end());
+            const digest child_hash = crypto3::hash<ethereum_keccak>(child_rlp.begin(), child_rlp.end());
+            if (parent_hash != expected_parent_hash || child_hash != expected_child_hash)
                 throw std::invalid_argument("Ethereum header hash disagrees with the expected block identity");
             const auto child = parse_header(child_rlp);
             const bool transition = chain_id == 1 && child.number == mainnet_first_paris_block;
@@ -324,7 +329,7 @@ namespace nil::blueprint::bbf {
             if (child.gas_used < intrinsic || child.gas_used > tx.gas_limit)
                 throw std::invalid_argument("Gas used is outside the signed transaction budget");
             constexpr std::string_view event = "Approval(address,address,uint256)";
-            const auto signature = keccak(view(reinterpret_cast<const std::uint8_t *>(event.data()), event.size()));
+            const digest signature = crypto3::hash<ethereum_keccak>(event.begin(), event.end());
             digest owner {}, spender {};
             std::copy(tx.sender.begin(), tx.sender.end(), owner.begin() + 12);
             std::copy_n(calldata.begin() + 4, spender.size(), spender.begin());

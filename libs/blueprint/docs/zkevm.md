@@ -16,6 +16,87 @@ For Paris `BLOCKHASH`, start from the externally authenticated execution header 
 
 For a BabyBear execution proof, select `execution_block_options{context_mode, distinct_heights.size()}` and provide constrained RW capacity. The verifier derives the height/hash pairs with `history.records(distinct_heights)` and appends them to the public column with `append_execution_block_hash_records`. A row contains the 16 big-endian uint16 limbs of the requested height followed by the 16 limbs of its hash. The query heights are public. Multiple reads can use the same row. The opcode checks the stack read and replacement, 20 gas and the lookup against these records. Select `block_context_mode::public_input` to bind NUMBER and TIMESTAMP from the same header. [BLOCKHASH opcode](../include/nil/blueprint/zkevm_bbf/small_field/opcodes/block_hash.hpp) · [Public record encoding](../include/nil/blueprint/zkevm_bbf/types/execution_block_hashes.hpp) · [Execution test](../test/zkevm_bbf/opcodes/block_hash.cpp)
 
+## Shared Merkle Patricia tries
+
+Blueprint defines the [Nil and Ethereum policies](../include/nil/blueprint/zkevm_bbf/types/mpt_policies.hpp) for the [generic trie algorithms in Containers](../../containers/README.md#merkle-patricia-tries). The policies select the key encoding, node codec, hash and root rules. The [Ethereum RLP codec](../include/nil/blueprint/zkevm_bbf/types/ethereum_rlp.hpp) handles hex-prefix paths. The [Nil node codec](../include/nil/blueprint/zkevm_bbf/types/nil_nodes.hpp) shares SSZ framing and short-root padding between native and circuit code.
+
+```cpp
+#include <nil/blueprint/zkevm_bbf/types/mpt_policies.hpp>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
+#include <nil/crypto3/hash/poseidon.hpp>
+
+namespace bbf = nil::blueprint::bbf;
+namespace mpt = bbf::mpt;
+using NilHash = nil::crypto3::hashes::poseidon<bbf::nil_byte_policy>;
+using NilTrie = mpt::nil_authenticated_trie<NilHash>;
+using EthereumTrie = mpt::ethereum_authenticated_trie;
+
+auto transaction_root(std::span<const mpt::bytes> transactions) {
+    return mpt::ordered_trie_root<EthereumTrie::policy_type>(transactions);
+}
+```
+
+Both native policies accept a Crypto3 hash with a 32-byte digest. `ethereum_state_trie_policy<Hash, Observer&>` can record computed digests and encoded nodes for circuit inputs. Indexing the witness uses the same hash without recording unreachable nodes. Use `trie.with_root(storage_root)` to read a storage trie from the same witness store.
+
+The [ordered builder](../../containers/include/nil/crypto3/container/mpt/ordered_trie.hpp) sorts index keys, compresses shared nibble prefixes and visits children in nibble order. It retains each record's original index. Nil uses the same walk to size and assign the circuit. For child blocks, `mpt::nil_child_blocks_root<NilTrie::policy_type>(children)` uses one-based, big-endian shard IDs as keys. Ethereum uses the builder to construct the body roots and the Keccak circuit's public input wiring.
+
+| Policy | Nil | Ethereum |
+| --- | --- | --- |
+| Transaction and receipt keys | Eight-byte little-endian index | RLP of the index |
+| Account and slot keys | Left-padded address or raw 32-byte slot | Keccak-256 of the address or slot |
+| Node encoding | Tagged SSZ | RLP with hex-prefix paths |
+| Commitment | [Poseidon1 over BN254 Fr with the Nil byte policy](#nil-byte-policy) | Keccak-256 |
+| Empty root | 32 zero bytes | Keccak-256 of `0x80` |
+| Short ordered root | Left-pad the inline node to 32 bytes | Hash the complete RLP |
+
+The [sparse state trie](../../containers/include/nil/crypto3/container/mpt/authenticated_trie.hpp) shares lookup, proof traversal, insertion, replacement and deletion. The Nil and Ethereum policies supply the key, node and commitment rules. The proof circuits retain their protocol-specific constraints. The native trie accepts already encoded values. An empty byte string deletes a key. Nil's 32-byte stored zero remains a present value. Ethereum execution deletes a slot when its value becomes zero.
+
+`prove(key)` returns the visited nodes in root-to-terminal order, including inline children. An empty trie, an empty child or a divergent path establishes absence. An unresolved hash raises an error. Deleting a key can require an extra sibling node so the trie can collapse the branch and reconstruct the parent path.
+
+Fresh test builds include the [generic trie tests](../../containers/test/mpt/mpt_policies.cpp), [Nil and Ethereum policy tests](../test/zkevm_bbf/mpt_policies.cpp), circuit checks and proof tests. The checked-in reference roots use Nil's Go node and Ethereum's py-trie. The C++ tests run offline without either implementation installed. The [Ethereum path tests](../test/zkevm_bbf/mpt.cpp) also authenticate 1,065 queries from the block 22,140,742 fixture. Six queries reach neighboring leaves. The native trie reports absence for those queries and the membership circuit rejects each one.
+
+To build and run this group, then rerun it with CTest, use
+
+```sh
+cmake -S . -B build
+cmake --build build --target check_zkevm_mpt --parallel 4
+ctest --test-dir build -L '^crypto3-(blueprint|containers)-mpt$' --no-tests=error --output-on-failure
+```
+
+### Nil byte policy
+
+The [Nil byte policy](../include/nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp) defines the byte
+encoding for Nil's trie, block hashes and Poseidon precompile. The native hash and the
+[BBF Poseidon component](../include/nil/blueprint/bbf/components/hashes/poseidon/plonk/poseidon.hpp)
+use the same policy and width-17 Poseidon1 permutation over BN254 Fr.
+
+```cpp
+#include <nil/blueprint/zkevm_bbf/types/mpt_policies.hpp>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
+#include <nil/crypto3/hash/algorithm/hash.hpp>
+#include <nil/crypto3/hash/poseidon.hpp>
+
+using BytePolicy = nil::blueprint::bbf::nil_byte_policy;
+using Hash = nil::crypto3::hashes::poseidon<BytePolicy>;
+using TriePolicy = nil::blueprint::bbf::mpt::nil_state_trie_policy<Hash>;
+const Hash::digest_type digest = nil::crypto3::hash<Hash>(bytes);
+```
+
+Pass `BytePolicy` to `bbf::components::poseidon<Field, stage, BytePolicy>` in a circuit.
+The standalone circuit checks the public payload bytes and binds the claimed digest.
+Embedded callers supply range-checked bytes or constants and receive the canonical digest.
+
+The policy packs each 31-byte chunk as a big-endian field element and pads the final chunk on the right
+with zeroes. The first frame contains a zero capacity word and 16 input words. Subsequent frames start
+with a zero capacity word and the previous digest, leaving room for 15 new words. Unused lanes are zero.
+The first output word becomes the 32-byte big-endian digest. Empty input yields 32 zero bytes.
+
+The accumulator retains partial chunks across updates. Extracting a digest for a message that ends partway
+through a byte throws `std::invalid_argument`. A full frame at the end of the message produces
+the final digest without an extra permutation. This matches `HashBytesX(msg, 16)` from `go-iden3-crypto`
+v0.0.16 for nonempty input. The encoding leaves the original message length implicit, so callers that
+need to distinguish trailing zeroes must authenticate the length separately.
+
 ## Run the Ethereum L1 proof suite offline
 
 A fresh test build enables zkEVM by default. For older build directories, the explicit flags below replace cached settings. The `check_ethereum_l1` target builds the native binaries and runs the Ethereum and recursion tests offline. It requires CMake 3.22 or newer, a C++23 compiler, Boost and Python 3.9 or newer. The additional independent trie regression runs when the selected Python interpreter has `rlp`, `trie` and `eth_hash` with a Keccak backend. CMake reports missing optional dependencies during configuration.
@@ -190,7 +271,7 @@ Each refund is a 185-byte `Internal | Refund` transaction with zero fee credit, 
 
 A refund to a new recipient creates a default 205-byte account with its address and credited balance. A zero-value refund also creates the account. The circuit proves the post-state opening and reconstructs the previous root by removing that leaf. An insertion into an occupied path creates a two-child branch. A second post-state opening to an account in its surviving subtree authenticates the references and compact key segment that reconstruct the old leaf or extension. The verifier key fixes the creation steps and opening shapes. Five pinned-node blocks cover an empty trie, a vacant branch slot and three path splits. [Creation circuit](../include/nil/blueprint/zkevm_bbf/big_field/subcomponents/nil_refund_account_creation.hpp) · [Node fixture generator](../test/zkevm_bbf/data/nil_execution_block/generate.go)
 
-For verification, supply independent parent and child identities and the accepted proposal to `nil_execution_block_public_inputs`. The verifier checks the proposal’s parent identity and the inbound count for the selected profile. In a Go regression, a proposal containing an external transaction with an invalid sequence number produced exactly the same stored block and hash as an empty proposal. Only the original proposal distinguishes them. The public column contains both block identities, the main-chain hash, the child-block trie root and the eight little-endian bytes of the proposal’s parent height, followed by the accepted inbound refund records in proposal order, then the ordered forwarded records. The verifier derives the child root from the ordered proposal hashes using two-byte big-endian shard IDs starting at one. Select the trusted key for the shard, gas-price scale, parent outbound count, ordered refund path geometries and forwarded record layouts. Consensus authenticates proposal selection and source-shard authorization. [Verifier interface](../include/nil/blueprint/zkevm_bbf/loaders/nil_execution_block.hpp) · [Child trie](../include/nil/blueprint/zkevm_bbf/types/nil_child_blocks.hpp)
+For verification, supply independent parent and child identities and the accepted proposal to `nil_execution_block_public_inputs`. The verifier checks the proposal’s parent identity and the inbound count for the selected profile. In a Go regression, a proposal containing an external transaction with an invalid sequence number produced exactly the same stored block and hash as an empty proposal. Only the original proposal distinguishes them. The public column contains both block identities, the main-chain hash, the child-block trie root and the eight little-endian bytes of the proposal’s parent height, followed by the accepted inbound refund records in proposal order, then the ordered forwarded records. The verifier derives the child root from the ordered proposal hashes using two-byte big-endian shard IDs starting at one. Select the trusted key for the shard, gas-price scale, parent outbound count, ordered refund path geometries and forwarded record layouts. Consensus authenticates proposal selection and source-shard authorization. [Verifier interface](../include/nil/blueprint/zkevm_bbf/loaders/nil_execution_block.hpp) · [Child trie](../../containers/include/nil/crypto3/container/mpt/trie.hpp)
 
 Other inbound classes still require a mapping between Nil execution and the EVM++ entry. The loader rejects the following node-generated calls. Each pinned Go fixture supplies 30,000 gas. The EVM++ runner uses the same program, calldata and gas limit with a funded sender. The storage test also reads the initial slot from the Go parent state trie and checks its final value against the child trie. [Transaction comparison tests](../test/zkevm_bbf/nil_evmpp_entry.cpp)
 
@@ -207,7 +288,7 @@ The native trace evaluator shares calculations for legacy precompile addresses 1
 
 At Nil address `0xfe`, `evaluate_nil_precompile` verifies a public secp256k1 signature over the supplied 32-byte digest. The ABI arguments are `(bytes pubkey, uint256 digest, bytes signature)` with no selector. Compressed, uncompressed and parity-matched hybrid public keys are accepted. The signature must contain 65 bytes with a low `s`. The node ignores the final recovery byte. With at least 5,000 gas, the call consumes 5,000 and returns a 32-byte Boolean, including zero for malformed arguments. A lower allowance is consumed in full and the call fails with empty output. This native check covers the signature precompile used during account authorization. Proving which account code ran and which transaction digest it authorized requires separate execution constraints. [Native verifier](../include/nil/blueprint/zkevm_bbf/loaders/nil_verify_signature_precompile.hpp) · [Pinned Go replay](../test/zkevm_bbf/data/nil_verify_signature_precompile/generate.go)
 
-The pinned Nil Poseidon precompile at `0xd5` charges 10 gas for a successful call and returns 32 digest bytes. Its VM skips four selector bytes and accepts unaligned ABI offsets and unpadded data. Malformed or out-of-gas calls consume the allowance. For an admitted call, `nil_poseidon_precompile_public_inputs` checks the full destination, calldata, gas and output width and supplies the selected payload and alleged digest to the BN254 proof. The test checks 25 pinned VM vectors and generates proofs for an empty payload and a 497-byte payload spanning two Poseidon frames. The enclosing transaction must authenticate the call and its state effects. [Call verifier](../include/nil/blueprint/zkevm_bbf/loaders/nil_poseidon_precompile.hpp) · [Circuit](../include/nil/blueprint/zkevm_bbf/big_field/circuits/nil_poseidon_precompile.hpp) · [Reference cases](../test/zkevm_bbf/data/nil_poseidon_precompile/vectors.json)
+The pinned Nil Poseidon precompile at `0xd5` charges 10 gas for a successful call and returns 32 digest bytes. Its VM skips four selector bytes and accepts unaligned ABI offsets and unpadded data. Malformed or out-of-gas calls consume the allowance. For an admitted call, `nil_poseidon_precompile_public_inputs` checks the full destination, calldata, gas and output width and supplies the selected payload and alleged digest to the BN254 proof. The test checks 25 pinned VM vectors and generates proofs for an empty payload and a 497-byte payload spanning two Poseidon frames. The enclosing transaction must authenticate the call and its state effects. [Call verifier](../include/nil/blueprint/zkevm_bbf/loaders/nil_poseidon_precompile.hpp) · [Circuit](../include/nil/blueprint/bbf/components/hashes/poseidon/plonk/poseidon.hpp) · [Reference cases](../test/zkevm_bbf/data/nil_poseidon_precompile/vectors.json)
 
 ## Bytecode and Keccak
 
@@ -429,7 +510,7 @@ The one-entry Go fixture contains one signed inbound transaction, one internal o
 | Lambda 9, blowup 4, grinding 0 | 1.29 s | 4.52 s | 26.9 ms |
 | Lambda 40, blowup 8, grinding 8 | 2.30 s | 6.45 s | 74.4 ms |
 
-Times are medians of three runs per configuration on a shared arm64 macOS machine with Clang 20.1.8 and `-O1`. Both settings used FRI step 1 and at most ten quotient polynomial chunks. These measurements cover the body proof. They exclude execution, state updates and recursion. To reproduce them, set `NIL_CO3_TEST_TIMINGS=1` and run the body proof test with `-- --proof`. The second configuration also sets `NIL_CO3_TEST_LAMBDA=40`, `NIL_CO3_TEST_LOG_BLOWUP=3` and `NIL_CO3_TEST_GRINDING_BITS=8`. Setting `NIL_CO3_TEST_FULL_BLOCK=1` includes the 17-entry fixture at 32,768 padded rows. With `-- --proof`, the test generates a proof for that fixture and verifies it against the Go header. [Test and workload](../test/zkevm_bbf/nil_body_roots.cpp)
+Times are medians of three runs per configuration on a shared arm64 macOS machine with Clang 20.1.8 and `-O1`. Both settings used FRI step 1 and at most ten quotient polynomial chunks. These measurements cover the body proof. They exclude execution, state updates and recursion. To reproduce them, set `NIL_CO3_TEST_TIMINGS=1` and run the body proof test with `-- --proof`. The second configuration also sets `NIL_CO3_TEST_LAMBDA=40`, `NIL_CO3_TEST_LOG_BLOWUP=3` and `NIL_CO3_TEST_GRINDING_BITS=8`. The default body test includes the 17-entry fixture at 32,768 padded rows. CTest also runs the `-- --proof` variant, which generates proofs for the one-entry and 17-entry fixtures and verifies them against the Go headers. [Test and workload](../test/zkevm_bbf/nil_body_roots.cpp)
 
 Each recursion level needs verifier-circuit measurements and an error allocation within the 128-bit aggregate target. The two configurations above provide test data for the body level. Neither is a production security recommendation.
 

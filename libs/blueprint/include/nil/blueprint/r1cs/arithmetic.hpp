@@ -142,12 +142,12 @@ namespace nil::blueprint::r1cs {
             return subtract(a, b, bit_type::constant(true)).borrow;
         }
 
-        template<detail::integer_bound Integer>
+        template<detail::IntegerBound Integer>
         bit_type less_than(bit_span a, const Integer &bound) {
             return compare_bound(a, bound, false);
         }
 
-        template<detail::integer_bound Integer>
+        template<detail::IntegerBound Integer>
         bit_type less_equal(bit_span a, const Integer &bound) {
             return compare_bound(a, bound, true);
         }
@@ -156,7 +156,7 @@ namespace nil::blueprint::r1cs {
             builder_.assert_equal(less_than(a, b).expression(), variable_type {0});
         }
 
-        template<detail::integer_bound Integer>
+        template<detail::IntegerBound Integer>
         void assert_less_than(bit_span bits, const Integer &input) {
             validate(bits);
             const auto bound = detail::evaluate_integer(input);
@@ -172,7 +172,7 @@ namespace nil::blueprint::r1cs {
             builder_.assert_equal(less_equal(a, b).expression(), variable_type {0});
         }
 
-        template<detail::integer_bound Integer>
+        template<detail::IntegerBound Integer>
         void assert_less_equal(bit_span bits, const Integer &bound) {
             // Comparing directly also works when bound+1 would overflow the host integer.
             builder_.assert_equal(less_equal(bits, bound).expression(), variable_type {0});

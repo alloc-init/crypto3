@@ -46,10 +46,10 @@ BOOST_AUTO_TEST_CASE(ordered_rlp_index_and_node_boundaries) {
                 record[j] = static_cast<std::uint8_t>(index + 17 * j);
         }
         const auto expected = ethereum_block_identity(test.second.get<std::string>("root"));
-        BOOST_REQUIRE(ethereum_ordered_trie_root(values) == expected);
+        BOOST_REQUIRE(mpt::ordered_trie_root<mpt::ethereum_state_trie_policy<>>(values) == expected);
         if (values.size() > 1) {
             std::swap(values[0], values[1]);
-            BOOST_CHECK(ethereum_ordered_trie_root(values) != expected);
+            BOOST_CHECK(mpt::ordered_trie_root<mpt::ethereum_state_trie_policy<>>(values) != expected);
         }
         if (values.size() == 1) {
             ethereum_body_detail::ordered_trie tries;
@@ -160,10 +160,11 @@ BOOST_AUTO_TEST_CASE(inconsistent_gas_and_bloom_with_authentic_trie_roots) {
         const auto hash = ethereum_block_identity(test.get<std::string>("hash"));
         const auto txs = records(test.get_child("transactions"));
         const auto receipts = records(test.get_child("receipts"));
-        BOOST_REQUIRE(ethereum_rlp::keccak(header) == hash);
+        const mpt::digest header_hash = nil::crypto3::hash<ethereum_keccak>(header.begin(), header.end());
+        BOOST_REQUIRE(header_hash == hash);
         const auto parsed = ethereum_paris_detail::parse_header(header);
-        BOOST_REQUIRE(ethereum_ordered_trie_root(txs) == parsed.transactions);
-        BOOST_REQUIRE(ethereum_ordered_trie_root(receipts) == parsed.receipts);
+        BOOST_REQUIRE(mpt::ordered_trie_root<mpt::ethereum_state_trie_policy<>>(txs) == parsed.transactions);
+        BOOST_REQUIRE(mpt::ordered_trie_root<mpt::ethereum_state_trie_policy<>>(receipts) == parsed.receipts);
         BOOST_CHECK_THROW(ethereum_paris_body_roots(header, hash, txs, receipts), std::invalid_argument);
     }
 }

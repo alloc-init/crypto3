@@ -57,7 +57,7 @@ namespace nil {
                         stage == GenerationStage::assignment,
                         std::vector<std::tuple<std::vector<std::uint8_t>, std::pair<value_type, value_type>>>,
                         std::monostate>
-                        input;
+                    input;
                 };
 
                 static constexpr std::size_t block_rows_amount = 6247;
@@ -80,30 +80,32 @@ namespace nil {
                     return result;
                 }
 
-                const std::size_t round_constant[24] = {1,
-                                                        0x8082,
-                                                        0x800000000000808a,
-                                                        0x8000000080008000,
-                                                        0x808b,
-                                                        0x80000001,
-                                                        0x8000000080008081,
-                                                        0x8000000000008009,
-                                                        0x8a,
-                                                        0x88,
-                                                        0x80008009,
-                                                        0x8000000a,
-                                                        0x8000808b,
-                                                        0x800000000000008b,
-                                                        0x8000000000008089,
-                                                        0x8000000000008003,
-                                                        0x8000000000008002,
-                                                        0x8000000000000080,
-                                                        0x800a,
-                                                        0x800000008000000a,
-                                                        0x8000000080008081,
-                                                        0x8000000000008080,
-                                                        0x80000001,
-                                                        0x8000000080008008};
+                const std::size_t round_constant[24] = {
+                    1,
+                    0x8082,
+                    0x800000000000808a,
+                    0x8000000080008000,
+                    0x808b,
+                    0x80000001,
+                    0x8000000080008081,
+                    0x8000000000008009,
+                    0x8a,
+                    0x88,
+                    0x80008009,
+                    0x8000000a,
+                    0x8000808b,
+                    0x800000000000008b,
+                    0x8000000000008089,
+                    0x8000000000008003,
+                    0x8000000000008002,
+                    0x8000000000000080,
+                    0x800a,
+                    0x800000008000000a,
+                    0x8000000080008081,
+                    0x8000000000008080,
+                    0x80000001,
+                    0x8000000080008008
+                };
 
                 struct header_map {
                     TYPE hash_hi;
@@ -157,16 +159,16 @@ namespace nil {
                 };
 
                 struct unsparser_map {
-                    TYPE SP;    // sparsed 64 bit round output
+                    TYPE SP; // sparsed 64 bit round output
                     TYPE sp0;
                     TYPE sp1;
                     TYPE sp2;
-                    TYPE sp3;    // 16-bit chunks for SP
+                    TYPE sp3; // 16-bit chunks for SP
                     TYPE ch0;
                     TYPE ch1;
                     TYPE ch2;
-                    TYPE ch3;           // unpacked 16-bit chunks
-                    TYPE hash_chunk;    // 64 bit final chunk -- used only in last block but
+                    TYPE ch3; // unpacked 16-bit chunks
+                    TYPE hash_chunk; // 64 bit final chunk -- used only in last block but
                     // we compute it for all blocks
                 };
 
@@ -196,8 +198,8 @@ namespace nil {
                 std::vector<keccak_map> m = std::vector<keccak_map>(max_blocks);
 
                 keccak_dynamic(context_type &context_object, input_type instance_input, std::size_t max_blocks_,
-                               bool make_links = true) :
-                    max_blocks(max_blocks_), generic_component<FieldType, stage>(context_object) {
+                               bool make_links = true) : max_blocks(max_blocks_),
+                                                         generic_component<FieldType, stage>(context_object) {
                     using integral_type = typename FieldType::integral_type;
                     using value_type = typename FieldType::value_type;
 
@@ -240,8 +242,10 @@ namespace nil {
                                 input_idx++;
                             } else {
                                 msg = {};
-                                hash = {TYPE(integral_type(0xc5d2460186f7233c927e7db2dcc703c0_cppui_modular256)),
-                                        TYPE(integral_type(0xe500b653ca82273b7bfad8045d85a470_cppui_modular256))};
+                                hash = {
+                                    TYPE(integral_type(0xc5d2460186f7233c927e7db2dcc703c0_cppui_modular256)),
+                                    TYPE(integral_type(0xe500b653ca82273b7bfad8045d85a470_cppui_modular256))
+                                };
                             }
 
                             padded_msg = msg;
@@ -299,10 +303,12 @@ namespace nil {
 
                                 TYPE s16 = m[block_counter].s[3].S1;
                                 std::array<TYPE, 4> s16_chunks = sparsed_64bits_to_4_chunks<FieldType>(s16);
-                                TYPE mod = s16_chunks[0].to_integral() >= sparse_x80 ? s16_chunks[0] - sparse_x80 :
-                                                                                       sparse_x7f - s16_chunks[0];
-                                TYPE XOR = s16_chunks[0].to_integral() >= sparse_x80 ? s16_chunks[0] - sparse_x80 :
-                                                                                       s16_chunks[0] + sparse_x80;
+                                TYPE mod = s16_chunks[0].to_integral() >= sparse_x80 ?
+                                               s16_chunks[0] - sparse_x80 :
+                                               sparse_x7f - s16_chunks[0];
+                                TYPE XOR = s16_chunks[0].to_integral() >= sparse_x80 ?
+                                               s16_chunks[0] - sparse_x80 :
+                                               s16_chunks[0] + sparse_x80;
 
                                 m[block_counter].s[0].rng = mod;
                                 m[block_counter].s[1].rng = s16_chunks[0];
@@ -324,9 +330,10 @@ namespace nil {
 
                                 for (std::size_t i = 1; i < state_rows_amount; i++) {
                                     m[block_counter].s[i].out =
-                                        m[block_counter].s[i - 1].XOR * (integral_type(1) << (48 * 3)) +
-                                        m[block_counter].s[i - 1].ch * (integral_type(1) << (48 * 2)) +
-                                        m[block_counter].s[i].XOR * (integral_type(1) << 48) + m[block_counter].s[i].ch;
+                                            m[block_counter].s[i - 1].XOR * (integral_type(1) << (48 * 3)) +
+                                            m[block_counter].s[i - 1].ch * (integral_type(1) << (48 * 2)) +
+                                            m[block_counter].s[i].XOR * (integral_type(1) << 48) + m[block_counter].s[i]
+                                            .ch;
                                 }
 
                                 for (std::size_t i = 0; i < chunks_rows_amount; i++) {
@@ -469,18 +476,18 @@ namespace nil {
                                     m[block_counter].u[i].ch3 = swap_bytes<FieldType>(unpack<FieldType>(chunks[3]));
                                     if (i == 0) {
                                         m[block_counter].u[i].hash_chunk =
-                                            m[block_counter].u[i].ch3 * (chunk_factor << (16 * 2)) +
-                                            m[block_counter].u[i].ch2 * (chunk_factor << (16)) +
-                                            m[block_counter].u[i].ch1 * chunk_factor + m[block_counter].u[i].ch0;
+                                                m[block_counter].u[i].ch3 * (chunk_factor << (16 * 2)) +
+                                                m[block_counter].u[i].ch2 * (chunk_factor << (16)) +
+                                                m[block_counter].u[i].ch1 * chunk_factor + m[block_counter].u[i].ch0;
                                     } else {
                                         m[block_counter].u[i].hash_chunk =
-                                            m[block_counter].u[i - 1].ch3 * (chunk_factor << (16 * 6)) +
-                                            m[block_counter].u[i - 1].ch2 * (chunk_factor << (16 * 5)) +
-                                            m[block_counter].u[i - 1].ch1 * (chunk_factor << (16 * 4)) +
-                                            m[block_counter].u[i - 1].ch0 * (chunk_factor << (16 * 3)) +
-                                            m[block_counter].u[i].ch3 * (chunk_factor << (16 * 2)) +
-                                            m[block_counter].u[i].ch2 * (chunk_factor << (16)) +
-                                            m[block_counter].u[i].ch1 * chunk_factor + m[block_counter].u[i].ch0;
+                                                m[block_counter].u[i - 1].ch3 * (chunk_factor << (16 * 6)) +
+                                                m[block_counter].u[i - 1].ch2 * (chunk_factor << (16 * 5)) +
+                                                m[block_counter].u[i - 1].ch1 * (chunk_factor << (16 * 4)) +
+                                                m[block_counter].u[i - 1].ch0 * (chunk_factor << (16 * 3)) +
+                                                m[block_counter].u[i].ch3 * (chunk_factor << (16 * 2)) +
+                                                m[block_counter].u[i].ch2 * (chunk_factor << (16)) +
+                                                m[block_counter].u[i].ch1 * chunk_factor + m[block_counter].u[i].ch0;
                                     }
                                 }
                                 m[block_counter].h.hash_cur_hi = m[block_counter].u[1].hash_chunk;
@@ -613,7 +620,7 @@ namespace nil {
                         }
 
                         if (row == old_row)
-                            row += 6202;    // 6202 = 291 + 23*257 total round rows
+                            row += 6202; // 6202 = 291 + 23*257 total round rows
 
                         for (std::size_t i = 0; i < unsparser_rows_amount; i++) {
                             allocate(m[block_counter].u[i].SP, 0, row);
@@ -630,7 +637,7 @@ namespace nil {
 
                             if (stage == GenerationStage::constraints) {
                                 copy_constrain(m[block_counter].u[i].SP,
-                                               inner_state[i]);    // UN1
+                                               inner_state[i]); // UN1
                             }
                         }
 
@@ -655,31 +662,31 @@ namespace nil {
                     }
                     for (std::size_t block_counter = 0; block_counter < max_blocks; block_counter++) {
                         // Is_first and is_last definition
-                        constrain(m[block_counter].h.is_first * (m[block_counter].h.is_first - 1), "HF1");    // HF1
-                        constrain(m[block_counter].h.is_last * (m[block_counter].h.is_last - 1), "HF2");      // HF2
+                        constrain(m[block_counter].h.is_first * (m[block_counter].h.is_first - 1), "HF1"); // HF1
+                        constrain(m[block_counter].h.is_last * (m[block_counter].h.is_last - 1), "HF2"); // HF2
                         constrain(m[block_counter].h.is_first * (m[block_counter].h.L - m[block_counter].h.l),
-                                  "HF3");                                            // HF3
-                        lookup(m[block_counter].h.is_last * m[block_counter].h.l,    // HF4
+                                  "HF3"); // HF3
+                        lookup(m[block_counter].h.is_last * m[block_counter].h.l, // HF4
                                "keccak_pack_table/range_check_135");
 
                         // Hash computation correctness
                         constrain(m[block_counter].h.is_last *
-                                      (m[block_counter].h.hash_hi - m[block_counter].h.hash_cur_hi),
-                                  "HF5");    // HF5
+                                  (m[block_counter].h.hash_hi - m[block_counter].h.hash_cur_hi),
+                                  "HF5"); // HF5
                         constrain(m[block_counter].h.is_last *
-                                      (m[block_counter].h.hash_lo - m[block_counter].h.hash_cur_lo),
-                                  "HF6");    // HF6
+                                  (m[block_counter].h.hash_lo - m[block_counter].h.hash_cur_lo),
+                                  "HF6"); // HF6
 
                         // RLC computation correctness
                         constrain(m[block_counter].h.is_first * (m[block_counter].h.rlc_before - m[block_counter].h.L),
-                                  "HF7");    // HF7
+                                  "HF7"); // HF7
                         constrain(m[block_counter].h.is_last * (m[block_counter].h.rlc_after - m[block_counter].h.RLC),
-                                  "HF8");    // HF8
+                                  "HF8"); // HF8
 
                         // copy constraint r with public input
                         if (make_links) {
                             copy_constrain(instance_input.rlc_challenge,
-                                           m[block_counter].h.r);    // HF9
+                                           m[block_counter].h.r); // HF9
                         }
 
                         // BT3
@@ -692,37 +699,37 @@ namespace nil {
                         copy_constrain(m[block_counter].h.RLC, m[block_counter].f.RLC);
                         copy_constrain(m[block_counter].h.r, m[block_counter].f.r);
 
-                        constrain((1 - m[0].h.is_first), "BT1");    // BT1
+                        constrain((1 - m[0].h.is_first), "BT1"); // BT1
                         lookup(m[block_counter].h.L, "keccak_pack_table/range_check_16bit");
                         lookup(m[block_counter].h.l, "keccak_pack_table/range_check_16bit");
                         if (block_counter > 0) {
                             constrain((1 - m[block_counter - 1].f.is_last) * m[block_counter].h.is_first,
-                                      "BT2");    // BT2
+                                      "BT2"); // BT2
                             // Transition between blocks
                             constrain((1 - m[block_counter].h.is_first) *
-                                          (m[block_counter].h.L - m[block_counter - 1].f.L),
-                                      "BT4");    // BT4
+                                      (m[block_counter].h.L - m[block_counter - 1].f.L),
+                                      "BT4"); // BT4
                             constrain((1 - m[block_counter].h.is_first) *
-                                          (m[block_counter].h.RLC - m[block_counter - 1].f.RLC),
-                                      "BT5");    // BT5
+                                      (m[block_counter].h.RLC - m[block_counter - 1].f.RLC),
+                                      "BT5"); // BT5
                             constrain((1 - m[block_counter].h.is_first) *
-                                          (m[block_counter].h.hash_hi - m[block_counter - 1].f.hash_hi),
-                                      "BT6");    // BT6
+                                      (m[block_counter].h.hash_hi - m[block_counter - 1].f.hash_hi),
+                                      "BT6"); // BT6
                             constrain((1 - m[block_counter].h.is_first) *
-                                          (m[block_counter].h.hash_lo - m[block_counter - 1].f.hash_lo),
-                                      "BT7");    // BT7
+                                      (m[block_counter].h.hash_lo - m[block_counter - 1].f.hash_lo),
+                                      "BT7"); // BT7
                             constrain((1 - m[block_counter].h.is_first) *
-                                          (m[block_counter].h.rlc_before - m[block_counter - 1].f.rlc_before),
-                                      "BT8");    // BT8
+                                      (m[block_counter].h.rlc_before - m[block_counter - 1].f.rlc_before),
+                                      "BT8"); // BT8
                             constrain((1 - m[block_counter].h.is_first) * (1 - m[block_counter].h.is_last) *
-                                          (m[block_counter - 1].f.l - m[block_counter].h.l - 136),
-                                      "BT9");    // BT9
+                                      (m[block_counter - 1].f.l - m[block_counter].h.l - 136),
+                                      "BT9"); // BT9
                         }
 
                         copy_constrain(m[block_counter].s[3].S1,
-                                       m[block_counter].s[4].out);    // ST11
+                                       m[block_counter].s[4].out); // ST11
                         copy_constrain(m[block_counter].s[0].ch,
-                                       m[block_counter].h.is_last);    // ST8
+                                       m[block_counter].h.is_last); // ST8
                         // ST12
                         copy_constrain(m[block_counter].s[2].rng, m[block_counter].s[1].ch);
                         copy_constrain(m[block_counter].s[3].rng, m[block_counter].s[2].XOR);
@@ -737,222 +744,222 @@ namespace nil {
                         // State transitions
                         for (std::size_t i = 0; i < state_rows_amount; i++) {
                             constrain(m[block_counter].s[i].S0 -
-                                          (1 - m[block_counter].s[i].is_first) * m[block_counter].s[i].s0,
-                                      "ST3");    // ST3
+                                      (1 - m[block_counter].s[i].is_first) * m[block_counter].s[i].s0,
+                                      "ST3"); // ST3
                             constrain(m[block_counter].s[i].S1 -
-                                          (1 - m[block_counter].s[i].is_first) * m[block_counter].s[i].s1,
-                                      "ST4");    // ST4
+                                      (1 - m[block_counter].s[i].is_first) * m[block_counter].s[i].s1,
+                                      "ST4"); // ST4
                             constrain(m[block_counter].s[i].S2 -
-                                          (1 - m[block_counter].s[i].is_first) * m[block_counter].s[i].s2,
-                                      "ST5");    // ST5
+                                      (1 - m[block_counter].s[i].is_first) * m[block_counter].s[i].s2,
+                                      "ST5"); // ST5
                             constrain(m[block_counter].s[i].S3 -
-                                          (1 - m[block_counter].s[i].is_first) * m[block_counter].s[i].s3,
-                                      "ST6");    // ST6
+                                      (1 - m[block_counter].s[i].is_first) * m[block_counter].s[i].s3,
+                                      "ST6"); // ST6
                             constrain(m[block_counter].s[i].S4 -
-                                          (1 - m[block_counter].s[i].is_first) * m[block_counter].s[i].s4,
-                                      "ST7");    // ST7
+                                      (1 - m[block_counter].s[i].is_first) * m[block_counter].s[i].s4,
+                                      "ST7"); // ST7
                             if (i > 0) {
                                 constrain(m[block_counter].s[i].is_first - m[block_counter].s[i - 1].is_first,
-                                          "ST1");    // ST1
+                                          "ST1"); // ST1
                                 constrain(m[block_counter].s[i].out -
-                                              m[block_counter].s[i - 1].XOR * (integral_type(1) << (48 * 3)) -
-                                              m[block_counter].s[i - 1].ch * (integral_type(1) << (48 * 2)) -
-                                              m[block_counter].s[i].XOR * (integral_type(1) << (48)) -
-                                              m[block_counter].s[i].ch,
-                                          "ST9");    // ST9
+                                          m[block_counter].s[i - 1].XOR * (integral_type(1) << (48 * 3)) -
+                                          m[block_counter].s[i - 1].ch * (integral_type(1) << (48 * 2)) -
+                                          m[block_counter].s[i].XOR * (integral_type(1) << (48)) -
+                                          m[block_counter].s[i].ch,
+                                          "ST9"); // ST9
                             }
                             // lookup constraint s.rng at keccak_pack_table/sparse_16bit
                             lookup(m[block_counter].s[i].rng,
-                                   "keccak_pack_table/sparse_16bit");    // ST8
+                                   "keccak_pack_table/sparse_16bit"); // ST8
                         }
                         // XOR constraints
                         constrain((m[block_counter].s[1].rng - sparse_x80 - m[block_counter].s[0].rng) *
-                                      (m[block_counter].s[0].rng - sparse_x7f + m[block_counter].s[1].rng),
-                                  "XOR1");    // XOR1
+                                  (m[block_counter].s[0].rng - sparse_x7f + m[block_counter].s[1].rng),
+                                  "XOR1"); // XOR1
                         constrain((m[block_counter].s[1].rng - sparse_x7f + m[block_counter].s[0].rng) *
-                                      (m[block_counter].s[0].XOR + sparse_x80 - m[block_counter].s[1].rng),
-                                  "XOR2");    // XOR2
+                                  (m[block_counter].s[0].XOR + sparse_x80 - m[block_counter].s[1].rng),
+                                  "XOR2"); // XOR2
                         constrain((m[block_counter].s[1].rng - sparse_x80 - m[block_counter].s[0].rng) *
-                                      (m[block_counter].s[0].XOR - sparse_x80 - m[block_counter].s[1].rng),
-                                  "XOR3");    // XOR3
+                                  (m[block_counter].s[0].XOR - sparse_x80 - m[block_counter].s[1].rng),
+                                  "XOR3"); // XOR3
                         constrain((m[block_counter].s[1].XOR - m[block_counter].s[0].ch * m[block_counter].s[0].XOR -
                                    (1 - m[block_counter].s[0].ch) * m[block_counter].s[1].rng),
-                                  "XOR4");    // XOR4
+                                  "XOR4"); // XOR4
 
                         // Chunk constraints
                         TYPE chunk_factor = TYPE(integral_type(1) << 48);
 
                         copy_constrain(m[block_counter].c[0].l_before,
-                                       m[block_counter].h.l);    // LC2
+                                       m[block_counter].h.l); // LC2
                         copy_constrain(m[block_counter].c[0].rlc_before,
-                                       m[block_counter].h.rlc_before);    // RLC1
+                                       m[block_counter].h.rlc_before); // RLC1
                         copy_constrain(m[block_counter].c[chunks_rows_amount - 1].rlc,
-                                       m[block_counter].h.rlc_after);    // RLC2
+                                       m[block_counter].h.rlc_after); // RLC2
                         for (std::size_t i = 0; i < chunks_rows_amount; i++) {
                             if (make_links) {
                                 copy_constrain(instance_input.rlc_challenge,
-                                               m[block_counter].c[i].r);    // RLC3
+                                               m[block_counter].c[i].r); // RLC3
                             }
 
                             auto diff = m[block_counter].c[i].l_before - m[block_counter].c[i].l;
-                            constrain(diff * (diff - 1) * (diff - 2) * (diff - 3) * (diff - 4), "LC4");    // LC4
+                            constrain(diff * (diff - 1) * (diff - 2) * (diff - 3) * (diff - 4), "LC4"); // LC4
                             constrain(diff * (diff - 1) * (diff - 2) * (diff - 4) * (m[block_counter].c[i].b3 - 1),
-                                      "PC1");    // PC1
+                                      "PC1"); // PC1
                             constrain(diff * (diff - 1) * (diff - 3) * (diff - 4) * (m[block_counter].c[i].b2 - 1),
-                                      "PC2");    // PC2
+                                      "PC2"); // PC2
                             constrain(diff * (diff - 1) * (diff - 3) * (diff - 4) * m[block_counter].c[i].b3,
-                                      "PC3");    // PC3
+                                      "PC3"); // PC3
                             constrain(diff * (diff - 2) * (diff - 3) * (diff - 4) * (m[block_counter].c[i].b1 - 1),
-                                      "PC4");    // PC4
+                                      "PC4"); // PC4
                             constrain(diff * (diff - 2) * (diff - 3) * (diff - 4) * m[block_counter].c[i].b2,
-                                      "PC5");    // PC5
+                                      "PC5"); // PC5
                             constrain(diff * (diff - 2) * (diff - 3) * (diff - 4) * m[block_counter].c[i].b3,
-                                      "PC6");    // PC6
+                                      "PC6"); // PC6
                             constrain(m[block_counter].c[i].first_in_block * (diff - 1) * (diff - 2) * (diff - 3) *
-                                          (diff - 4) * (m[block_counter].c[i].b0 - 1),
-                                      "PC11");    // PC11
+                                      (diff - 4) * (m[block_counter].c[i].b0 - 1),
+                                      "PC11"); // PC11
                             constrain(m[block_counter].c[i].first_in_block * (diff - 1) * (diff - 2) * (diff - 3) *
-                                          (diff - 4) * m[block_counter].c[i].b1,
-                                      "PC12");    // PC12
+                                      (diff - 4) * m[block_counter].c[i].b1,
+                                      "PC12"); // PC12
                             constrain(m[block_counter].c[i].first_in_block * (diff - 1) * (diff - 2) * (diff - 3) *
-                                          (diff - 4) * m[block_counter].c[i].b2,
-                                      "PC13");    // PC13
+                                      (diff - 4) * m[block_counter].c[i].b2,
+                                      "PC13"); // PC13
                             constrain(m[block_counter].c[i].first_in_block * (diff - 1) * (diff - 2) * (diff - 3) *
-                                          (diff - 4) * m[block_counter].c[i].b3,
-                                      "PC14");    // PC14
+                                      (diff - 4) * m[block_counter].c[i].b3,
+                                      "PC14"); // PC14
                             if (i > 0) {
                                 copy_constrain(m[block_counter].c[i].first_in_block,
-                                               C[0]);    // LC1
+                                               C[0]); // LC1
 
                                 constrain(m[block_counter].c[i].chunk -
-                                              m[block_counter].c[i].sp1 * chunk_factor * chunk_factor * chunk_factor -
-                                              m[block_counter].c[i].sp0 * chunk_factor * chunk_factor -
-                                              m[block_counter].c[i - 1].sp1 * chunk_factor -
-                                              m[block_counter].c[i - 1].sp0,
-                                          "CH7");    // CH7
+                                          m[block_counter].c[i].sp1 * chunk_factor * chunk_factor * chunk_factor -
+                                          m[block_counter].c[i].sp0 * chunk_factor * chunk_factor -
+                                          m[block_counter].c[i - 1].sp1 * chunk_factor -
+                                          m[block_counter].c[i - 1].sp0,
+                                          "CH7"); // CH7
 
                                 auto diff_prev = m[block_counter].c[i - 1].l_before - m[block_counter].c[i - 1].l;
                                 constrain((1 - m[block_counter].c[i].first_in_block) *
-                                              (m[block_counter].c[i].l_before - m[block_counter].c[i - 1].l),
-                                          "LC3");    // LC3
+                                          (m[block_counter].c[i].l_before - m[block_counter].c[i - 1].l),
+                                          "LC3"); // LC3
                                 constrain((1 - m[block_counter].c[i].first_in_block) * diff * (diff_prev - 4),
-                                          "LC5");    // LC5
+                                          "LC5"); // LC5
                                 constrain((1 - m[block_counter].c[i].first_in_block) * (diff_prev - diff) *
-                                              (diff_prev - diff - 1) * (diff_prev - diff - 2) * (diff_prev - diff - 3) *
-                                              (m[block_counter].c[i].b0 - 1),
-                                          "PC7");    // PC7
+                                          (diff_prev - diff - 1) * (diff_prev - diff - 2) * (diff_prev - diff - 3) *
+                                          (m[block_counter].c[i].b0 - 1),
+                                          "PC7"); // PC7
                                 constrain((1 - m[block_counter].c[i].first_in_block) * (diff_prev - diff) *
-                                              (diff_prev - diff - 1) * (diff_prev - diff - 2) * (diff_prev - diff - 3) *
-                                              m[block_counter].c[i].b1,
-                                          "PC8");    // PC8
+                                          (diff_prev - diff - 1) * (diff_prev - diff - 2) * (diff_prev - diff - 3) *
+                                          m[block_counter].c[i].b1,
+                                          "PC8"); // PC8
                                 constrain((1 - m[block_counter].c[i].first_in_block) * (diff_prev - diff) *
-                                              (diff_prev - diff - 1) * (diff_prev - diff - 2) * (diff_prev - diff - 3) *
-                                              m[block_counter].c[i].b2,
-                                          "PC9");    // PC9
+                                          (diff_prev - diff - 1) * (diff_prev - diff - 2) * (diff_prev - diff - 3) *
+                                          m[block_counter].c[i].b2,
+                                          "PC9"); // PC9
                                 constrain((1 - m[block_counter].c[i].first_in_block) * (diff_prev - diff) *
-                                              (diff_prev - diff - 1) * (diff_prev - diff - 2) * (diff_prev - diff - 3) *
-                                              m[block_counter].c[i].b3,
-                                          "PC10");    // PC10
+                                          (diff_prev - diff - 1) * (diff_prev - diff - 2) * (diff_prev - diff - 3) *
+                                          m[block_counter].c[i].b3,
+                                          "PC10"); // PC10
 
                                 constrain((1 - m[block_counter].c[i].first_in_block) *
-                                              (m[block_counter].c[i].rlc_before - m[block_counter].c[i - 1].rlc),
-                                          "RLC6");    // RLC6
+                                          (m[block_counter].c[i].rlc_before - m[block_counter].c[i - 1].rlc),
+                                          "RLC6"); // RLC6
                             } else {
                                 copy_constrain(m[block_counter].c[i].first_in_block,
-                                               C[1]);    // LC1
+                                               C[1]); // LC1
                             }
 
                             lookup(m[block_counter].c[i].b0,
-                                   "keccak_pack_table/range_check");    // CH1
+                                   "keccak_pack_table/range_check"); // CH1
                             lookup(m[block_counter].c[i].b1,
-                                   "keccak_pack_table/range_check");    // CH2
+                                   "keccak_pack_table/range_check"); // CH2
                             lookup(m[block_counter].c[i].b2,
-                                   "keccak_pack_table/range_check");    // CH3
+                                   "keccak_pack_table/range_check"); // CH3
                             lookup(m[block_counter].c[i].b3,
-                                   "keccak_pack_table/range_check");    // CH4
+                                   "keccak_pack_table/range_check"); // CH4
                             lookup(
                                 {m[block_counter].c[i].b1 * 256 + m[block_counter].c[i].b0, m[block_counter].c[i].sp0},
-                                "keccak_pack_table/extended");    // CH5
+                                "keccak_pack_table/extended"); // CH5
                             lookup(
                                 {m[block_counter].c[i].b3 * 256 + m[block_counter].c[i].b2, m[block_counter].c[i].sp1},
-                                "keccak_pack_table/extended");    // CH6
+                                "keccak_pack_table/extended"); // CH6
 
                             constrain(m[block_counter].c[i].r2 - m[block_counter].c[i].r * m[block_counter].c[i].r,
-                                      "RLC4");    // RLC4
+                                      "RLC4"); // RLC4
                             constrain(m[block_counter].c[i].r4 - m[block_counter].c[i].r2 * m[block_counter].c[i].r2,
-                                      "RLC5");    // RLC5
+                                      "RLC5"); // RLC5
                             constrain(
                                 diff * (diff - 1) * (diff - 2) * (diff - 3) *
-                                    (m[block_counter].c[i].rlc -
-                                     m[block_counter].c[i].r4 * m[block_counter].c[i].rlc_before -
-                                     m[block_counter].c[i].r2 * m[block_counter].c[i].r * m[block_counter].c[i].b0 -
-                                     m[block_counter].c[i].r2 * m[block_counter].c[i].b1 -
-                                     m[block_counter].c[i].r * m[block_counter].c[i].b2 - m[block_counter].c[i].b3),
-                                "RLC7");    // RLC7
+                                (m[block_counter].c[i].rlc -
+                                 m[block_counter].c[i].r4 * m[block_counter].c[i].rlc_before -
+                                 m[block_counter].c[i].r2 * m[block_counter].c[i].r * m[block_counter].c[i].b0 -
+                                 m[block_counter].c[i].r2 * m[block_counter].c[i].b1 -
+                                 m[block_counter].c[i].r * m[block_counter].c[i].b2 - m[block_counter].c[i].b3),
+                                "RLC7"); // RLC7
 
                             constrain(diff * (diff - 1) * (diff - 2) * (diff - 4) *
-                                          (m[block_counter].c[i].rlc -
-                                           m[block_counter].c[i].r2 * m[block_counter].c[i].r *
-                                               m[block_counter].c[i].rlc_before -
-                                           m[block_counter].c[i].r2 * m[block_counter].c[i].b0 -
-                                           m[block_counter].c[i].r * m[block_counter].c[i].b1 -
-                                           m[block_counter].c[i].b2),
-                                      "RLC8");    // RLC8
+                                      (m[block_counter].c[i].rlc -
+                                       m[block_counter].c[i].r2 * m[block_counter].c[i].r *
+                                       m[block_counter].c[i].rlc_before -
+                                       m[block_counter].c[i].r2 * m[block_counter].c[i].b0 -
+                                       m[block_counter].c[i].r * m[block_counter].c[i].b1 -
+                                       m[block_counter].c[i].b2),
+                                      "RLC8"); // RLC8
 
                             constrain(diff * (diff - 1) * (diff - 3) * (diff - 4) *
-                                          (m[block_counter].c[i].rlc -
-                                           m[block_counter].c[i].r2 * m[block_counter].c[i].rlc_before -
-                                           m[block_counter].c[i].r * m[block_counter].c[i].b0 -
-                                           m[block_counter].c[i].b1),
-                                      "RLC9");    // RLC9
+                                      (m[block_counter].c[i].rlc -
+                                       m[block_counter].c[i].r2 * m[block_counter].c[i].rlc_before -
+                                       m[block_counter].c[i].r * m[block_counter].c[i].b0 -
+                                       m[block_counter].c[i].b1),
+                                      "RLC9"); // RLC9
 
                             constrain(diff * (diff - 2) * (diff - 3) * (diff - 4) *
-                                          (m[block_counter].c[i].rlc -
-                                           m[block_counter].c[i].r * m[block_counter].c[i].rlc_before -
-                                           m[block_counter].c[i].b0),
-                                      "RLC10");    // RLC10
+                                      (m[block_counter].c[i].rlc -
+                                       m[block_counter].c[i].r * m[block_counter].c[i].rlc_before -
+                                       m[block_counter].c[i].b0),
+                                      "RLC10"); // RLC10
 
                             constrain((diff - 1) * (diff - 2) * (diff - 3) * (diff - 4) *
-                                          (m[block_counter].c[i].rlc - m[block_counter].c[i].rlc_before),
-                                      "RLC11");    // RLC11
+                                      (m[block_counter].c[i].rlc - m[block_counter].c[i].rlc_before),
+                                      "RLC11"); // RLC11
                         }
 
                         // Unparser constraints
                         copy_constrain(m[block_counter].h.hash_cur_hi,
-                                       m[block_counter].u[1].hash_chunk);    // UN8
+                                       m[block_counter].u[1].hash_chunk); // UN8
                         copy_constrain(m[block_counter].h.hash_cur_lo,
-                                       m[block_counter].u[3].hash_chunk);    // UN8
+                                       m[block_counter].u[3].hash_chunk); // UN8
                         integral_type sparsed_factor = (integral_type(1) << 48);
                         integral_type ufactor = (integral_type(1) << 16);
                         for (std::size_t i = 0; i < unsparser_rows_amount; i++) {
                             constrain(m[block_counter].u[i].SP - m[block_counter].u[i].sp0 * (sparsed_factor << 96) -
-                                          m[block_counter].u[i].sp1 * (sparsed_factor << 48) -
-                                          m[block_counter].u[i].sp2 * sparsed_factor - m[block_counter].u[i].sp3,
-                                      "UN2");    // UN2
+                                      m[block_counter].u[i].sp1 * (sparsed_factor << 48) -
+                                      m[block_counter].u[i].sp2 * sparsed_factor - m[block_counter].u[i].sp3,
+                                      "UN2"); // UN2
                             if (i > 0) {
                                 constrain(m[block_counter].u[i].hash_chunk -
-                                              m[block_counter].u[i - 1].ch3 * (ufactor << (16 * 6)) -
-                                              m[block_counter].u[i - 1].ch2 * (ufactor << (16 * 5)) -
-                                              m[block_counter].u[i - 1].ch1 * (ufactor << (16 * 4)) -
-                                              m[block_counter].u[i - 1].ch0 * (ufactor << (16 * 3)) -
-                                              m[block_counter].u[i].ch3 * (ufactor << (16 * 2)) -
-                                              m[block_counter].u[i].ch2 * (ufactor << (16)) -
-                                              m[block_counter].u[i].ch1 * ufactor - m[block_counter].u[i].ch0,
-                                          "UN7");    // UN7
+                                          m[block_counter].u[i - 1].ch3 * (ufactor << (16 * 6)) -
+                                          m[block_counter].u[i - 1].ch2 * (ufactor << (16 * 5)) -
+                                          m[block_counter].u[i - 1].ch1 * (ufactor << (16 * 4)) -
+                                          m[block_counter].u[i - 1].ch0 * (ufactor << (16 * 3)) -
+                                          m[block_counter].u[i].ch3 * (ufactor << (16 * 2)) -
+                                          m[block_counter].u[i].ch2 * (ufactor << (16)) -
+                                          m[block_counter].u[i].ch1 * ufactor - m[block_counter].u[i].ch0,
+                                          "UN7"); // UN7
                             }
-                            lookup({m[block_counter].u[i].ch0, m[block_counter].u[i].sp0},    // UN3
+                            lookup({m[block_counter].u[i].ch0, m[block_counter].u[i].sp0}, // UN3
                                    "keccak_pack_table/extended_swap");
                             lookup({m[block_counter].u[i].ch1, m[block_counter].u[i].sp1},
-                                   "keccak_pack_table/extended_swap");    // UN4
+                                   "keccak_pack_table/extended_swap"); // UN4
                             lookup({m[block_counter].u[i].ch2, m[block_counter].u[i].sp2},
-                                   "keccak_pack_table/extended_swap");    // UN5
+                                   "keccak_pack_table/extended_swap"); // UN5
                             lookup({m[block_counter].u[i].ch3, m[block_counter].u[i].sp3},
-                                   "keccak_pack_table/extended_swap");    // UN6
+                                   "keccak_pack_table/extended_swap"); // UN6
                         }
                     }
                     lookup_table("keccak_dynamic", {{15, 1, 2, 3, 9}}, 0, block_rows_amount * max_blocks);
                 }
             };
-        }    // namespace bbf
-    }    // namespace blueprint
-}    // namespace nil
+        } // namespace bbf
+    } // namespace blueprint
+} // namespace nil

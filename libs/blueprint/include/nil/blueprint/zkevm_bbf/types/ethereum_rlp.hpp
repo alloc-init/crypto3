@@ -1,29 +1,22 @@
 #pragma once
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <span>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include <boost/multiprecision/cpp_int.hpp>
-#include <nil/crypto3/hash/algorithm/hash.hpp>
-#include <nil/crypto3/hash/keccak.hpp>
+
+#include <nil/blueprint/zkevm_bbf/types/mpt_common.hpp>
 
 namespace nil::blueprint::bbf::ethereum_rlp {
-    using bytes = std::vector<std::uint8_t>;
-    using view = std::span<const std::uint8_t>;
-    using digest = std::array<std::uint8_t, 32>;
+    using mpt::bytes;
+    using mpt::digest;
+    using mpt::view;
     using integer = boost::multiprecision::cpp_int;
-
-    inline digest keccak(view input) {
-        using hash = nil::crypto3::hashes::keccak_1600<256>;
-        const typename hash::digest_type result = nil::crypto3::hash<hash>(input.begin(), input.end());
-        return result;
-    }
 
     struct item {
         bool list;
@@ -112,15 +105,20 @@ namespace nil::blueprint::bbf::ethereum_rlp {
         return out;
     }
 
-    inline bytes wrap(std::uint8_t base, view data) {
+    inline bytes length_prefix(std::uint8_t base, std::size_t size) {
         bytes out;
-        if (data.size() < 56) {
-            out.push_back(static_cast<std::uint8_t>(base + data.size()));
+        if (size < 56) {
+            out.push_back(static_cast<std::uint8_t>(base + size));
         } else {
-            const auto len = big_endian(data.size());
+            const auto len = big_endian(size);
             out.push_back(static_cast<std::uint8_t>(base + 55 + len.size()));
             out.insert(out.end(), len.begin(), len.end());
         }
+        return out;
+    }
+
+    inline bytes wrap(std::uint8_t base, view data) {
+        auto out = length_prefix(base, data.size());
         out.insert(out.end(), data.begin(), data.end());
         return out;
     }
@@ -140,5 +138,26 @@ namespace nil::blueprint::bbf::ethereum_rlp {
         for (const auto &encoded : items)
             data.insert(data.end(), encoded.begin(), encoded.end());
         return wrap(0xc0, data);
+    }
+
+    // Hex-prefix encoding for both state paths and ordered records.
+
+    inline bytes hex_prefix(view path, bool leaf) {
+        const auto odd = path.size() % 2;
+        bytes compact {static_cast<std::uint8_t>((leaf ? 0x20 : 0) | (odd ? 0x10 | path.front() : 0))};
+        for (std::size_t i = odd; i < path.size(); i += 2)
+            compact.push_back(static_cast<std::uint8_t>(16 * path[i] + path[i + 1]));
+        return compact;
+    }
+
+    inline std::pair<bool, bytes> unpack_hex_prefix(view compact) {
+        if (compact.empty() || compact.front() >> 4 > 3 || (!(compact.front() & 16) && (compact.front() & 15)))
+            throw std::invalid_argument("Invalid Ethereum hex-prefix encoding");
+        auto path = crypto3::containers::mpt::nibbles(compact);
+        path.erase(path.begin(), path.begin() + ((compact.front() & 16) ? 1 : 2));
+        const bool leaf = compact.front() & 32;
+        if (!leaf && path.empty())
+            throw std::invalid_argument("Empty Ethereum trie extension");
+        return {leaf, std::move(path)};
     }
 }    // namespace nil::blueprint::bbf::ethereum_rlp

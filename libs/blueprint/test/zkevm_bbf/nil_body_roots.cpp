@@ -9,6 +9,9 @@
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/test/unit_test.hpp>
 
+#include <nil/blueprint/zkevm_bbf/types/mpt_policies.hpp>
+#include <nil/crypto3/hash/poseidon.hpp>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
 #include <nil/crypto3/algebra/fields/arithmetic_params/alt_bn128.hpp>
 #include <nil/blueprint/bbf/circuit_builder.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/circuits/nil_body_roots.hpp>
@@ -17,7 +20,9 @@
 
 namespace {
     using namespace nil::blueprint::bbf;
-    using field = nil_poseidon::field_type;
+    using hash_type = nil::crypto3::hashes::poseidon<nil_byte_policy>;
+    using trie_policy = nil::blueprint::bbf::mpt::nil_state_trie_policy<hash_type>;
+    using field = hash_type::field_type;
     using shape_type = zkevm_big_field::nil_body_shape;
     using component = zkevm_big_field::nil_body_roots<field, GenerationStage::assignment>;
     using builder_type = circuit_builder<field, zkevm_big_field::nil_body_roots, shape_type>;
@@ -46,11 +51,10 @@ BOOST_AUTO_TEST_CASE(roots_in_node_header) {
     boost::property_tree::ptree fixture;
     boost::property_tree::read_json(std::string(TEST_DATA_DIR) + "nil_roots.json", fixture);
     std::size_t tested = 0;
-    const bool include_largest = std::getenv("NIL_CO3_TEST_FULL_BLOCK") != nullptr;
     for (const auto &item : fixture.get_child("cases")) {
         const auto &block = item.second;
         const auto name = block.get<std::string>("name");
-        if (name != "empty" && name != "one" && name != "three" && !(include_largest && name == "seventeen")) {
+        if (name != "empty" && name != "one" && name != "three" && name != "seventeen") {
             continue;
         }
         ++tested;
@@ -80,7 +84,7 @@ BOOST_AUTO_TEST_CASE(roots_in_node_header) {
         auto rejects_rerooted_receipt = [&](const std::vector<std::uint8_t> &receipt) {
             auto altered = input;
             altered.receipts[0].assign(receipt.begin(), receipt.end());
-            const auto root = nil_ordered_trie_root(std::span(&receipt, 1));
+            const auto root = mpt::ordered_trie_root<trie_policy>(std::span(&receipt, 1));
             std::copy(root.begin(), root.end(), altered.block_data.begin() + 144);
             // For a singleton, make the header Bloom agree with the altered receipt as well.
             std::copy_n(receipt.begin() + nil_receipt_shape::bloom_offset, 256, altered.block_data.begin() + 272);
@@ -109,7 +113,7 @@ BOOST_AUTO_TEST_CASE(roots_in_node_header) {
         input.inbound.front().pop_back();
         BOOST_CHECK_THROW(builder.assign(input), std::invalid_argument);
     }
-    BOOST_CHECK_EQUAL(tested, include_largest ? 4u : 3u);
+    BOOST_CHECK_EQUAL(tested, 4u);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

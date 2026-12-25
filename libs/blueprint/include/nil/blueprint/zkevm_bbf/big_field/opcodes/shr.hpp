@@ -31,11 +31,17 @@
 #include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
 #include <nil/blueprint/zkevm_bbf/opcodes/workspace.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field {
-    template<typename Field, GenerationStage Stage>
-    using zkevm_shr_bbf = zkevm_common::logical_word_shift<Field, Stage, opcode_input_type<Field, Stage>,
-                                                           stack_word_lookup<Field, Stage>, opcode_workspace, false>;
+namespace nil {
+    namespace blueprint {
+        namespace bbf {
+            namespace zkevm_big_field {
+                template<typename Field, GenerationStage Stage>
+                using zkevm_shr_bbf = zkevm_common::logical_word_shift<Field, Stage, opcode_input_type<Field, Stage>,
+                    stack_word_lookup<Field, Stage>, opcode_workspace, false>;
 
-    template<typename Field>
-    using zkevm_shr_operation = zkevm_common::component_opcode<opcode_abstract<Field>, zkevm_shr_bbf, 4>;
-}    // namespace nil::blueprint::bbf::zkevm_big_field
+                template<typename Field>
+                using zkevm_shr_operation = zkevm_common::component_opcode<opcode_abstract<Field>, zkevm_shr_bbf, 4>;
+            }
+        }
+    }
+} // namespace nil::blueprint::bbf::zkevm_big_field

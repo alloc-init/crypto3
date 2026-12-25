@@ -18,7 +18,6 @@ namespace nil {
     namespace crypto3 {
         namespace hashes {
             namespace detail {
-
                 /*!
                  * @brief Shared Poseidon policy surface.
                  *
@@ -60,7 +59,7 @@ namespace nil {
                                   "Poseidon intentionally supports only OUT <= RATE for now; "
                                   "extend the sponge to squeeze multiple blocks before raising this limit.");
                     using digest_type =
-                        std::conditional_t<digest_words == 1, word_type, std::array<word_type, digest_words>>;
+                    std::conditional_t<digest_words == 1, word_type, std::array<word_type, digest_words>>;
 
                     constexpr static const std::size_t full_rounds = FullRounds;
                     constexpr static const std::size_t half_full_rounds = FullRounds / 2;
@@ -81,52 +80,56 @@ namespace nil {
                 };
 
                 template<typename PolicyType>
-                concept poseidon_common_policy_type =
-                    requires(typename PolicyType::word_type word) {
-                        typename PolicyType::field_type;
-                        typename PolicyType::word_type;
-                        typename PolicyType::block_type;
-                        typename PolicyType::state_type;
-                        typename PolicyType::digest_type;
-                        typename PolicyType::iv_generator;
+                concept PoseidonPolicy =
+                        requires(typename PolicyType::word_type word)
+                        {
+                            typename PolicyType::field_type;
+                            typename PolicyType::word_type;
+                            typename PolicyType::block_type;
+                            typename PolicyType::state_type;
+                            typename PolicyType::digest_type;
+                            typename PolicyType::iv_generator;
 
-                        { PolicyType::word_bits } -> std::convertible_to<std::size_t>;
-                        { PolicyType::block_words } -> std::convertible_to<std::size_t>;
-                        { PolicyType::block_bits } -> std::convertible_to<std::size_t>;
-                        { PolicyType::state_words } -> std::convertible_to<std::size_t>;
-                        { PolicyType::state_bits } -> std::convertible_to<std::size_t>;
-                        { PolicyType::digest_words } -> std::convertible_to<std::size_t>;
-                        { PolicyType::digest_bits } -> std::convertible_to<std::size_t>;
-                        { PolicyType::full_rounds } -> std::convertible_to<std::size_t>;
-                        { PolicyType::half_full_rounds } -> std::convertible_to<std::size_t>;
-                        { PolicyType::part_rounds } -> std::convertible_to<std::size_t>;
-                        { PolicyType::security } -> std::convertible_to<std::size_t>;
-                        { PolicyType::rate } -> std::convertible_to<std::size_t>;
-                        { PolicyType::capacity } -> std::convertible_to<std::size_t>;
-                        { PolicyType::sbox_power } -> std::convertible_to<std::size_t>;
+                            { PolicyType::word_bits } -> std::convertible_to<std::size_t>;
+                            { PolicyType::block_words } -> std::convertible_to<std::size_t>;
+                            { PolicyType::block_bits } -> std::convertible_to<std::size_t>;
+                            { PolicyType::state_words } -> std::convertible_to<std::size_t>;
+                            { PolicyType::state_bits } -> std::convertible_to<std::size_t>;
+                            { PolicyType::digest_words } -> std::convertible_to<std::size_t>;
+                            { PolicyType::digest_bits } -> std::convertible_to<std::size_t>;
+                            { PolicyType::full_rounds } -> std::convertible_to<std::size_t>;
+                            { PolicyType::half_full_rounds } -> std::convertible_to<std::size_t>;
+                            { PolicyType::part_rounds } -> std::convertible_to<std::size_t>;
+                            { PolicyType::security } -> std::convertible_to<std::size_t>;
+                            { PolicyType::rate } -> std::convertible_to<std::size_t>;
+                            { PolicyType::capacity } -> std::convertible_to<std::size_t>;
+                            { PolicyType::sbox_power } -> std::convertible_to<std::size_t>;
 
-                        { word.pow(PolicyType::sbox_power) } -> std::same_as<typename PolicyType::word_type>;
-                        { PolicyType::iv_generator::generate() } -> std::same_as<typename PolicyType::state_type>;
-                    } && (PolicyType::rate > 0) && (PolicyType::capacity > 0) &&
-                    (PolicyType::state_words == PolicyType::rate + PolicyType::capacity) &&
-                    (PolicyType::block_words == PolicyType::rate) && (PolicyType::digest_bits > 0) &&
-                    (PolicyType::digest_words > 0) && (PolicyType::digest_words <= PolicyType::block_words) &&
-                    (PolicyType::digest_words ==
-                     (PolicyType::digest_bits + PolicyType::word_bits - 1) / PolicyType::word_bits) &&
-                    (PolicyType::full_rounds >= 6) && (PolicyType::full_rounds % 2 == 0) &&
-                    (PolicyType::half_full_rounds == PolicyType::full_rounds / 2) && (PolicyType::sbox_power >= 3);
+                            { word.pow(PolicyType::sbox_power) } -> std::same_as<typename PolicyType::word_type>;
+                            { PolicyType::iv_generator::generate() } -> std::same_as<typename PolicyType::state_type>;
+                        } && (PolicyType::rate > 0) && (PolicyType::capacity > 0) &&
+                        (PolicyType::state_words == PolicyType::rate + PolicyType::capacity) &&
+                        (PolicyType::block_words == PolicyType::rate) && (PolicyType::digest_bits > 0) &&
+                        (PolicyType::digest_words > 0) && (PolicyType::digest_words <= PolicyType::block_words) &&
+                        (PolicyType::digest_words ==
+                         (PolicyType::digest_bits + PolicyType::word_bits - 1) / PolicyType::word_bits) &&
+                        (PolicyType::full_rounds >= 6) && (PolicyType::full_rounds % 2 == 0) &&
+                        (PolicyType::half_full_rounds == PolicyType::full_rounds / 2) && (PolicyType::sbox_power >= 3);
 
-                struct poseidon1_policy_tag { };
-                struct poseidon2_policy_tag { };
+                struct poseidon1_policy_tag {
+                };
+
+                struct poseidon2_policy_tag {
+                };
 
                 template<typename PolicyType, typename AlgorithmTag>
-                concept poseidon_algorithm_policy_type = poseidon_common_policy_type<PolicyType> && requires {
+                concept PoseidonAlgorithmPolicy = PoseidonPolicy<PolicyType> && requires
+                {
                     typename PolicyType::poseidon_policy_tag;
                 } && std::same_as<typename PolicyType::poseidon_policy_tag, AlgorithmTag>;
+            } // namespace detail
+        } // namespace hashes
+    } // namespace crypto3
+} // namespace nil
 
-            }    // namespace detail
-        }    // namespace hashes
-    }    // namespace crypto3
-}    // namespace nil
-
-#endif    // CRYPTO3_HASH_POSEIDON_COMMON_POLICY_HPP
+#endif // CRYPTO3_HASH_POSEIDON_COMMON_POLICY_HPP

@@ -79,7 +79,7 @@ BOOST_AUTO_TEST_CASE(creation_rules_and_profile_limits) {
 BOOST_AUTO_TEST_CASE(top_level_environment_and_log_words) {
     using namespace nil::blueprint::bbf;
     ethereum_keccak_claims claims;
-    ethereum_authenticated_trie trie(ethereum_rlp::keccak(bytes {0x80}), {}, claims);
+    ethereum_authenticated_trie trie(mpt::ethereum_state_trie_policy<> {}.empty_root(), {}, claims);
     paris_storage journal(trie);
     ethereum_paris_transfer tx {};
     tx.sender.back() = 0x11;
@@ -117,7 +117,8 @@ BOOST_AUTO_TEST_CASE(top_level_environment_and_log_words) {
     BOOST_CHECK(logs[0].address == tx.recipient);
     BOOST_CHECK(logs[0].data == bytes({0xab, 0}));
     BOOST_REQUIRE_EQUAL(logs[0].topics.size(), 2);
-    BOOST_CHECK(logs[0].topics[0] == ethereum_rlp::keccak(logs[0].data));
+    const mpt::digest topic = nil::crypto3::hash<ethereum_keccak>(logs[0].data);
+    BOOST_CHECK(logs[0].topics[0] == topic);
     BOOST_CHECK(ethereum_rlp::from_big_endian(logs[0].topics[1]) == 0x12);
     context.balance = integer(1) << 256;
     BOOST_CHECK_THROW(paris_runtime(hex("4760006000a1"), {}, 1000, 0, &context), std::invalid_argument);

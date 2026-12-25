@@ -30,7 +30,7 @@
 
 #include <nil/blueprint/bbf/components/algebra/fields/non_native/add_sub_mod_p.hpp>
 #include <nil/blueprint/bbf/components/algebra/fields/non_native/check_mod_p.hpp>
-#include <nil/blueprint/bbf/components/algebra/fields/non_native/flexible_multiplication.hpp>
+#include <nil/blueprint/bbf/components/algebra/fields/non_native/multiplication.hpp>
 #include <nil/blueprint/bbf/components/detail/allocate_public_input_chunks.hpp>
 #include <nil/blueprint/bbf/components/detail/range_check_multi.hpp>
 #include <nil/blueprint/bbf/generic.hpp>
@@ -115,7 +115,7 @@ namespace nil {
                         using Substraction_Mod_P =
                             typename bbf::components::add_sub_mod_p<FieldType, stage, NonNativeFieldType, false>;
                         using Multiplication_Mod_P =
-                            typename bbf::components::flexible_multiplication<FieldType, stage, NonNativeFieldType>;
+                            typename bbf::components::multiplication<FieldType, stage, NonNativeFieldType>;
 
                         std::vector<TYPE> LAMBDA(num_chunks);
                         std::vector<TYPE> XR(num_chunks);

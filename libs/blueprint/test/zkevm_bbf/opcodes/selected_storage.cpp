@@ -4,6 +4,8 @@
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/test/unit_test.hpp>
 
+#include <nil/crypto3/hash/algorithm/hash.hpp>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
 #include <nil/crypto3/algebra/fields/arithmetic_params/babybear.hpp>
 #include <nil/crypto3/algebra/fields/babybear/base_field.hpp>
 #include <nil/blueprint/bbf/circuit_builder.hpp>
@@ -249,7 +251,7 @@ static void check_selected_root(bool generate_proof, bool bind_code,
         const auto record = hex_bytes<205>(replacement.get<std::string>("before.account_value"));
         const auto program = hex_bytes<70>(replacement.get<std::string>("code"));
         BOOST_REQUIRE(std::ranges::equal(program, code.get_bytecode()));
-        const auto verified = nil_account_code_inputs<nil_poseidon::field_type>(
+        const auto verified = nil_account_code_inputs<nil::blueprint::bbf::nil_byte_policy::field_type>(
             previous_header, previous_hash, shard, change.address, record, program.size(), program);
         identity = verified.execution_code;
         BOOST_REQUIRE(identity.keccak == hex_bytes<32>(replacement.get<std::string>("code_keccak")));

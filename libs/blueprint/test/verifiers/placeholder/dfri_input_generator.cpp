@@ -166,7 +166,13 @@ void export_to_json(ProofType const &proof, ParamsType const &fri_params,
     bool first = true;
     out << "{\"params\": {\"lambda\" : " << fri_params.lambda << ", \"expand_factor\": " << fri_params.expand_factor
         << ", \"batches_amount\": " << proof.z.get_batches().size();
-    out << ", \"batch_size\": [";
+    out << ", \"step_list\": [";
+    for (std::size_t i = 0; i < fri_params.step_list.size(); ++i) {
+        if (i)
+            out << ",";
+        out << fri_params.step_list[i];
+    }
+    out << "], \"batch_size\": [";
 
     for (auto i : proof.z.get_batches()) {
         if (!first)
@@ -233,6 +239,21 @@ void export_to_json(ProofType const &proof, ParamsType const &fri_params,
     }
     out << "],\"query_proofs\": [" << std::endl;
     first = true;
+    // A skipped layer opens several pairs together. Keep the existing flat
+    // value array and emit every pair in the order used by the native proof.
+    const auto write_values = [&](const auto &pairs) {
+        out << "[";
+        bool comma = false;
+        for (const auto &pair : pairs) {
+            for (const auto &value : pair) {
+                if (comma)
+                    out << ",";
+                out << value;
+                comma = true;
+            }
+        }
+        out << "]";
+    };
     for (auto &q : proof.fri_proof.query_proofs) {
         // initial round proof
         if (!first)
@@ -241,7 +262,7 @@ void export_to_json(ProofType const &proof, ParamsType const &fri_params,
             first = false;
         out << "{\"initial_round_proof\": [";
         first = true;
-        for (auto [k, init_proof] : q.initial_proof) {
+        for (const auto &[k, init_proof] : q.initial_proof) {
             if (!first)
                 out << ",";
             out << "{\"batch_id\":" << k << ", \"values\": [";
@@ -251,7 +272,7 @@ void export_to_json(ProofType const &proof, ParamsType const &fri_params,
                     out << ",";
                 else
                     first = false;
-                out << "[" << y[0][0] << "," << y[0][1] << "]";
+                write_values(y);
             }
             out << "],\"p\": {\"leaf_index\": " << init_proof.p.leaf_index() << ", \"root\": " << init_proof.p.root()
                 << ",\"path\": [";
@@ -272,7 +293,9 @@ void export_to_json(ProofType const &proof, ParamsType const &fri_params,
         for (auto &r : q.round_proofs) {
             if (!first)
                 out << ",";
-            out << "{\"y\": [" << r.y[0][0] << ", " << r.y[0][1] << "]," << std::endl;
+            out << "{\"y\": ";
+            write_values(r.y);
+            out << ",";
             out << "\"p\": {\"leaf_index\": " << r.p.leaf_index() << ", \"root\": " << r.p.root() << ",\"path\": [";
             first = true;
             for (auto &path : r.p.path()) {
@@ -452,208 +475,73 @@ BOOST_FIXTURE_TEST_CASE(lpc_basic_test, test_fixture) {
     }
 }
 
-// BOOST_FIXTURE_TEST_CASE(lpc_basic_skipping_layers_test, test_fixture) {
-//     // Setup types
-//     typedef algebra::curves::pallas curve_type;
-//     typedef typename curve_type::base_field_type FieldType;
-//     typedef typename FieldType::value_type value_type;
-//     typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> merkle_hash_type;
-//     typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> transcript_hash_type;
+// Native LPC commits polynomials in DFS form. The batch generator converts the
+// random coefficients before commitment for both single- and multi-step rounds.
+void check_generated_inputs(const std::vector<std::size_t> &steps, std::size_t degree_log, const char *filename) {
+    using field = test_fixture::field1_type;
+    using value_type = field::value_type;
+    using hash = nil::blueprint::test::pasta_dfri_hash;
+    using lpc =
+        zk::commitments::list_polynomial_commitment<field,
+                                                    zk::commitments::list_polynomial_commitment_params<hash, hash, 2>>;
+    auto &rng = test_global_alg_rnd_engine<field>;
+    const auto degree = (std::size_t {1} << degree_log) - 1;
+    using scheme = zk::commitments::lpc_commitment_scheme<lpc>;
+    const typename scheme::params_type params(steps, degree_log, 10, 2);
+    scheme prover(params), verifier(params);
+    const value_type point = algebra::fields::arithmetic_params<field>::multiplicative_generator;
+    std::map<std::size_t, typename lpc::commitment_type> commitments;
+    using index = std::pair<std::size_t, std::size_t>;
+    std::map<index, index> eval_map;
+    std::size_t offset = 0;
+    for (std::size_t batch = 0; batch < 4; ++batch) {
+        const std::size_t size = dist_type(1, 10)(test_global_rnd_engine);
+        prover.append_many_to_batch(batch, generate_random_polynomial_dfs_batch<field>(size, degree, rng));
+        commitments[batch] = prover.commit(batch);
+        verifier.set_batch_size(batch, size);
+        prover.append_eval_point(batch, point);
+        verifier.append_eval_point(batch, point);
+        for (std::size_t i = 0; i < size; ++i) {
+            eval_map[{batch, offset++}] = {i, 0};
+        }
+    }
+    typename scheme::transcript_type prover_transcript, verifier_transcript;
+    const auto proof = prover.proof_eval(prover_transcript);
+    BOOST_REQUIRE(verifier.verify_eval(proof, commitments, verifier_transcript));
+    BOOST_CHECK(prover_transcript.template challenge<field>() == verifier_transcript.template challenge<field>());
+    BOOST_CHECK_EQUAL(proof.fri_proof.fri_roots.size(), steps.size());
+    std::stringstream json;
+    export_to_json(proof, params, eval_map, std::vector<value_type> {point}, json);
+    boost::property_tree::ptree input;
+    boost::property_tree::read_json(json, input);
+    BOOST_CHECK_EQUAL(input.get_child("params.evaluation_map").size(), offset);
+    BOOST_CHECK_EQUAL(input.get_child("params.step_list").size(), steps.size());
+    const auto &queries = input.get_child("lpc_proof.fri_proof.query_proofs");
+    BOOST_REQUIRE_EQUAL(queries.size(), params.lambda);
+    const auto &query = queries.front().second;
+    for (const auto &batch : query.get_child("initial_round_proof")) {
+        for (const auto &values : batch.second.get_child("values")) {
+            BOOST_CHECK_EQUAL(values.second.size(), std::size_t {1} << steps.front());
+        }
+    }
+    const auto &rounds = query.get_child("round_proofs");
+    BOOST_REQUIRE_EQUAL(rounds.size(), steps.size());
+    auto round = rounds.begin();
+    for (const auto &expected : proof.fri_proof.query_proofs.front().round_proofs) {
+        BOOST_CHECK_EQUAL((round++)->second.get_child("y").size(), 2 * expected.y.size());
+    }
+    if (print_enabled) {
+        std::ofstream out(filename);
+        out << json.str();
+    }
+}
 
-//     typedef typename containers::merkle_tree<merkle_hash_type, 2> merkle_tree_type;
+BOOST_FIXTURE_TEST_CASE(lpc_basic_skipping_layers_test, test_fixture) {
+    check_generated_inputs({5, 4, 1}, 11, "test2.json");
+}
 
-//     constexpr static const std::size_t lambda = 10;
-//     constexpr static const std::size_t k = 1;
-
-//     constexpr static const std::size_t d = 2047;
-
-//     constexpr static const std::size_t r = boost::static_log2<(d - k)>::value;
-//     constexpr static const std::size_t m = 2;
-
-//     typedef zk::commitments::fri<FieldType, merkle_hash_type, transcript_hash_type, m> fri_type;
-
-//     typedef zk::commitments::
-//     list_polynomial_commitment_params<merkle_hash_type, transcript_hash_type, m>
-//             lpc_params_type;
-//     typedef zk::commitments::list_polynomial_commitment<FieldType, lpc_params_type> lpc_type;
-
-//     static_assert(zk::is_commitment<fri_type>::value);
-//     static_assert(zk::is_commitment<lpc_type>::value);
-//     static_assert(!zk::is_commitment<merkle_hash_type>::value);
-//     static_assert(!zk::is_commitment<merkle_tree_type>::value);
-//     static_assert(!zk::is_commitment<std::size_t>::value);
-
-//     constexpr static const std::size_t d_extended = d;
-//     std::size_t extended_log = boost::static_log2<d_extended>::value;
-//     std::vector<std::shared_ptr<math::evaluation_domain<FieldType>>> D =
-//             math::calculate_domain_set<FieldType>(extended_log, r);
-
-//     typedef zk::commitments::fri<FieldType, merkle_hash_type, transcript_hash_type, m> fri_type;
-
-//     // Setup params
-//     std::size_t degree_log = std::ceil(std::log2(d - 1));
-//     typename fri_type::params_type fri_params(
-//             5, /*max_step*/
-//             degree_log,
-//             lambda,
-//             2 //expand_factor
-//             );
-
-//     using lpc_scheme_type = nil::crypto3::zk::commitments::lpc_commitment_scheme<lpc_type,
-//     math::polynomial<typename FieldType::value_type>>; lpc_scheme_type lpc_scheme_prover(fri_params);
-//     lpc_scheme_type lpc_scheme_verifier(fri_params);
-
-//     // Generate polynomials
-//     lpc_scheme_prover.append_many_to_batch(0, generate_random_polynomial_batch<FieldType>(
-//             dist_type(1, 10)(test_global_rnd_engine), d, test_global_alg_rnd_engine<FieldType>));
-//     lpc_scheme_prover.append_many_to_batch(1, generate_random_polynomial_batch<FieldType>(
-//             dist_type(1, 10)(test_global_rnd_engine), d, test_global_alg_rnd_engine<FieldType>));
-//     lpc_scheme_prover.append_many_to_batch(2, generate_random_polynomial_batch<FieldType>(
-//             dist_type(1, 10)(test_global_rnd_engine), d, test_global_alg_rnd_engine<FieldType>));
-//     lpc_scheme_prover.append_many_to_batch(3, generate_random_polynomial_batch<FieldType>(
-//             dist_type(1, 10)(test_global_rnd_engine), d, test_global_alg_rnd_engine<FieldType>));
-
-//     std::map<std::size_t, typename lpc_type::commitment_type> commitments;
-//     commitments[0] = lpc_scheme_prover.commit(0);
-//     commitments[1] = lpc_scheme_prover.commit(1);
-//     commitments[2] = lpc_scheme_prover.commit(2);
-//     commitments[3] = lpc_scheme_prover.commit(3);
-
-//     // Generate evaluation points. Choose poin1ts outside the domain
-//     auto point = algebra::fields::arithmetic_params<FieldType>::multiplicative_generator;
-//     lpc_scheme_prover.append_eval_point(0, point);
-//     lpc_scheme_prover.append_eval_point(1, point);
-//     lpc_scheme_prover.append_eval_point(2, point);
-//     lpc_scheme_prover.append_eval_point(3, point);
-
-//     auto native_eval_map = lpc_scheme_prover.build_eval_map();
-//     for(std::size_t i=0; i < 4; i++){
-
-//     }
-//     eval_map.insert({std::make_pair(0, 0),std::make_pair(0, 0)});
-
-//     std::array<std::uint8_t, 96> x_data{};
-
-//     // Prove
-//     zk::transcript::fiat_shamir_heuristic_sequential<transcript_hash_type> transcript(x_data);
-//     auto proof = lpc_scheme_prover.proof_eval(transcript);
-
-//     // Verify
-//     zk::transcript::fiat_shamir_heuristic_sequential<transcript_hash_type> transcript_verifier(x_data);
-//     lpc_scheme_verifier.set_batch_size(0, proof.z.get_batch_size(0));
-//     lpc_scheme_verifier.set_batch_size(1, proof.z.get_batch_size(1));
-//     lpc_scheme_verifier.set_batch_size(2, proof.z.get_batch_size(2));
-//     lpc_scheme_verifier.set_batch_size(3, proof.z.get_batch_size(3));
-
-//     lpc_scheme_verifier.append_eval_point(0, point);
-//     lpc_scheme_verifier.append_eval_point(1, point);
-//     lpc_scheme_verifier.append_eval_point(2, point);
-//     lpc_scheme_verifier.append_eval_point(3, point);
-//     BOOST_CHECK(lpc_scheme_verifier.verify_eval(proof, commitments, transcript_verifier));
-
-//     // Check transcript state
-//     typename FieldType::value_type verifier_next_challenge = transcript_verifier.template challenge<FieldType>();
-//     typename FieldType::value_type prover_next_challenge = transcript.template challenge<FieldType>();
-//     BOOST_CHECK(verifier_next_challenge == prover_next_challenge);
-
-//     if(print_enabled) export_to_json(proof, fri_params, eval_map, points, "test2.json");
-// }
-
-// BOOST_FIXTURE_TEST_CASE(lpc_dfs_basic_test, test_fixture) {
-//     // Setup types
-//     typedef algebra::curves::pallas curve_type;
-//     typedef typename curve_type::base_field_type FieldType;
-//     typedef typename FieldType::value_type value_type;
-//     typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> merkle_hash_type;
-//     typedef hashes::poseidon<nil::crypto3::hashes::detail::pasta_poseidon_policy<FieldType>> transcript_hash_type;
-
-//     typedef typename containers::merkle_tree<merkle_hash_type, 2> merkle_tree_type;
-
-//     constexpr static const std::size_t lambda = 10;
-//     constexpr static const std::size_t k = 1;
-
-//     constexpr static const std::size_t d = 15;
-
-//     constexpr static const std::size_t r = boost::static_log2<(d - k)>::value;
-//     constexpr static const std::size_t m = 2;
-
-//     typedef zk::commitments::fri<FieldType, merkle_hash_type, transcript_hash_type, m> fri_type;
-
-//     typedef zk::commitments::
-//     list_polynomial_commitment_params<merkle_hash_type, transcript_hash_type, m>
-//             lpc_params_type;
-//     typedef zk::commitments::list_polynomial_commitment<FieldType, lpc_params_type> lpc_type;
-
-//     static_assert(zk::is_commitment<fri_type>::value);
-//     static_assert(zk::is_commitment<lpc_type>::value);
-//     static_assert(!zk::is_commitment<merkle_hash_type>::value);
-//     static_assert(!zk::is_commitment<merkle_tree_type>::value);
-//     static_assert(!zk::is_commitment<std::size_t>::value);
-
-//     // Setup params
-//     std::size_t degree_log = std::ceil(std::log2(d - 1));
-//     typename fri_type::params_type fri_params(
-//             1, /*max_step*/
-//             degree_log,
-//             lambda,
-//             2, //expand_factor
-//             true // use_grinding
-//             );
-
-//     using lpc_scheme_type = nil::crypto3::zk::commitments::lpc_commitment_scheme<lpc_type>;
-//     lpc_scheme_type lpc_scheme_prover(fri_params);
-//     lpc_scheme_type lpc_scheme_verifier(fri_params);
-
-//     // Generate polynomials
-//     std::array<std::vector<math::polynomial_dfs<typename FieldType::value_type>>, 4> f;
-//     lpc_scheme_prover.append_many_to_batch(0, generate_random_polynomial_dfs_batch<FieldType>(
-//             dist_type(1, 10)(test_global_rnd_engine), d, test_global_alg_rnd_engine<FieldType>));
-//     lpc_scheme_prover.append_many_to_batch(1, generate_random_polynomial_dfs_batch<FieldType>(
-//             dist_type(1, 10)(test_global_rnd_engine), d, test_global_alg_rnd_engine<FieldType>));
-//     lpc_scheme_prover.append_many_to_batch(2, generate_random_polynomial_dfs_batch<FieldType>(
-//             dist_type(1, 10)(test_global_rnd_engine), d, test_global_alg_rnd_engine<FieldType>));
-//     lpc_scheme_prover.append_many_to_batch(3, generate_random_polynomial_dfs_batch<FieldType>(
-//             dist_type(1, 10)(test_global_rnd_engine), d, test_global_alg_rnd_engine<FieldType>));
-
-//     std::map<std::size_t, typename lpc_type::commitment_type> commitments;
-//     commitments[0] = lpc_scheme_prover.commit(0);
-//     commitments[1] = lpc_scheme_prover.commit(1);
-//     commitments[2] = lpc_scheme_prover.commit(2);
-//     commitments[3] = lpc_scheme_prover.commit(3);
-
-//     // Generate evaluation points. Choose poin1ts outside the domain
-//     auto point = algebra::fields::arithmetic_params<FieldType>::multiplicative_generator;
-//     lpc_scheme_prover.append_eval_point(0, point);
-//     lpc_scheme_prover.append_eval_point(1, point);
-//     lpc_scheme_prover.append_eval_point(2, point);
-//     lpc_scheme_prover.append_eval_point(3, point);
-
-//     std::array<std::uint8_t, 96> x_data{};
-
-//     // Prove
-//     zk::transcript::fiat_shamir_heuristic_sequential<transcript_hash_type> transcript(x_data);
-//     auto proof = lpc_scheme_prover.proof_eval(transcript);
-
-//     // Verify
-//     zk::transcript::fiat_shamir_heuristic_sequential<transcript_hash_type> transcript_verifier(x_data);
-
-//     lpc_scheme_verifier.set_batch_size(0, proof.z.get_batch_size(0));
-//     lpc_scheme_verifier.set_batch_size(1, proof.z.get_batch_size(1));
-//     lpc_scheme_verifier.set_batch_size(2, proof.z.get_batch_size(2));
-//     lpc_scheme_verifier.set_batch_size(3, proof.z.get_batch_size(3));
-
-//     lpc_scheme_verifier.append_eval_point(0, point);
-//     lpc_scheme_verifier.append_eval_point(1, point);
-//     lpc_scheme_verifier.append_eval_point(2, point);
-//     lpc_scheme_verifier.append_eval_point(3, point);
-//     BOOST_CHECK(lpc_scheme_verifier.verify_eval(proof, commitments, transcript_verifier));
-
-//     // Check transcript state
-//     typename FieldType::value_type verifier_next_challenge = transcript_verifier.template challenge<FieldType>();
-//     typename FieldType::value_type prover_next_challenge = transcript.template challenge<FieldType>();
-//     BOOST_CHECK(verifier_next_challenge == prover_next_challenge);
-
-//     if(print_enabled) export_to_json(proof, fri_params, eval_map, points, "test3.json");
-// }
+BOOST_FIXTURE_TEST_CASE(lpc_dfs_basic_test, test_fixture) {
+    check_generated_inputs({1, 1, 1}, 4, "test3.json");
+}
 
 BOOST_AUTO_TEST_SUITE_END()

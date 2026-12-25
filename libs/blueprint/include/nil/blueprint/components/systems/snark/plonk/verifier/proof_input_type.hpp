@@ -23,272 +23,166 @@
 //---------------------------------------------------------------------------//
 // @file Object, that helps to transform placeholder proof to public input column for recursive circuit
 //---------------------------------------------------------------------------//
-#ifndef BLUEPRINT_COMPONENTS_FLEXIBLE_VERIFIER_PLACEHOLDER_PROOF_INPUT_TYPE_HPP
-#define BLUEPRINT_COMPONENTS_FLEXIBLE_VERIFIER_PLACEHOLDER_PROOF_INPUT_TYPE_HPP
+#pragma once
 
+#include <algorithm>
+#include <bit>
+#include <cstddef>
+#include <functional>
 #include <map>
+#include <stdexcept>
+#include <utility>
+#include <vector>
 
-#include <nil/crypto3/math/polynomial/polynomial.hpp>
-#include <nil/crypto3/math/algorithms/calculate_domain_set.hpp>
+#include <nil/crypto3/zk/snark/systems/plonk/placeholder/verifier.hpp>
+#include <nil/blueprint/components/systems/snark/plonk/verifier/dfri_proof_input_vars.hpp>
 
-#include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
-#include <nil/crypto3/zk/snark/systems/plonk/placeholder/preprocessor.hpp>
-#include <nil/crypto3/zk/snark/systems/plonk/placeholder/proof.hpp>
+namespace nil::blueprint::components::detail {
+    // The native verifier determines the rotations and the order in which LPC opens
+    // them. Evaluating its schedule at one gives the multipliers of the challenge xi.
+    template<typename Params>
+    struct placeholder_openings {
+        using field_type = typename Params::field_type;
+        using value_type = typename field_type::value_type;
+        using preprocessor = crypto3::zk::snark::placeholder_public_preprocessor<field_type, Params>;
+        using common_data_type = typename preprocessor::preprocessed_data_type::common_data_type;
+        using fri_params_type = typename Params::commitment_scheme_params_type;
+        using polynomial = std::pair<std::size_t, std::size_t>;
 
-namespace nil {
-    namespace blueprint {
-        namespace components {
-            namespace detail {
-                template<typename PlaceholderParams>
-                class placeholder_proof_input_type {
-                public:
-                    using field_type = typename PlaceholderParams::field_type;
-                    using value_type = typename field_type::value_type;
-                    using var = crypto3::zk::snark::plonk_variable<value_type>;
+        std::map<std::size_t, std::size_t> batches;
+        std::map<polynomial, std::vector<std::size_t>> eval_map;
+        std::map<polynomial, std::size_t> offsets;
+        std::vector<value_type> rotations;
+        std::vector<std::size_t> public_input_sizes;
+        std::size_t rows_amount;
+        std::size_t permutation_parts;
 
-                    using proof_type =
-                        nil::crypto3::zk::snark::placeholder_proof<field_type,
-                                                                   typename PlaceholderParams::placeholder_params>;
-                    using common_data_type = typename nil::crypto3::zk::snark::placeholder_public_preprocessor<
-                        field_type,
-                        PlaceholderParams>::preprocessed_data_type::common_data_type;
-                    using constraint_system_type = typename PlaceholderParams::constraint_system_type;
-                    using placeholder_info_type = nil::crypto3::zk::snark::placeholder_info<PlaceholderParams>;
+        placeholder_openings(const typename Params::constraint_system_type &cs, const common_data_type &data,
+                             const fri_params_type &fri) :
+            public_input_sizes(cs.public_input_sizes()), rows_amount(data.desc.rows_amount),
+            permutation_parts(data.permutation_parts) {
+            using namespace crypto3::zk::snark;
+            const auto &desc = data.desc;
+            if (!std::has_single_bit(rows_amount) || !data.basic_domain || data.basic_domain->size() != rows_amount ||
+                data.columns_rotations.size() != desc.table_width() || data.max_quotient_chunks == 1 ||
+                permutation_parts !=
+                    preprocessor::permutation_partitions_num(data.permuted_columns.size(), data.max_quotient_chunks) ||
+                cs.copy_constraints().empty() != (permutation_parts == 0)) {
+                throw std::invalid_argument("Placeholder circuit and preprocessing data disagree");
+            }
+            if (public_input_sizes.empty()) {
+                public_input_sizes.assign(desc.public_input_columns, rows_amount);
+            }
+            if (public_input_sizes.size() != desc.public_input_columns ||
+                std::any_of(public_input_sizes.begin(), public_input_sizes.end(),
+                            [&](std::size_t size) { return size > rows_amount; })) {
+                throw std::invalid_argument("Invalid Placeholder public input sizes");
+            }
 
-                    placeholder_proof_input_type(
-                        const common_data_type &common_data,
-                        const constraint_system_type &constraint_system,
-                        const typename PlaceholderParams::commitment_scheme_params_type &fri_params,
-                        std::size_t start_row_index = 0) :
-                        common_data(common_data), constraint_system(constraint_system), fri_params(fri_params) {
-                        placeholder_info = nil::crypto3::zk::snark::prepare_placeholder_info<PlaceholderParams>(
-                            constraint_system, common_data);
+            const auto permuted = data.permuted_columns.size();
+            const auto fixed = 2 * permuted + 2 + desc.constant_columns + desc.selector_columns;
+            if (!data.commitment_scheme_data.contains(FIXED_VALUES_BATCH) ||
+                data.commitment_scheme_data.at(FIXED_VALUES_BATCH).size() != fixed) {
+                throw std::invalid_argument("Incorrect number of fixed Placeholder evaluations");
+            }
+            batches[FIXED_VALUES_BATCH] = fixed;
+            batches[VARIABLE_VALUES_BATCH] = desc.witness_columns + desc.public_input_columns;
 
-                        fill_vector();
-                    }
-
-                public:
-                    std::vector<var> vector() {
-                        return var_vector;
-                    }
-
-                    std::vector<var> commitments() const {
-                        return _commitments;
-                    }
-
-                    std::vector<var> fri_roots() const {
-                        return _fri_roots;
-                    }
-
-                    var challenge() const {
-                        return _challenge;
-                    }
-
-                    const std::vector<std::vector<var>> &merkle_tree_positions() const {
-                        return _merkle_tree_positions;
-                    }
-
-                    const std::vector<std::vector<var>> &initial_proof_values() const {
-                        return _initial_proof_values;
-                    }
-
-                    const std::vector<std::vector<var>> &initial_proof_hashes() const {
-                        return _initial_proof_hashes;
-                    }
-
-                    const std::vector<std::vector<var>> &round_proof_values() const {
-                        return _round_proof_values;
-                    }
-
-                    const std::vector<std::vector<var>> &round_proof_hashes() const {
-                        return _round_proof_hashes;
-                    }
-
-                protected:
-                    std::vector<var> _commitments;
-                    var _challenge;
-                    std::vector<var> _fri_roots;
-                    std::vector<std::vector<var>> _merkle_tree_positions;
-                    std::vector<std::vector<var>> _initial_proof_values;
-                    std::vector<std::vector<var>> _initial_proof_hashes;
-                    std::vector<std::vector<var>> _round_proof_values;
-                    std::vector<std::vector<var>> _round_proof_hashes;
-
-                    void fill_vector() {
-                        auto &desc = common_data.desc;
-
-                        std::size_t cur = 0;
-                        _commitments.push_back(var(0, cur++, false, var::column_type::public_input));
-                        var_vector.push_back(_commitments[0]);
-                        _commitments.push_back(var(0, cur++, false, var::column_type::public_input));
-                        var_vector.push_back(_commitments[1]);
-                        _commitments.push_back(var(0, cur++, false, var::column_type::public_input));
-                        var_vector.push_back(_commitments[2]);
-
-                        if (placeholder_info.use_lookups) {
-                            // nil::crypto3::zk::snark::LOOKUP_BATCH
-                            _commitments.push_back(var(0, cur++, false, var::column_type::public_input));
-                            var_vector.push_back(_commitments[3]);
-                        }
-
-                        // Challenge
-                        _challenge = var(0, cur++, false, var::column_type::public_input);
-                        var_vector.push_back(_challenge);
-
-                        // TODO: Commitment scheme may be different
-                        // Z-s
-                        // Fixed values batch.
-                        // Permutation polynomials
-                        std::cout << "placeholder_info.permutation_size = "
-                                  << constraint_system.permuted_columns().size() << std::endl;
-                        for (auto &column : constraint_system.permuted_columns()) {
-                            std::cout << "Permuted column " << column << std::endl;
-                        }
-                        std::size_t permutation_size = constraint_system.permuted_columns().size();
-                        std::size_t points_num = 0;
-                        for (std::size_t i = 0; i < permutation_size * 2; i++) {
-                            var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                            points_num++;
-                        }
-                        // Special selectors
-                        var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                        var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                        var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                        var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                        points_num += 4;
-                        // Constant columns
-                        for (std::size_t i = 0; i < desc.constant_columns; i++) {
-                            for (std::size_t j = 0;
-                                 j < common_data.columns_rotations[desc.witness_columns + desc.public_input_columns + i]
-                                         .size();
-                                 j++) {
-                                var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                                points_num++;
-                            }
-                        }
-                        // Selector columns
-                        for (std::size_t i = 0; i < desc.selector_columns; i++) {
-                            for (std::size_t j = 0;
-                                 j < common_data
-                                         .columns_rotations[desc.witness_columns + desc.public_input_columns +
-                                                            desc.public_input_columns + i]
-                                         .size();
-                                 j++) {
-                                var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                                points_num++;
-                            }
-                        }
-                        // Variable values
-                        // Witness columns
-                        for (std::size_t i = 0; i < desc.witness_columns; i++) {
-                            for (std::size_t j = 0; j < common_data.columns_rotations[i].size(); j++) {
-                                var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                                points_num++;
-                            }
-                        }
-                        // Public input columns
-                        for (std::size_t i = 0; i < desc.public_input_columns; i++) {
-                            for (std::size_t j = 0; j < common_data.columns_rotations[i + desc.witness_columns].size();
-                                 j++) {
-                                var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                                points_num++;
-                            }
-                        }
-                        std::cout << "Proof input points num = " << points_num << std::endl;
-                        // Permutation Polynomials
-                        var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                        var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                        if (placeholder_info.use_lookups) {
-                            // lookup permutation polynomial
-                            var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                            var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                        }
-                        // Quotient batch
-                        //  TODO: place it to one single place to prevent code duplication
-                        for (std::size_t i = 0; i < placeholder_info.quotient_size; i++) {
-                            var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                        }
-                        // Lookup columns
-                        if (placeholder_info.use_lookups) {
-                            // lookup sorted columns
-                            for (std::size_t i = 0; i < constraint_system.sorted_lookup_columns_number(); i++) {
-                                var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                                var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                                var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
-                            }
-                        }
-                        // FRI roots
-                        for (std::size_t i = 0; i < fri_params.r; i++) {
-                            _fri_roots.push_back(var(0, cur++, false, var::column_type::public_input));
-                            var_vector.push_back(_fri_roots[i]);
-                        }
-
-                        // Query proofs
-                        _merkle_tree_positions.resize(fri_params.lambda);
-                        _initial_proof_values.resize(fri_params.lambda);
-                        _initial_proof_hashes.resize(fri_params.lambda);
-                        _round_proof_values.resize(fri_params.lambda);
-                        _round_proof_hashes.resize(fri_params.lambda);
-                        std::cout << "Poly input num = " << placeholder_info.poly_num << std::endl;
-                        for (std::size_t i = 0; i < fri_params.lambda; i++) {
-                            // Initial proof values
-                            _initial_proof_values[i] = {};
-                            for (std::size_t j = 0; j < placeholder_info.poly_num; j++) {
-                                auto val0 = var(0, cur++, false, var::column_type::public_input);
-                                auto val1 = var(0, cur++, false, var::column_type::public_input);
-                                _initial_proof_values[i].push_back(val0);
-                                _initial_proof_values[i].push_back(val1);
-                                var_vector.push_back(val0);
-                                var_vector.push_back(val1);
-                            }
-                            // Initial proof positions
-                            _merkle_tree_positions[i].resize(log2(fri_params.D[0]->m) - 1);
-                            for (std::size_t j = 0; j < log2(fri_params.D[0]->m) - 1; j++) {
-                                var pos_var = var(0, cur++, false, var::column_type::public_input);
-                                var_vector.push_back(pos_var);
-                                _merkle_tree_positions[i][j] = pos_var;
-                            }
-                            // Initial proof hashes
-                            for (std::size_t j = 0; j < placeholder_info.batches_num * (log2(fri_params.D[0]->m) - 1);
-                                 j++) {
-                                var hash_var = var(0, cur++, false, var::column_type::public_input);
-                                var_vector.push_back(hash_var);
-                                _initial_proof_hashes[i].push_back(hash_var);
-                            }
-                            // Round proof values
-                            for (std::size_t j = 0; j < fri_params.r; j++) {
-                                var y0_var = var(0, cur++, false, var::column_type::public_input);
-                                var y1_var = var(0, cur++, false, var::column_type::public_input);
-                                var_vector.push_back(y0_var);
-                                var_vector.push_back(y1_var);
-                                _round_proof_values[i].push_back(y0_var);
-                                _round_proof_values[i].push_back(y1_var);
-                            }
-                            // Round proof hashes
-                            for (std::size_t j = 0; j < placeholder_info.round_proof_layers_num; j++) {
-                                var hash_var = var(0, cur++, false, var::column_type::public_input);
-                                var_vector.push_back(hash_var);
-                                _round_proof_hashes[i].push_back(hash_var);
-                            }
-                        }
-                        // Final polynomials
-                        std::size_t final_polynomial_size =
-                            std::pow(2, std::log2(fri_params.max_degree + 1) - fri_params.r + 1) - 2;
-                        for (std::size_t i = 0; i < final_polynomial_size; i++) {
-                            var_vector.push_back(var(0, cur++, false, var::column_type::public_input));
+            // Match placeholder_prover::quotient_polynomial_split_dfs. The quotient has
+            // ceil(degree * (rows_amount - 1) / rows_amount) chunks before applying the cap.
+            const auto degree = std::max<std::size_t>(
+                {permuted + 2, cs.lookup_poly_degree_bound() + 1, std::size_t(data.max_gates_degree) + 1});
+            const auto chunks = degree - degree / rows_amount;
+            batches[QUOTIENT_BATCH] =
+                data.max_quotient_chunks ? std::min<std::size_t>(chunks, data.max_quotient_chunks) : chunks;
+            if (permutation_parts) {
+                batches[PERMUTATION_BATCH] = permutation_parts;
+            }
+            const bool lookups = !cs.lookup_gates().empty();
+            if (lookups) {
+                std::size_t inputs = 0, options = 0;
+                for (const auto &gate : cs.lookup_gates()) {
+                    inputs += gate.constraints.size();
+                }
+                for (const auto &table : cs.lookup_tables()) {
+                    options += table.lookup_options.size();
+                }
+                if (!inputs || !options) {
+                    throw std::invalid_argument("Placeholder lookups require inputs and table options");
+                }
+                // The permutation batch also contains U, H per input and G per table option.
+                batches[PERMUTATION_BATCH] = permutation_parts + 1 + inputs + options;
+                batches[LOOKUP_BATCH] = options;
+            }
+            typename Params::commitment_scheme_type scheme(fri);
+            for (const auto &[id, size] : batches) {
+                scheme.set_batch_size(id, size);
+            }
+            placeholder_verifier<field_type, Params>::generate_evaluation_points(scheme, data, cs, data.desc,
+                                                                                 value_type::one(), lookups);
+            std::size_t offset = 0;
+            for (const auto &[batch, polys] : scheme._points) {
+                for (std::size_t i = 0; i < polys.size(); ++i) {
+                    offsets[{batch, i}] = offset;
+                    offset += polys[i].size();
+                    auto &ids = eval_map[{batch, i}];
+                    for (const auto &multiplier : polys[i]) {
+                        const auto it = std::find(rotations.begin(), rotations.end(), multiplier);
+                        ids.push_back(it - rotations.begin());
+                        if (it == rotations.end()) {
+                            rotations.push_back(multiplier);
                         }
                     }
+                }
+            }
+            // LPC opens every fixed polynomial once more at the preprocessing challenge eta.
+            for (std::size_t i = 0; i < batches.at(FIXED_VALUES_BATCH); ++i) {
+                eval_map.at({FIXED_VALUES_BATCH, i}).push_back(rotations.size());
+            }
+        }
+    };
 
-                private:
-                    const common_data_type &common_data;
-                    const constraint_system_type &constraint_system;
-                    std::vector<var> var_vector;
-                    const typename PlaceholderParams::commitment_scheme_params_type &fri_params;
-                    placeholder_info_type placeholder_info;
-                };
-            }    // namespace detail
-        }    // namespace components
-    }    // namespace blueprint
-}    // namespace nil
+    template<typename Params>
+    struct placeholder_proof_input_type {
+        using field_type = typename Params::field_type;
+        using var = crypto3::zk::snark::plonk_variable<typename field_type::value_type>;
+        using openings_type = placeholder_openings<Params>;
 
-#endif
+        dfri_proof_input_vars<field_type> lpc;
+        std::vector<std::vector<var>> public_inputs;
+
+        placeholder_proof_input_type(const openings_type &openings, const dfri_component_params<field_type> &fri,
+                                     std::size_t start = 0) {
+            using namespace crypto3::zk::snark;
+            std::size_t cur = start;
+            for (const auto &[id, count] : openings.batches) {
+                if (id != FIXED_VALUES_BATCH) {
+                    lpc.commitments_vector.emplace_back(0, cur++, false, var::column_type::public_input);
+                }
+            }
+            for (const auto &[key, points] : openings.eval_map) {
+                // Fixed-batch openings at eta belong to the verification key.
+                const auto count = points.size() - (key.first == FIXED_VALUES_BATCH);
+                for (std::size_t i = 0; i < count; ++i) {
+                    lpc.evaluations.emplace_back(0, cur++, false, var::column_type::public_input);
+                }
+            }
+            lpc.allocate_fri(fri, openings.batches, cur);
+            for (const auto size : openings.public_input_sizes) {
+                auto &column = public_inputs.emplace_back();
+                column.reserve(size);
+                for (std::size_t i = 0; i < size; ++i) {
+                    column.emplace_back(0, cur++, false, var::column_type::public_input);
+                }
+            }
+        }
+
+        std::vector<std::reference_wrapper<var>> all_vars() {
+            auto vars = lpc.all_vars();
+            for (auto &column : public_inputs) {
+                vars.insert(vars.end(), column.begin(), column.end());
+            }
+            return vars;
+        }
+    };
+}    // namespace nil::blueprint::components::detail

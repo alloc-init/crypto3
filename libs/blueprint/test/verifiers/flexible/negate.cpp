@@ -22,7 +22,7 @@
 // SOFTWARE.
 //---------------------------------------------------------------------------//
 
-#define BOOST_TEST_MODULE blueprint_verifiers_placeholder_flexible_negates_test
+#define BOOST_TEST_MODULE blueprint_verifiers_placeholder_negates_test
 
 #include <boost/test/unit_test.hpp>
 
@@ -39,14 +39,15 @@
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
-#include <nil/blueprint/components/systems/snark/plonk/flexible/negate.hpp>
+#include <nil/blueprint/components/systems/snark/plonk/verifier/batch_arithmetic.hpp>
 
 #include "../../test_plonk_component.hpp"
 
 using namespace nil;
 
-template<typename BlueprintFieldType, std::size_t WitnessColumns, std::size_t ArraySize>
-void test_flexible_negate(const std::vector<typename BlueprintFieldType::value_type> &array) {
+template<typename BlueprintFieldType, std::size_t WitnessColumns, std::size_t ArraySize,
+         typename Layout = blueprint::witness_layout::flexible>
+void test_negate(const std::vector<typename BlueprintFieldType::value_type> &array, bool check_each_output = false) {
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
     constexpr std::size_t SelectorColumns = 1;
@@ -60,7 +61,7 @@ void test_flexible_negate(const std::vector<typename BlueprintFieldType::value_t
     using value_type = typename BlueprintFieldType::value_type;
     using var = crypto3::zk::snark::plonk_variable<value_type>;
 
-    using component_type = blueprint::components::flexible_negate<ArithmetizationType, BlueprintFieldType>;
+    using component_type = blueprint::components::negate<ArithmetizationType, BlueprintFieldType, Layout>;
 
     typename component_type::input_type instance_input;
     instance_input.x.reserve(ArraySize);
@@ -92,22 +93,38 @@ void test_flexible_negate(const std::vector<typename BlueprintFieldType::value_t
 
     component_type component_instance =
         component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, ArraySize);
+    constexpr auto width = blueprint::witness_layout::columns<Layout>(WitnessColumns);
+    BOOST_CHECK_EQUAL(component_instance.witness_amount(), width);
+    BOOST_CHECK_EQUAL(component_instance.rows_amount, component_type::get_rows_amount(WitnessColumns, ArraySize));
+    auto connectedness = nil::blueprint::connectedness_check_type::type::WEAK;
     nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
-        component_instance, desc, public_input, result_check, instance_input,
-        nil::blueprint::connectedness_check_type::type::WEAK, ArraySize);
+        component_instance, desc, public_input, result_check, instance_input, connectedness, ArraySize);
+
+    if (check_each_output) {
+        constexpr std::size_t per_row = width / 2;
+        for (std::size_t i = 0; i < ArraySize; ++i) {
+            const value_type wrong = -array[i] + value_type::one();
+            const std::map<std::pair<std::size_t, std::size_t>, value_type> patch = {
+                {{i / per_row, 2 * (i % per_row) + 1}, wrong}};
+            auto assign = crypto3::generate_patched_assignments<BlueprintFieldType, component_type>(patch);
+            nil::crypto3::test_component_to_fail_custom_assignments<component_type, BlueprintFieldType, hash_type,
+                                                                    Lambda>(
+                component_instance, desc, public_input, [](auto &, auto &) { }, assign, instance_input, connectedness,
+                ArraySize);
+        }
+    }
 }
 
 template<typename BlueprintFieldType, std::size_t WitnessAmount, std::size_t RandomTestsAmount>
-void flexible_negate_tests() {
+void negate_tests() {
     static boost::random::mt19937 seed_seq;
     static nil::crypto3::random::algebraic_engine<BlueprintFieldType> generate_random(seed_seq);
     boost::random::uniform_int_distribution<> t_dist(0, 1);
 
     for (std::size_t i = 0; i < RandomTestsAmount; i++) {
-        test_flexible_negate<BlueprintFieldType, WitnessAmount, 6>({generate_random(), generate_random(),
-                                                                    generate_random(), generate_random(),
-                                                                    generate_random(), generate_random()});
-        test_flexible_negate<BlueprintFieldType, WitnessAmount, 16>(
+        test_negate<BlueprintFieldType, WitnessAmount, 6>({generate_random(), generate_random(), generate_random(),
+                                                           generate_random(), generate_random(), generate_random()});
+        test_negate<BlueprintFieldType, WitnessAmount, 16>(
             {generate_random(), generate_random(), generate_random(), generate_random(), generate_random(),
              generate_random(), generate_random(), generate_random(), generate_random(), generate_random(),
              generate_random(), generate_random(), generate_random(), generate_random(), generate_random(),
@@ -122,19 +139,29 @@ BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
 BOOST_AUTO_TEST_CASE(blueprint_plonk_test_vesta) {
     using field_type = typename crypto3::algebra::curves::vesta::base_field_type;
 
-    flexible_negate_tests<field_type, 5, random_tests_amount>();
+    negate_tests<field_type, 5, random_tests_amount>();
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_test_pallas) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
 
-    flexible_negate_tests<field_type, 9, random_tests_amount>();
+    negate_tests<field_type, 9, random_tests_amount>();
 }
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_test_bls12) {
     using field_type = typename crypto3::algebra::fields::bls12_fr<381>;
 
-    flexible_negate_tests<field_type, 13, random_tests_amount>();
+    negate_tests<field_type, 13, random_tests_amount>();
+}
+
+BOOST_AUTO_TEST_CASE(blueprint_plonk_fixed_negate_layout) {
+    using field_type = crypto3::algebra::curves::pallas::base_field_type;
+    using layout = blueprint::witness_layout::fixed<4>;
+    using component = blueprint::components::plonk_negate<field_type, layout>;
+    static_assert(component::get_rows_amount(8, 5) == 3);
+    static_assert(blueprint::components::plonk_negate<field_type>::get_rows_amount(8, 5) == 2);
+    BOOST_CHECK_THROW(component::get_rows_amount(3, 5), std::invalid_argument);
+    test_negate<field_type, 8, 5, layout>({1, 2, 3, 4, 5}, true);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

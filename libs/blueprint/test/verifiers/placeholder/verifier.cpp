@@ -21,391 +21,219 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 //---------------------------------------------------------------------------//
-#define BOOST_TEST_MODULE flexible_placeholder_verifier_test
+#define BOOST_TEST_MODULE placeholder_verifier_test
 
-#include <iostream>
-#include <fstream>
+#include <array>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <numeric>
+#include <queue>
+#include <stdexcept>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 #include <boost/test/unit_test.hpp>
-
-#include <nil/crypto3/random/algebraic_engine.hpp>
-#include <nil/crypto3/random/algebraic_random_device.hpp>
-#include <nil/crypto3/hash/algorithm/hash.hpp>
-#include "../../pasta_poseidon.hpp"
-
-#include <nil/crypto3/algebra/curves/pallas.hpp>
-#include <nil/crypto3/algebra/fields/arithmetic_params/pallas.hpp>
-
-#include <nil/crypto3/zk/snark/arithmetization/plonk/params.hpp>
-#include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
-#include <nil/crypto3/zk/snark/arithmetization/plonk/assignment.hpp>
-
-#include <nil/crypto3/zk/snark/systems/plonk/placeholder/preprocessor.hpp>
-#include <nil/crypto3/zk/snark/systems/plonk/placeholder/prover.hpp>
+#include "identity_examples.hpp"
+#include <nil/crypto3/hash/keccak.hpp>
 #include <nil/crypto3/zk/snark/systems/plonk/placeholder/verifier.hpp>
-#include <nil/crypto3/zk/snark/systems/plonk/placeholder/params.hpp>
-
-#include <nil/marshalling/status_type.hpp>
-#include <nil/marshalling/field_type.hpp>
-#include <nil/marshalling/endianness.hpp>
-#include <nil/crypto3/marshalling/zk/types/commitments/eval_storage.hpp>
-#include <nil/crypto3/marshalling/zk/types/commitments/lpc.hpp>
-#include <nil/crypto3/marshalling/zk/types/placeholder/proof.hpp>
-#include <nil/crypto3/marshalling/zk/types/plonk/constraint_system.hpp>
-#include <nil/crypto3/marshalling/zk/types/plonk/assignment_table.hpp>
-#include <nil/crypto3/marshalling/zk/types/placeholder/common_data.hpp>
 #include <nil/blueprint/components/systems/snark/plonk/verifier/verifier.hpp>
 #include "../../test_plonk_component.hpp"
 
-using namespace nil;
+namespace {
+    using namespace nil::blueprint::test::placeholder;
+    namespace bp = nil::blueprint;
+    using native_verifier = snark::placeholder_verifier<field, params>;
+    using proof_wire = wire::placeholder_proof<base, proof>;
+    using values = bp::components::detail::placeholder_proof_wrapper<params>;
 
-bool read_buffer_from_file(std::ifstream &ifile, std::vector<std::uint8_t> &v) {
-    char c;
-    char c1;
-    uint8_t b;
-
-    ifile >> c;
-    if (c != '0')
-        return false;
-    ifile >> c;
-    if (c != 'x')
-        return false;
-    while (ifile) {
-        std::string str = "";
-        ifile >> c >> c1;
-        if (!isxdigit(c) || !isxdigit(c1))
-            return false;
-        str += c;
-        str += c1;
-        b = stoi(str, 0, 0x10);
-        v.push_back(b);
-    }
-    return true;
-}
-
-struct default_zkllvm_params {
-    using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
-
-    using constraint_system_type = nil::crypto3::zk::snark::plonk_constraint_system<field_type>;
-    using table_description_type = nil::crypto3::zk::snark::plonk_table_description<field_type>;
-    using Endianness = nil::marshalling::option::big_endian;
-    using TTypeBase = nil::marshalling::field_type<Endianness>;
-
-    using ColumnType = nil::crypto3::zk::snark::plonk_column<field_type>;
-    using assignment_table_type = nil::crypto3::zk::snark::plonk_table<field_type, ColumnType>;
-
-    using ColumnsRotationsType = std::vector<std::set<int>>;
-    using Hash = nil::blueprint::test::pasta_hash<field_type>;
-    using transcript_hash_type = Hash;
-    using circuit_params_type = nil::crypto3::zk::snark::placeholder_circuit_params<field_type>;
-
-    using lpc_params_type = nil::crypto3::zk::commitments::list_polynomial_commitment_params<Hash, Hash, 2>;
-    using lpc_type = nil::crypto3::zk::commitments::list_polynomial_commitment<field_type, lpc_params_type>;
-    using commitment_scheme_type = typename nil::crypto3::zk::commitments::lpc_commitment_scheme<lpc_type>;
-    using commitment_scheme_params_type = typename commitment_scheme_type::fri_type::params_type;
-    using placeholder_params = nil::crypto3::zk::snark::placeholder_params<circuit_params_type, commitment_scheme_type>;
-    using policy_type = nil::crypto3::zk::snark::detail::placeholder_policy<field_type, placeholder_params>;
-
-    using circuit_marshalling_type =
-        nil::crypto3::marshalling::types::plonk_constraint_system<default_zkllvm_params::TTypeBase,
-                                                                  constraint_system_type>;
-    using table_marshalling_type =
-        nil::crypto3::marshalling::types::plonk_assignment_table<TTypeBase, assignment_table_type>;
-    static table_description_type load_table_description(std::string filename) {
-        std::ifstream iassignment;
-        iassignment.open(filename, std::ios_base::binary | std::ios_base::in);
-        BOOST_ASSERT(iassignment.is_open());
-        std::vector<std::uint8_t> v;
-        iassignment.seekg(0, std::ios_base::end);
-        const auto fsize = iassignment.tellg();
-        v.resize(fsize);
-        iassignment.seekg(0, std::ios_base::beg);
-        iassignment.read(reinterpret_cast<char *>(v.data()), fsize);
-        BOOST_ASSERT(iassignment);
-        iassignment.close();
-
-        table_marshalling_type marshalled_table_data;
-        auto read_iter = v.begin();
-        auto status = marshalled_table_data.read(read_iter, v.size());
-        auto [table_description, assignment_table] =
-            nil::crypto3::marshalling::types::make_assignment_table<Endianness, assignment_table_type>(
-                marshalled_table_data);
-
-        return table_description;
-    }
-
-    static constraint_system_type load_circuit(std::string filename) {
-        constraint_system_type constraint_system;
-        {
-            std::ifstream ifile;
-            ifile.open(filename, std::ios_base::binary | std::ios_base::in);
-            BOOST_ASSERT(ifile.is_open());
-
-            std::vector<std::uint8_t> v;
-            ifile.seekg(0, std::ios_base::end);
-            const auto fsize = ifile.tellg();
-            v.resize(fsize);
-            ifile.seekg(0, std::ios_base::beg);
-            ifile.read(reinterpret_cast<char *>(v.data()), fsize);
-            BOOST_ASSERT(ifile);
-            ifile.close();
-
-            circuit_marshalling_type marshalled_data;
-            auto read_iter = v.begin();
-            auto status = marshalled_data.read(read_iter, v.size());
-            constraint_system =
-                nil::crypto3::marshalling::types::make_plonk_constraint_system<Endianness, constraint_system_type>(
-                    marshalled_data);
+    std::vector<std::uint8_t> read_file(const char *name) {
+        const auto path = std::filesystem::path(BLUEPRINT_PLACEHOLDER_DATA_DIR) / name;
+        std::ifstream file(path, std::ios::binary);
+        if (!file) {
+            throw std::runtime_error("Cannot open " + path.string());
         }
-        return constraint_system;
+        return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
     }
-};
 
-// TODO(martun): consider moving these functions to some shared location so other tests can re-use them.
-template<typename SrcParams>
-static nil::crypto3::zk::snark::placeholder_proof<typename SrcParams::field_type, SrcParams>
-    load_proof(std::string filename) {
-    std::cout << "Loading proof from " << filename << std::endl;
-
-    using Endianness = nil::marshalling::option::big_endian;
-    using TTypeBase = nil::marshalling::field_type<Endianness>;
-
-    std::ifstream iproof;
-    iproof.open(filename);
-    BOOST_ASSERT(iproof.is_open());
-    std::vector<std::uint8_t> v;
-    if (!read_buffer_from_file(iproof, v))
-        throw "Unable to read proof from file.";
-    iproof.close();
-
-    using proof_type = nil::crypto3::zk::snark::placeholder_proof<typename SrcParams::field_type, SrcParams>;
-    using proof_marshalling_type = nil::crypto3::marshalling::types::placeholder_proof<TTypeBase, proof_type>;
-
-    proof_marshalling_type marshalled_proof_data;
-    auto read_iter = v.begin();
-    auto status = marshalled_proof_data.read(read_iter, v.size());
-    if (status != nil::marshalling::status_type::success) {
-        std::cerr << "Status is " << make_error_code(status) << std::endl;
-        throw "Reading a marshalled object from buffer failed.";
+    template<typename Wire>
+    Wire decode(const std::vector<std::uint8_t> &bytes) {
+        Wire result;
+        auto pos = bytes.begin();
+        if (result.read(pos, bytes.size()) != nil::marshalling::status_type::success || pos != bytes.end()) {
+            throw std::runtime_error("Invalid or incomplete Placeholder fixture");
+        }
+        return result;
     }
-    return nil::crypto3::marshalling::types::make_placeholder_proof<Endianness, proof_type>(marshalled_proof_data);
-}
 
-template<typename PlaceholderParams>
-static std::shared_ptr<typename nil::crypto3::zk::snark::placeholder_public_preprocessor<
-    typename PlaceholderParams::field_type, PlaceholderParams>::preprocessed_data_type::common_data_type>
-    load_common_data(std::string filename) {
-    std::ifstream ifile;
-    ifile.open(filename, std::ios_base::binary | std::ios_base::in);
-    BOOST_ASSERT(ifile.is_open());
+    template<typename Layout = bp::witness_layout::flexible>
+    using verifier = bp::components::plonk_verifier<field, params, Layout>;
 
-    std::vector<std::uint8_t> v;
-    ifile.seekg(0, std::ios_base::end);
-    const auto fsize = ifile.tellg();
-    v.resize(fsize);
-    ifile.seekg(0, std::ios_base::beg);
-    ifile.read(reinterpret_cast<char *>(v.data()), fsize);
-    BOOST_ASSERT(ifile);
-    ifile.close();
+    enum class check_mode { valid, prove_verifier, wrong_identity };
 
-    using common_data_type = typename nil::crypto3::zk::snark::placeholder_public_preprocessor<
-        typename PlaceholderParams::field_type, PlaceholderParams>::preprocessed_data_type::common_data_type;
+    template<std::size_t Width, typename Layout = bp::witness_layout::flexible>
+    void check_circuit(const constraint_system &cs, const common_data &data, const proof &p, field::value_type xi,
+                       const params::public_input_type &public_inputs = {}, check_mode mode = check_mode::valid) {
+        using component = verifier<Layout>;
+        const auto &fri = data.commitment_params;
+        std::array<std::uint32_t, Width> wires;
+        std::iota(wires.begin(), wires.end(), 0);
+        component instance(wires, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, params {}, cs,
+                           data, fri);
+        typename component::input_type input(instance.openings, instance.dfri.fri_params);
+        const values wrapped(instance.openings, instance.dfri.fri_params, p, public_inputs);
+        BOOST_REQUIRE_EQUAL(input.all_vars().size(), wrapped.vector().size());
+        BOOST_REQUIRE_EQUAL(instance.witness_amount(), bp::witness_layout::columns<Layout>(Width));
+        BOOST_REQUIRE_EQUAL(instance.rows_amount, component::get_rows_amount(Width, params {}, cs, data, fri));
+        const auto selectors = component::get_gate_manifest(Width, params {}, cs, data, fri).get_gates_amount();
+        snark::plonk_table_description<field> desc(Width, 1, 1, selectors + component::max_batch_selectors);
+        auto check = [xi](auto &table, typename component::result_type &result) {
+            BOOST_CHECK(var_value(table, result.evaluation_challenge) == xi);
+            BOOST_CHECK(var_value(table, result.expected_quotient) == var_value(table, result.opened_quotient));
+        };
+        auto mismatch = [xi](auto &table, typename component::result_type &result) {
+            BOOST_CHECK(var_value(table, result.evaluation_challenge) == xi);
+            BOOST_CHECK(var_value(table, result.expected_quotient) != var_value(table, result.opened_quotient));
+        };
+        using hash_type = nil::crypto3::hashes::keccak_1600<256>;
+        const auto strong = bp::connectedness_check_type::type::STRONG;
+        auto reject = [&](const auto &bad, const auto &check_result) {
+            nil::crypto3::test_component_to_fail<component, field, hash_type, 9>(
+                instance, desc, bad, check_result, input, strong, params {}, cs, data, fri);
+        };
+        if (mode == check_mode::wrong_identity) {
+            reject(wrapped.vector(), mismatch);
+            return;
+        }
+        // Prove the verifier itself on the case that exercises all eight identities.
+        const bool prove = mode == check_mode::prove_verifier || TEST_PLONK_COMPONONENT_VERIFY_REAL_PLACEHOLDER_PROOF;
+        nil::crypto3::test_component_extended<component, field, hash_type, 9>(
+            instance, desc, wrapped.vector(), check, input, true, strong, "", prove, params {}, cs, data, fri);
+        if (!public_inputs.empty()) {
+            BOOST_CHECK_THROW(values(instance.openings, instance.dfri.fri_params, p), std::invalid_argument);
+            auto extra = public_inputs;
+            extra.front().push_back(field::value_type::one());
+            BOOST_CHECK_THROW(values(instance.openings, instance.dfri.fri_params, p, extra), std::invalid_argument);
+            auto wrong_public_input = wrapped.vector();
+            wrong_public_input.at(input.public_inputs.front().at(1).rotation) += field::value_type::one();
+            reject(wrong_public_input, check);
+        }
+        if (!cs.lookup_gates().empty() || data.permutation_parts > 1) {
+            auto changed = wrapped.vector();
+            const auto offset = cs.lookup_gates().empty() ?
+                                    instance.openings.offsets.at({snark::PERMUTATION_BATCH, 1}) :
+                                    instance.openings.offsets.at({snark::LOOKUP_BATCH, 0});
+            changed.at(input.lpc.evaluations.at(offset).rotation) += field::value_type::one();
+            reject(changed, mismatch);
+        }
+        if constexpr (Layout::is_fixed) {
+            auto changed = wrapped.vector();
+            auto last = instance.openings.batches.at(snark::QUOTIENT_BATCH) - 1;
+            const auto offset = instance.openings.offsets.at({snark::QUOTIENT_BATCH, last});
+            changed.at(input.lpc.evaluations.at(offset).rotation) += field::value_type::one();
+            reject(changed, mismatch);
 
-    nil::crypto3::marshalling::types::placeholder_common_data<default_zkllvm_params::TTypeBase, common_data_type>
-        marshalled_data;
-    auto read_iter = v.begin();
-    auto status = marshalled_data.read(read_iter, v.size());
-    return nil::crypto3::marshalling::types::make_placeholder_common_data<nil::marshalling::option::big_endian,
-                                                                          common_data_type>(marshalled_data);
-}
-
-template<std::size_t Witnesses>
-struct dst_params {
-    using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
-
-    static constexpr std::size_t WitnessColumns = Witnesses;
-    static constexpr std::size_t PublicInputColumns = 1;
-    static constexpr std::size_t ConstantColumns = 2;
-    static constexpr std::size_t SelectorColumns = 35;
-
-    using constraint_system_type = nil::crypto3::zk::snark::plonk_constraint_system<field_type>;
-    using table_description_type = nil::crypto3::zk::snark::plonk_table_description<field_type>;
-    using Endianness = nil::marshalling::option::big_endian;
-    using TTypeBase = nil::marshalling::field_type<Endianness>;
-
-    using ColumnType = nil::crypto3::zk::snark::plonk_column<field_type>;
-    using assignment_table_type = nil::crypto3::zk::snark::plonk_table<field_type, ColumnType>;
-
-    using ColumnsRotationsType = std::vector<std::set<int>>;
-    static const std::size_t Lambda = 9;    // ParametersPolicy::lambda;
-    using Hash = nil::blueprint::test::pasta_hash<field_type>;
-    using circuit_params = nil::crypto3::zk::snark::placeholder_circuit_params<field_type>;
-};
-
-inline std::vector<std::size_t> generate_random_step_list(const std::size_t r, const int max_step) {
-    using dist_type = std::uniform_int_distribution<int>;
-    static std::random_device random_engine;
-
-    std::vector<std::size_t> step_list;
-    std::size_t steps_sum = 0;
-    while (steps_sum != r) {
-        if (r - steps_sum <= max_step) {
-            while (r - steps_sum != 1) {
-                step_list.emplace_back(r - steps_sum - 1);
-                steps_sum += step_list.back();
-            }
-            step_list.emplace_back(1);
-            steps_sum += step_list.back();
-        } else {
-            step_list.emplace_back(dist_type(1, max_step)(random_engine));
-            steps_sum += step_list.back();
+            auto corrupted = wrapped.vector();
+            corrupted.at(input.lpc.evaluations.front().rotation) += field::value_type::one();
+            reject(corrupted, mismatch);
         }
     }
-    return step_list;
-}
 
-template<typename SrcParams>
-std::tuple<typename SrcParams::common_data_type, typename SrcParams::commitment_scheme_params_type,
-           typename SrcParams::proof_type>
-    gen_test_proof(typename SrcParams::constraint_system_type constraint_system,
-                   typename SrcParams::table_description_type table_description,
-                   typename SrcParams::assignment_table_type assignment_table) {
-    using src_placeholder_params = typename SrcParams::placeholder_params;
-    using field_type = typename SrcParams::field_type;
-    using fri_params_type = typename SrcParams::lpc_type::fri_type::params_type;
+    BOOST_AUTO_TEST_CASE(gates_without_copy_constraints) {
+        const auto example = make_gate_example();
+        check_circuit<15>(example.cs, *example.data, example.p, example.xi);
 
-    fri_params_type fri_params(0, std::ceil(std::log2(table_description.rows_amount)), src_placeholder_params::lambda,
-                               4 /*expand_factor*/);
-    typename SrcParams::commitment_scheme_type lpc_scheme(fri_params);
-
-    std::cout << "Preprocess public data" << std::endl;
-    typename nil::crypto3::zk::snark::placeholder_public_preprocessor<
-        field_type, src_placeholder_params>::preprocessed_data_type public_preprocessed_data =
-        nil::crypto3::zk::snark::placeholder_public_preprocessor<field_type, src_placeholder_params>::process(
-            constraint_system, assignment_table.public_table(), table_description, lpc_scheme);
-
-    std::cout << "Preprocess private data" << std::endl;
-    typename nil::crypto3::zk::snark::placeholder_private_preprocessor<
-        field_type, src_placeholder_params>::preprocessed_data_type private_preprocessed_data =
-        nil::crypto3::zk::snark::placeholder_private_preprocessor<field_type, src_placeholder_params>::process(
-            constraint_system, assignment_table.private_table(), table_description);
-
-    std::cout << "Generate proof" << std::endl;
-    typename SrcParams::proof_type proof =
-        nil::crypto3::zk::snark::placeholder_prover<field_type, src_placeholder_params>::process(
-            public_preprocessed_data, private_preprocessed_data, table_description, constraint_system, lpc_scheme);
-
-    bool verification_result =
-        nil::crypto3::zk::snark::placeholder_verifier<field_type, src_placeholder_params>::process(
-            public_preprocessed_data, proof, table_description, constraint_system, lpc_scheme);
-    std::cout << "Proof verified" << std::endl;
-
-    BOOST_ASSERT(verification_result);
-
-    return std::make_tuple(public_preprocessed_data.common_data, fri_params, proof);
-}
-
-template<typename SrcParams, typename DstParams>
-void test_flexible_verifier(
-    const typename SrcParams::constraint_system_type &constraint_system,
-    const typename nil::crypto3::zk::snark::placeholder_public_preprocessor<
-        typename SrcParams::field_type, SrcParams>::preprocessed_data_type::common_data_type &common_data,
-    const typename nil::crypto3::zk::snark::placeholder_proof<typename SrcParams::field_type, SrcParams> &proof,
-    const typename SrcParams::commitment_scheme_params_type &fri_params) {
-    std::cout << "****************** Test flexible verifier with " << DstParams::WitnessColumns
-              << " witness rows ******************" << std::endl;
-    using src_placeholder_params = typename SrcParams::placeholder_params;
-    using field_type = typename SrcParams::field_type;
-    using value_type = typename field_type::value_type;
-
-    std::array<std::uint32_t, DstParams::WitnessColumns> witnesses;
-    for (std::uint32_t i = 0; i < DstParams::WitnessColumns; i++) {
-        witnesses[i] = i;
+        // Keep every commitment, opening and challenge unchanged. Only the PLONK
+        // equality can reject the altered source relation.
+        using var = constraint_system::variable_type;
+        const var x(0, 0, true), y(1, 0, true), z(2, 0, true);
+        const constraint_system other({{0, x * y + z}}, {});
+        check_circuit<15>(other, *example.data, example.p, example.xi, {}, check_mode::wrong_identity);
     }
-    using component_type =
-        nil::blueprint::components::plonk_flexible_verifier<typename DstParams::field_type, SrcParams>;
-    using var = crypto3::zk::snark::plonk_variable<value_type>;
 
-    bool expected_res = true;
-    auto result_check = [&expected_res](typename DstParams::assignment_table_type &assignment,
-                                        typename component_type::result_type &real_res) { return true; };
+    BOOST_AUTO_TEST_CASE(split_permutation_and_public_input) {
+        const auto example = make_split_permutation_example();
+        BOOST_REQUIRE_EQUAL(example.data->permutation_parts, 2);
+        check_circuit<15>(example.cs, *example.data, example.p, example.xi, example.public_inputs);
 
-    nil::blueprint::components::detail::placeholder_proof_input_type<SrcParams> full_instance_input(
-        common_data, constraint_system, fri_params);
-    nil::blueprint::components::detail::placeholder_proof_wrapper<SrcParams> proof_ext(common_data, proof);
-
-    std::size_t value_vector_size = proof_ext.vector().size();
-    std::cout << "value vector size = " << value_vector_size << std::endl;
-    std::cout << "var vector size =   " << full_instance_input.vector().size() << std::endl;
-    BOOST_ASSERT(proof_ext.vector().size() == full_instance_input.vector().size());
-
-    std::vector<typename field_type::value_type> public_input = proof_ext.vector();
-    typename component_type::input_type instance_input(full_instance_input);
-
-    std::array<std::uint32_t, DstParams::WitnessColumns> witness_ids;
-    for (std::uint32_t i = 0; i < DstParams::WitnessColumns; i++) {
-        witness_ids[i] = i;
+        auto reordered = *example.data;
+        std::swap(reordered.permuted_columns.front(), reordered.permuted_columns.back());
+        check_circuit<15>(example.cs, reordered, example.p, example.xi, example.public_inputs,
+                          check_mode::wrong_identity);
     }
-    component_type component_instance(witness_ids, std::array<std::uint32_t, 1>({0}), std::array<std::uint32_t, 0>(),
-                                      SrcParams(), constraint_system, common_data, fri_params);
 
-    zk::snark::plonk_table_description<field_type> desc(DstParams::WitnessColumns, DstParams::PublicInputColumns,
-                                                        DstParams::ConstantColumns, DstParams::SelectorColumns);
-    std::cout << "desc = " << desc.rows_amount << " " << desc.witness_columns << " " << desc.public_input_columns << " "
-              << desc.constant_columns << " " << desc.selector_columns << std::endl;
+    BOOST_AUTO_TEST_CASE(log_derivative_lookup) {
+        const auto example = make_lookup_example();
+        check_circuit<15>(example.cs, *example.data, example.p, example.xi, {}, check_mode::prove_verifier);
 
-    nil::crypto3::test_component<component_type, field_type, typename DstParams::Hash, DstParams::Lambda>(
-        component_instance, desc, public_input, result_check, instance_input,
-        nil::blueprint::connectedness_check_type::type::NONE, SrcParams(), constraint_system, common_data, fri_params);
-    std::cout << "desc = " << desc.rows_amount << " " << desc.witness_columns << " " << desc.public_input_columns << " "
-              << desc.constant_columns << " " << desc.selector_columns << std::endl;
+        auto lookups = example.cs.lookup_gates();
+        auto &tuple = lookups.front().constraints.front().lookup_input;
+        std::swap(tuple.front(), tuple.back());
+        const constraint_system other(example.cs.gates(), example.cs.copy_constraints(), lookups,
+                                      example.cs.lookup_tables());
+        check_circuit<15>(other, *example.data, example.p, example.xi, {}, check_mode::wrong_identity);
+    }
 
-    //    auto r_circuit0 = component_instance.generate_circuit(constraint_system, common_data);
-    //    auto [r_table_description0, r_asignment0] = component_instance.generate_assignment(constraint_system,
-    //    common_data, assignment_table.public_inputs(), proof);
-}
+    BOOST_AUTO_TEST_CASE(lookup_only_with_two_tables) {
+        const auto example = make_lookup_example(true);
+        BOOST_REQUIRE_EQUAL(example.data->permutation_parts, 0);
+        check_circuit<15>(example.cs, *example.data, example.p, example.xi);
+    }
 
-template<typename SrcParams>
-void test_multiple_arithmetizations(std::string folder_name) {
-    //    auto table_description = SrcParams::load_table_description(folder_name + "/assignment.tbl");
-    std::cout << "Start loading" << std::endl;
-    auto constraint_system = SrcParams::load_circuit(folder_name + "/circuit.crct");
-    std::cout << "Loaded the constraint system" << std::endl;
+    BOOST_AUTO_TEST_CASE(single_column_permutation_and_all_rows_selector) {
+        const auto example = make_single_column_example();
+        BOOST_REQUIRE_EQUAL(example.data->permuted_columns.size(), 1);
+        check_circuit<15>(example.cs, *example.data, example.p, example.xi);
+    }
 
-    auto common_data = load_common_data<SrcParams>(folder_name + "/common.dat");
-    std::cout << "Loaded the common data" << std::endl;
+    BOOST_AUTO_TEST_CASE(merkle_tree_poseidon) {
+        auto cs = wire::make_plonk_constraint_system<endian, constraint_system>(
+            decode<wire::plonk_constraint_system<base, constraint_system>>(read_file("circuit.crct")));
+        auto data = wire::make_placeholder_common_data<endian, common_data>(
+            decode<wire::placeholder_common_data<base, common_data>>(read_file("common.dat")));
+        const auto bytes = read_file("proof.bin");
+        const auto p = wire::make_placeholder_proof<endian, proof>(decode<proof_wire>(bytes));
+        const auto &fri = data->commitment_params;
+        auto encoded = wire::fill_placeholder_proof<endian, proof>(p, fri);
+        std::vector<std::uint8_t> round_trip(encoded.length());
+        auto out = round_trip.begin();
+        BOOST_REQUIRE(encoded.write(out, round_trip.size()) == nil::marshalling::status_type::success);
+        BOOST_REQUIRE(out == round_trip.end());
+        BOOST_REQUIRE(round_trip == bytes);
 
-    auto proof = load_proof<SrcParams>(folder_name + "/proof.bin");
-    std::cout << "Loaded the proof" << std::endl;
-    auto table_description = common_data->desc;
-    auto fri_params = common_data->commitment_params;
+        scheme lpc(fri);
+        BOOST_REQUIRE(native_verifier::process(*data, p, data->desc, cs, lpc));
+        scheme challenge_scheme(fri);
+        scheme::transcript_type transcript;
+        std::queue<field::value_type> challenges;
+        field::value_type xi;
+        native_verifier::fill_challenge_queue(*data, p, cs, challenge_scheme, transcript, challenges, xi);
 
-    std::cout << "Usable rows = " << table_description.usable_rows_amount << std::endl;
-    std::cout << "Rows amount = " << table_description.rows_amount << std::endl;
-    std::cout << "Witness amount = " << table_description.witness_columns << std::endl;
-    std::cout << "Public input amount = " << table_description.public_input_columns << std::endl;
-    std::cout << "Constant amount = " << table_description.constant_columns << std::endl;
-    std::cout << "Selector amount = " << table_description.selector_columns << std::endl;
-    std::cout << "Lambda = " << fri_params.lambda << std::endl;
+        using fixed = verifier<bp::witness_layout::fixed<15>>;
+        static_assert(std::is_same_v<fixed::dfri_component_type::layout_type, bp::witness_layout::fixed<15>>);
+        BOOST_CHECK_EQUAL(fixed::get_rows_amount(42, params {}, cs, *data, fri),
+                          verifier<>::get_rows_amount(15, params {}, cs, *data, fri));
+        BOOST_CHECK_GT(fixed::get_rows_amount(42, params {}, cs, *data, fri),
+                       verifier<>::get_rows_amount(42, params {}, cs, *data, fri));
+        BOOST_CHECK_EQUAL(fixed::get_gate_manifest(42, params {}, cs, *data, fri).get_gates_amount(),
+                          verifier<>::get_gate_manifest(15, params {}, cs, *data, fri).get_gates_amount());
+        BOOST_CHECK_THROW(fixed::get_rows_amount(14, params {}, cs, *data, fri), std::invalid_argument);
 
-    //    auto [common_data, fri_params, proof] = gen_test_proof<SrcParams>(constraint_system, table_description,
-    //    assignment_table);
+        check_circuit<15>(cs, *data, p, xi);
+        check_circuit<42>(cs, *data, p, xi);
+        check_circuit<84>(cs, *data, p, xi);
+        check_circuit<168>(cs, *data, p, xi);
+        check_circuit<42, bp::witness_layout::fixed<15>>(cs, *data, p, xi);
+    }
 
-    test_flexible_verifier<SrcParams, dst_params<15>>(constraint_system, *common_data, proof, fri_params);
-    test_flexible_verifier<SrcParams, dst_params<42>>(constraint_system, *common_data, proof, fri_params);
-    test_flexible_verifier<SrcParams, dst_params<84>>(constraint_system, *common_data, proof, fri_params);
-    test_flexible_verifier<SrcParams, dst_params<168>>(constraint_system, *common_data, proof, fri_params);
-}
-
-BOOST_AUTO_TEST_SUITE(blueprint_pallas_test_suite)
-
-BOOST_AUTO_TEST_CASE(basic_test) {
-    //    test_multiple_arithmetizations<default_zkllvm_params>("../libs/blueprint/test/verifiers/placeholder/data/merkle_tree_poseidon");
-    test_multiple_arithmetizations<default_zkllvm_params>("../test/verifiers/placeholder/data/merkle_tree_poseidon");
-}
-
-// TODO: add vesta tests
-// Cannot add bls12 tests because poseidon circuit is not implemented for it.
-
-BOOST_AUTO_TEST_SUITE_END()
+    BOOST_AUTO_TEST_CASE(reject_incomplete_or_trailing_proof_data) {
+        auto bytes = read_file("proof.bin");
+        BOOST_REQUIRE(!bytes.empty());
+        bytes.push_back(0);
+        BOOST_CHECK_THROW(decode<proof_wire>(bytes), std::runtime_error);
+        bytes.resize(bytes.size() - 2);
+        BOOST_CHECK_THROW(decode<proof_wire>(bytes), std::runtime_error);
+    }
+}    // namespace

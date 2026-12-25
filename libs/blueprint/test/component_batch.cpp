@@ -44,7 +44,7 @@
 #include <nil/blueprint/components/algebra/fields/plonk/addition.hpp>
 #include <nil/blueprint/components/algebra/fields/plonk/division_or_zero.hpp>
 #include <nil/blueprint/components/algebra/fields/plonk/multiplication_by_constant.hpp>
-#include <nil/blueprint/components/systems/snark/plonk/flexible/swap.hpp>
+#include <nil/blueprint/components/systems/snark/plonk/verifier/swap.hpp>
 
 using namespace nil::blueprint;
 using namespace nil;
@@ -342,6 +342,39 @@ BOOST_AUTO_TEST_CASE(component_batch_multibatch_test) {
     // circuit.export_circuit(std::cout);
 }
 
+BOOST_AUTO_TEST_CASE(component_batch_preserves_rotated_constants) {
+    using field = crypto3::algebra::curves::vesta::scalar_field_type;
+    using system_type = crypto3::zk::snark::plonk_constraint_system<field>;
+    using var = crypto3::zk::snark::plonk_variable<field::value_type>;
+    assignment<system_type> table(1, 0, 1, 2);
+    circuit<system_type> bp;
+
+    // At row 6 this gate reads constants in rows 5 and 6.
+    const auto gate =
+        bp.add_gate(var(0, -1, true, var::column_type::constant) + var(0, 0, true, var::column_type::constant));
+    table.enable_selector(gate, 6);
+    crypto3::zk::snark::plonk_lookup_constraint<field> lookup;
+    lookup.table_id = 0;
+    lookup.lookup_input.emplace_back(var(0, 3, true, var::column_type::constant));
+    const auto tag = bp.add_lookup_gate(lookup);
+    // The first selector precedes the batching range, but its target row is inside it.
+    table.enable_selector(tag, 1);
+    table.enable_selector(tag, 5);
+    bp.add_copy_constraint({var(0, 9, false, var::column_type::constant), var(0, 0, false)});
+    for (auto row : {4, 5, 6, 8, 9}) {
+        table.constant(0, row) = row;
+    }
+
+    table.add_batch_constant_variable(111);
+    table.add_batch_constant_variable(222);
+    BOOST_REQUIRE_EQUAL(table.finalize_constant_batches(bp, 0, 4), 11);
+    for (auto row : {4, 5, 6, 8, 9}) {
+        BOOST_CHECK(table.constant(0, row) == row);
+    }
+    BOOST_CHECK(table.constant(0, 7) == 111);
+    BOOST_CHECK(table.constant(0, 10) == 222);
+}
+
 BOOST_AUTO_TEST_CASE(component_batch_const_batch_test) {
     using curve_type = nil::crypto3::algebra::curves::vesta;
     using field_type = typename curve_type::scalar_field_type;
@@ -424,7 +457,7 @@ BOOST_AUTO_TEST_CASE(component_batch_params_test) {
     using constraint_type = crypto3::zk::snark::plonk_constraint<field_type>;
     using copy_constraint_type = crypto3::zk::snark::plonk_copy_constraint<field_type>;
 
-    using swap_component_type = components::flexible_swap<ArithmetizationType, field_type>;
+    using swap_component_type = components::swap<ArithmetizationType, field_type>;
     using input_type = typename swap_component_type::input_type;
 
     assignment_type assignment_table(15, 1, 1, 3);

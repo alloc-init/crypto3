@@ -11,11 +11,12 @@
 #define CRYPTO3_HASH_POSEIDON_HPP
 
 #include <nil/crypto3/hash/accumulators/hash.hpp>
-#include <nil/crypto3/hash/detail/poseidon_common/poseidon_sponge.hpp>
+#include <nil/crypto3/hash/detail/poseidon/poseidon_sponge.hpp>
 #include <nil/crypto3/hash/detail/poseidon1/poseidon1_optimized_permutation.hpp>
 #include <nil/crypto3/hash/detail/poseidon1/poseidon1_permutation.hpp>
 #include <nil/crypto3/hash/detail/poseidon2/poseidon2_permutation.hpp>
 #include <nil/crypto3/hash/detail/stream_processors/stream_processors_enum.hpp>
+
 namespace nil {
     namespace crypto3 {
         namespace hashes {
@@ -64,6 +65,22 @@ namespace nil {
             public:
                 using policy_type = PolicyType;
                 using accumulator_tag = accumulators::tag::algebraic_hash<poseidon<policy_type>>;
+            };
+
+            // A protocol can specify how byte blocks feed the same field permutation.
+            template<typename PolicyType>
+                requires detail::Poseidon1Policy<typename PolicyType::permutation_policy>
+            class poseidon<PolicyType> : public PolicyType {
+            public:
+                using policy_type = PolicyType;
+                using permutation_type = typename poseidon<typename policy_type::permutation_policy>::permutation_type;
+                static constexpr auto stream_processor = detail::stream_processor_type::block;
+                using accumulator_tag = accumulators::tag::hash<poseidon<policy_type>>;
+
+                struct construction {
+                    using params_type = policy_type;
+                    using type = typename policy_type::template construction<permutation_type>;
+                };
             };
 
             template<typename PolicyType,

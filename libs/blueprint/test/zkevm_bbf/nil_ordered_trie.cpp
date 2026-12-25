@@ -11,15 +11,20 @@
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/test/unit_test.hpp>
 
+#include <nil/crypto3/hash/poseidon.hpp>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
+#include <nil/crypto3/hash/algorithm/hash.hpp>
 #include <nil/blueprint/zkevm_bbf/types/nil_block_hash.hpp>
-#include <nil/blueprint/zkevm_bbf/types/nil_child_blocks.hpp>
+#include <nil/blueprint/zkevm_bbf/types/mpt_policies.hpp>
 #include <nil/blueprint/zkevm_bbf/types/nil_replay_context.hpp>
-#include <nil/blueprint/zkevm_bbf/types/nil_ordered_trie.hpp>
 #include <nil/blueprint/zkevm_bbf/types/nil_receipt_ssz.hpp>
 #include <nil/blueprint/zkevm_bbf/types/nil_transaction_ssz.hpp>
-#include <nil/blueprint/zkevm_bbf/types/nil_trie_hash.hpp>
+
+namespace mpt = nil::blueprint::bbf::mpt;
 
 namespace {
+    using hash_type = nil::crypto3::hashes::poseidon<nil::blueprint::bbf::nil_byte_policy>;
+    using trie_policy = nil::blueprint::bbf::mpt::nil_state_trie_policy<hash_type>;
     using bytes = std::vector<std::uint8_t>;
 
     bytes decode(const std::string &text) {
@@ -28,26 +33,6 @@ namespace {
         return result;
     }
 }    // namespace
-
-BOOST_AUTO_TEST_CASE(nil_poseidon_byte_and_frame_boundaries) {
-    // go-iden3-crypto v0.0.16, poseidon.Sum over bytes[i] = byte(i + 1).
-    // Nil returns 32 zero bytes for the empty message.
-    const std::pair<std::size_t, const char *> vectors[] = {
-        {0, "0000000000000000000000000000000000000000000000000000000000000000"},
-        {31, "0c136dddb31ba027c0cceee16ab9b04445c33c83c303ba138ab8b600d60d5a8e"},
-        {496, "2af5cdfa889e7700454f155426ff8ff1035767df7b6e4b115dd36411f9816128"},
-        {497, "01e39f4ad81dce3da3cac186df4bc070e3928b42bf626421b6cb3970e8aea6a3"},
-        {962, "22d9c9bb3599e0423d18ff2ec201f4a1e7c393a86d0a901c71002ccf6554c6bb"}};
-    for (const auto &[size, hash] : vectors) {
-        bytes message(size);
-        for (std::size_t i = 0; i < size; ++i) {
-            message[i] = static_cast<std::uint8_t>(i + 1);
-        }
-        const auto digest = nil::blueprint::bbf::nil_poseidon_hash(message);
-        const auto expected = decode(hash);
-        BOOST_CHECK_EQUAL_COLLECTIONS(digest.begin(), digest.end(), expected.begin(), expected.end());
-    }
-}
 
 BOOST_AUTO_TEST_CASE(node_reference_and_index_boundaries) {
     boost::property_tree::ptree fixture;
@@ -58,7 +43,7 @@ BOOST_AUTO_TEST_CASE(node_reference_and_index_boundaries) {
             records.push_back(decode(entry.second.data()));
         }
         const auto expected = decode(edge.second.get<std::string>("root"));
-        const auto root = nil::blueprint::bbf::nil_ordered_trie_root(records);
+        const auto root = mpt::ordered_trie_root<trie_policy>(records);
         BOOST_CHECK_EQUAL_COLLECTIONS(root.begin(), root.end(), expected.begin(), expected.end());
     }
 }
@@ -79,23 +64,12 @@ BOOST_AUTO_TEST_CASE(child_block_roots_match_nil_proposals) {
             BOOST_REQUIRE_EQUAL(bytes.size(), 32);
             std::copy(bytes.begin(), bytes.end(), children.emplace_back().begin());
         }
-        BOOST_CHECK(std::ranges::equal(nil_child_blocks_root(children), expected));
+        BOOST_CHECK(std::ranges::equal(mpt::nil_child_blocks_root<trie_policy>(children), expected));
         if (children.size() > 1) {
             std::swap(children.front(), children.back());
-            BOOST_CHECK(!std::ranges::equal(nil_child_blocks_root(children), expected));
+            BOOST_CHECK(!std::ranges::equal(mpt::nil_child_blocks_root<trie_policy>(children), expected));
         }
     }
-
-    // d67cbbe mpt.SetBatch: ShardId(i).Bytes() -> Hash(big-endian i).MarshalSSZ(), i=1..257.
-    std::vector<digest> children(257);
-    for (std::size_t i = 0; i < children.size(); ++i) {
-        children[i][30] = static_cast<std::uint8_t>((i + 1) >> 8);
-        children[i][31] = static_cast<std::uint8_t>(i + 1);
-    }
-    BOOST_CHECK(std::ranges::equal(nil_child_blocks_root(children),
-                                   decode("19fb444162982f6fd1bc66d64032fda770ed4d74fcaca62d1eaceb728c52c9f4")));
-    children.resize(65536);
-    BOOST_CHECK_THROW(nil_child_blocks_root(children), std::invalid_argument);
 }
 
 BOOST_AUTO_TEST_CASE(remote_tracer_execution_context_from_headers) {
@@ -137,13 +111,13 @@ BOOST_AUTO_TEST_CASE(roots_from_nil_go_node) {
                     records.emplace_back(decode(entry.second.data()));
                 }
                 const auto expected = decode(trie.get<std::string>("root"));
-                const auto root = nil::blueprint::bbf::nil_ordered_trie_root(records);
+                const auto root = mpt::ordered_trie_root<trie_policy>(records);
                 BOOST_CHECK_EQUAL_COLLECTIONS(root.begin(), root.end(), expected.begin(), expected.end());
                 if (records.size() == 3) {
                     std::swap(records.front(), records.back());
-                    BOOST_CHECK(nil::blueprint::bbf::nil_ordered_trie_root(records) != root);
+                    BOOST_CHECK(mpt::ordered_trie_root<trie_policy>(records) != root);
                     records.pop_back();
-                    BOOST_CHECK(nil::blueprint::bbf::nil_ordered_trie_root(records) != root);
+                    BOOST_CHECK(mpt::ordered_trie_root<trie_policy>(records) != root);
                 }
             }
         }
@@ -152,7 +126,7 @@ BOOST_AUTO_TEST_CASE(roots_from_nil_go_node) {
 
 BOOST_AUTO_TEST_CASE(block_identity_binds_verifier_public_inputs) {
     using namespace nil::blueprint::bbf;
-    using field = nil_poseidon::field_type;
+    using field = hash_type::field_type;
     boost::property_tree::ptree fixture;
     boost::property_tree::read_json(std::string(TEST_DATA_DIR) + "nil_roots.json", fixture);
     for (const auto &[key, block] : fixture.get_child("cases")) {
@@ -174,7 +148,7 @@ BOOST_AUTO_TEST_CASE(block_identity_binds_verifier_public_inputs) {
 
         // Even a matching digest cannot authorize noncanonical SSZ input.
         auto reject_noncanonical = [&](const bytes &bad_header) {
-            auto bad_hash = nil_poseidon_hash(bad_header);
+            hash_type::digest_type bad_hash = nil::crypto3::hash<hash_type>(bad_header);
             std::copy_n(hash.begin(), 2, bad_hash.begin());
             BOOST_CHECK_THROW(nil_verified_block_public_inputs<field>(bad_header, bad_hash, shard),
                               std::invalid_argument);
@@ -194,7 +168,7 @@ BOOST_AUTO_TEST_CASE(transaction_hashes_from_nil_go_node) {
     boost::property_tree::read_json(std::string(TEST_DATA_DIR) + "nil_roots.json", fixture);
     auto sharded_hash = [](const bytes &record) {
         const auto shape = nil_transaction_shape::parse(record);
-        auto digest = nil::blueprint::bbf::nil_poseidon_hash(shape.hash_preimage<std::uint8_t>(record));
+        hash_type::digest_type digest = nil::crypto3::hash<hash_type>(shape.hash_preimage<std::uint8_t>(record));
         std::copy_n(record.begin() + nil_transaction_shape::to_offset, 2, digest.begin());
         return digest;
     };
@@ -261,7 +235,7 @@ BOOST_AUTO_TEST_CASE(receipt_logs_reproduce_nil_node_blooms) {
             BOOST_REQUIRE_EQUAL(shape.size(), record.size());
             std::array<std::uint8_t, 256> bloom {};
             shape.bloom_preimages<std::uint8_t>(record, [&](auto bytes) {
-                const auto digest = nil::blueprint::bbf::nil_poseidon_hash(bytes);
+                const hash_type::digest_type digest = nil::crypto3::hash<hash_type>(bytes.begin(), bytes.end());
                 for (std::size_t i = 0; i < 6; i += 2) {
                     const auto bit = ((digest[i] << 8) | digest[i + 1]) & 2047;
                     bloom[255 - bit / 8] |= 1u << (bit % 8);

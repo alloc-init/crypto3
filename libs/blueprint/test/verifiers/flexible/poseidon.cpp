@@ -24,8 +24,12 @@
 // SOFTWARE.
 //---------------------------------------------------------------------------//
 
-#define BOOST_TEST_MODULE plonk_flexible_poseidon_test
+#define BOOST_TEST_MODULE plonk_poseidon_layout_test
 
+#include <array>
+#include <cstdint>
+#include <type_traits>
+#include <utility>
 #include <boost/test/unit_test.hpp>
 
 #include <nil/crypto3/algebra/fields/bls12/scalar_field.hpp>
@@ -36,10 +40,12 @@
 
 #include <nil/crypto3/hash/keccak.hpp>
 #include <nil/crypto3/random/algebraic_engine.hpp>
+#include <nil/crypto3/zk/snark/arithmetization/plonk/padding.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
-#include <nil/blueprint/components/systems/snark/plonk/flexible/poseidon.hpp>
+#include <nil/blueprint/components/hashes/poseidon/plonk/poseidon.hpp>
+#include <nil/blueprint/utils/satisfiability_check.hpp>
 
 #include "../../test_plonk_component.hpp"
 #include "../../hashes/plonk/pasta_poseidon_reference.hpp"
@@ -57,12 +63,13 @@ void test_poseidon(const pasta_state<BlueprintFieldType> &public_input,
     constexpr std::size_t WitnessColumns = Witnesses;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
-    constexpr std::size_t SelectorColumns = 11;
 
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
     using AssignmentType = blueprint::assignment<ArithmetizationType>;
 
-    using component_type = blueprint::components::flexible_poseidon<ArithmetizationType, FieldType>;
+    using component_type =
+        blueprint::components::poseidon<ArithmetizationType, FieldType, blueprint::witness_layout::flexible>;
+    const auto SelectorColumns = component_type::get_gate_manifest(WitnessColumns).get_gates_amount();
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     using var = crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
     constexpr std::size_t Lambda = 5;
@@ -89,7 +96,7 @@ void test_poseidon(const pasta_state<BlueprintFieldType> &public_input,
 
     nil::crypto3::test_component_extended<component_type, BlueprintFieldType, hash_type, Lambda>(
         component_instance, desc, public_input, result_check, instance_input, true,
-        nil::blueprint::connectedness_check_type::type::STRONG, "flexible_poseidon", true);
+        nil::blueprint::connectedness_check_type::type::STRONG, "poseidon_layout", true);
 }
 
 template<typename FieldType, std::size_t Witnesses = 15>
@@ -129,6 +136,52 @@ void test_poseidon_random_data() {
 constexpr static const std::size_t random_data_tests_amount = 10;
 
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_poseidon_test_suite)
+
+BOOST_AUTO_TEST_CASE(poseidon_layout_and_selector_offsets) {
+    using field = crypto3::algebra::curves::pallas::base_field_type;
+    using system = crypto3::zk::snark::plonk_constraint_system<field>;
+    using fixed = blueprint::components::poseidon<system, field, blueprint::witness_layout::fixed<15>>;
+    using flexible = blueprint::components::poseidon<system, field, blueprint::witness_layout::flexible>;
+    using var = flexible::var;
+    static_assert(std::is_same_v<fixed, blueprint::components::poseidon<system, field>>);
+    static_assert(fixed::rounds_per_row == 5 && fixed::gates_amount == 11);
+    BOOST_CHECK_EQUAL(fixed::gate_manifest_type {}.gates_amount(), 11);
+    BOOST_CHECK_EQUAL(fixed::get_rows_amount(15), 12);
+    BOOST_CHECK_EQUAL(fixed::get_gate_manifest(15).get_gates_amount(), 11);
+
+    // Three states per row put the 56th state in the middle of the last row.
+    constexpr std::array<std::uint32_t, 9> witnesses = {2, 5, 8, 1, 4, 7, 0, 3, 6};
+    const flexible component(witnesses, std::array<std::uint32_t, 0> {}, std::array<std::uint32_t, 1> {0});
+    BOOST_REQUIRE_EQUAL(component.rows_amount, 19);
+    BOOST_REQUIRE_EQUAL(flexible::get_gate_manifest(witnesses.size()).get_gates_amount(), 19);
+    const crypto3::zk::snark::plonk_table_description<field> desc(witnesses.size(), 1, 0, 20);
+    blueprint::assignment<system> assignment(desc);
+    blueprint::circuit<system> circuit;
+    using fixed_selectors = decltype(blueprint::components::generate_gates(std::declval<const fixed &>(), circuit,
+                                                                           assignment, fixed::input_type {}));
+    static_assert(std::is_same_v<fixed_selectors, std::array<std::size_t, 11>>);
+    // Occupy selector zero before allocating the Poseidon gates.
+    circuit.add_gate(var(0, 0, true));
+
+    const pasta_state<field> state = {1, 2, 3};
+    flexible::input_type input;
+    for (std::size_t i = 0; i < state.size(); ++i) {
+        assignment.public_input(0, i) = state[i];
+        input.input_state[i] = var(0, i, false, var::column_type::public_input);
+    }
+    constexpr std::size_t start = 4;
+    blueprint::components::generate_circuit(component, circuit, assignment, input, start);
+    const auto result = blueprint::components::generate_assignments(component, assignment, input, start);
+    crypto3::zk::snark::basic_padding(assignment);
+    BOOST_REQUIRE(blueprint::satisfiability_checker<field>::is_satisfied(circuit, assignment, {.thread_pool_size = 1}));
+    const auto expected = calculate_expected_poseidon<field>(state);
+    for (std::size_t i = 0; i < state.size(); ++i) {
+        BOOST_CHECK_EQUAL(result.output_state[i].index, witnesses[3 + i]);
+        BOOST_CHECK_EQUAL(var_value(assignment, result.output_state[i]), expected[i]);
+    }
+    assignment.witness(witnesses[3], start + component.rows_amount - 1) += 1;
+    BOOST_CHECK(!blueprint::satisfiability_checker<field>::is_satisfied(circuit, assignment, {.thread_pool_size = 1}));
+}
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_poseidon_test_vesta) {
     using field_type = typename crypto3::algebra::curves::vesta::base_field_type;

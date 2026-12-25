@@ -27,7 +27,14 @@
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/abstract_opcode.hpp>
 #include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field {
-    template<typename FieldType>
-    class zkevm_padding_operation : public zkevm_common::padding_opcode<opcode_abstract<FieldType>> { };
-}    // namespace nil::blueprint::bbf::zkevm_big_field
+namespace nil {
+    namespace blueprint {
+        namespace bbf {
+            namespace zkevm_big_field {
+                template<typename FieldType>
+                class zkevm_padding_operation : public zkevm_common::padding_opcode<opcode_abstract<FieldType>> {
+                };
+            }
+        }
+    }
+} // namespace nil::blueprint::bbf::zkevm_big_field

@@ -13,13 +13,12 @@
 #include <type_traits>
 
 #include <nil/crypto3/algebra/fields/alt_bn128/scalar_field.hpp>
-#include <nil/crypto3/hash/detail/poseidon_common/poseidon_policy.hpp>
+#include <nil/crypto3/hash/detail/poseidon/poseidon_policy.hpp>
 
 namespace nil {
     namespace crypto3 {
         namespace hashes {
             namespace detail {
-
                 /*!
                  * @brief Standard Poseidon2 permutation parameters.
                  *
@@ -29,13 +28,13 @@ namespace nil {
                 template<typename FieldType, std::size_t Security, std::size_t Rate, std::size_t Capacity,
                          std::size_t SBoxPower, std::size_t FullRounds, std::size_t PartRounds, std::size_t DigestBits>
                 struct base_poseidon2_policy
-                    : base_standard_poseidon_policy<FieldType, Security, Rate, Capacity, SBoxPower, FullRounds,
-                                                    PartRounds, DigestBits> {
+                        : base_standard_poseidon_policy<FieldType, Security, Rate, Capacity, SBoxPower, FullRounds,
+                            PartRounds, DigestBits> {
                     using poseidon_policy_tag = poseidon2_policy_tag;
                 };
 
                 template<typename PolicyType>
-                concept poseidon2_policy_type = poseidon_algorithm_policy_type<PolicyType, poseidon2_policy_tag>;
+                concept Poseidon2Policy = PoseidonAlgorithmPolicy<PolicyType, poseidon2_policy_tag>;
 
                 /*!
                  * @brief Standard Poseidon2 policy.
@@ -49,12 +48,12 @@ namespace nil {
 
                 template<std::size_t DigestBits>
                 struct poseidon2_policy<algebra::fields::alt_bn128_scalar_field<254>, 128, 2, 1, DigestBits, void>
-                    : base_poseidon2_policy<algebra::fields::alt_bn128_scalar_field<254>, 128, 2, 1, 5, 8, 56,
-                                            DigestBits> { };
+                        : base_poseidon2_policy<algebra::fields::alt_bn128_scalar_field<254>, 128, 2, 1, 5, 8, 56,
+                            DigestBits> {
+                };
+            } // namespace detail
+        } // namespace hashes
+    } // namespace crypto3
+} // namespace nil
 
-            }    // namespace detail
-        }    // namespace hashes
-    }    // namespace crypto3
-}    // namespace nil
-
-#endif    // CRYPTO3_HASH_POSEIDON2_POLICY_HPP
+#endif // CRYPTO3_HASH_POSEIDON2_POLICY_HPP

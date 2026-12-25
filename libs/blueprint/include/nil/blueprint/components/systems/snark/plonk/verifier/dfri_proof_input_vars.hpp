@@ -22,187 +22,188 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 //---------------------------------------------------------------------------//
-// @file Object, that helps to transform dfri proof to public input column for dfri recursive circuit
-//---------------------------------------------------------------------------//
-#ifndef BLUEPRINT_COMPONENTS_FLEXIBLE_VERIFIER_DFRI_PROOF_INPUT_TYPE_HPP
-#define BLUEPRINT_COMPONENTS_FLEXIBLE_VERIFIER_DFRI_PROOF_INPUT_TYPE_HPP
 
+#ifndef BLUEPRINT_COMPONENTS_PLONK_VERIFIER_DFRI_PROOF_INPUT_TYPE_HPP
+#define BLUEPRINT_COMPONENTS_PLONK_VERIFIER_DFRI_PROOF_INPUT_TYPE_HPP
+
+#include <algorithm>
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <limits>
 #include <map>
+#include <stdexcept>
+#include <utility>
+#include <vector>
 
-#include <nil/crypto3/math/polynomial/polynomial.hpp>
-#include <nil/crypto3/math/algorithms/calculate_domain_set.hpp>
+#include <nil/crypto3/zk/snark/arithmetization/plonk/variable.hpp>
 
-#include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
-#include <nil/crypto3/zk/snark/systems/plonk/placeholder/preprocessor.hpp>
-#include <nil/crypto3/zk/snark/systems/plonk/placeholder/proof.hpp>
+namespace nil::blueprint::components::detail {
+    // The recursive verifier opens one pair per polynomial in each binary FRI round.
+    template<typename Field>
+    struct dfri_component_params {
+        using val = typename Field::value_type;
 
-namespace nil {
-    namespace blueprint {
-        namespace components {
-            namespace detail {
-                // Internal structure that doesn't depend on commitment scheme types
-                // Parts from fri_params that are useful for this component
-                template<typename BlueprintFieldType>
-                struct dfri_component_params {
-                    using val = typename BlueprintFieldType::value_type;
+        dfri_component_params() = default;
 
-                    template<typename FRIParamsType>
-                    dfri_component_params(const FRIParamsType &other) :
-                        r(other.r), lambda(other.lambda), omega(other.D[0]->get_domain_element(1)),
-                        domain_size(other.D[0]->size()), max_degree(other.max_degree) {
+        template<typename FRIParams>
+        dfri_component_params(const FRIParams &other) : r(other.r), lambda(other.lambda), max_degree(other.max_degree) {
+            if (other.D.empty() || !other.D.front() || other.use_grinding || other.step_list.size() != r ||
+                !std::all_of(other.step_list.begin(), other.step_list.end(), [](auto step) { return step == 1; })) {
+                throw std::invalid_argument("The recursive verifier requires binary FRI rounds without grinding");
+            }
+            domain_size = other.D.front()->size();
+            omega = other.D.front()->get_domain_element(1);
+        }
+
+        std::size_t initial_path_length() const {
+            if (domain_size < 4 || !std::has_single_bit(domain_size)) {
+                throw std::invalid_argument("Invalid FRI domain size");
+            }
+            return std::bit_width(domain_size) - 2;
+        }
+
+        std::size_t final_polynomial_size() const {
+            if (r == 0 || r > initial_path_length() || max_degree >= domain_size) {
+                throw std::invalid_argument("Invalid FRI round count or degree bound");
+            }
+            return (max_degree >> r) + 1;
+        }
+
+        void check_batches(const std::map<std::size_t, std::size_t> &batch_sizes) const {
+            if (lambda == 0 || batch_sizes.empty() ||
+                std::any_of(batch_sizes.begin(), batch_sizes.end(),
+                            [](const auto &batch) { return batch.second == 0; })) {
+                throw std::invalid_argument("FRI requires queries and nonempty polynomial batches");
+            }
+        }
+
+        std::size_t r = 0;
+        std::size_t lambda = 0;
+        val omega {};
+        std::size_t domain_size = 0;
+        std::size_t max_degree = 0;
+    };
+
+    template<typename Field>
+    class dfri_proof_input_vars {
+    public:
+        using val = typename Field::value_type;
+        using var = crypto3::zk::snark::plonk_variable<val>;
+
+        dfri_proof_input_vars() = default;
+
+        dfri_proof_input_vars(const dfri_component_params<Field> &params,
+                              const std::map<std::size_t, std::size_t> &batch_sizes,
+                              std::size_t evaluation_points_amount,
+                              const std::map<std::pair<std::size_t, std::size_t>, std::vector<std::size_t>> &eval_map) {
+            std::size_t cur = 0;
+            initial_transcript_state = next_input(cur);
+            for (const auto &[id, count] : batch_sizes) {
+                commitments[id] = next_input(cur);
+                commitments_vector.push_back(commitments.at(id));
+            }
+            allocate(evaluation_points, evaluation_points_amount, cur);
+            for (const auto &[id, count] : batch_sizes) {
+                for (std::size_t i = 0; i < count; ++i) {
+                    const auto entry = eval_map.find({id, i});
+                    if (entry == eval_map.end() || entry->second.empty()) {
+                        throw std::invalid_argument("Missing FRI evaluation points");
                     }
-
-                    dfri_component_params() {
+                    for (const auto point : entry->second) {
+                        if (point >= evaluation_points_amount) {
+                            throw std::invalid_argument("FRI evaluation point index out of range");
+                        }
+                        evaluations.push_back(next_input(cur));
                     }
+                }
+            }
+            allocate_fri(params, batch_sizes, cur);
+        }
 
-                    std::size_t r;
-                    std::size_t lambda;
-                    val omega;
-                    std::size_t domain_size;
-                    std::size_t initial_merkle_proof_size;
-                    std::size_t max_degree;
-                };
+        // Placeholder derives its transcript and evaluation points inside the circuit.
+        // The FRI suffix always starts at the caller's next public input row.
+        void allocate_fri(const dfri_component_params<Field> &params,
+                          const std::map<std::size_t, std::size_t> &batch_sizes, std::size_t &cur) {
+            params.check_batches(batch_sizes);
+            const auto depth = params.initial_path_length();
+            const auto coefficients = params.final_polynomial_size();
+            std::size_t polynomials = 0;
+            for (const auto &[id, count] : batch_sizes) {
+                polynomials += count;
+            }
+            std::size_t round_hashes = 0;
+            for (std::size_t i = 0; i < params.r; ++i) {
+                round_hashes += depth - i;
+            }
+            allocate(fri_roots, params.r, cur);
+            allocate(final_polynomial, coefficients, cur);
+            initial_proof_values.resize(params.lambda);
+            merkle_tree_positions.resize(params.lambda);
+            initial_proof_hashes.resize(params.lambda);
+            round_proof_values.resize(params.lambda);
+            round_proof_hashes.resize(params.lambda);
+            for (std::size_t q = 0; q < params.lambda; ++q) {
+                allocate(initial_proof_values[q], 2 * polynomials, cur);
+                allocate(merkle_tree_positions[q], depth, cur);
+                allocate(initial_proof_hashes[q], batch_sizes.size() * depth, cur);
+                allocate(round_proof_values[q], 2 * params.r, cur);
+                allocate(round_proof_hashes[q], round_hashes, cur);
+            }
+        }
 
-                template<typename BlueprintFieldType>
-                class dfri_proof_input_vars {
-                public:
-                    using val = typename BlueprintFieldType::value_type;
-                    using var = nil::crypto3::zk::snark::plonk_variable<val>;
+        // Build references only after allocation, so copies never point into the source object.
+        std::vector<std::reference_wrapper<var>> all_vars() {
+            std::vector<std::reference_wrapper<var>> vars;
+            auto append = [&](std::vector<var> &values) { vars.insert(vars.end(), values.begin(), values.end()); };
+            if (initial_transcript_state.type != var::column_type::uninitialized) {
+                vars.emplace_back(initial_transcript_state);
+            }
+            append(commitments_vector);
+            append(evaluation_points);
+            append(evaluations);
+            append(fri_roots);
+            append(final_polynomial);
+            for (std::size_t q = 0; q < initial_proof_values.size(); ++q) {
+                append(initial_proof_values[q]);
+                append(merkle_tree_positions[q]);
+                append(initial_proof_hashes[q]);
+                append(round_proof_values[q]);
+                append(round_proof_hashes[q]);
+            }
+            return vars;
+        }
 
-                    template<typename FRIParamsType>
-                    dfri_proof_input_vars(
-                        const FRIParamsType &fri_params,
-                        const std::map<std::size_t, std::size_t> &batches_sizes,
-                        std::size_t evaluation_points_amount,
-                        const std::map<std::pair<std::size_t, std::size_t>, std::vector<std::size_t>> &eval_map) :
-                        var_vector({}) {
-                        std::size_t cur = 0;
+        var initial_transcript_state;
+        std::map<std::size_t, var> commitments;
+        std::vector<var> commitments_vector;
+        std::vector<var> evaluation_points;
+        std::vector<var> evaluations;
+        std::vector<var> fri_roots;
+        std::vector<var> final_polynomial;
+        std::vector<std::vector<var>> initial_proof_values;
+        std::vector<std::vector<var>> merkle_tree_positions;
+        std::vector<std::vector<var>> initial_proof_hashes;
+        std::vector<std::vector<var>> round_proof_values;
+        std::vector<std::vector<var>> round_proof_hashes;
 
-                        // transcript initial state
-                        initial_transcript_state = var(0, cur++, false, var::column_type::public_input);
-                        var_vector.push_back(initial_transcript_state);
+    private:
+        static var next_input(std::size_t &cur) {
+            if (cur > std::numeric_limits<std::int32_t>::max()) {
+                throw std::invalid_argument("FRI public input row out of range");
+            }
+            return var(0, cur++, false, var::column_type::public_input);
+        }
 
-                        // commitments
-                        for (const auto &[k, v] : batches_sizes) {
-                            commitments[k] = var(0, cur++, false, var::column_type::public_input);
-                            commitments_vector.push_back(commitments[k]);
-                            var_vector.push_back(commitments[k]);
-                        }
-                        // evaluation points
-                        for (std::size_t i = 0; i < evaluation_points_amount; i++) {
-                            evaluation_points.push_back(var(0, cur++, false, var::column_type::public_input));
-                            var_vector.push_back(evaluation_points[i]);
-                        }
-
-                        // evaluations
-                        for (const auto &[k, v] : batches_sizes) {
-                            for (std::size_t i = 0; i < v; i++) {
-                                for (std::size_t j = 0; j < eval_map.at({k, i}).size(); j++) {
-                                    evaluations.push_back(var(0, cur++, false, var::column_type::public_input));
-                                    var_vector.push_back(evaluations[evaluations.size() - 1]);
-                                }
-                            }
-                        }
-                        // FRI roots
-                        for (std::size_t i = 0; i < fri_params.r; i++) {
-                            fri_roots.push_back(var(0, cur++, false, var::column_type::public_input));
-                            var_vector.push_back(fri_roots[i]);
-                        }
-                        // Final polynomial
-                        std::size_t final_polynomial_size =
-                            std::pow(2, std::log2(fri_params.max_degree + 1) - fri_params.r + 1) - 2;
-                        for (std::size_t i = 0; i < final_polynomial_size; i++) {
-                            final_polynomial.push_back(var(0, cur++, false, var::column_type::public_input));
-                            var_vector.push_back(final_polynomial[i]);
-                        }
-
-                        // Query proofs
-                        merkle_tree_positions.resize(fri_params.lambda);
-                        initial_proof_values.resize(fri_params.lambda);
-                        initial_proof_hashes.resize(fri_params.lambda);
-                        round_proof_values.resize(fri_params.lambda);
-                        round_proof_hashes.resize(fri_params.lambda);
-                        for (std::size_t q = 0; q < fri_params.lambda; q++) {
-                            // Initial proof values
-                            initial_proof_values[q] = {};
-                            for (const auto &[k, v] : batches_sizes) {
-                                for (std::size_t i = 0; i < v; i++) {
-                                    auto val0 = var(0, cur++, false, var::column_type::public_input);
-                                    auto val1 = var(0, cur++, false, var::column_type::public_input);
-                                    initial_proof_values[q].push_back(val0);
-                                    initial_proof_values[q].push_back(val1);
-                                    var_vector.push_back(val0);
-                                    var_vector.push_back(val1);
-                                }
-                            }
-                            // Initial proof positions
-                            merkle_tree_positions[q].resize(log2(fri_params.domain_size) - 1);
-                            for (std::size_t j = 0; j < log2(fri_params.domain_size) - 1; j++) {
-                                var pos_var = var(0, cur++, false, var::column_type::public_input);
-                                merkle_tree_positions[q][j] = pos_var;
-                                var_vector.push_back(pos_var);
-                            }
-                            // Initial proof hashes
-                            for (std::size_t j = 0; j < batches_sizes.size() * (log2(fri_params.domain_size) - 1);
-                                 j++) {
-                                var hash_var = var(0, cur++, false, var::column_type::public_input);
-                                var_vector.push_back(hash_var);
-                                initial_proof_hashes[q].push_back(hash_var);
-                            }
-                            // Round proof values
-                            for (std::size_t j = 0; j < fri_params.r; j++) {
-                                var y0_var = var(0, cur++, false, var::column_type::public_input);
-                                var y1_var = var(0, cur++, false, var::column_type::public_input);
-                                var_vector.push_back(y0_var);
-                                var_vector.push_back(y1_var);
-                                round_proof_values[q].push_back(y0_var);
-                                round_proof_values[q].push_back(y1_var);
-                            }
-                            // Round proof hashes
-                            for (std::size_t i = 0; i < fri_params.r; i++) {
-                                for (std::size_t j = 0; j < log2(fri_params.domain_size) - 1 - i; j++) {
-                                    var hash_var = var(0, cur++, false, var::column_type::public_input);
-                                    var_vector.push_back(hash_var);
-                                    round_proof_hashes[q].push_back(hash_var);
-                                }
-                            }
-                        }
-                    }
-
-                    dfri_proof_input_vars() : var_vector({}) {
-                    }
-
-                    // Information of dFRI test setup or result of earlier placeholder work.
-                    var initial_transcript_state;
-                    std::map<std::size_t, var> commitments;    // Reserved for placeholder compatibility.
-                    std::vector<var> commitments_vector;       // It's more convenient for hash computation
-                    std::vector<var> evaluation_points;
-
-                    // Proof itself.
-                    std::vector<var> fri_roots;
-                    std::vector<var> evaluations;
-                    std::vector<std::vector<var>> merkle_tree_positions;    // Lambda merkle positions
-                    std::vector<std::vector<var>> initial_proof_values;
-                    // 2 x Lambda x |bathes_sizes_sum| initial proof values
-                    std::vector<std::vector<var>> initial_proof_hashes;
-                    // 2 x Lambda x (exteneded_domain size log - 1) initial proof hashes
-                    std::vector<std::vector<var>> round_proof_values;
-                    // Keep all values for all rounds into single array
-                    std::vector<std::vector<var>> round_proof_hashes;
-                    // Keep all hashes for all rounds into single array,=
-                    std::vector<var> final_polynomial;    // Keep all hashes for all rounds into single array,=
-
-                    std::vector<std::reference_wrapper<var>> all_vars() {
-                        return var_vector;
-                    }
-
-                private:
-                    std::vector<std::reference_wrapper<var>> var_vector;    // Just all variables
-                    std::size_t length;
-                };
-            }    // namespace detail
-        }    // namespace components
-    }    // namespace blueprint
-}    // namespace nil
+        static void allocate(std::vector<var> &values, std::size_t count, std::size_t &cur) {
+            values.clear();
+            values.reserve(count);
+            for (std::size_t i = 0; i < count; ++i) {
+                values.push_back(next_input(cur));
+            }
+        }
+    };
+}    // namespace nil::blueprint::components::detail
 
 #endif

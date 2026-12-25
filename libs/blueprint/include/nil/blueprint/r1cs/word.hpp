@@ -84,7 +84,7 @@ namespace nil::blueprint::r1cs {
         }
 
         /** Construct a circuit constant. Reject negative inputs and values that do not fit. */
-        template<detail::integer_bound Integer>
+        template<detail::IntegerBound Integer>
         static word constant(const builder_type &builder, const Integer &input) {
             const auto value = detail::evaluate_integer(input);
             if (value < 0) {

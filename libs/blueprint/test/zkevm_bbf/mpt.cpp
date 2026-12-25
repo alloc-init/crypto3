@@ -44,7 +44,8 @@
 
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
-// #include <nil/blueprint/zkevm_bbf/mpt.hpp>
+#include <nil/blueprint/zkevm_bbf/loaders/ethereum_authenticated_trie.hpp>
+#include <nil/blueprint/zkevm_bbf/loaders/ethereum_l1_json.hpp>
 #include <nil/blueprint/zkevm_bbf/mpt_leaf.hpp>
 #include <nil/blueprint/zkevm_bbf/mpt_dynamic.hpp>
 
@@ -128,49 +129,31 @@ public:
     }
 
     template<typename field_type>
-    void test_zkevm_mpt(std::string data_source, std::size_t max_mpt_size, bool expected_result = true) {
-        bool result = test_bbf_component<field_type, mpt_dynamic>("mpt_dynamic",    //  Circuit name
-                                                                  {},
-                                                                  read_mpt_input<field_type>(data_source),
-                                                                  max_mpt_size    //  Maximum size of mpt circuit
-        );
-        BOOST_CHECK((!check_satisfiability && !generate_proof) || result == expected_result);    // Max_rw, Max_mpt
+    void test_zkevm_mpt(const std::string &data_source) {
+        const auto input = read_mpt_input<field_type>(data_source);
+        // One Keccak table row per node plus a padding row, even for multi-block RLP messages.
+        const auto capacity = std::max<std::size_t>(8, input.nodes_vector.size() + 1);
+        BOOST_TEST_CONTEXT(data_source) {
+            BOOST_CHECK((test_bbf_component<field_type, mpt_dynamic>("mpt_dynamic", {}, input, capacity)));
+        }
+    }
+
+    mpt_query leaf_query(const boost::property_tree::ptree &query) {
+        leaf_node_data leaf {string_to_zkevm_word(query.get<std::string>("original_key")), {}};
+        const auto &fields = query.get_child("node");
+        BOOST_REQUIRE_EQUAL(fields.size(), 2u);
+        leaf.data[0] = string_to_zkevm_word(fields.front().second.data());
+        leaf.data[1] = string_to_zkevm_word(fields.back().second.data());
+        return {query.get<std::size_t>("offset"), query.get<std::size_t>("selector", 0), std::move(leaf)};
     }
 
     template<typename field_type>
-    void test_zkevm_mpt_leaf(std::string data_source,
-                             mpt_type type,    // fix this
-                             std::size_t max_mpt_leaf_size,
-                             bool expected_result = true) {
-        using input_type = typename mpt_leaf_node<field_type, GenerationStage::assignment>::input_type;
-        input_type input;
+    void test_zkevm_mpt_leaf(const boost::property_tree::ptree &queries, mpt_type type, std::size_t capacity) {
+        typename mpt_leaf_node<field_type, GenerationStage::assignment>::input_type input;
         input.rlc_challenge = 68;
-        boost::property_tree::ptree queries_data = load_json_input(data_source);
-
-        for (const auto &v : queries_data) {
-            boost::property_tree::ptree query = v.second;
-            std::size_t offset = std::stoi(query.get_child("offset").data());
-            std::size_t selector = 0;
-            if (query.get_child_optional("selector"))
-                selector = std::stoi(query.get_child_optional("selector")->data());
-            boost::property_tree::ptree node = query.get_child("node");
-            auto original_key = string_to_zkevm_word(query.get_child("original_key").data());
-            leaf_node_data l = {original_key, {}};
-            int i = 0;
-            for (const auto &w : node) {
-                std::string node_value = w.second.data();
-                l.data[i++] = string_to_zkevm_word(node_value);
-            }
-            mpt_query single_query = {offset, selector, l};
-            input.queries.push_back(single_query);
-        }
-        bool result =
-            test_bbf_component<field_type, mpt_leaf_node>("mpt_leaf_node",      //  Circuit name
-                                                          {},                   //  Public input
-                                                          input,                //  Assignment input (paths to prove)
-                                                          max_mpt_leaf_size,    //  Maximum size of mpt circuit,
-                                                          type);
-        BOOST_CHECK((!check_satisfiability && !generate_proof) || result == expected_result);    // Max_rw, Max_mpt
+        for (const auto &row : queries)
+            input.queries.push_back(leaf_query(row.second));
+        BOOST_CHECK((test_bbf_component<field_type, mpt_leaf_node>("mpt_leaf_node", {}, input, capacity, type)));
     }
 };
 
@@ -216,21 +199,78 @@ BOOST_AUTO_TEST_CASE(extension_rlp_lengths) {
     }
 }
 BOOST_AUTO_TEST_CASE(one_mpt_path) {
-    test_zkevm_mpt<field_type>("mpt_storage_path_0.json", 500);
-    test_zkevm_mpt<field_type>("mpt_storage_two_leaves_batch_0.json", 500);
-    test_zkevm_mpt<field_type>("mpt_account_no_leaf_batch_0.json", 2000);
-    test_zkevm_mpt<field_type>("mpt_extension_0.json", 500);
-    test_zkevm_mpt<field_type>("mpt_extension_batch.json", 2000);
-    test_zkevm_mpt<field_type>("mpt_extension_long_0.json", 50);
-    test_zkevm_mpt<field_type>("mpt_extension_long_1.json", 50);
-    // test_zkevm_mpt<field_type>("mpt_account_batch_no_leaf_22140742.json", 25000); // uncomment only if you really
-    // want to wait three hours:)
+    for (unsigned i = 0; i < 4; ++i)
+        test_zkevm_mpt<field_type>("mpt_storage_path_" + std::to_string(i) + ".json");
+    test_zkevm_mpt<field_type>("mpt_storage_two_leaves_batch_0.json");
+    test_zkevm_mpt<field_type>("mpt_account_no_leaf_batch_0.json");
+    for (unsigned i = 0; i < 10; ++i)
+        test_zkevm_mpt<field_type>("mpt_extension_" + std::to_string(i) + ".json");
+    test_zkevm_mpt<field_type>("mpt_extension_batch.json");
+    test_zkevm_mpt<field_type>("mpt_extension_long_0.json");
+    test_zkevm_mpt<field_type>("mpt_extension_long_1.json");
+    test_zkevm_mpt<field_type>("mpt_account_batch_no_leaf_22140742.json");
 }
 BOOST_AUTO_TEST_CASE(mpt_leafs) {
-    test_zkevm_mpt_leaf<field_type>("mpt_leaf_storage.json", mpt_type::storage_trie, 20);
-    test_zkevm_mpt_leaf<field_type>("mpt_leaf_account.json", mpt_type::account_trie, 20);
-    //   test_zkevm_mpt_leaf<field_type>("mpt_leaf_account_22140743.json", mpt_type::account_trie, 1200); // very slow!
-    //   test_zkevm_mpt_leaf<field_type>("mpt_leaf_account_22140742.json", mpt_type::account_trie, 1200); // veryyy
-    //   slow!
+    test_zkevm_mpt_leaf<field_type>(load_json_input("mpt_leaf_storage.json"), mpt_type::storage_trie, 20);
+    test_zkevm_mpt_leaf<field_type>(load_json_input("mpt_leaf_account.json"), mpt_type::account_trie, 20);
+    test_zkevm_mpt_leaf<field_type>(load_json_input("mpt_leaf_account_22140743.json"), mpt_type::account_trie, 1200);
+}
+
+BOOST_AUTO_TEST_CASE(mainnet_account_openings_22140742) {
+    // All nonempty references in this account witness are hashes. Reconstruct
+    // canonical RLP and authenticate each leaf against the shared block root.
+    const auto paths = load_json_input("mpt_account_batch_no_leaf_22140742.json");
+    const auto queries = load_json_input("mpt_leaf_account_22140742.json");
+    auto encode = [](const boost::property_tree::ptree &fields) {
+        std::vector<mpt::bytes> items;
+        for (const auto &field : fields)
+            items.push_back(ethereum_rlp::encode_bytes(ethereum_hex_bytes(field.second.data())));
+        return ethereum_rlp::encode_list(items);
+    };
+    ethereum_authenticated_trie::proof_type witness;
+    for (const auto &row : paths.get_child("nodes")) {
+        const auto &raw = witness.emplace_back(encode(row.second.get_child("inners")));
+        BOOST_REQUIRE(mpt::ethereum_state_trie_policy<> {}.witness_hash(raw) ==
+                      ethereum_block_identity(row.second.get<std::string>("hash")));
+    }
+    for (const auto &row : queries)
+        witness.push_back(encode(row.second.get_child("node")));
+
+    ethereum_keccak_claims claims;
+    const auto root = ethereum_block_identity(paths.get<std::string>("root"));
+    const ethereum_authenticated_trie trie(root, witness, claims);
+    boost::property_tree::ptree present;
+    std::vector<mpt_query> absent;
+    for (const auto &row : queries) {
+        const auto &fields = row.second.get_child("node");
+        const auto address = row.second.get<std::string>("original_key");
+        ethereum_authenticated_trie::proof_type visited;
+        const auto value = trie.get(ethereum_hex_bytes(address), &visited);
+        BOOST_REQUIRE(!visited.empty());
+        BOOST_REQUIRE(visited.back() == encode(fields));
+        // Three addresses each have two queries ending at a neighboring leaf.
+        const bool missing = address == "4271b4df4e7e57230c25584bd4a49cc06234da1e" ||
+                             address == "301cd0fedeb6b0bac56f4a65378f5980192dee99" ||
+                             address == "f4304c48fb432ff7a577cd1dde7ba031db144b72";
+        if (missing) {
+            BOOST_REQUIRE(value.empty());
+            absent.push_back(leaf_query(row.second));
+        } else {
+            BOOST_REQUIRE(value == ethereum_hex_bytes(fields.back().second.data()));
+            present.push_back(row);
+        }
+    }
+
+    BOOST_REQUIRE_EQUAL(present.size(), 1059u);
+    BOOST_REQUIRE_EQUAL(absent.size(), 6u);
+    test_zkevm_mpt_leaf<field_type>(present, mpt_type::account_trie, 1200);
+
+    // Check rejection independently, so a single divergent key cannot mask the others.
+    circuit_builder<field_type, mpt_leaf_node, std::size_t, mpt_type> builder(1, mpt_type::account_trie);
+    for (const auto &query : absent) {
+        mpt_leaf_node<field_type, GenerationStage::assignment>::input_type input {{query}, 68};
+        auto [assignment, component, desc] = builder.assign(input);
+        BOOST_CHECK(!builder.is_satisfied(assignment, {.thread_pool_size = 2}));
+    }
 }
 BOOST_AUTO_TEST_SUITE_END()

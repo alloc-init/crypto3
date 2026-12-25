@@ -1,5 +1,9 @@
 #pragma once
 
+#include <nil/crypto3/hash/algorithm/hash.hpp>
+#include <nil/crypto3/hash/poseidon.hpp>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
+#include <nil/blueprint/bbf/components/hashes/poseidon/plonk/poseidon.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/subcomponents/nil_trie_membership.hpp>
 
 namespace nil::blueprint::bbf::zkevm_big_field {
@@ -9,7 +13,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     class nil_refund_account_creation : public generic_component<Field, stage> {
         using base = generic_component<Field, stage>;
         using membership = nil_trie_membership<Field, stage>;
-        using hash = nil_poseidon_bytes<Field, stage>;
+        using hash = components::poseidon<Field, stage, nil_byte_policy>;
         using kind = nil_state_path::kind;
         using typename base::context_type;
         using typename base::TYPE;
@@ -93,7 +97,8 @@ namespace nil::blueprint::bbf::zkevm_big_field {
                 std::vector<std::uint8_t> bytes;
                 for (const auto &cell : proof.front())
                     bytes.push_back(static_cast<std::uint8_t>(cell.to_integral()));
-                const auto digest = nil_poseidon_hash(bytes);
+                using hash_type = crypto3::hashes::poseidon<nil_byte_policy>;
+                const hash_type::digest_type digest = crypto3::hash<hash_type>(bytes);
                 std::copy(digest.begin(), digest.end(), updated_root.begin());
             }
             for (std::size_t i = 0; i < 32; ++i)

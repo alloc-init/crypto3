@@ -37,7 +37,7 @@
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
-#include <nil/blueprint/components/systems/snark/plonk/flexible/constant_pow.hpp>
+#include <nil/blueprint/components/systems/snark/plonk/verifier/constant_pow.hpp>
 
 #include "./test_plonk_component.hpp"
 
@@ -64,7 +64,7 @@ using AssignmentType = nil::blueprint::assignment<ArithmetizationType>;
 using value_type = typename BlueprintFieldType::value_type;
 using var = nil::crypto3::zk::snark::plonk_variable<value_type>;
 
-using component_type = nil::blueprint::components::flexible_constant_pow<ArithmetizationType, BlueprintFieldType>;
+using component_type = nil::blueprint::components::constant_pow<ArithmetizationType, BlueprintFieldType>;
 
 typename component_type::input_type instance_input;
 

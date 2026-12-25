@@ -8,6 +8,9 @@
 #include <utility>
 
 #include <nil/blueprint/zkevm_bbf/big_field/circuits/nil_storage_replacement.hpp>
+#include <nil/blueprint/zkevm_bbf/types/mpt_policies.hpp>
+#include <nil/crypto3/hash/poseidon.hpp>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
 #include <nil/blueprint/zkevm_bbf/types/nil_mpt_trace.hpp>
 
 namespace nil::blueprint::bbf {
@@ -24,53 +27,19 @@ namespace nil::blueprint::bbf {
                                                     std::span<const std::uint8_t> before_value,
                                                     std::span<const std::uint8_t> after_value, const word &before_root,
                                                     const word &after_root) {
-            replacement_path result {nil_state_path::parse(proof.path, proof.key, after_value.size()), proof.path};
-            std::size_t depth = 0;
-            auto next_nibble = [&] {
-                const auto i = depth++;
-                return (proof.key[i / 2] >> (i % 2 == 0 ? 4 : 0)) & 15;
-            };
-            std::span<const std::uint8_t> expected = after_root;
-            for (std::size_t i = 0; i < proof.path.size(); ++i) {
-                const auto &step = result.shape.nodes[i];
-                const auto &raw = proof.path[i];
-                if (!std::ranges::equal(nil_poseidon_hash(raw), expected)) {
-                    throw std::invalid_argument("Nil post-state proof reference differs from node digest");
-                }
-                if (step.type == nil_state_path::kind::branch) {
-                    ++depth;    // parse selected this branch slot from the proof key
-                } else {
-                    if (step.nibbles % 2 && raw[14] != next_nibble()) {
-                        throw std::invalid_argument("Nil proof path differs from embedded key");
-                    }
-                    for (std::size_t j = 0; j < step.nibbles / 2; ++j) {
-                        auto high = next_nibble();
-                        if (raw[15 + j] != 16 * high + next_nibble()) {
-                            throw std::invalid_argument("Nil proof path differs from embedded key");
-                        }
-                    }
-                }
-                expected = std::span(raw).subspan(step.payload_offset(),
-                                                  step.type == nil_state_path::kind::leaf ? after_value.size() : 32);
-            }
-            if (!std::ranges::equal(expected, after_value) || before_value.size() != after_value.size()) {
-                throw std::invalid_argument("Nil trace value differs from authenticated leaf");
-            }
-            // Existing 32-byte slots and fixed-width accounts preserve the
-            // entire topology. Reinsert the old bytes and rehash only this path.
-            std::span<const std::uint8_t> replacement = before_value;
-            word digest;
-            for (std::size_t i = result.before.size(); i-- > 0;) {
-                auto &node = result.before[i];
-                std::copy(replacement.begin(), replacement.end(),
-                          node.begin() + result.shape.nodes[i].payload_offset());
-                digest = nil_poseidon_hash(node);
-                replacement = digest;
-            }
-            if (digest != before_root) {
+            auto shape = nil_state_path::parse(proof.path, proof.key, after_value.size());
+            mpt::nil_authenticated_trie<crypto3::hashes::poseidon<nil_byte_policy>> trie(after_root, proof.path);
+            nodes visited;
+            const auto value = trie.get(proof.key, &visited);
+            if (visited != proof.path || !std::ranges::equal(value, after_value) ||
+                before_value.size() != after_value.size())
+                throw std::invalid_argument("Nil trace path or value differs from authenticated leaf");
+
+            // Only fixed-width replacements preserve the shape used by the circuit.
+            trie.set(proof.key, before_value);
+            if (trie.root() != before_root)
                 throw std::invalid_argument("Nil reconstructed membership path differs from pre-state root");
-            }
-            return result;
+            return {std::move(shape), trie.prove(proof.key)};
         }
 
         inline void check_key(const word &reported, const word &embedded) {

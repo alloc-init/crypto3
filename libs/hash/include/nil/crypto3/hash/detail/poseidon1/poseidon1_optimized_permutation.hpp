@@ -26,7 +26,7 @@ namespace nil {
                  * This permutation is algebraically equivalent to poseidon1_permutation, but evaluates the
                  * partial-round section with optimized constants and sparse matrices.
                  */
-                template<poseidon1_policy_type PolicyType>
+                template<Poseidon1Policy PolicyType>
                 class poseidon1_optimized_permutation {
                     using policy_type = PolicyType;
                     using constants_type = poseidon1_optimized_constants<policy_type>;

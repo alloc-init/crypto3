@@ -54,12 +54,7 @@ namespace nil::blueprint::bbf {
         }
     };
 
-    // struct mpt_path {
-    //     zkevm_word_type slotNumber; // TODO change this
-    //     std::vector<mpt_node> proof;
-    // };
-
-    class mpt_nodes_vector : public std::vector<mpt_node> { };
+    using mpt_nodes_vector = std::vector<mpt_node>;
 
     template<typename FieldType, GenerationStage stage>
     using node_private_input =

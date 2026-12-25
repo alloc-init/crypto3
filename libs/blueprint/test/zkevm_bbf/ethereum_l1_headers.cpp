@@ -21,6 +21,10 @@ namespace {
         return out;
     }
 
+    digest fixture_hash(view encoded) {
+        return nil::crypto3::hash<ethereum_keccak>(encoded.begin(), encoded.end());
+    }
+
     digest hash_from(const bytes &b) {
         if (b.size() != 32)
             throw std::invalid_argument("Expected fixture digest");
@@ -123,7 +127,7 @@ BOOST_AUTO_TEST_CASE(paris_receipt_log_order_and_bloom) {
         std::array<std::uint8_t, 256> block_bloom {};
         block_bloom[0] = 0x80;    // A bit set by a previous transaction.
         const auto receipt = paris_receipt(type, 54321, true, logs, block_bloom);
-        BOOST_CHECK(keccak(receipt) == hash_from(hex(expected[type])));
+        BOOST_CHECK(fixture_hash(receipt) == hash_from(hex(expected[type])));
         const auto fields = split_list(view(receipt).subspan(type ? 1 : 0));
         auto combined = fixed_string<256>(fields.at(2));
         combined[0] |= 0x80;
@@ -134,7 +138,8 @@ BOOST_AUTO_TEST_CASE(paris_receipt_log_order_and_bloom) {
     block_bloom[17] = 0x04;
     const auto previous = block_bloom;
     const auto reverted = paris_receipt(1, 60000, false, logs, block_bloom);
-    BOOST_CHECK(keccak(reverted) == hash_from(hex("df4e902ac22a0ea5c8b54d4bc6580a5c2844a6479891fe39b270f84d31f88d83")));
+    BOOST_CHECK(fixture_hash(reverted) ==
+                hash_from(hex("df4e902ac22a0ea5c8b54d4bc6580a5c2844a6479891fe39b270f84d31f88d83")));
     BOOST_CHECK(block_bloom == previous);
     logs.back().topics.emplace_back();
     BOOST_CHECK_THROW(paris_receipt(1, 60000, true, logs, block_bloom), std::invalid_argument);
@@ -187,13 +192,13 @@ BOOST_AUTO_TEST_CASE(fixture_header_link_signed_transaction_and_receipt) {
           replace_field(block, 14, encode_bytes(bytes(8, 1))),
           replace_field(block, 15, encode_uint(uint_value(fields[15]) + 1))}) {
         BOOST_CHECK_THROW(
-            validate_ethereum_paris_transfer(parent, changed, tx, receipt, parent_hash, keccak(changed), chain),
+            validate_ethereum_paris_transfer(parent, changed, tx, receipt, parent_hash, fixture_hash(changed), chain),
             std::invalid_argument);
     }
     const auto bad_receipt = replace_field(receipt, 0, encode_uint(0));
     const auto failed = replace_field(block, 5, encode_bytes(ethereum_paris_detail::singleton_trie_root(bad_receipt)));
     BOOST_CHECK_THROW(
-        validate_ethereum_paris_transfer(parent, failed, tx, bad_receipt, parent_hash, keccak(failed), chain),
+        validate_ethereum_paris_transfer(parent, failed, tx, bad_receipt, parent_hash, fixture_hash(failed), chain),
         std::invalid_argument);
 }
 
@@ -235,7 +240,7 @@ BOOST_AUTO_TEST_CASE(authenticated_paris_blockhash_window) {
     BOOST_CHECK(history.query(zkevm_word_type(height - 1) + (zkevm_word_type(1) << 192)) == 0);
     BOOST_CHECK(history.query(height - 257) == 0);
     BOOST_CHECK_THROW((ethereum_paris_block_history(current, anchor, {current})), std::invalid_argument);
-    BOOST_CHECK_THROW((ethereum_paris_block_history(current, keccak(parent))), std::invalid_argument);
+    BOOST_CHECK_THROW((ethereum_paris_block_history(current, fixture_hash(parent))), std::invalid_argument);
 
     // At the Merge boundary, the execution checkpoint can authenticate PoW
     // ancestor headers, whose difficulty and nonce differ from Paris.
@@ -246,20 +251,20 @@ BOOST_AUTO_TEST_CASE(authenticated_paris_blockhash_window) {
         auto header = replace_field(parent, 0, encode_bytes(previous));
         header = replace_field(header, 7, encode_uint(100));
         header = replace_field(header, 8, encode_uint(first_paris - 256 + i));
-        previous = keccak(header);
+        previous = fixture_hash(header);
         ancestors.push_back(std::move(header));
     }
-    const auto oldest = keccak(ancestors.front());
+    const auto oldest = fixture_hash(ancestors.front());
     std::reverse(ancestors.begin(), ancestors.end());
     auto child = replace_field(current, 0, encode_bytes(previous));
     child = replace_field(child, 8, encode_uint(first_paris));
-    const ethereum_paris_block_history merged(child, keccak(child), ancestors);
+    const ethereum_paris_block_history merged(child, fixture_hash(child), ancestors);
     const auto table = merged.records({first_paris - 256, first_paris - 257, first_paris});
     BOOST_CHECK(table[0].second == zkevm_word_from_bytes(bytes(oldest.begin(), oldest.end())));
     BOOST_CHECK(table[1].second == 0 && table[2].second == 0);
     ancestors.front() = replace_field(ancestors.front(), 8, encode_uint(first_paris - 2));
-    child = replace_field(child, 0, encode_bytes(keccak(ancestors.front())));
-    BOOST_CHECK_THROW((ethereum_paris_block_history(child, keccak(child), ancestors)), std::invalid_argument);
+    child = replace_field(child, 0, encode_bytes(fixture_hash(ancestors.front())));
+    BOOST_CHECK_THROW((ethereum_paris_block_history(child, fixture_hash(child), ancestors)), std::invalid_argument);
 }
 
 BOOST_AUTO_TEST_CASE(first_mainnet_paris_header_links_to_the_terminal_pow_anchor) {
@@ -278,8 +283,9 @@ BOOST_AUTO_TEST_CASE(first_mainnet_paris_header_links_to_the_terminal_pow_anchor
     BOOST_CHECK(history.query(pos.number - 1) ==
                 nil::blueprint::zkevm_word_from_bytes(bytes(parent_hash.begin(), parent_hash.end())));
     parent = replace_field(parent, 12, encode_bytes(bytes {0x42}));
-    child = replace_field(child, 0, encode_bytes(keccak(parent)));
-    BOOST_CHECK_THROW(validate_headers(parent, child, keccak(parent), keccak(child), 1), std::invalid_argument);
+    child = replace_field(child, 0, encode_bytes(fixture_hash(parent)));
+    BOOST_CHECK_THROW(validate_headers(parent, child, fixture_hash(parent), fixture_hash(child), 1),
+                      std::invalid_argument);
 }
 
 BOOST_AUTO_TEST_CASE(paris_bn254_precompiles_match_reference_client) {

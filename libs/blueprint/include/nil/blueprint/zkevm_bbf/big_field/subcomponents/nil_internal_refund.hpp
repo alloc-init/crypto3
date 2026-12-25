@@ -8,6 +8,8 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
+#include <nil/blueprint/zkevm_bbf/types/nil_byte_policy.hpp>
+#include <nil/blueprint/bbf/components/hashes/poseidon/plonk/poseidon.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/subcomponents/nil_refund_account_creation.hpp>
 #include <nil/blueprint/zkevm_bbf/types/nil_receipt_ssz.hpp>
 #include <nil/blueprint/zkevm_bbf/types/nil_transaction_ssz.hpp>
@@ -21,7 +23,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
         using base = generic_component<Field, stage>;
         using creation = nil_refund_account_creation<Field, stage>;
         using membership = nil_trie_membership<Field, stage>;
-        using hash = nil_poseidon_bytes<Field, stage>;
+        using hash = components::poseidon<Field, stage, nil_byte_policy>;
         using typename base::context_type;
         static constexpr auto account_size = nil_smart_contract_layout::encoded_size;
         static constexpr std::size_t balance_offset = 21;

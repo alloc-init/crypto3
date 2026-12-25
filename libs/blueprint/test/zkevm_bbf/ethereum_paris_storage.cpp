@@ -12,7 +12,7 @@ namespace {
 
     struct storage_fixture {
         ethereum_keccak_claims claims;
-        const digest empty = keccak(encode_bytes({}));
+        const digest empty = mpt::ethereum_state_trie_policy<> {}.empty_root();
         ethereum_authenticated_trie trie {empty, {}, claims};
     };
 }    // namespace
@@ -20,7 +20,7 @@ namespace {
 BOOST_FIXTURE_TEST_CASE(secure_slot_keys_and_committed_values_match_py_trie, storage_fixture) {
     // HexaryTrie[keccak(key.to_bytes(32, 'big'))] = rlp.encode(value).
     const integer max_word = (integer(1) << 256) - 1;
-    auto storage = trie.storage_trie(empty);
+    auto storage = trie.with_root(empty);
     paris_storage first(storage);
     std::uint64_t gas = 44300;
     BOOST_REQUIRE(first.store(0, 128, gas));
@@ -35,7 +35,7 @@ BOOST_FIXTURE_TEST_CASE(secure_slot_keys_and_committed_values_match_py_trie, sto
                 integer("0x245574800b528a78b194986baf0fd78df56e218209224d8553fb41b85af066ce"));
 
     // A later transaction can authenticate the previous write without a new witness.
-    auto next = trie.storage_trie(storage.root());
+    auto next = trie.with_root(storage.root());
     paris_storage second(next);
     gas = 5000;
     BOOST_REQUIRE(second.load(0, value, gas));
