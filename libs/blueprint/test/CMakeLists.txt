@@ -65,9 +65,17 @@ foreach(TEST_FILE IN ITEMS
         utils/connectedness_check
         private_input
         component_batch
+        r1cs/chacha20_poly1305
         r1cs/circuit_builder
+        r1cs/keccak
+        r1cs/mlkem768
         r1cs/arithmetic
-        r1cs/word)
+        r1cs/packing
+        r1cs/word
+        r1cs/rfc9162_sha256
+        r1cs/sha256
+        r1cs/hkdf_sha256
+)
     define_blueprint_test(${TEST_FILE})
 endforeach()
 
