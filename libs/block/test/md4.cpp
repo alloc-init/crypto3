@@ -24,37 +24,22 @@
 
 #define BOOST_TEST_MODULE md4_cipher_test
 
-#include <iostream>
-#include <unordered_map>
-
 #include <boost/test/unit_test.hpp>
-#include <boost/test/data/test_case.hpp>
-#include <boost/test/data/monomorphic.hpp>
 
 #include <nil/crypto3/block/md4.hpp>
 
-#include <nil/crypto3/block/algorithm/encrypt.hpp>
-#include <nil/crypto3/block/algorithm/decrypt.hpp>
-
-using namespace nil::crypto3;
-using namespace nil::crypto3::block;
-
-struct state_adder {
-    template<typename T>
-    void operator()(T &s1, T const &s2) {
-        typedef typename T::size_type size_type;
-        size_type n = (s2.size() < s1.size() ? s2.size() : s1.size());
-        for (typename T::size_type i = 0; i < n; ++i) {
-            s1[i] += s2[i];
-        }
-    }
-};
-
-BOOST_TEST_DONT_PRINT_LOG_VALUE(md4::block_type)
-
-BOOST_AUTO_TEST_SUITE(md4_test_suite)
+using nil::crypto3::block::md4;
 
 BOOST_AUTO_TEST_CASE(md4_single_block_encrypt1) {
-}
+    // The padded "abc" block and initial state from RFC 1320.
+    md4::key_type message{};
+    message[0] = 0x80636261;
+    message[14] = 24;
+    const md4::block_type initial{0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476};
+    // Subtract the initial state from the digest words to undo feed-forward.
+    const md4::block_type expected{0x12bc25a3, 0x630a7626, 0x4f4fe461, 0x8d405204};
 
-BOOST_AUTO_TEST_SUITE_END()
+    const md4 cipher(message);
+    BOOST_CHECK(cipher.encrypt(initial) == expected);
+    BOOST_CHECK(cipher.decrypt(expected) == initial);
+}

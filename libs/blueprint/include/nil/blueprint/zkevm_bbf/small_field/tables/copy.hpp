@@ -23,7 +23,10 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <stdexcept>
+
 #include <nil/blueprint/zkevm_bbf/types/copy_event.hpp>
+#include <nil/blueprint/zkevm_bbf/types/hashed_buffers.hpp>
 
 namespace nil::blueprint::bbf::zkevm_small_field {
     template<typename FieldType, GenerationStage stage>
@@ -40,18 +43,17 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
 
         struct input_type {
-            std::conditional_t<stage == GenerationStage::ASSIGNMENT, std::vector<copy_event>, std::monostate>
+            std::conditional_t<stage == GenerationStage::assignment, std::vector<copy_event>, std::monostate>
                 copy_events;
-            std::conditional_t<stage == GenerationStage::ASSIGNMENT, zkevm_keccak_buffers, std::monostate> bytecodes;
+            std::conditional_t<stage == GenerationStage::assignment, zkevm_keccak_buffers, std::monostate> bytecodes;
         };
 
         // For connection with upper-level circuits
         std::vector<TYPE> src_type;
-        std::vector<TYPE>
-            src_id;    // For memory, calldata, returndata it would be call_id,
-                       // For bytecode it's bytecode_id
-                       // It cannot be keccak for now.
-                       // If we need to prove that some data is a part of keccak buffer make it similar to dst_id
+        std::vector<TYPE> src_id;    // For memory, calldata, returndata it would be call_id,
+        // For bytecode it's bytecode_id
+        // It cannot be keccak for now.
+        // If we need to prove that some data is a part of keccak buffer make it similar to dst_id
         std::vector<TYPE> src_counter_1;
         std::vector<TYPE> src_counter_2;
         std::vector<TYPE> dst_type;
@@ -87,8 +89,10 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             const auto &input = complex_input.copy_events;
             const auto &bytecodes = complex_input.bytecodes;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                BOOST_ASSERT(input.size() < max_copy_events);
+            if constexpr (stage == GenerationStage::assignment) {
+                if (input.size() >= max_copy_events) {
+                    throw std::invalid_argument("Copy events exceed the copy summary capacity");
+                }
 
                 std::map<zkevm_word_type, std::size_t> bytecode_ids;
                 for (std::size_t index = 0; index < bytecodes.get_data().size(); index++) {
@@ -143,6 +147,20 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 lookup_columns.push_back(i);
             }
             lookup_table("zkevm_copy", lookup_columns, 0, max_copy_events);
+        }
+
+        static std::vector<TYPE> return_copy_lookup(const TYPE &call_id, const TYPE &memory_offset,
+                                                    const TYPE &memory_rw_counter, const TYPE &length) {
+            std::vector<TYPE> result(get_witness_amount());
+            result[src_type_index] = copy_op_to_num(copy_operand_type::memory);
+            result[src_id_index] = call_id;
+            result[src_counter_1_index] = memory_offset;
+            result[src_counter_2_index] = memory_rw_counter;
+            result[dst_type_index] = copy_op_to_num(copy_operand_type::returndata);
+            result[dst_counter_1_index - 1] = call_id;
+            result[dst_counter_2_index] = memory_rw_counter + length;
+            result[length_index] = length;
+            return result;
         }
 
         static std::vector<TYPE> codecopy_lookup(TYPE src_id,

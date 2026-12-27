@@ -39,7 +39,6 @@ using nil::blueprint::components::detail::boolean_op_component;
 namespace nil {
     namespace blueprint {
         namespace components {
-
             /*
                 The following logical operations do NOT perform any checks on the input values.
             */
@@ -50,7 +49,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class logic_not<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public boolean_op_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, 1> {
-
                 using value_type = typename BlueprintFieldType::value_type;
 
             public:
@@ -79,6 +77,7 @@ namespace nil {
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
                     return component_type::get_rows_amount(witness_amount);
                 }
+
                 const std::size_t rows_amount = get_rows_amount(this->witness_amount());
                 const std::string component_name = "logic_not";
 
@@ -113,7 +112,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class logic_and<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public boolean_op_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, 2> {
-
                 using value_type = typename BlueprintFieldType::value_type;
 
             public:
@@ -142,6 +140,7 @@ namespace nil {
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
                     return component_type::get_rows_amount(witness_amount);
                 }
+
                 const std::size_t rows_amount = get_rows_amount(this->witness_amount());
                 const std::string component_name = "logic_and";
 
@@ -176,7 +175,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class logic_or<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public boolean_op_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, 2> {
-
                 using value_type = typename BlueprintFieldType::value_type;
 
             public:
@@ -205,6 +203,7 @@ namespace nil {
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
                     return component_type::get_rows_amount(witness_amount);
                 }
+
                 const std::size_t rows_amount = get_rows_amount(this->witness_amount());
                 const std::string component_name = "logic_or";
 
@@ -239,7 +238,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class logic_xor<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public boolean_op_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, 2> {
-
                 using value_type = typename BlueprintFieldType::value_type;
 
             public:
@@ -268,6 +266,7 @@ namespace nil {
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
                     return component_type::get_rows_amount(witness_amount);
                 }
+
                 const std::size_t rows_amount = get_rows_amount(this->witness_amount());
                 const std::string component_name = "logic_xor";
 
@@ -302,7 +301,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class logic_nand<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public boolean_op_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, 2> {
-
                 constexpr static const std::uint32_t WitnessesAmount = 3;
 
                 using value_type = typename BlueprintFieldType::value_type;
@@ -333,6 +331,7 @@ namespace nil {
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
                     return component_type::get_rows_amount(witness_amount);
                 }
+
                 const std::size_t rows_amount = get_rows_amount(this->witness_amount());
                 const std::string component_name = "logic_nand";
 
@@ -367,7 +366,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class logic_nor<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public boolean_op_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, 2> {
-
                 using value_type = typename BlueprintFieldType::value_type;
 
             public:
@@ -396,6 +394,7 @@ namespace nil {
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
                     return component_type::get_rows_amount(witness_amount);
                 }
+
                 const std::size_t rows_amount = get_rows_amount(this->witness_amount());
                 const std::string component_name = "logic_nor";
 
@@ -432,7 +431,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class select<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public boolean_op_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, 3> {
-
                 using value_type = typename BlueprintFieldType::value_type;
 
             public:

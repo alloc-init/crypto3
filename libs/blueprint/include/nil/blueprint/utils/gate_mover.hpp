@@ -36,7 +36,6 @@ namespace nil {
         template<typename BlueprintFieldType>
         class gate_mover : public boost::static_visitor<nil::crypto3::zk::snark::expression<
                                nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>>> {
-
             using var = nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
             std::function<var(var)> var_mover;
 
@@ -49,26 +48,26 @@ namespace nil {
             gate_mover(std::function<var(var)> var_mover_) : var_mover(var_mover_) {
             }
 
-            expression visit(const expression& expr) {
+            expression visit(const expression &expr) {
                 return boost::apply_visitor(*this, expr.get_expr());
             }
 
-            expression operator()(const term_type& term) {
+            expression operator()(const term_type &term) {
                 std::vector<var> vars;
                 auto coeff = term.get_coeff();
-                for (const auto& var : term.get_vars()) {
+                for (const auto &var : term.get_vars()) {
                     vars.emplace_back(var_mover(var));
                 }
                 term_type result(vars, coeff);
                 return result;
             }
 
-            expression operator()(const pow_operation& pow) {
+            expression operator()(const pow_operation &pow) {
                 expression base = boost::apply_visitor(*this, pow.get_expr().get_expr());
                 return pow_operation(base, pow.get_power());
             }
 
-            expression operator()(const binary_arithmetic_operation& op) {
+            expression operator()(const binary_arithmetic_operation &op) {
                 expression left = boost::apply_visitor(*this, op.get_expr_left().get_expr());
                 expression right = boost::apply_visitor(*this, op.get_expr_right().get_expr());
                 switch (op.get_op()) {

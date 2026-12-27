@@ -222,8 +222,8 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_sha256_process) {
                 typename BlueprintFieldType::value_type(2).pow(32).to_integral())};
     auto result_check = [result_state](AssignmentType &assignment, component_type::result_type &real_res) {
         for (std::size_t i = 0; i < 8; i++) {
-            assert(result_state[i] == typename ArithmetizationType::field_type::integral_type(
-                                          var_value(assignment, real_res.output_state[i]).to_integral()));
+            BOOST_REQUIRE(result_state[i] == typename ArithmetizationType::field_type::integral_type(
+                                                 var_value(assignment, real_res.output_state[i]).to_integral()));
         }
     };
     typename component_type::input_type instance_input = {input_state_var, input_words_var};
@@ -236,7 +236,8 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_sha256_process) {
         s - 9, s + 9, s + 10, s - 10, s + 11, s - 11, s + 12, s - 12};
     auto output = component_type::calculate(input_state, input_words);
     for (std::size_t i = 0; i < 8; i++) {
-        assert(result_state[i] == typename ArithmetizationType::field_type::integral_type(output[i].to_integral()));
+        BOOST_REQUIRE(result_state[i] ==
+                      typename ArithmetizationType::field_type::integral_type(output[i].to_integral()));
     }
 
     component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8}, {0}, {});
@@ -244,6 +245,63 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_sha256_process) {
         component_instance, desc, public_input, result_check, instance_input);
     crypto3::test_empty_component<component_type, BlueprintFieldType, hash_type, Lambda>(
         component_instance, desc, public_input, result_check, instance_input);
+}
+
+BOOST_AUTO_TEST_CASE(sha256_round_and_feed_forward_wiring) {
+    using field_type = crypto3::algebra::curves::pallas::base_field_type;
+    using circuit_type = crypto3::zk::snark::plonk_constraint_system<field_type>;
+    using component_type = blueprint::components::sha256_process<circuit_type>;
+    using var = component_type::var;
+    component_type component({0, 1, 2, 3, 4, 5, 6, 7, 8}, {0}, {});
+    component_type::input_type input;
+    for (std::size_t i = 0; i < input.input_state.size(); ++i) {
+        input.input_state[i] = var(0, i, false, var::column_type::public_input);
+    }
+    for (std::size_t i = 0; i < input.input_words.size(); ++i) {
+        input.input_words[i] = var(0, i + 8, false, var::column_type::public_input);
+    }
+    blueprint::circuit<circuit_type> circuit;
+    blueprint::assignment<circuit_type> assignment(9, 1, 1, 50);
+    for (const auto &table : component.component_lookup_tables()) {
+        circuit.reserve_table(table.first);
+    }
+    constexpr std::size_t start = 11;
+    auto result = generate_circuit(component, circuit, assignment, input, start);
+    const auto &wires = circuit.copy_constraints();
+    auto check_wire = [&](var a, var b) {
+        crypto3::zk::snark::plonk_copy_constraint<field_type> expected(a, b);
+        BOOST_CHECK_MESSAGE(std::find(wires.begin(), wires.end(), expected) != wires.end(),
+                            "Missing SHA-256 copy constraint between " << a << " and " << b);
+    };
+    constexpr auto schedule = start + component_type::input_rows;
+    auto round = [&](std::size_t k) { return schedule + 48 * 5 + 8 * k; };
+
+    check_wire(input.input_words[0], var(3, round(0) + 3, false));
+    check_wire(var(0, schedule + (37 - 16) * 5 + 2, false), var(3, round(37) + 3, false));
+    check_wire(var(1, start + 1, false), var(1, round(0) + 5, false));         // sparse B
+    check_wire(var(1, start + 6, false), var(0, round(0) + 3, false));         // sparse G
+    check_wire(var(2, round(33) + 5, false), var(1, round(37) + 3, false));    // D
+    check_wire(var(4, round(33) + 3, false), var(2, round(37) + 3, false));    // H
+    for (std::size_t i = 0; i < 4; ++i) {
+        check_wire(var(2, round(63 - i) + 5, false), var(4 + i, round(64), false));
+        check_wire(var(4, round(63 - i) + 3, false), var(4 + i, round(64) + 2, false));
+    }
+    for (std::size_t i = 0; i < result.output_state.size(); ++i) {
+        check_wire(result.output_state[i], var(3 + 4 * (i % 2), round(64) + 4 + i / 2, false));
+    }
+
+    using checker = blueprint::satisfiability_checker<field_type>;
+    for (std::size_t i = 0; i < input.input_state.size() + input.input_words.size(); ++i) {
+        assignment.public_input(0, i) = i + 1;
+    }
+    const auto word_limit = field_type::value_type(2).pow(32);
+    assignment.public_input(0, 8) = word_limit - 1;
+    generate_assignments(component, assignment, input, start);
+    BOOST_REQUIRE(checker::is_satisfied(circuit, assignment, {.thread_pool_size = 2}));
+
+    assignment.public_input(0, 8) = word_limit;
+    generate_assignments(component, assignment, input, start);
+    BOOST_CHECK(!checker::is_satisfied(circuit, assignment, {.thread_pool_size = 2}));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

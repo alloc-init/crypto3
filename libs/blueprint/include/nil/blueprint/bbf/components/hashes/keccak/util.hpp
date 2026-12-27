@@ -70,13 +70,13 @@ typename BlueprintFieldType::value_type calculateRLC(std::vector<std::uint8_t> d
 
 template<typename BlueprintFieldType>
 std::array<typename BlueprintFieldType::value_type, 4>
-    sparsed_64bits_to_4_chunks(typename BlueprintFieldType::value_type num) {
+sparsed_64bits_to_4_chunks(typename BlueprintFieldType::value_type num) {
     using integral_type = typename BlueprintFieldType::integral_type;
     using value_type = typename BlueprintFieldType::value_type;
     integral_type n(num.to_integral());
     integral_type mask = (integral_type(1) << 48) - 1;
 
-    std::array<typename BlueprintFieldType::value_type, 4> result;
+    std::array < typename BlueprintFieldType::value_type, 4 > result;
     result[3] = value_type(n & mask);
     n >>= 48;
     result[2] = value_type(n & mask);

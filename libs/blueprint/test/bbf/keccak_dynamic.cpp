@@ -56,7 +56,7 @@ void test_keccaks(
     auto [at, A, desc] = B.assign({rnd.alg_random_engines.template get_alg_engine<BlueprintFieldType>()(), input});
     bool is_satisfied = B.is_satisfied(at);
     std::cout << "Is_satisfied = " << is_satisfied << std::endl;
-    assert(is_satisfied);
+    BOOST_REQUIRE(is_satisfied);
 }
 
 template<typename BlueprintFieldType>

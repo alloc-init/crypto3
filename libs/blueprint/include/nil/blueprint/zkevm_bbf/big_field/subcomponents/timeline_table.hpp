@@ -41,7 +41,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
     public:
         using typename generic_component<FieldType, stage>::TYPE;
         using input_type = typename std::
-            conditional<stage == GenerationStage::ASSIGNMENT, std::vector<timeline_item>, std::nullptr_t>::type;
+            conditional<stage == GenerationStage::assignment, std::vector<timeline_item>, std::nullptr_t>::type;
         using integral_type =
             boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
 
@@ -59,7 +59,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
         timeline_table(context_type &context_object, const input_type &input, std::size_t max_timeline) :
             generic_component<FieldType, stage>(context_object), rw_id(max_timeline), rw_table_selector(max_timeline),
             state_table_selector(max_timeline), internal_counter(max_timeline) {
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto timeline = input;
                 BOOST_ASSERT(timeline.size() <= max_timeline);
                 // BOOST_ASSERT(timeline[0].op == rw_operation_type::start);

@@ -25,73 +25,78 @@
 
 #define BOOST_TEST_MODULE blueprint_plonk_combined_inner_product_test
 
+#include <array>
+#include <cstdint>
+#include <numeric>
+#include <vector>
+
 #include <boost/test/unit_test.hpp>
 
 #include <nil/crypto3/algebra/curves/pallas.hpp>
 #include <nil/crypto3/algebra/fields/arithmetic_params/pallas.hpp>
-
-#include <nil/crypto3/hash/algorithm/hash.hpp>
-#include <nil/crypto3/hash/sha2.hpp>
 #include <nil/crypto3/hash/keccak.hpp>
-#include <nil/crypto3/algebra/random_element.hpp>
-
-#include <nil/crypto3/zk/snark/arithmetization/plonk/params.hpp>
 #include <nil/blueprint/components/algebra/fields/plonk/combined_inner_product.hpp>
 
-#include <nil/blueprint/blueprint/plonk/circuit.hpp>
-#include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include "../../../test_plonk_component.hpp"
 
-using namespace nil::crypto3;
+namespace {
+    using namespace nil;
+    using field = crypto3::algebra::curves::pallas::base_field_type;
+    using value = field::value_type;
+    using hash = crypto3::hashes::keccak_1600<256>;
 
-BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
+    template<std::size_t K, std::size_t Width, typename Layout = blueprint::witness_layout::fixed<10>>
+    void check_inner_product(value xi, value r) {
+        using component = blueprint::components::plonk_combined_inner_product<field, K, Layout>;
+        using var = typename component::var;
+        std::array<std::uint32_t, Width> wires;
+        std::iota(wires.rbegin(), wires.rend(), 0);
+        component instance(wires, {0}, {});
+        const auto selectors = component::get_gate_manifest(Width).get_gates_amount();
+        crypto3::zk::snark::plonk_table_description<field> desc(Width, 1, 1, selectors);
+
+        typename component::input_type input;
+        std::vector<value> public_input;
+        auto bind = [&](value v) {
+            public_input.push_back(v);
+            return var(0, public_input.size() - 1, false, var::column_type::public_input);
+        };
+        input.xi = bind(xi);
+        input.r = bind(r);
+        value expected = 0, power = 1;
+        for (std::size_t i = 0; i < K; ++i) {
+            const value a = i + 1, b = 2 * i * i + 3;
+            input.f_zeta1[i] = bind(a);
+            input.f_zeta2[i] = bind(b);
+            expected += power * (a + r * b);
+            power *= xi;
+        }
+
+        const auto check = [expected](auto &table, const auto &result) {
+            BOOST_REQUIRE_EQUAL(var_value(table, result.output), expected);
+        };
+        crypto3::test_component<component, field, hash, 2>(instance, desc, public_input, check, input);
+
+        if constexpr (K == 11) {
+            const crypto3::plonk_test_custom_assigner<component, field> alter_output(
+                [](const auto &part, auto &table, const auto &args, auto row) {
+                    auto result = blueprint::components::generate_assignments(part, table, args, row);
+                    table.witness(result.output.index, result.output.rotation) += 1;
+                    return result;
+                });
+            crypto3::test_component_to_fail_custom_assignments<component, field, hash, 2>(
+                instance, desc, public_input,
+                [expected](auto &table, const auto &result) {
+                    BOOST_REQUIRE_EQUAL(var_value(table, result.output), expected + 1);
+                },
+                alter_output, input);
+        }
+    }
+}    // namespace
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_combined_inner_product) {
-    auto start = std::chrono::high_resolution_clock::now();
-
-    using curve_type = algebra::curves::pallas;
-    using BlueprintFieldType = typename curve_type::base_field_type;
-    constexpr std::size_t WitnessColumns = 15;
-    constexpr std::size_t PublicInputColumns = 1;
-    constexpr std::size_t ConstantColumns = 1;
-    constexpr std::size_t SelectorColumns = 1;
-    constexpr std::size_t k = 11;
-    using ArithmetizationParams =
-        zk::snark::plonk_arithmetization_params<WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns>;
-    using ArithmetizationType = zk::snark::plonk_constraint_system<BlueprintFieldType>;
-    using AssignmentType = blueprint::assignment<ArithmetizationType>;
-    using hash_type = nil::crypto3::hashes::keccak_1600<256>;
-    constexpr std::size_t Lambda = 1;
-
-    using var = zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
-
-    using component_type = zk::components::combined_inner_product<ArithmetizationType, k, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
-                                                                  10, 11, 12, 13, 14>;
-
-    std::array<var, k> input_var_zeta1;
-    std::array<var, k> input_var_zeta2;
-    std::vector<typename BlueprintFieldType::value_type> public_input;
-    for (std::size_t i = 0; i < k; i++) {
-        input_var_zeta1[i] = var(0, 2 * i, false, var::column_type::public_input);
-        input_var_zeta2[i] = var(0, 2 * i + 1, false, var::column_type::public_input);
-        public_input.push_back(algebra::random_element<BlueprintFieldType>());
-        public_input.push_back(algebra::random_element<BlueprintFieldType>());
-    }
-
-    var xi = var(0, 2 * k, false, var::column_type::public_input);
-    var r = var(0, 2 * k + 1, false, var::column_type::public_input);
-    public_input.push_back(algebra::random_element<BlueprintFieldType>());
-    public_input.push_back(algebra::random_element<BlueprintFieldType>());
-
-    typename component_type::params_type params = {input_var_zeta1, input_var_zeta2, xi, r};
-
-    auto result_check = [](AssignmentType &assignment, component_type::result_type &real_res) { };
-
-    test_component<component_type, BlueprintFieldType, hash_type, Lambda>(params, public_input, result_check);
-
-    auto duration =
-        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now() - start);
-    std::cout << "combined_inner_product_component: " << duration.count() << "ms" << std::endl;
+    check_inner_product<1, 10>(0, 7);
+    check_inner_product<8, 10>(5, 0);
+    check_inner_product<11, 15>(3, 7);
+    check_inner_product<50, 18, nil::blueprint::witness_layout::flexible>(-value(11), 9);
 }
-
-BOOST_AUTO_TEST_SUITE_END()

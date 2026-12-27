@@ -24,76 +24,87 @@
 
 #pragma once
 
-#include <numeric>
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
 
-#include <nil/blueprint/zkevm_bbf/small_field/opcodes/abstract_opcode.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/opcodes/base_cost_stack_push.hpp>
 
 namespace nil::blueprint::bbf::zkevm_small_field {
     template<typename FieldType, GenerationStage stage>
     class zkevm_codesize_bbf : generic_component<FieldType, stage> {
         using typename generic_component<FieldType, stage>::context_type;
         using generic_component<FieldType, stage>::allocate;
-        using generic_component<FieldType, stage>::copy_constrain;
         using generic_component<FieldType, stage>::constrain;
         using generic_component<FieldType, stage>::lookup;
-        using generic_component<FieldType, stage>::lookup_table;
-
-    public:
         using typename generic_component<FieldType, stage>::TYPE;
 
-        zkevm_codesize_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state) :
-            generic_component<FieldType, stage>(context_object, false) {
-            // !Not finished
-            // TODO: Append lookup to transaction circuit when it is ready
-            // TYPE codesize;
-            // if constexpr( stage == GenerationStage::ASSIGNMENT ){
-            //     codesize = current_state.codesize();
-            // }
-            // allocate(codesize, 0, 0);
+    public:
+        zkevm_codesize_bbf(context_type &context, const opcode_input_type<FieldType, stage> &state) :
+            generic_component<FieldType, stage>(context, false) {
+            constexpr std::size_t limb_base = 1 << 16;
+            using integral_type = typename FieldType::integral_type;
+            const integral_type field_limit = FieldType::modulus - 1u;
+            const integral_type limb_limit = std::numeric_limits<std::uint32_t>::max();
+            const auto max_size = std::size_t(std::min(field_limit, limb_limit));
+            const auto bound_low = max_size % limb_base;
+            const auto bound_high = max_size / limb_base;
 
-            // if constexpr( stage == GenerationStage::CONSTRAINTS ){
-            //     constrain(current_state.pc_next() - current_state.pc(0) - 1);                   // PC transition
-            //     constrain(current_state.gas(0) - current_state.gas_next() - 2);                 // GAS transition
-            //     constrain(current_state.stack_size_next() - current_state.stack_size(0) - 1);   // stack_size
-            //     transition constrain(current_state.memory_size(0) - current_state.memory_size_next());     //
-            //     memory_size transition constrain(current_state.rw_counter_next() - current_state.rw_counter(0) - 1);
-            //     // rw_counter transition
+            std::array<TYPE, 16> value {};
+            auto &low = value[15];
+            auto &high = value[14];
+            TYPE remaining_low, remaining_high, carry;
+            if constexpr (stage == GenerationStage::assignment) {
+                const auto size = state.bytecode_size();
+                if (size > max_size) {
+                    throw std::out_of_range("CODESIZE must fit in the zkEVM field and two 16-bit limbs");
+                }
+                const auto remaining = max_size - size;
+                low = size % limb_base;
+                high = size / limb_base;
+                remaining_low = remaining % limb_base;
+                remaining_high = remaining / limb_base;
+                carry = size % limb_base > bound_low;
+            }
 
-            //     // CODESIZE is correct for current call_id
-            //     lookup(rw_256_table<FieldType, stage>::call_context_read_only_one_chunk_lookup(
-            //         current_state.call_id(0),
-            //         std::size_t(call_context_field::calldata_size),
-            //         codesize
-            //     ), "zkevm_rw_256");
+            allocate(low, 0, 0);
+            allocate(high, 1, 0);
+            allocate(remaining_low, 2, 0);
+            allocate(remaining_high, 3, 0);
+            allocate(carry, 4, 0);
 
-            //     // CODESIZE was successfully written to stack
-            //     lookup(rw_256_table<FieldType, stage>::stack_one_chunk_lookup(
-            //         current_state.call_id(0),
-            //         current_state.stack_size(0),
-            //         current_state.rw_counter(0),
-            //         TYPE(1),                                               // is_write
-            //         codesize
-            //     ), "zkevm_rw_256");
-            // }
+            // Bound the limbs before reconstructing the header length in one field element.
+            constrain(carry * (carry - 1));
+            constrain(low + remaining_low - bound_low - carry * limb_base);
+            constrain(high + remaining_high + carry - bound_high);
+
+            if constexpr (stage == GenerationStage::constraints) {
+                lookup({TYPE(1), TYPE(0), low + high * limb_base, TYPE(0), state.bytecode_id(0)}, "zkevm_bytecode");
+            }
+
+            auto push_context = context.subcontext({5, 6, 7, 8, 9}, 0, 1);
+            zkevm_base_cost_stack_push<FieldType, stage> push(push_context, state, value);
         }
     };
 
     template<typename FieldType>
     class zkevm_codesize_operation : public opcode_abstract<FieldType> {
     public:
-        virtual std::size_t rows_amount() override {
+        std::size_t rows_amount() override {
             return 1;
         }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_codesize_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
+
+        void fill_context(typename generic_component<FieldType, GenerationStage::assignment>::context_type &context,
+                          const opcode_input_type<FieldType, GenerationStage::assignment> &current_state) override {
+            zkevm_codesize_bbf<FieldType, GenerationStage::assignment> opcode(context, current_state);
         }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_codesize_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
+
+        void fill_context(typename generic_component<FieldType, GenerationStage::constraints>::context_type &context,
+                          const opcode_input_type<FieldType, GenerationStage::constraints> &current_state) override {
+            zkevm_codesize_bbf<FieldType, GenerationStage::constraints> opcode(context, current_state);
         }
     };
 }    // namespace nil::blueprint::bbf::zkevm_small_field

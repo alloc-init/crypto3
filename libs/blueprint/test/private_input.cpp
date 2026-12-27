@@ -75,7 +75,7 @@ void test_add(const typename FieldType::value_type &a, const typename FieldType:
         std::cout << "expected: " << expected_res << "\n";
         std::cout << "real    : " << var_value(assignment, real_res.output) << "\n\n";
 #endif
-        assert(expected_res == var_value(assignment, real_res.output));
+        BOOST_REQUIRE(expected_res == var_value(assignment, real_res.output));
     };
 
     component_type component_instance({0, 1, 2}, {}, {});
@@ -116,14 +116,14 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_private_input_copy_constraints) {
          public_2 = var(0, 1, false, var::column_type::public_input);
 
     bp.add_copy_constraint({private_1, private_2});
-    BOOST_ASSERT(bp.copy_constraints().size() == 0);
+    BOOST_REQUIRE(bp.copy_constraints().size() == 0);
 
     bp.add_copy_constraint({private_1, public_1});
-    BOOST_ASSERT(bp.copy_constraints().size() == 0);
+    BOOST_REQUIRE(bp.copy_constraints().size() == 0);
 
     bp.add_copy_constraint({public_2, private_2});
-    BOOST_ASSERT(bp.copy_constraints().size() == 0);
+    BOOST_REQUIRE(bp.copy_constraints().size() == 0);
 
     bp.add_copy_constraint({public_1, public_2});
-    BOOST_ASSERT(bp.copy_constraints().size() == 1);
+    BOOST_REQUIRE(bp.copy_constraints().size() == 1);
 }

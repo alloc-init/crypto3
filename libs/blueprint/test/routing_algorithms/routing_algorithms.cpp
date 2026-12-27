@@ -29,12 +29,12 @@
 
 #include <boost/test/unit_test.hpp>
 
-#include <cassert>
+#include <cmath>
 
 #include <nil/crypto3/zk/snark/routing/as_waksman.hpp>
 #include <nil/crypto3/zk/snark/routing/benes.hpp>
 
-using namespace nil::crypto3::zk;
+using namespace nil::crypto3::zk::snark;
 
 /**
  * Test Benes network routing for all permutations on 2^static_cast<std::size_t>(std::ceil(std::log2(N))) elements.
@@ -44,7 +44,7 @@ void test_benes(const std::size_t N) {
 
     do {
         const benes_routing routing = get_benes_routing(permutation);
-        assert(valid_benes_routing(permutation, routing));
+        BOOST_REQUIRE(valid_benes_routing(permutation, routing));
     } while (permutation.next_permutation());
 }
 
@@ -56,7 +56,7 @@ void test_as_waksman(const std::size_t N) {
 
     do {
         const as_waksman_routing routing = get_as_waksman_routing(permutation);
-        assert(valid_as_waksman_routing(permutation, routing));
+        BOOST_REQUIRE(valid_as_waksman_routing(permutation, routing));
     } while (permutation.next_permutation());
 }
 

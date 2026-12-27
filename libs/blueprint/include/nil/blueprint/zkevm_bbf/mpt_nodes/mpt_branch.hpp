@@ -25,6 +25,7 @@
 #pragma once
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
@@ -36,7 +37,6 @@
 #include <nil/blueprint/zkevm_bbf/types/mpt_trie.hpp>
 
 namespace nil::blueprint::bbf {
-
     template<typename FieldType, GenerationStage stage>
     class mpt_branch : public generic_component<FieldType, stage> {
         using typename generic_component<FieldType, stage>::context_type;
@@ -51,7 +51,7 @@ namespace nil::blueprint::bbf {
         using typename generic_component<FieldType, stage>::TYPE;
 
         /*
-            using private_input = typename std::conditional<stage==GenerationStage::ASSIGNMENT, mpt_node,
+            using private_input = typename std::conditional<stage==GenerationStage::assignment, mpt_node,
            std::nullptr_t>::type;
 
             struct mpt_node_input_type {
@@ -99,7 +99,6 @@ namespace nil::blueprint::bbf {
 
         mpt_branch(context_type &context_object, const input_type &input) :
             generic_component<FieldType, stage>(context_object) {
-
             std::array<TYPE, 16> child_sum_inverse;    // inverses of child hash bytes' sums
             std::array<TYPE, 16> child_is_zero;        // child_is_zero[j] = 1 if child[j] = 0...0, 0 otherwise
             std::array<TYPE, 2> node_length;           // length of the encoded node, two bytes at most, big-endian
@@ -109,7 +108,7 @@ namespace nil::blueprint::bbf {
             TYPE rlc_value_node_prefix;
             std::array<std::array<TYPE, 16>, 16> rlc_value_child;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 std::size_t count0 = 0;    // the number of zero entries in branch hashes
                 std::size_t size_of_branch, s0, s1;
                 std::vector<uint8_t> hash_input;
@@ -168,7 +167,8 @@ namespace nil::blueprint::bbf {
                 std::stringstream ss;
                 for (auto &v : n.value) {
                     // std::cout << "    value = " << std::hex << v << std::dec << std::endl;
-                    if (child_num < 16) {    // branch nodes have an empty 17-th value
+                    if (child_num < 16) {
+                        // branch nodes have an empty 17-th value
                         ss << child_num << " ";
                         std::array<std::uint8_t, 32> child_value_byte = w_to_8(v);
                         for (std::size_t i = 0; i < 32; i++) {
@@ -187,8 +187,10 @@ namespace nil::blueprint::bbf {
                 allocate(parent_hash[i]);
             }
 
-            for (std::size_t i = 0; i < 16; i++) {        // the 16 children
-                for (std::size_t b = 0; b < 32; b++) {    // the 32 bytes of each child
+            for (std::size_t i = 0; i < 16; i++) {
+                // the 16 children
+                for (std::size_t b = 0; b < 32; b++) {
+                    // the 32 bytes of each child
                     allocate(child[i][b]);
                 }
             }
@@ -210,15 +212,15 @@ namespace nil::blueprint::bbf {
                 allocate(child_accumulated_key_last_byte[i]);
             }
             for (std::size_t i = 0; i < 16; i++) {
-                child_last_nibble[i] =
-                    child_nibble_present * i;    // Yes, we need a zero column (i == 0) for the lookup table!
+                child_last_nibble[i] = child_nibble_present * i;
+                // Yes, we need a zero column (i == 0) for the lookup table!
                 allocate(child_last_nibble[i]);
             }
 
             // expressions for generating constraints
             std::array<TYPE, 16> child_sum;    // these two are non-allocated expressions:
-            std::array<TYPE, 16>
-                rlp_child;    // RLP prefixes for each child (not allocated), 128 or 160, depending on child_is_zero[j]
+            std::array<TYPE, 16> rlp_child;
+            // RLP prefixes for each child (not allocated), 128 or 160, depending on child_is_zero[j]
             std::array<TYPE, 3> rlp_node;    // RLP prefix of the entire node (not allocated)
             TYPE count0_expr;                // expression for counting 0 hashes in the node
 
@@ -227,7 +229,7 @@ namespace nil::blueprint::bbf {
                 for (std::size_t b = 0; b < 32; b++) {
                     child_sum[j] += child[j][b];
                 }
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                if constexpr (stage == GenerationStage::assignment) {
                     child_sum_inverse[j] = child_sum[j].is_zero() ? 0 : child_sum[j].inversed();
                 }
                 allocate(child_sum_inverse[j]);
@@ -248,7 +250,7 @@ namespace nil::blueprint::bbf {
             allocate(node_length[1]);
             lookup(node_length[1], "chunk_16_bits/8bits");
             constrain(256 * node_length[0] + node_length[1] - (count0_expr + 33 * (16 - count0_expr) + 1));
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 node_length_upper_inverse = node_length[0].is_zero() ? 0 : node_length[0].inversed();
             }
             allocate(node_length_upper_inverse);

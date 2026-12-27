@@ -6,7 +6,13 @@
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/abstract_opcode.hpp>
 #include <nil/blueprint/zkevm_bbf/big_field/opcodes/dummy.hpp>
 
-namespace nil::blueprint::bbf::zkevm_big_field {
-    template<typename FieldType>
-    using zkevm_staticcall_operation = zkevm_dummy_operation<FieldType>;
+namespace nil {
+    namespace blueprint {
+        namespace bbf {
+            namespace zkevm_big_field {
+                template<typename FieldType>
+                using zkevm_staticcall_operation = zkevm_dummy_operation<FieldType>;
+            }
+        }
+    }
 }

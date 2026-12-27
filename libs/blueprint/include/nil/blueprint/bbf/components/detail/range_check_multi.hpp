@@ -91,7 +91,7 @@ namespace nil {
                         TYPE X[num_chunks];
                         TYPE C[num_chunks];
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             integral_type x_integral;
                             integral_type y_integral;
 
@@ -129,7 +129,6 @@ namespace nil {
                         }
                     }
                 };
-
             }    // namespace components
         }    // namespace bbf
     }    // namespace blueprint

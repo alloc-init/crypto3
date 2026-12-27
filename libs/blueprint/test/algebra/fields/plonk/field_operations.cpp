@@ -81,7 +81,7 @@ void test_add(std::vector<typename FieldType::value_type> public_input) {
         std::cout << "expected: " << expected_res << "\n";
         std::cout << "real    : " << var_value(assignment, real_res.output) << "\n\n";
 #endif
-        assert(expected_res == var_value(assignment, real_res.output));
+        BOOST_REQUIRE(expected_res == var_value(assignment, real_res.output));
     };
 
     component_type component_instance({0, 1, 2}, {}, {});
@@ -126,7 +126,7 @@ void test_sub(std::vector<typename FieldType::value_type> public_input) {
         std::cout << "expected: " << expected_res << "\n";
         std::cout << "real    : " << var_value(assignment, real_res.output) << "\n\n";
 #endif
-        assert(expected_res == var_value(assignment, real_res.output));
+        BOOST_REQUIRE(expected_res == var_value(assignment, real_res.output));
     };
 
     component_type component_instance({0, 1, 2}, {}, {});
@@ -171,7 +171,7 @@ void test_mul(std::vector<typename FieldType::value_type> public_input) {
         std::cout << "expected: " << expected_res << "\n";
         std::cout << "real    : " << var_value(assignment, real_res.output) << "\n\n";
 #endif
-        assert(expected_res == var_value(assignment, real_res.output));
+        BOOST_REQUIRE(expected_res == var_value(assignment, real_res.output));
     };
 
     component_type component_instance({0, 1, 2}, {}, {});
@@ -212,7 +212,7 @@ void test_mul_by_const(std::vector<typename FieldType::value_type> public_input,
         std::cout << "expected: " << expected_res << "\n";
         std::cout << "real    : " << var_value(assignment, real_res.output) << "\n\n";
 #endif
-        assert(expected_res == var_value(assignment, real_res.output));
+        BOOST_REQUIRE(expected_res == var_value(assignment, real_res.output));
     };
 
     component_type component_instance({0, 1}, {0}, {}, y);
@@ -245,7 +245,7 @@ void test_div(std::vector<typename FieldType::value_type> public_input, typename
                                                           var(0, 1, false, var::column_type::public_input)};
 
     auto result_check = [&expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
-        assert(expected_res == var_value(assignment, real_res.output));
+        BOOST_REQUIRE(expected_res == var_value(assignment, real_res.output));
     };
 
     component_type component_instance({0, 1, 2, 3}, {}, {});
@@ -292,7 +292,7 @@ void test_div_or_zero(std::vector<typename FieldType::value_type> public_input) 
         std::cout << "expected: " << expected_res << "\n";
         std::cout << "real    : " << var_value(assignment, real_res.output) << "\n\n";
 #endif
-        assert(expected_res == var_value(assignment, real_res.output));
+        BOOST_REQUIRE(expected_res == var_value(assignment, real_res.output));
     };
 
     component_type component_instance({0, 1, 2, 3, 4}, {}, {});

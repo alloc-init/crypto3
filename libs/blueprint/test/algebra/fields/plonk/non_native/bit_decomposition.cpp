@@ -92,7 +92,7 @@ void test_bit_decomposition(
 #endif
         if (expected_to_pass) {
             for (std::size_t i = 0; i < real_res.output.size(); i++) {
-                assert(expected_res[i] == var_value(assignment, real_res.output[i]));
+                BOOST_REQUIRE(expected_res[i] == var_value(assignment, real_res.output[i]));
             }
         }
     };
@@ -105,8 +105,8 @@ void test_bit_decomposition(
     component_type component_instance =
         component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, BitsAmount, Mode);
 
-    assert(BitsAmount + component_instance.padding_bits_amount() + component_instance.sum_bits_amount() ==
-           WitnessColumns * component_instance.rows_amount);
+    BOOST_REQUIRE(BitsAmount + component_instance.padding_bits_amount() + component_instance.sum_bits_amount() ==
+                  WitnessColumns * component_instance.rows_amount);
 
     if (!CustomAssignments) {
         if (expected_to_pass) {
@@ -188,7 +188,7 @@ void test_decomposition_random_inputs() {
         input_integral = input_integral & integral_type((max_value - 1).to_integral());
         value_type input = value_type(input_integral);
         // Sanity check
-        assert(input < max_value);
+        BOOST_REQUIRE(input < max_value);
 
         calc_expected_and_test_bit_decomposition<BlueprintFieldType, WitnessesAmount, BitsAmount, mode::MSB>(input);
         calc_expected_and_test_bit_decomposition<BlueprintFieldType, WitnessesAmount, BitsAmount, mode::LSB>(input);
@@ -212,7 +212,7 @@ void test_decomposition_fail_random_inputs() {
         value_type random = rand();
         value_type input = max_value + (value_type(integral_type(random.to_integral()) % restriction_modulus));
         // Sanity check
-        assert(input >= max_value);
+        BOOST_REQUIRE(input >= max_value);
 
         calc_expected_and_test_bit_decomposition<BlueprintFieldType, WitnessesAmount, BitsAmount, mode::MSB>(input);
         calc_expected_and_test_bit_decomposition<BlueprintFieldType, WitnessesAmount, BitsAmount, mode::LSB>(input);

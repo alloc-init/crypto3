@@ -40,7 +40,6 @@ namespace nil {
     namespace blueprint {
         namespace components {
             namespace detail {
-
                 template<typename BlueprintFieldType>
                 std::array<std::vector<typename BlueprintFieldType::integral_type>, 2>
                     split_and_sparse(const std::vector<bool> &bits, const std::vector<std::size_t> &sizes,
@@ -66,7 +65,6 @@ namespace nil {
                 template<typename BlueprintFieldType>
                 inline typename BlueprintFieldType::integral_type cached_pow(const std::size_t base,
                                                                              const std::size_t k) {
-
                     using integral_type = typename BlueprintFieldType::integral_type;
                     using value_type = typename BlueprintFieldType::value_type;
                     static std::map<std::pair<std::size_t, std::size_t>, integral_type> cache;

@@ -62,6 +62,7 @@ set(TESTS_NAMES
         "shake"
         "static_digest"
         "poseidon"
+        "type_traits"
         "hash_to_curve"
 )
 

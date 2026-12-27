@@ -37,19 +37,16 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType>
             class basic_constraints_verifier;
 
             template<typename BlueprintFieldType>
             class basic_constraints_verifier<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
                 constexpr static const std::uint32_t ConstantsAmount = 1;
 
                 constexpr static const std::size_t rows_amount_internal(std::size_t witness_amount,
                                                                         const std::vector<std::size_t> &gate_sizes) {
-
                     std::size_t r = 0;
 
                     for (std::size_t i = 0; i < gate_sizes.size(); i++) {
@@ -97,7 +94,6 @@ namespace nil {
 
                 static gate_manifest get_gate_manifest(std::size_t witness_amount,
                                                        std::vector<std::size_t> &gate_sizes) {
-
                     std::vector<std::size_t>::iterator min_degree =
                         std::min_element(gate_sizes.begin(), gate_sizes.end());
                     std::vector<std::size_t>::iterator max_degree =
@@ -107,10 +103,8 @@ namespace nil {
                     if (*min_degree == 1 && *max_degree > *min_degree) {
                         manifest = manifest.merge_with(mul::get_gate_manifest(witness_amount))
                                        .merge_with(gate_component::get_gate_manifest(witness_amount, *max_degree - 1));
-
                     } else if (*min_degree == 1 && *min_degree == *max_degree) {
                         manifest = manifest.merge_with(mul::get_gate_manifest(witness_amount));
-
                     } else {
                         manifest =
                             manifest.merge_with(gate_component::get_gate_manifest(witness_amount, *min_degree - 1));
@@ -213,7 +207,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_basic_constraints_verifier<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t n_sl = component.gate_sizes.size();
                 std::size_t witness_amount = component.witness_amount();
                 using var = typename plonk_basic_constraints_verifier<BlueprintFieldType>::var;
@@ -231,7 +224,6 @@ namespace nil {
                 }
                 std::size_t start = 0;
                 for (std::size_t i = 0; i < n_sl; i++) {
-
                     std::size_t c_size = component.gate_sizes[i];
                     if (c_size == 1) {
                         mul mul_instance =
@@ -301,7 +293,6 @@ namespace nil {
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_basic_constraints_verifier<BlueprintFieldType>::input_type instance_input) {
-
                 return {};
             }
 
@@ -321,7 +312,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_basic_constraints_verifier<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_basic_constraints_verifier<BlueprintFieldType>::var;
 
                 typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
@@ -370,7 +360,6 @@ namespace nil {
                 }
 
                 if (n_sl > 1) {
-
                     generate_assignments_constant(component, bp, assignment, instance_input, start_row_index);
 
                     std::size_t total_deg =
@@ -410,7 +399,6 @@ namespace nil {
                 return typename plonk_basic_constraints_verifier<BlueprintFieldType>::result_type(component,
                                                                                                   start_row_index);
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

@@ -25,6 +25,12 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_words.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_transition.hpp>
+
 #include <numeric>
 #include <algorithm>
 
@@ -33,7 +39,6 @@
 #include "nil/blueprint/zkevm_bbf/types/opcode_enum.hpp"
 
 namespace nil::blueprint::bbf::zkevm_small_field {
-
     template<typename FieldType>
     class opcode_abstract;
 
@@ -61,15 +66,12 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             std::array<TYPE, 16> carries;
             TYPE carry;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                auto x = current_state.stack_top(0);
-                auto y = current_state.stack_top(1);
-                auto result = is_add ? x + y : subtract_words(x, y);
-
-                A = w_to_16_le<TYPE>(is_add ? x : result);
-                B = w_to_16_le<TYPE>(y);
-                S = w_to_16_le<TYPE>(is_add ? result : x);
-
+            if constexpr (stage == GenerationStage::assignment) {
+                const auto words =
+                    zkevm_common::addition_relation(current_state.stack_top(), current_state.stack_top(1), is_add);
+                A = w_to_16_le<TYPE>(words.lhs);
+                B = w_to_16_le<TYPE>(words.rhs);
+                S = w_to_16_le<TYPE>(words.sum);
                 carry = 0;
                 for (size_t i = 0; i < 16; ++i) {
                     carry = (A[i] + B[i] + carry >= two_16);
@@ -89,14 +91,9 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 carry = carries[i];
             }
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(1) - 1);      // PC transition
-                constrain(current_state.gas(1) - current_state.gas_next() - 3);    // GAS transition
-                constrain(current_state.stack_size(1) - current_state.stack_size_next() -
-                          1);                                                                  // stack_size transition
-                constrain(current_state.memory_size(1) - current_state.memory_size_next());    // memory_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(1) -
-                          3);    // rw_counter transition
+            if constexpr (stage == GenerationStage::constraints) {
+                zkevm_common::arithmetic_transition(context_object, current_state, 1,
+                                                    is_add ? zkevm_opcode::ADD : zkevm_opcode::SUB);
 
                 lookup(rw_256_table<FieldType, stage>::stack_16_bit_lookup_reversed(current_state.call_id(0),
                                                                                     current_state.stack_size(0) - 1,
@@ -123,29 +120,6 @@ namespace nil::blueprint::bbf::zkevm_small_field {
     };
 
     template<typename FieldType>
-    class zkevm_add_sub_operation : public opcode_abstract<FieldType> {
-    public:
-        zkevm_add_sub_operation(bool is_add) : is_add_(is_add) {
-        }
-
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_add_sub_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state, is_add_);
-        }
-
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_add_sub_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state, is_add_);
-        }
-
-        std::size_t rows_amount() override {
-            return 2;
-        }
-
-    protected:
-        bool is_add_;
-    };
-
+    using zkevm_add_sub_operation =
+        zkevm_common::mode_component_opcode<opcode_abstract<FieldType>, zkevm_add_sub_bbf, 2, bool>;
 }    // namespace nil::blueprint::bbf::zkevm_small_field

@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/data_context.hpp>
+
 #include <numeric>
 #include <algorithm>
 
@@ -47,7 +49,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             // ! Not finished
             // TODO: Current implementation does not process JUMP errors such as JUMP to non-JUMPDEST, e t.c.
             std::array<TYPE, 16> addr_chunks;
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto a = nil::blueprint::w_to_16(current_state.stack_top());
                 for (std::size_t i = 0; i < 16; i++) {
                     addr_chunks[i] = a[i];
@@ -56,14 +58,12 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             for (std::size_t i = 0; i < 16; i++) {
                 allocate(addr_chunks[i], i, 0);
             }
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - addr_chunks[15]);              // PC transition
-                constrain(current_state.gas(0) - current_state.gas_next() - 8);    // GAS transition
-                constrain(current_state.stack_size(0) - current_state.stack_size_next() -
-                          1);                                                                  // stack_size transition
-                constrain(current_state.memory_size(0) - current_state.memory_size_next());    // memory_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(0) -
-                          1);    // rw_counter transition
+            if constexpr (stage == GenerationStage::constraints) {
+                // The bytecode lookup addresses a 16-bit index.
+                for (std::size_t i = 0; i + 1 < addr_chunks.size(); ++i) {
+                    constrain(addr_chunks[i]);
+                }
+                zkevm_common::constrain_jump(context_object, current_state, addr_chunks.back(), 8, 1);
                 lookup(rw_256_table<FieldType, stage>::stack_16_bit_lookup(current_state.call_id(0),
                                                                            current_state.stack_size(0) - 1,
                                                                            current_state.rw_counter(0),
@@ -73,8 +73,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 // JUMP may be done only to JUMPDEST destination
                 lookup(
                     {
-                        TYPE(2),    // It's executed opcode, not header, not metadata
-                        addr_chunks[15],
+                        TYPE(2),    // Bytecode byte row
+                        addr_chunks.back(),
                         0x5b,       // JUMPDEST opcode
                         TYPE(1),    // is_opcode = 1
                         current_state.bytecode_id(0),
@@ -85,62 +85,19 @@ namespace nil::blueprint::bbf::zkevm_small_field {
     };
 
     template<typename FieldType>
-    class zkevm_jump_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_jump_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_jump_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-        virtual std::size_t rows_amount() override {
-            return 1;
-        }
+    class zkevm_jump_operation : public zkevm_common::component_opcode<opcode_abstract<FieldType>, zkevm_jump_bbf, 1> {
     };
 
     template<typename FieldType, GenerationStage stage>
-    class zkevm_jumpdest_bbf : generic_component<FieldType, stage> {
-        using typename generic_component<FieldType, stage>::context_type;
-        using generic_component<FieldType, stage>::allocate;
-        using generic_component<FieldType, stage>::copy_constrain;
-        using generic_component<FieldType, stage>::constrain;
-        using generic_component<FieldType, stage>::lookup;
-        using generic_component<FieldType, stage>::lookup_table;
+    class zkevm_jumpdest_bbf
+        : public zkevm_common::jump_destination<FieldType, stage, opcode_input_type<FieldType, stage>> {
+        using base = zkevm_common::jump_destination<FieldType, stage, opcode_input_type<FieldType, stage>>;
 
     public:
-        using typename generic_component<FieldType, stage>::TYPE;
-
-        zkevm_jumpdest_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state) :
-            generic_component<FieldType, stage>(context_object, false) {
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(0) - 1);                  // PC transition
-                constrain(current_state.gas(0) - current_state.gas_next() - 1);                // GAS transition
-                constrain(current_state.stack_size(0) - current_state.stack_size_next());      // stack_size transition
-                constrain(current_state.memory_size(0) - current_state.memory_size_next());    // memory_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(0));      // rw_counter transition
-            }
-        }
+        using base::base;
     };
 
     template<typename FieldType>
-    class zkevm_jumpdest_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_jumpdest_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_jumpdest_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-        virtual std::size_t rows_amount() override {
-            return 1;
-        }
-    };
+    class zkevm_jumpdest_operation
+        : public zkevm_common::one_row_opcode<opcode_abstract<FieldType>, zkevm_jumpdest_bbf> { };
 }    // namespace nil::blueprint::bbf::zkevm_small_field

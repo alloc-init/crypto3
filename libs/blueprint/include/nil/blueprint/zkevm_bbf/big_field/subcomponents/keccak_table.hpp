@@ -46,7 +46,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
         using typename generic_component<FieldType, stage>::TYPE;
 
         using private_input_type =
-            std::conditional_t<stage == GenerationStage::ASSIGNMENT, zkevm_keccak_buffers, std::monostate>;
+            std::conditional_t<stage == GenerationStage::assignment, zkevm_keccak_buffers, std::monostate>;
 
         struct input_type {
             TYPE rlc_challenge;
@@ -66,7 +66,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
 
         keccak_table(context_type &context_object, input_type input, std::size_t max_blocks_) :
             max_blocks(max_blocks_), generic_component<FieldType, stage>(context_object) {
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 TYPE theta = input.rlc_challenge;
 
                 std::size_t input_idx = 0;

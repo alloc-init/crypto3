@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include <cstdint>
+#include <stdexcept>
 #include <nil/blueprint/bbf/generic.hpp>
 
 namespace nil::blueprint::bbf::zkevm_big_field {
@@ -38,24 +40,35 @@ namespace nil::blueprint::bbf::zkevm_big_field {
         using typename generic_component<FieldType, stage>::context_type;
 
     public:
-        TYPE size;
+        TYPE size, low_words;
 
         // Computes the number of 32-byte words required to store a given number of bytes.
         word_size(context_type &context_object, TYPE byte_size_input) :
             generic_component<FieldType, stage>(context_object, false) {
-            using integral_type = typename FieldType::integral_type;
-            TYPE words, R;
-
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                words = (byte_size_input.to_integral() + 31) / 32;
-                R = (byte_size_input.to_integral() + 31) % 32;
+            static_assert(FieldType::modulus_bits > 33);
+            using value_type = typename FieldType::value_type;
+            TYPE low_bytes, words, remainder;
+            if constexpr (stage == GenerationStage::assignment) {
+                const auto bytes = byte_size_input.to_integral();
+                if (bytes > UINT32_MAX)
+                    throw std::length_error("packed memory exceeds uint32 capacity");
+                low_bytes = bytes & 0xffff;
+                words = (bytes + 31) / 32;
+                remainder = (bytes + 31) % 32;
             }
-
-            allocate(byte_size_input, 0, 0);
+            allocate(low_bytes, 0, 0);
             allocate(words, 1, 0);
-            allocate(R, 2, 0);
-            constrain(words * 32 - byte_size_input - 31 + R);
-
+            allocate(remainder, 2, 0);
+            static const auto inv65536 = value_type(65536).inversed();
+            const TYPE high_bytes = (byte_size_input - low_bytes) * inv65536;
+            low_words = words - 2048 * high_bytes;
+            this->lookup(low_bytes, "chunk_16_bits/full");
+            this->lookup(high_bytes, "chunk_16_bits/full");
+            this->lookup(low_words, "chunk_16_bits/full");
+            this->lookup(remainder, "chunk_16_bits/full");
+            this->lookup(2048 * remainder, "chunk_16_bits/full");
+            // low_words is the rounded quotient of the low 16 input bits, in [0,2048].
+            constrain(words * 32 - byte_size_input - 31 + remainder);
             size = words;
         };
     };

@@ -54,6 +54,7 @@ namespace nil {
                 using gate_type = nil::crypto3::zk::snark::plonk_gate<BlueprintFieldType, constraint_type>;
 
                 zoning_info() = default;
+
                 zoning_info(std::size_t rows_amount_, std::size_t selector_amount_) :
                     rows_amount(rows_amount_), selector_amount(selector_amount_),
                     zones(rows_amount_ + selector_amount_ + 1), constant_priority(rows_amount_, false) {
@@ -91,6 +92,7 @@ namespace nil {
                     zones_amount = seen.size();
                 }
             };
+
             // We want to know which parts of the circuit are connected to each other via gate constraints
             // And which can be rearranged with relative impunity
             // Additionally, we want to separate the zones by gate types inside the zones
@@ -407,7 +409,6 @@ namespace nil {
                     const assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &tmp_assignment,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                     std::size_t start_row_index) const {
-
                     for (std::size_t i = 0; i < this->component.rows_amount; i++) {
                         std::size_t zone = zone_mapping[zones.zones.find_set(i)];
                         for (std::size_t w = 0; w < old_witness_amount; w++) {
@@ -438,7 +439,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename component_stretcher<BlueprintFieldType, ComponentType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 if (!component.remapping_computed) {
                     component.compute_remapping(assignment, component.witness_amount(), instance_input);
                 }
@@ -459,7 +459,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename component_stretcher<BlueprintFieldType, ComponentType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 if (!component.remapping_computed) {
                     component.compute_remapping(assignment, component.witness_amount(), instance_input);
                 }
@@ -487,7 +486,6 @@ namespace nil {
             template<typename BlueprintFieldType, typename ComponentType>
             struct is_component_stretcher<BlueprintFieldType, component_stretcher<BlueprintFieldType, ComponentType>>
                 : std::true_type { };
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

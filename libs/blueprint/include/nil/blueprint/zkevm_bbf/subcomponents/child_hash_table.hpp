@@ -47,7 +47,7 @@ namespace nil {
 
             public:
                 using typename generic_component<FieldType, stage>::TYPE;
-                using input_type = typename std::conditional<stage == GenerationStage::ASSIGNMENT, std::vector<TYPE>,
+                using input_type = typename std::conditional<stage == GenerationStage::assignment, std::vector<TYPE>,
                                                              std::nullptr_t>::type;
                 // struct input_type{
                 //     std::vector<TYPE> input;
@@ -74,7 +74,6 @@ namespace nil {
 
                 child_hash_table(context_type &context_object, const input_type input, std::size_t max_rows_) :
                     max_rows(max_rows_), generic_component<FieldType, stage>(context_object) {
-
                     using value_type = typename FieldType::value_type;
 
                     for (std::size_t i = 0; i < 32; i++) {
@@ -84,8 +83,7 @@ namespace nil {
 
                     std::cout << "Child hash table:" << std::endl;
 
-                    if constexpr (stage == GenerationStage::ASSIGNMENT) {
-
+                    if constexpr (stage == GenerationStage::assignment) {
                         size_t i = 0, row = 0;
                         while (i < input.size()) {
                             path_num[row] = input[i];

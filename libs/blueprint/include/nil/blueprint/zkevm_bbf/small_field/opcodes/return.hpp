@@ -24,170 +24,179 @@
 
 #pragma once
 
-#include <numeric>
-#include <algorithm>
+#include <nil/blueprint/zkevm_bbf/opcodes/halt.hpp>
+#include <nil/blueprint/zkevm_bbf/opcodes/memory_slice.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/opcodes/context_layout.hpp>
 
-#include <nil/blueprint/zkevm_bbf/types/zkevm_word.hpp>
-#include <nil/blueprint/zkevm_bbf/types/copy_event.hpp>
-// #include <nil/blueprint/zkevm_bbf/big_field/subcomponents/memory_cost.hpp>
+#include <cstddef>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include <nil/blueprint/zkevm_bbf/small_field/opcodes/abstract_opcode.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/subcomponents/max_30.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/subcomponents/memory_cost.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/subcomponents/return_data.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/subcomponents/word_size.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/tables/rw_256.hpp>
 
 namespace nil::blueprint::bbf::zkevm_small_field {
-    template<typename FieldType, GenerationStage stage>
-    class zkevm_return_bbf : generic_component<FieldType, stage> {
-        using typename generic_component<FieldType, stage>::context_type;
-        using generic_component<FieldType, stage>::allocate;
-        using generic_component<FieldType, stage>::copy_constrain;
-        using generic_component<FieldType, stage>::constrain;
-        using generic_component<FieldType, stage>::lookup;
-        using generic_component<FieldType, stage>::lookup_table;
+    template<typename FieldType, GenerationStage stage, bool Reverted>
+    class zkevm_return_bbf : public generic_component<FieldType, stage> {
+        using base = generic_component<FieldType, stage>;
+        using typename base::context_type;
+
+        static constexpr std::size_t limb_base = 1u << 16;
+        static constexpr std::size_t max_memory_words = MAX_ZKEVM_MEMORY_SIZE / 32;
 
     public:
-        using typename generic_component<FieldType, stage>::TYPE;
+        using base::allocate;
+        using base::constrain;
+        using base::lookup;
+        using typename base::TYPE;
 
-        zkevm_return_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state) :
-            generic_component<FieldType, stage>(context_object, false) {
-            // ! Not implemented yet
-            // using Memory_Cost = typename zkevm_big_field::memory_cost<FieldType, stage>;
+        zkevm_return_bbf(context_type &context, const opcode_input_type<FieldType, stage> &state,
+                         const std::string &copy_table_name) : base(context, false) {
+            using ReturnData = return_data<FieldType, stage, MAX_ZKEVM_MEMORY_SIZE>;
+            using MemoryCost = memory_cost<FieldType, stage>;
 
-            // TYPE offset, length, length_inv, depth, depth_inv, is_length_zero;
-            // TYPE current_mem, next_mem, memory_expansion_cost, memory_expansion_size, S;
+            typename ReturnData::input_type data_input {};
+            TYPE current_words, current_words_gap_low, current_words_gap_high, stack_after_pop;
+            using layout = context_word_layout<FieldType, stage>;
+            TYPE rollback_count = 0;
+            if constexpr (stage == GenerationStage::assignment) {
+                current_words = (state.memory_size() + 31) / 32;
+                const TYPE current_words_gap = max_memory_words - current_words;
+                current_words_gap_low = current_words_gap.to_integral() % limb_base;
+                current_words_gap_high = current_words_gap.to_integral() / limb_base;
+                stack_after_pop = TYPE(state.stack_size()) - 2;
+            }
+            zkevm_common::allocate_slice_words<FieldType, stage>(*this, data_input, state);
+            auto dc = context.subcontext({26, 27, 28}, 0, 1);
+            const zkevm_common::frame_depth<FieldType, stage> frame(dc, state);
+            allocate(current_words, 16, 0);
+            allocate(current_words_gap_low, 17, 0);
+            allocate(current_words_gap_high, 18, 0);
+            allocate(stack_after_pop, 25, 0);
+            lookup(current_words_gap_low, "chunk_16_bits/full");
+            lookup(current_words_gap_high, "chunk_16_bits/full");
+            lookup(TYPE(max_memory_words / limb_base) - current_words_gap_high, "chunk_16_bits/full");
+            constrain(current_words + current_words_gap_low + limb_base * current_words_gap_high - max_memory_words);
+            lookup(stack_after_pop, "chunk_16_bits/full");
+            lookup(TYPE(1022) - stack_after_pop, "chunk_16_bits/full");
+            TYPE rw_before;
+            if constexpr (stage == GenerationStage::assignment) {
+                data_input.call_id = state.call_id();
+                rw_before = state.rw_counter();
+            } else {
+                data_input.call_id = state.call_id(1);
+                rw_before = state.rw_counter(1);
+            }
 
-            // if constexpr( stage == GenerationStage::ASSIGNMENT ){
-            //     offset = w_lo<FieldType>(current_state.stack_top());
-            //     length = w_lo<FieldType>(current_state.stack_top(1));
-            //     current_mem = current_state.memory_size();
-            //     next_mem = length.is_zero()? current_mem : std::max(offset + length, current_mem);
-            //     S = next_mem > current_mem;
-            //     length_inv = length == 0? 0: length.inversed();
-            //     is_length_zero = length == 0? 0: 1;
-            //     depth = current_state.depth() - 2;
-            //     depth_inv = depth == 0? 0: depth.inversed();
-            // }
-            // allocate(depth, 0, 0);
-            // allocate(offset, 32, 0);
-            // allocate(length, 33, 0);
-            // allocate(current_mem, 34, 0);
-            // allocate(next_mem, 35, 0);
-            // allocate(S, 36, 0);
+            if constexpr (Reverted) {
+                auto rc = context.subcontext({29, 30, 31, 32, 33, 34}, 0, 1);
+                const zkevm_common::frame_rollback<FieldType, stage, layout> rollback(rc, state, data_input.call_id,
+                                                                                      rw_before);
+                rollback_count = rollback.count;
+            }
 
-            // allocate(memory_expansion_cost, 32, 1);
-            // allocate(memory_expansion_size, 33, 1);
-            // allocate(length_inv, 34, 1);
-            // allocate(depth_inv, 35, 1);
-            // allocate(is_length_zero, 1, 0);
+            data_input.memory_rw_counter = rw_before + 2 + rollback_count;
+            auto data_context = context.subcontext({16, 17, 18, 19, 20, 21, 22}, 1, 1);
+            const ReturnData data(data_context, data_input, copy_table_name);
 
-            // // length_inv is correct
-            // constrain(length * (length * length_inv - 1));
-            // constrain(length_inv * (length * length_inv - 1));
-            // constrain(is_length_zero - length * length_inv);
+            auto words_context = context.subcontext({23, 24, 25}, 1, 1);
+            const word_size<FieldType, stage> required_words(words_context, data.memory_offset + data.length);
+            range_check_chip_columns(words_context, 1, 2);
+            TYPE required_words_low, required_words_high;
+            if constexpr (stage == GenerationStage::assignment) {
+                required_words_low = required_words.size.to_integral() % limb_base;
+                required_words_high = required_words.size.to_integral() / limb_base;
+            }
+            allocate(required_words_low, 35, 0);
+            allocate(required_words_high, 36, 0);
+            lookup(required_words_low, "chunk_16_bits/full");
+            lookup(required_words_high, "chunk_16_bits/full");
+            lookup(TYPE(max_memory_words / limb_base) - required_words_high, "chunk_16_bits/full");
+            constrain(required_words.size - required_words_low - limb_base * required_words_high);
 
-            // // depth_inv is correct
-            // constrain(depth * (depth * depth_inv - 1));
-            // constrain(depth_inv * (depth * depth_inv - 1));
-            // // if depth == 0 then end_transaction else end_call
-            // TYPE next_opcode =
-            //     depth * depth_inv * TYPE(std::size_t(opcode_to_number(zkevm_opcode::end_call))) +
-            //     (1 - depth * depth_inv) * TYPE(std::size_t(opcode_to_number(zkevm_opcode::end_transaction)));
-            // // // std::cout << "Next opcode = " << std::hex << next_opcode << std::endl;
-            // // // std::cout << "Depth = " << depth << std::endl;
-            // allocate(next_opcode, 36, 1);
+            auto max_context = context.subcontext({26, 27, 28, 29, 30, 31}, 1, 1);
+            const max_30<FieldType, stage> expanded_words(max_context, current_words, required_words.size);
+            range_check_chip_columns(max_context, 0, 3);
+            TYPE next_words = expanded_words.max;
+            allocate(next_words, 32, 1);
+            constrain(next_words - expanded_words.max);
 
-            // std::vector<std::size_t> memory_cost_lookup_area = {42, 43, 44,
-            //                                                     45, 46, 47};
+            auto old_cost_context = context.subcontext({19, 20, 21, 22, 23, 24}, 0, 1);
+            const MemoryCost old_cost(old_cost_context, current_words);
+            range_check_chip_columns(old_cost_context, 0, MemoryCost::range_checked_witness_amount());
 
-            // context_type current_memory_ct =
-            //     context_object.subcontext(memory_cost_lookup_area, 0, 1);
-            // context_type next_memory_ct =
-            //     context_object.subcontext(memory_cost_lookup_area, 1, 1);
+            auto new_cost_context = context.subcontext({33, 34, 35, 36, 37, 38}, 1, 1);
+            const MemoryCost new_cost(new_cost_context, next_words);
+            range_check_chip_columns(new_cost_context, 0, MemoryCost::range_checked_witness_amount());
 
-            // Memory_Cost current_memory =
-            //     Memory_Cost(current_memory_ct, current_mem);
-            // Memory_Cost next_memory = Memory_Cost(next_memory_ct, next_mem);
-            // memory_expansion_cost = next_memory.cost - current_memory.cost;
-            // memory_expansion_size =
-            //     (next_memory.word_size - current_memory.word_size) * 32;
-            // if constexpr( stage == GenerationStage::CONSTRAINTS ){
-            //     // constrain(current_state.pc_next() - current_state.pc(0) - 1);                           // PC
-            //     transition constrain(current_state.gas(0) - current_state.gas_next()  - memory_expansion_cost); //
-            //     GAS transition
-            //     // constrain(current_state.stack_size(0) - current_state.stack_size_next());               //
-            //     stack_size transition
-            //     // constrain(current_state.memory_size(0) - current_state.memory_size_next());             //
-            //     memory_size transition
-            //     //constrain(current_state.rw_counter_next() - current_state.rw_counter(0) - 3 - 2 * length); //
-            //     rw_counter transition constrain(current_state.opcode_next() - next_opcode); // Next opcode
-            //     restrictions
+            TYPE gas_left_low, gas_left_high;
+            if constexpr (stage == GenerationStage::assignment) {
+                const TYPE gas_left = TYPE(state.gas()) + old_cost.cost - new_cost.cost;
+                gas_left_low = gas_left.to_integral() % limb_base;
+                gas_left_high = gas_left.to_integral() / limb_base;
+            }
+            allocate(gas_left_low, 39, 1);
+            allocate(gas_left_high, 40, 1);
+            lookup(gas_left_low, "chunk_16_bits/full");
+            lookup(gas_left_high, "chunk_16_bits/full");
+            constexpr std::size_t max_gas_high = (MAX_ZKEVM_GAS_BOUND - 1) / limb_base;
+            lookup(TYPE(max_gas_high) - gas_left_high, "chunk_16_bits/full");
 
-            //     lookup(rw_table<FieldType, stage>::stack_lookup(
-            //         current_state.call_id(0),
-            //         current_state.stack_size(0) - 1,
-            //         current_state.rw_counter(0),
-            //         TYPE(0),// is_write
-            //         TYPE(0),// hi bytes are 0
-            //         offset
-            //     ), "zkevm_rw");
-            //     lookup(rw_table<FieldType, stage>::stack_lookup(
-            //         current_state.call_id(0),
-            //         current_state.stack_size(0) - 2,
-            //         current_state.rw_counter(0) + 1,
-            //         TYPE(0),// is_write
-            //         TYPE(0),// hi bytes are 0
-            //         length
-            //     ), "zkevm_rw");
-            //     lookup(rw_table<FieldType, stage>::call_context_lookup(
-            //         current_state.call_id(0),
-            //         std::size_t(call_context_field::depth),
-            //         TYPE(0),
-            //         depth + 2
-            //     ), "zkevm_rw");
-            //     lookup({
-            //         is_length_zero,                                                       // is_first
-            //         TYPE(0),                                                                   // is_write
-            //         is_length_zero * TYPE(copy_op_to_num(copy_operand_type::memory)),     // cp_type
-            //         TYPE(0),                                                                   // id_hi
-            //         is_length_zero * current_state.call_id(0),                            // id_lo
-            //         is_length_zero * offset,                                              // counter_1
-            //         is_length_zero * (current_state.rw_counter(0) + 2),                   // counter_2
-            //         length
-            //     }, "zkevm_copy");
-            //     lookup({
-            //         is_length_zero,                                                          // is_first
-            //         is_length_zero,                                                          // is_write
-            //         is_length_zero * TYPE(copy_op_to_num(copy_operand_type::returndata)),    // cp_type
-            //         TYPE(0),                                                                      // id_hi
-            //         is_length_zero * current_state.call_id(0),                               // id_lo
-            //         TYPE(0),                                                                      // counter_1
-            //         is_length_zero * (current_state.rw_counter(0) + length + 2),             // counter_2
-            //         length
-            //     }, "zkevm_copy");
-            //     lookup({
-            //         rw_table<FieldType, stage>::call_context_lookup(
-            //             current_state.call_id(0),
-            //             std::size_t(call_context_field::call_status),
-            //             TYPE(0),
-            //             TYPE(1)
-            //         )
-            //     }, "zkevm_rw");
-            // }
+            if constexpr (stage == GenerationStage::constraints) {
+                const auto &call_id = data_input.call_id;
+                zkevm_common::read_slice_words<layout>(*this, data_input, call_id, state.stack_size(1), rw_before);
+                zkevm_common::return_metadata<Reverted, layout>(*this, call_id, frame.depth, data_input.stack_length);
+
+                constrain(state.call_id(0) - call_id);
+                constrain(state.memory_size(1) - current_words);
+                constrain(state.stack_size(1) - stack_after_pop - 2);
+                zkevm_common::finish_frame(context, state, 1, frame.nested, stack_after_pop, next_words);
+                constrain(state.bytecode_id_next() - state.bytecode_id(1));
+                constrain(state.gas_next() - gas_left_low - limb_base * gas_left_high);
+                constrain(state.gas(1) - state.gas_next() - new_cost.cost + old_cost.cost);
+                constrain(state.rw_counter_next() - data_input.memory_rw_counter - 2 * data.length);
+            }
+        }
+
+    private:
+        void range_check_chip_columns(context_type &chip, std::size_t start, std::size_t count) {
+            if constexpr (stage == GenerationStage::constraints) {
+                using var = typename context_type::var;
+                for (std::size_t i = start; i < start + count; ++i) {
+                    const auto column = chip.get_col(i, column_type::witness);
+                    lookup(TYPE(var(column, chip.get_row(0), false, var::column_type::witness)), "chunk_16_bits/full");
+                }
+            }
         }
     };
 
-    template<typename FieldType>
+    template<typename FieldType, bool Reverted = false>
     class zkevm_return_operation : public opcode_abstract<FieldType> {
     public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_return_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
+        explicit zkevm_return_operation(std::string copy_table_name = "zkevm_call_copy") :
+            copy_table_name(std::move(copy_table_name)) {
         }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_return_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
+
+        void fill_context(typename generic_component<FieldType, GenerationStage::assignment>::context_type &context,
+                          const opcode_input_type<FieldType, GenerationStage::assignment> &state) override {
+            zkevm_return_bbf<FieldType, GenerationStage::assignment, Reverted> opcode(context, state, copy_table_name);
         }
-        virtual std::size_t rows_amount() override {
+
+        void fill_context(typename generic_component<FieldType, GenerationStage::constraints>::context_type &context,
+                          const opcode_input_type<FieldType, GenerationStage::constraints> &state) override {
+            zkevm_return_bbf<FieldType, GenerationStage::constraints, Reverted> opcode(context, state, copy_table_name);
+        }
+
+        std::size_t rows_amount() override {
             return 2;
         }
+
+    private:
+        std::string copy_table_name;
     };
 }    // namespace nil::blueprint::bbf::zkevm_small_field

@@ -1,0 +1,47 @@
+[
+  {
+    "name": "right-overlap",
+    "invalid_opcode": true,
+    "gas_remaining": 0
+  },
+  {
+    "name": "left-overlap",
+    "invalid_opcode": true,
+    "gas_remaining": 0
+  },
+  {
+    "name": "same-range",
+    "invalid_opcode": true,
+    "gas_remaining": 0
+  },
+  {
+    "name": "expand-source",
+    "invalid_opcode": true,
+    "gas_remaining": 0
+  },
+  {
+    "name": "expand-destination",
+    "invalid_opcode": true,
+    "gas_remaining": 0
+  },
+  {
+    "name": "empty-full-offsets",
+    "invalid_opcode": true,
+    "gas_remaining": 0
+  },
+  {
+    "name": "dynamic-out-of-gas",
+    "invalid_opcode": true,
+    "gas_remaining": 0
+  },
+  {
+    "name": "push-immediate",
+    "invalid_opcode": false,
+    "gas_remaining": 995
+  },
+  {
+    "name": "unreached-mcopy",
+    "invalid_opcode": false,
+    "gas_remaining": 1000
+  }
+]

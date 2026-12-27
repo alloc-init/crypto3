@@ -40,6 +40,7 @@ namespace nil {
                 // Grouped by call, no revertions
                 number = 0
             };
+
             static constexpr std::size_t block_context_fields_amount = 1;
             static constexpr std::size_t tx_context_fields_amount = 0;
 
@@ -52,7 +53,7 @@ namespace nil {
                 zkevm_word_type value = 0;
                 std::size_t internal_counter = 0;
 
-                bool operator<(const short_rw_operation& other) const {
+                bool operator<(const short_rw_operation &other) const {
                     if (op != other.op)
                         return op < other.op;    // 16 bits
                     if (id != other.id)
@@ -66,7 +67,7 @@ namespace nil {
             };
 
             // For testing purposes
-            std::ostream& operator<<(std::ostream& os, const short_rw_operation& obj) {
+            std::ostream &operator<<(std::ostream &os, const short_rw_operation &obj) {
                 if (obj.op == rw_operation_type::start)
                     os << "START         : ";
                 if (obj.op == rw_operation_type::stack)

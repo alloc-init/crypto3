@@ -36,7 +36,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType, typename CurveType, std::size_t... WireIndexes>
             class merkle_tree;
 
@@ -62,7 +61,6 @@ namespace nil {
                               W6,
                               W7,
                               W8> {
-
                 typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                 using var = snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -105,7 +103,6 @@ namespace nil {
                                                     const params_type &params,
                                                     allocated_data_type &allocated_data,
                                                     std::size_t component_start_row) {
-
                     generate_gates(bp, assignment, params, allocated_data, component_start_row);
                     generate_copy_constraints(bp, assignment, params, component_start_row);
                     return result_type(component_start_row);
@@ -160,7 +157,6 @@ namespace nil {
                     }
                 }
             };
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

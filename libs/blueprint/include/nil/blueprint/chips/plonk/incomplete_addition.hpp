@@ -37,7 +37,6 @@ namespace nil {
     namespace crypto3 {
         namespace blueprint {
             namespace chips {
-
                 template<typename ArithmetizationType, typename CurveType>
                 class incomplete_addition;
 
@@ -46,7 +45,6 @@ namespace nil {
                          typename CurveType>
                 class incomplete_addition<snark::plonk_constraint_system<BlueprintFieldType, ArithmetizationParams>,
                                           CurveType> {
-
                     typedef snark::plonk_constraint_system<BlueprintFieldType, ArithmetizationParams>
                         ArithmetizationType;
 
@@ -56,11 +54,10 @@ namespace nil {
                     constexpr static const std::size_t rows_amount = 0;
 
                     static snark::plonk_constraint<BlueprintFieldType>
-                        generate(blueprint<ArithmetizationType>& bp,
-                                 blueprint_public_assignment_table<ArithmetizationType>& public_assignment,
-                                 const var& X1, const var& Y1, const var& X2, const var& Y2, const var& X3,
-                                 const var& Y3) {
-
+                        generate(blueprint<ArithmetizationType> &bp,
+                                 blueprint_public_assignment_table<ArithmetizationType> &public_assignment,
+                                 const var &X1, const var &Y1, const var &X2, const var &Y2, const var &X3,
+                                 const var &Y3) {
                         return bp.add_constraint();
                     }
                 };

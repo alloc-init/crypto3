@@ -24,12 +24,14 @@
 #pragma once
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
 #include <nil/blueprint/component.hpp>
 
 #include <nil/blueprint/bbf/generic.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/circuits/state.hpp>
 #include <nil/blueprint/zkevm_bbf/small_field/tables/state.hpp>
 #include <nil/blueprint/zkevm_bbf/small_field/tables/timeline_table.hpp>
 
@@ -51,11 +53,12 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         using typename generic_component<FieldType, stage>::table_params;
         using typename generic_component<FieldType, stage>::TYPE;
 
-        using rw_tables_input_type = typename std::conditional<stage == GenerationStage::ASSIGNMENT,
+        using rw_tables_input_type = typename std::conditional<stage == GenerationStage::assignment,
                                                                short_rw_operations_vector, std::nullptr_t>::type;
 
         using rw_8_type = rw_8<FieldType, stage>;
         using rw_256_type = rw_256<FieldType, stage>;
+        using StateTransition = state_transition<FieldType, stage>;
         using state_table_type = state_table<FieldType, stage>;
         using timeline_table_type = timeline_table<FieldType, stage>;
 
@@ -63,6 +66,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             rw_tables_input_type rw_trace;
             typename timeline_table_type::input_type timeline;
             typename state_table_type::input_type state_trace;
+            decltype(typename StateTransition::input_type {}.call_state_data) call_state_data {};
         };
 
         // using value = typename FieldType::value_type;
@@ -73,13 +77,15 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         // Diff for each chunk has its own selector
         // Each op also has its ownn selector
 
-        static table_params get_minimal_requirements(std::size_t max_rw_size,
-                                                     std::size_t instances_rw_8,
-                                                     std::size_t instances_rw_256,
-                                                     std::size_t max_state_size) {
+        static table_params get_minimal_requirements(std::size_t max_rw_size, std::size_t instances_rw_8,
+                                                     std::size_t instances_rw_256, std::size_t max_state_size,
+                                                     bool expose_opcode_state = false, bool constrain_state = false) {
             std::size_t witness_amount =
                 rw_8_type::get_witness_amount(instances_rw_8) + rw_256_type::get_witness_amount(instances_rw_256) +
-                state_table_type::get_witness_amount(state_table_mode::timeline) +
+                (constrain_state ?
+                     StateTransition::get_minimal_requirements(max_state_size).witnesses :
+                     state_table_type::get_witness_amount(expose_opcode_state ? state_table_mode::execution :
+                                                                                state_table_mode::timeline)) +
                 timeline_table_type::get_witness_amount() * (instances_rw_8 + instances_rw_256 + 1) + 6;
             BOOST_LOG_TRIVIAL(info) << "RW circuit witness amount = " << witness_amount;
             return {
@@ -88,33 +94,54 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
         static void allocate_public_inputs(context_type &context, input_type &input, std::size_t max_rw_size,
                                            std::size_t instances_rw_8, std::size_t instances_rw_256,
-                                           std::size_t max_state) {
+                                           std::size_t max_state, bool = false) {
         }
 
         rw(context_type &context_object, const input_type &input, std::size_t max_rw_size, std::size_t instances_rw_8,
-           std::size_t instances_rw_256, std::size_t max_state) : generic_component<FieldType, stage>(context_object) {
+           std::size_t instances_rw_256, std::size_t max_state, bool expose_opcode_state = false,
+           bool bind_lastcall_writes = false, bool strict_order = false, bool prove_storage = false,
+           bool public_root_calldata = false, bool prove_rollback = false, std::vector<TYPE> *frame_writes = nullptr,
+           bool include_call_data = false) : generic_component<FieldType, stage>(context_object) {
             std::size_t current_column = 0;
 
             std::vector<std::size_t> rw_8_area;
             for (std::size_t i = 0; i < rw_8_type::get_witness_amount(instances_rw_8); i++)
                 rw_8_area.push_back(current_column++);
             context_type rw_8_ct = context_object.subcontext(rw_8_area, 0, max_rw_size);
-            rw_8_type t8(rw_8_ct, input.rw_trace, max_rw_size, instances_rw_8);
+            rw_8_type t8(rw_8_ct, input.rw_trace, max_rw_size, instances_rw_8, strict_order, public_root_calldata,
+                         frame_writes, include_call_data);
 
             std::vector<std::size_t> rw_256_area;
             for (std::size_t i = 0; i < rw_256_type::get_witness_amount(instances_rw_256); i++)
                 rw_256_area.push_back(current_column++);
             context_type rw_256_ct = context_object.subcontext(rw_256_area, 0, max_rw_size);
-            rw_256_type t256(rw_256_ct, input.rw_trace, max_rw_size, instances_rw_256);
+            rw_256_type t256(rw_256_ct, input.rw_trace, max_rw_size, instances_rw_256, bind_lastcall_writes,
+                             strict_order, frame_writes);
 
-            std::vector<std::size_t> state_table_area;
-            for (std::size_t i = 0; i < state_table_type::get_witness_amount(state_table_mode::timeline); i++)
-                state_table_area.push_back(current_column++);
+            const auto state_mode = expose_opcode_state ? state_table_mode::execution : state_table_mode::timeline;
+            const auto state_columns = prove_storage || prove_rollback ?
+                                           StateTransition::get_minimal_requirements(max_state).witnesses :
+                                           state_table_type::get_witness_amount(state_mode);
+            std::vector<std::size_t> state_table_area(state_columns);
+            std::iota(state_table_area.begin(), state_table_area.end(), current_column);
+            current_column += state_columns;
             context_type state_table_ct = context_object.subcontext(state_table_area, 0, max_state);
-            state_table_type st(state_table_ct, input.state_trace, max_state, state_table_mode::timeline);
+            std::vector<TYPE> state_original, state_rw, state_counter;
+            if (prove_storage || prove_rollback) {
+                StateTransition st(state_table_ct, {input.state_trace, input.call_state_data}, max_state, true,
+                                   prove_storage, prove_rollback);
+                state_original = std::move(st.timeline_is_original);
+                state_rw = std::move(st.timeline_rw_id);
+                state_counter = std::move(st.timeline_counter);
+            } else {
+                state_table_type st(state_table_ct, input.state_trace, max_state, state_mode);
+                state_original = std::move(st.is_original);
+                state_rw = std::move(st.rw_id);
+                state_counter = std::move(st.internal_counter);
+            }
 
             std::size_t instances_timeline = instances_rw_8 + instances_rw_256 + 1;
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 BOOST_ASSERT(input.timeline.size() < instances_timeline * (max_rw_size - 1));
             }
 
@@ -146,7 +173,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             multi_lookup_table("zkevm_timeline", timeline_table_areas, 0, max_rw_size);
             constrain(tts[0].rw_id[0], "first rw_operation in timeline is start operation");
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 // All memory, calldata, returndata rw operations are presented in timeline.
                 auto rw_8_to_timeline_lookups = t8.timeline_lookups();
                 for (std::size_t i = 0; i < rw_8_to_timeline_lookups.size(); i++) {
@@ -162,9 +189,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 }
 
                 // All original state operations are presented in timeline
-                std::vector<TYPE> state_to_timeline_lookup = {st.is_original[1] * st.rw_id[1], TYPE(0), TYPE(0),
-                                                              st.is_original[1],
-                                                              st.is_original[1] * st.internal_counter[1]};
+                std::vector<TYPE> state_to_timeline_lookup = {state_original[1] * state_rw[1], TYPE(0), TYPE(0),
+                                                              state_original[1], state_original[1] * state_counter[1]};
                 for (std::size_t i = 0; i < state_to_timeline_lookup.size(); i++)
                     state_to_timeline_lookup[i] = context_object.relativize(state_to_timeline_lookup[i], -1);
                 context_object.relative_lookup(state_to_timeline_lookup, "zkevm_timeline", 0, max_state);

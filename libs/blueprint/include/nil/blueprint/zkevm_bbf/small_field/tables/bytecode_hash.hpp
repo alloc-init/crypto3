@@ -42,7 +42,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
     public:
         using typename generic_component<FieldType, stage>::TYPE;
         using input_type =
-            std::conditional_t<stage == GenerationStage::ASSIGNMENT, zkevm_keccak_buffers, std::monostate>;
+            std::conditional_t<stage == GenerationStage::assignment, zkevm_keccak_buffers, std::monostate>;
 
         std::size_t max_bytecodes_amount;
 
@@ -63,9 +63,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             max_bytecodes_amount(max_bytecodes_amount_), generic_component<FieldType, stage>(context_object),
             tag(max_bytecodes_amount), bytecode_id(max_bytecodes_amount), bytecode_size(max_bytecodes_amount),
             bytecode_hash(max_bytecodes_amount) {
-
             // if we're in assignment stage, prepare all the values
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 const auto &bytecodes = input.get_data();
 
                 std::size_t cur = 0;

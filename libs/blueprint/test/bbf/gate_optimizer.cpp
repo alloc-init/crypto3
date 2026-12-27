@@ -24,6 +24,8 @@
 
 #define BOOST_TEST_MODULE blueprint_plonk_bbf_gates_optimizier_test
 
+#include <set>
+
 #include <boost/test/unit_test.hpp>
 
 #include <nil/crypto3/algebra/curves/pallas.hpp>
@@ -51,7 +53,7 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_bbf_gates_optimizer_shifting_test) {
 
     using assignment_description_type = nil::crypto3::zk::snark::plonk_table_description<field_type>;
     using constraint_type = zk::snark::plonk_constraint<field_type>;
-    using context_type = bbf::context<field_type, bbf::GenerationStage::CONSTRAINTS>;
+    using context_type = bbf::context<field_type, bbf::GenerationStage::constraints>;
 
     // Create just 1 of each column type, and 0 already used rows.
     assignment_description_type desc(1, 1, 1, 1, 0, 0);
@@ -101,7 +103,7 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_bbf_gates_optimizer_lookup_selector_groupin
 
     using assignment_description_type = nil::crypto3::zk::snark::plonk_table_description<field_type>;
     using constraint_type = zk::snark::plonk_constraint<field_type>;
-    using context_type = bbf::context<field_type, bbf::GenerationStage::CONSTRAINTS>;
+    using context_type = bbf::context<field_type, bbf::GenerationStage::constraints>;
     using lookup_constraint_type = typename context_type::lookup_constraint_type;
     using lookup_input_constraints_type = typename context_type::lookup_input_constraints_type;
 
@@ -171,7 +173,7 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_bbf_gates_optimizer_lookup_selector_larger_
 
     using assignment_description_type = nil::crypto3::zk::snark::plonk_table_description<field_type>;
     using constraint_type = zk::snark::plonk_constraint<field_type>;
-    using context_type = bbf::context<field_type, bbf::GenerationStage::CONSTRAINTS>;
+    using context_type = bbf::context<field_type, bbf::GenerationStage::constraints>;
     using lookup_constraint_type = typename context_type::lookup_constraint_type;
     using lookup_input_constraints_type = typename context_type::lookup_input_constraints_type;
 
@@ -216,6 +218,16 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_bbf_gates_optimizer_lookup_selector_larger_
 
     // And we have just 2 groups inside, [c2, c4, c6] and [c3, c5, c7].
     BOOST_CHECK_EQUAL(gates.grouped_lookups["Squares Table"].size(), 2);
+    for (const auto &[group_id, group] : gates.grouped_lookups.at("Squares Table")) {
+        std::set<std::size_t> active_rows;
+        for (const auto &[rows, selector] : gates.selectors_) {
+            if (group.contains(selector)) {
+                for (auto row : rows) {
+                    BOOST_CHECK(active_rows.insert(row).second);
+                }
+            }
+        }
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

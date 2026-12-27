@@ -43,12 +43,12 @@ namespace nil {
         namespace kdf {
             namespace detail {
                 template<typename Range>
-                concept hkdf_octet_range =
-                    std::ranges::forward_range<const Range> && std::ranges::common_range<const Range> &&
-                    (std::same_as<std::ranges::range_value_t<const Range>, std::uint8_t> ||
-                     std::same_as<std::ranges::range_value_t<const Range>, std::int8_t> ||
-                     std::same_as<std::ranges::range_value_t<const Range>, char>);
-            }    // namespace detail
+                concept HkdfOctetRange =
+                        std::ranges::forward_range<const Range> && std::ranges::common_range<const Range> &&
+                        (std::same_as<std::ranges::range_value_t<const Range>, std::uint8_t> ||
+                         std::same_as<std::ranges::range_value_t<const Range>, std::int8_t> ||
+                         std::same_as<std::ranges::range_value_t<const Range>, char>);
+            } // namespace detail
 
             /*!
              * @brief HMAC-based Extract-and-Expand Key Derivation Function (RFC 5869).
@@ -78,7 +78,7 @@ namespace nil {
                  *
                  * HMAC pads an empty salt to the same key block as a digest-sized string of zero octets.
                  */
-                template<detail::hkdf_octet_range SaltRange, detail::hkdf_octet_range InputKeyRange>
+                template<detail::HkdfOctetRange SaltRange, detail::HkdfOctetRange InputKeyRange>
                 static digest_type extract(const SaltRange &salt, const InputKeyRange &ikm) {
                     return compute<mac_type>(std::ranges::begin(ikm), std::ranges::end(ikm), make_key(salt));
                 }
@@ -89,7 +89,7 @@ namespace nil {
                  * The output may contain zero to 255 digest blocks. The info range is read for each block
                  * and must remain unchanged while writing the output.
                  */
-                template<detail::hkdf_octet_range PrkRange, detail::hkdf_octet_range InfoRange, typename OutputIterator>
+                template<detail::HkdfOctetRange PrkRange, detail::HkdfOctetRange InfoRange, typename OutputIterator>
                 static OutputIterator expand(const PrkRange &prk,
                                              const InfoRange &info,
                                              std::size_t derived_key_octets,
@@ -120,19 +120,19 @@ namespace nil {
                     return out;
                 }
 
-                template<detail::hkdf_octet_range PrkRange, detail::hkdf_octet_range InfoRange>
+                template<detail::HkdfOctetRange PrkRange, detail::HkdfOctetRange InfoRange>
                 static std::vector<std::uint8_t>
-                    expand(const PrkRange &prk, const InfoRange &info, std::size_t derived_key_octets) {
+                expand(const PrkRange &prk, const InfoRange &info, std::size_t derived_key_octets) {
                     check_length(derived_key_octets);
                     std::vector<std::uint8_t> derived_key(derived_key_octets);
                     expand(prk, info, derived_key_octets, derived_key.begin());
                     return derived_key;
                 }
 
-                template<detail::hkdf_octet_range InputKeyRange,
-                         detail::hkdf_octet_range SaltRange,
-                         detail::hkdf_octet_range InfoRange,
-                         typename OutputIterator>
+                template<detail::HkdfOctetRange InputKeyRange,
+                    detail::HkdfOctetRange SaltRange,
+                    detail::HkdfOctetRange InfoRange,
+                    typename OutputIterator>
                 static OutputIterator derive(const InputKeyRange &ikm,
                                              const SaltRange &salt,
                                              const InfoRange &info,
@@ -141,9 +141,9 @@ namespace nil {
                     return expand(extract(salt, ikm), info, derived_key_octets, out);
                 }
 
-                template<detail::hkdf_octet_range InputKeyRange,
-                         detail::hkdf_octet_range SaltRange,
-                         detail::hkdf_octet_range InfoRange>
+                template<detail::HkdfOctetRange InputKeyRange,
+                    detail::HkdfOctetRange SaltRange,
+                    detail::HkdfOctetRange InfoRange>
                 static std::vector<std::uint8_t> derive(const InputKeyRange &ikm,
                                                         const SaltRange &salt,
                                                         const InfoRange &info,
@@ -161,20 +161,21 @@ namespace nil {
                 template<typename KeyRange>
                 static mac_key_type make_key(const KeyRange &key) {
                     // HMAC takes a uint8_t container with const iterators. Reuse it directly when possible.
-                    if constexpr (requires {
-                                      typename mac_type::template is_key_type<KeyRange>;
-                                      key.cbegin();
-                                      key.cend();
-                                      key.size();
-                                  }) {
+                    if constexpr (requires
+                    {
+                        typename mac_type::template is_key_type<KeyRange>;
+                        key.cbegin();
+                        key.cend();
+                        key.size();
+                    }) {
                         return mac_key_type(key);
                     } else {
                         return mac_key_type(std::vector<std::uint8_t>(std::ranges::begin(key), std::ranges::end(key)));
                     }
                 }
             };
-        }    // namespace kdf
-    }    // namespace crypto3
-}    // namespace nil
+        } // namespace kdf
+    } // namespace crypto3
+} // namespace nil
 
-#endif    // CRYPTO3_KDF_HKDF_HPP
+#endif // CRYPTO3_KDF_HKDF_HPP

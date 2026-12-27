@@ -124,9 +124,8 @@ namespace nil {
 
                         std::vector<TYPE> EXTEND_BIT_ARRAY(num_chunks);
 
-                        const std::size_t L = bit_size_chunk * num_chunks +
-                                              (bit_size_chunk * num_chunks %
-                                               2),    // if odd, then +1. Thus L is always even
+                        const std::size_t L = bit_size_chunk * num_chunks + (bit_size_chunk * num_chunks % 2),
+                                          // if odd, then +1. Thus L is always even
                             Q = L / 2;
 
                         std::vector<std::vector<TYPE>> C(Q, std::vector<TYPE>(num_chunks));
@@ -139,7 +138,7 @@ namespace nil {
                         std::vector<std::vector<TYPE>> XPi(Q, std::vector<TYPE>(num_chunks));
                         std::vector<std::vector<TYPE>> YPi(Q, std::vector<TYPE>(num_chunks));
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             non_native_integral_type pow = 1;
                             non_native_integral_type s = 0, n = 0;
 
@@ -153,7 +152,8 @@ namespace nil {
 
                             // binary expansion of C, LSB
                             for (std::size_t i = 0; i < L; i++) {
-                                if (i % 2) {    // if i is odd
+                                if (i % 2) {
+                                    // if i is odd
                                     CP[i / 2] = C % 2;
                                 } else {
                                     CPP[i / 2] = C % 2;
@@ -261,8 +261,8 @@ namespace nil {
                         CopyConstrain(alt_n.r, input.n);
                         SingleCopyConstrain(alt_n.c, input.zero);
                         RangeCheck(SP);
-                        auto total_C =
-                            ChoiceFunction(t.c, input.s, SP);    // labeled simply C without indices on the Notion page
+                        auto total_C = ChoiceFunction(t.c, input.s, SP);
+                        // labeled simply C without indices on the Notion page
                         auto y_minus = NegModP(input.y);
                         auto y1 = ChoiceFunction(t.c, input.y, y_minus);
                         // Assert s × (x,y) = C × (x,y1)
@@ -389,7 +389,6 @@ namespace nil {
                 public:
                     using Base::Base;
                 };
-
             }    // namespace components
         }    // namespace bbf
     }    // namespace blueprint

@@ -50,6 +50,7 @@ namespace nil {
                 transient_storage = 10,    // Grouped by transaction
                 padding = 11
             };
+
             static constexpr std::size_t short_rw_operation_types_amount = 8;
             static constexpr std::size_t state_operation_types_amount = 6;
 
@@ -89,6 +90,7 @@ namespace nil {
                 modified_items = 2,
                 end_call_rw_id = 3
             };
+
             static constexpr std::size_t state_call_context_fields_amount = 4;
 
             enum class call_context_field : std::uint8_t {
@@ -107,9 +109,9 @@ namespace nil {
                 lastcall_returndata_offset = 14,
                 lastcall_returndata_length = 15
             };
+
             static constexpr std::size_t call_context_readonly_field_amount = 13;
             static constexpr std::size_t call_context_fields_amount = 12;
-
         }    // namespace bbf
     }    // namespace blueprint
 }    // namespace nil

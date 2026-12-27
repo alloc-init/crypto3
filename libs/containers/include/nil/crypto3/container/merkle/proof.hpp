@@ -238,7 +238,11 @@ namespace nil {
                         std::vector<std::size_t> sorted_idx(proofs.size());
                         std::iota(sorted_idx.begin(), sorted_idx.end(), 0);
                         std::sort(sorted_idx.begin(), sorted_idx.end(), [&proofs](std::size_t i, std::size_t j) {
-                            return proofs[i].leaf_index() >= proofs[j].leaf_index();
+                            if (proofs[i].leaf_index() != proofs[j].leaf_index()) {
+                                return proofs[i].leaf_index() > proofs[j].leaf_index();
+                            }
+                            // Check duplicates against the proof carrying the path for this index.
+                            return proofs[i].path().size() < proofs[j].path().size();
                         });
                         std::stack<std::pair<value_type, std::size_t>> st;
                         auto root = proofs[sorted_idx.back()].root();

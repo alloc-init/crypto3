@@ -47,7 +47,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType, typename CurveType>
             class endo_scalar;
             // Input: x
@@ -83,7 +82,6 @@ namespace nil {
             template<typename BlueprintFieldType, typename CurveType>
             class endo_scalar<nil::crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, CurveType>
                 : public plonk_component<BlueprintFieldType> {
-
                 using endo_params = endo_scalar_params<CurveType>;
 
             public:
@@ -132,6 +130,7 @@ namespace nil {
 
                 struct result_type {
                     var output = var(0, 0, false);
+
                     result_type(const endo_scalar &component, const input_type &params, std::size_t start_row_index) {
                         output = var(component.W(6), start_row_index + component.rows_amount - 1, false,
                                      var::column_type::witness);
@@ -173,7 +172,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_endo_scalar<BlueprintFieldType, CurveType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::array<std::size_t, 2> selector_indices = generate_gates(component, bp, assignment, instance_input);
 
                 std::size_t j = start_row_index;
@@ -192,7 +190,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_endo_scalar<BlueprintFieldType, CurveType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
 
                 const std::size_t crumbs_per_row = 8;
@@ -270,7 +267,6 @@ namespace nil {
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_endo_scalar<BlueprintFieldType, CurveType>::input_type instance_input) {
-
                 using F = typename BlueprintFieldType::value_type;
                 using var = typename plonk_endo_scalar<BlueprintFieldType, CurveType>::var;
 
@@ -338,7 +334,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_endo_scalar<BlueprintFieldType, CurveType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t j = start_row_index;
 
                 for (std::size_t z = 1; z < component.rows_amount; z++) {

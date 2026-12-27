@@ -14,15 +14,16 @@ The implementation is split across these headers:
 |`detail/poseidon1/poseidon1_policy.hpp`|Poseidon1 policy, field/state/rate/digest definitions, and policy concept.|
 |`detail/poseidon1/poseidon1_permutation.hpp`|Dense Poseidon1 permutation.|
 |`detail/poseidon1/poseidon1_optimized_permutation.hpp`|Optimized Poseidon1 permutation equivalent to the dense one.|
-|`detail/poseidon1/poseidon1_constants_data.hpp`|Checked-in dense MDS matrices and round constants.|
+|`detail/poseidon1/poseidon1_constants_data.hpp`|Selects the dense MDS matrix and round constants for each policy.|
+|`detail/poseidon1/poseidon1_grain_constants.hpp`|Generates the width-17 tables from the original Poseidon Grain parameter stream.|
 |`detail/poseidon1/poseidon1_constants.hpp`|Dense constants adapter.|
 |`detail/poseidon1/poseidon1_optimized_constants.hpp`|Optimized constants derived from dense constants.|
 |`detail/poseidon2/poseidon2_policy.hpp`|Poseidon2 policy and policy concept.|
 |`detail/poseidon2/poseidon2_permutation.hpp`|Poseidon2 permutation.|
 |`detail/poseidon2/poseidon2_round_functions.hpp`|Poseidon2 round operations and linear layers.|
 |`detail/poseidon2/poseidon2_constants.hpp`|Poseidon2 constants for the supported BN254 width-3 instance.|
-|`detail/poseidon_common/poseidon_policy.hpp`|Shared Poseidon policy base and algorithm tags.|
-|`detail/poseidon_common/poseidon_sponge.hpp`|Shared sponge construction and sponge mode aliases.|
+|`detail/poseidon/poseidon_policy.hpp`|Shared Poseidon policy base and algorithm tags.|
+|`detail/poseidon/poseidon_sponge.hpp`|Shared sponge construction and sponge mode aliases.|
 
 Tests for the policies, Poseidon1 dense/optimized permutation equivalence, Poseidon2 reference vector, sponge modes,
 digest output, and public wrappers are in `libs/hash/test/poseidon.cpp`.
@@ -37,14 +38,16 @@ The default public Poseidon hash is standard Poseidon1:
 using hash_type = nil::crypto3::hashes::poseidon<policy>;
 ```
 
-`poseidon<Policy>` and the explicit `poseidon1<Policy>` wrapper both use the optimized Poseidon1 permutation and
-Pad10 sponge construction.
+With a field-element policy, `poseidon<Policy>` and `poseidon1<Policy>` both use the optimized Poseidon1
+permutation and Pad10 sponge construction. A byte-oriented application can supply its own policy to
+`poseidon<Policy>`. Its `permutation_policy` selects the field permutation, and its
+`construction<Permutation>` defines block processing and digest extraction.
 
 Additional wrappers are available for explicit behavior:
 
 |Wrapper|Permutation|Sponge mode|
 |-------|-----------|-----------|
-|`poseidon<Policy>`|optimized|Pad10|
+|`poseidon<Policy>`|optimized|Pad10 for field elements|
 |`poseidon1<Policy>`|optimized|Pad10|
 |`poseidon1_dense<Policy>`|dense|Pad10|
 |`poseidon1_padding_free<Policy>`|optimized|padding-free|
@@ -70,14 +73,21 @@ The policy parameters are:
 |Parameter|Meaning|
 |---------|-------|
 |`FieldType`|Field used by the permutation and sponge. One sponge word is one field element.|
-|`Security`|Security parameter used to select the checked-in Poseidon1 round count.|
+|`Security`|Security parameter used to select the Poseidon1 round count.|
 |`Rate`|Number of field elements absorbed and squeezed per sponge block.|
-|`Capacity`|Number of capacity field elements. Currently only capacity `1` has checked-in constants.|
+|`Capacity`|Number of capacity field elements. The supported parameter sets use capacity `1`.|
 |`DigestBits`|Requested digest size in bits. The policy rounds this up to whole field elements.|
 
 The checked-in BN254 base-field instance is `poseidon1_policy<alt_bn128_base_field<254>, 128, 2>`. It has width `3`,
 S-box power `5`, `8` full rounds, and `56` partial rounds. Its constants and reference vector were generated with
 Plonky3.
+
+The BN254 scalar-field policy `poseidon1_policy<alt_bn128_scalar_field<254>, 128, 16>` uses width `17`,
+S-box power `5`, `8` full rounds and `68` partial rounds. The dense and optimized permutations share the
+tables generated on first use. Both match the complete output state of iden3's `go-iden3-crypto` v0.0.16.
+
+Protocols that specify their own input layout can call `hashes::poseidon<policy>::permutation_type::permute(state)`
+directly.
 
 The policy derives:
 

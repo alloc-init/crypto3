@@ -37,7 +37,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
 
     public:
         using typename generic_component<FieldType, stage>::TYPE;
-        using input_type = typename std::conditional<stage == GenerationStage::ASSIGNMENT, state_operations_vector,
+        using input_type = typename std::conditional<stage == GenerationStage::assignment, state_operations_vector,
                                                      std::nullptr_t>::type;
         using integral_type =
             boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
@@ -73,7 +73,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             is_original(max_state), internal_counter(max_state) {
             BOOST_LOG_TRIVIAL(trace) << "State table";
             auto &state_trace = input;
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 BOOST_ASSERT(state_trace.size() <= max_state);
                 BOOST_ASSERT(state_trace[0].op == rw_operation_type::start);
                 for (std::size_t i = 0; i < state_trace.size(); i++) {

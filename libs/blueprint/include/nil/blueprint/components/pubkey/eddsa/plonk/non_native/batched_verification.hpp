@@ -34,7 +34,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType,
                      typename CurveType,
                      typename Ed25519Type,
@@ -69,7 +68,6 @@ namespace nil {
                                        W6,
                                        W7,
                                        W8> {
-
                 typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType, ArithmetizationParams>
                     ArithmetizationType;
 
@@ -139,7 +137,6 @@ namespace nil {
                 static void generate_lookup_table(blueprint_assignment_table<ArithmetizationType> &assignment,
                                                   const params_type &params,
                                                   std::size_t component_start_row) {
-
                     std::size_t row = component_start_row;
                     std::size_t n = (1 << 16);
                     for (std::size_t i = 0; i < 2; i++) {
@@ -147,7 +144,6 @@ namespace nil {
                     }
                 }
             };
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

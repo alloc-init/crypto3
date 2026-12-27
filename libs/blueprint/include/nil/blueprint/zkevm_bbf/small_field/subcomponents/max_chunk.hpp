@@ -63,7 +63,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             TYPE diff;
             TYPE diff_inv;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 diff = (a > b) ? a - b : b - a;
                 gt = (a > b) ? 1 : 0;
                 eq = (a == b) ? 1 : 0;

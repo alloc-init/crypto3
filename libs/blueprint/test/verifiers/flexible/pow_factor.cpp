@@ -37,13 +37,13 @@
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
-#include <nil/blueprint/components/systems/snark/plonk/flexible/pow_factor.hpp>
+#include <nil/blueprint/components/systems/snark/plonk/verifier/pow_factor.hpp>
 
 #include "../../test_plonk_component.hpp"
 
 using namespace nil;
 
-template<typename BlueprintFieldType, std::size_t WitnessColumns>
+template<typename BlueprintFieldType, std::size_t WitnessColumns, typename Layout = blueprint::witness_layout::flexible>
 void test_pow_factor(const std::vector<typename BlueprintFieldType::value_type> &coefficients,
                      const typename BlueprintFieldType::value_type &theta,
                      std::size_t power) {
@@ -60,9 +60,9 @@ void test_pow_factor(const std::vector<typename BlueprintFieldType::value_type> 
     using value_type = typename BlueprintFieldType::value_type;
     using var = crypto3::zk::snark::plonk_variable<value_type>;
 
-    using component_type = blueprint::components::pow_factor<ArithmetizationType, BlueprintFieldType>;
+    using component_type = blueprint::components::pow_factor<ArithmetizationType, BlueprintFieldType, Layout>;
 
-    BOOST_ASSERT(coefficients.size() == power + 1);
+    BOOST_REQUIRE(coefficients.size() == power + 1);
 
     typename component_type::input_type instance_input;
     instance_input.theta = var(0, 0, false, var::column_type::public_input);
@@ -73,7 +73,7 @@ void test_pow_factor(const std::vector<typename BlueprintFieldType::value_type> 
 
     std::vector<value_type> public_input = {theta};
     std::copy(coefficients.begin(), coefficients.end(), std::back_inserter(public_input));
-    BOOST_ASSERT(public_input.size() == power + 2);
+    BOOST_REQUIRE(public_input.size() == power + 2);
 
     auto result_check = [power, &theta, &coefficients](AssignmentType &assignment,
                                                        typename component_type::result_type &real_res) {
@@ -81,14 +81,16 @@ void test_pow_factor(const std::vector<typename BlueprintFieldType::value_type> 
         for (std::size_t i = 1; i < power + 1; i++) {
             poly_value = poly_value * theta + coefficients[i];
         }
-        BOOST_ASSERT(var_value(assignment, real_res.output) == poly_value);
+        BOOST_REQUIRE(var_value(assignment, real_res.output) == poly_value);
     };
 
     std::array<std::uint32_t, WitnessColumns> witnesses;
-    std::iota(witnesses.begin(), witnesses.end(), 0);
+    std::iota(witnesses.rbegin(), witnesses.rend(), 0);
 
     component_type component_instance =
         component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, power);
+    BOOST_REQUIRE_EQUAL(component_instance.witness_amount(),
+                        blueprint::witness_layout::columns<Layout>(WitnessColumns));
     nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
         component_instance, desc, public_input, result_check, instance_input,
         nil::blueprint::connectedness_check_type::type::STRONG, power);
@@ -125,12 +127,22 @@ constexpr static const std::size_t random_tests_amount = 20;
 
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
 
-BOOST_AUTO_TEST_CASE(blueprint_plonk_equality_flag_test_vesta) {
+BOOST_AUTO_TEST_CASE(blueprint_plonk_pow_factor_test_vesta) {
     using field_type = typename crypto3::algebra::curves::vesta::base_field_type;
 
     pow_factor_tests<field_type, 10, random_tests_amount>();
     pow_factor_tests<field_type, 18, random_tests_amount>();
     pow_factor_tests<field_type, 26, random_tests_amount>();
+    using fixed = blueprint::components::plonk_pow_factor<field_type, blueprint::witness_layout::fixed<10>>;
+    BOOST_CHECK_EQUAL(fixed::get_rows_amount(18, 14), 2);
+    BOOST_CHECK_EQUAL(fixed::calculate_padding(18, 14), 0);
+    BOOST_CHECK_THROW(fixed::get_rows_amount(9, 14), std::invalid_argument);
+    BOOST_CHECK_THROW(blueprint::components::plonk_pow_factor<field_type>::get_rows_amount(11, 14),
+                      std::invalid_argument);
+    for (std::size_t power : {6, 7, 8, 14, 15}) {
+        std::vector<field_type::value_type> coefficients(power + 1, 3);
+        test_pow_factor<field_type, 18, blueprint::witness_layout::fixed<10>>(coefficients, 2, power);
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -138,8 +138,8 @@ void test_bool_scalar_multiplication(const std::vector<typename BlueprintFieldTy
 #endif
         if (expected_to_pass) {
             for (std::size_t i = 0; i < 4; i++) {
-                assert(expected_res[i] == var_value(assignment, real_res.output.x[i]));
-                assert(expected_res[i + 4] == var_value(assignment, real_res.output.y[i]));
+                BOOST_REQUIRE(expected_res[i] == var_value(assignment, real_res.output.x[i]));
+                BOOST_REQUIRE(expected_res[i + 4] == var_value(assignment, real_res.output.y[i]));
             }
         }
     };

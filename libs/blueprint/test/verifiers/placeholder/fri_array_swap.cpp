@@ -63,7 +63,7 @@ void test_array_swap(const std::vector<typename BlueprintFieldType::value_type> 
 
     using component_type = blueprint::components::fri_array_swap<ArithmetizationType, BlueprintFieldType>;
 
-    BOOST_ASSERT(array.size() == 2 * ArraySize);
+    BOOST_REQUIRE(array.size() == 2 * ArraySize);
 
     typename component_type::input_type instance_input;
     instance_input.t = var(0, 0, false, var::column_type::public_input);
@@ -76,11 +76,11 @@ void test_array_swap(const std::vector<typename BlueprintFieldType::value_type> 
     std::copy(array.begin(), array.end(), std::back_inserter(public_input));
 
     auto result_check = [&t, &array](AssignmentType &assignment, typename component_type::result_type &real_res) {
-        BOOST_ASSERT(real_res.output.size() == 2 * ArraySize);
+        BOOST_REQUIRE(real_res.output.size() == 2 * ArraySize);
         for (std::size_t i = 0; i < ArraySize; i++) {
-            BOOST_ASSERT(var_value(assignment, real_res.output[2 * i]) == (t == 1 ? array[2 * i + 1] : array[2 * i]));
-            BOOST_ASSERT(var_value(assignment, real_res.output[2 * i + 1]) ==
-                         (t == 1 ? array[2 * i] : array[2 * i + 1]));
+            BOOST_REQUIRE(var_value(assignment, real_res.output[2 * i]) == (t == 1 ? array[2 * i + 1] : array[2 * i]));
+            BOOST_REQUIRE(var_value(assignment, real_res.output[2 * i + 1]) ==
+                          (t == 1 ? array[2 * i] : array[2 * i + 1]));
         }
     };
 

@@ -38,7 +38,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
     public:
         using typename generic_component<FieldType, stage>::TYPE;
         using input_type = typename std::
-            conditional<stage == GenerationStage::ASSIGNMENT, short_rw_operations_vector, std::nullptr_t>::type;
+            conditional<stage == GenerationStage::assignment, short_rw_operations_vector, std::nullptr_t>::type;
         using integral_type =
             boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
 
@@ -80,7 +80,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             generic_component<FieldType, stage>(context_object), max_rw_size(_max_rw_size), start(_start),
             op(max_rw_size), id(max_rw_size), address(max_rw_size), rw_id(max_rw_size), is_write(max_rw_size),
             value(max_rw_size), internal_counter(max_rw_size), is_filled(max_rw_size) {
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto rw_trace = input;
                 std::size_t current_row = 0;
                 std::size_t current_op = start;
@@ -146,7 +146,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
     public:
         using typename generic_component<FieldType, stage>::TYPE;
         using input_type = typename std::
-            conditional<stage == GenerationStage::ASSIGNMENT, short_rw_operations_vector, std::nullptr_t>::type;
+            conditional<stage == GenerationStage::assignment, short_rw_operations_vector, std::nullptr_t>::type;
         using integral_type =
             boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
         using InstanceType = rw_256_table_instance<FieldType, stage>;
@@ -166,7 +166,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             generic_component<FieldType, stage>(context_object), rw_256_table_areas(instances_rw_256) {
             std::size_t current_column = 0;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 BOOST_ASSERT(input[0].op == rw_operation_type::start);
             }
             for (std::size_t i = 0; i < instances_rw_256; i++) {
@@ -178,7 +178,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 instances.emplace_back(
                     instance_context, input, max_rw_size, i == 0 ? 0 : instances[i - 1].get_last_assigned_index());
             }
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 if (instances.back().get_last_assigned_index() < input.size()) {
                     std::size_t need_more = 0;
                     for (std::size_t i = instances.back().get_last_assigned_index(); i < input.size(); i++) {

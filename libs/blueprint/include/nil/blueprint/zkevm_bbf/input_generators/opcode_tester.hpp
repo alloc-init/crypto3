@@ -31,7 +31,6 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-
             // This is a class that bytecodes as a sequence of bytes.
             // It emulates contract if we don't want to compile contract from the solidity code e t.c.
 
@@ -39,6 +38,7 @@ namespace nil {
             public:
                 zkevm_opcode_tester() {
                 }
+
                 void push_opcode(const zkevm_opcode opcode, const std::vector<std::uint8_t> &additional_input = {}) {
                     BOOST_LOG_TRIVIAL(trace) << "PC opcode map[" << bytecode.size() << "] = " << opcodes.size()
                                              << " opcode = " << opcode_to_string(opcode) << std::endl;
@@ -102,9 +102,11 @@ namespace nil {
 
                     BOOST_LOG_TRIVIAL(trace) << "Metadata added. Total bytecode size: " << bytecode.size() << std::endl;
                 }
+
                 const std::vector<std::uint8_t> &get_bytecode() const {
                     return bytecode;
                 }
+
                 const std::vector<std::pair<zkevm_opcode, zkevm_word_type>> &get_opcodes() const {
                     return opcodes;
                 }
@@ -123,6 +125,7 @@ namespace nil {
                     }
                     return result;
                 }
+
                 std::vector<std::uint8_t> bytecode;
                 std::vector<std::pair<zkevm_opcode, zkevm_word_type>> opcodes;
                 std::map<std::size_t, std::size_t> pc_opcode_map;

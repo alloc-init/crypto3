@@ -74,7 +74,7 @@ void test_sqrt(typename BlueprintFieldType::value_type input) {
     component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14}, {0}, {0});
 
     auto result_check = [&expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
-        assert(expected_res == var_value(assignment, real_res.output));
+        BOOST_REQUIRE(expected_res == var_value(assignment, real_res.output));
     };
 
     test_component<component_type, BlueprintFieldType, hash_type, Lambda>(component_instance, desc, public_input,

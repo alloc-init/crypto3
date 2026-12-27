@@ -32,6 +32,7 @@
 #include <nil/crypto3/hash/keccak.hpp>
 #include <nil/crypto3/hash/poseidon.hpp>
 #include <nil/crypto3/algebra/fields/bls12/scalar_field.hpp>
+#include <nil/crypto3/algebra/type_traits.hpp>
 #include <type_traits>
 
 #include <nil/crypto3/hash/detail/poseidon1/poseidon1_policy.hpp>
@@ -52,7 +53,9 @@ struct hash_usage_example {
 };
 
 template<typename hash_type>
-struct hash_usage_example<hash_type, typename std::enable_if<is_poseidon<hash_type>::value>::type> {
+struct hash_usage_example<hash_type,
+                          std::enable_if_t<is_poseidon<hash_type>::value &&
+                                           nil::crypto3::algebra::FieldValue<typename hash_type::word_type>>> {
     static void run() {
         using policy = typename hash_type::policy_type;
         using field_type = typename policy::field_type;
@@ -67,7 +70,7 @@ struct hash_usage_example<hash_type, typename std::enable_if<is_poseidon<hash_ty
 };
 
 template<typename hash_type>
-struct poseidon_bytes_vector_example {
+struct poseidon_packed_field_example {
     static void run() {
         using policy = typename hash_type::policy_type;
         using field_type = typename policy::field_type;
@@ -122,7 +125,7 @@ int main() {
     using hash_type = poseidon<policy>;
 
     hash_usage_example<hash_type>::run();
-    poseidon_bytes_vector_example<hash_type>::run();
+    poseidon_packed_field_example<hash_type>::run();
     poseidon_int_vector_example<hash_type>::run();
 
     return 0;

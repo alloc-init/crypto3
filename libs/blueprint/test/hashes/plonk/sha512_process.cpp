@@ -24,6 +24,8 @@
 
 #define BOOST_TEST_MODULE plonk_sha512_process_test
 
+#include <algorithm>
+
 #include <boost/test/unit_test.hpp>
 
 #include <nil/crypto3/algebra/curves/pallas.hpp>
@@ -51,7 +53,7 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_sha512_process) {
     constexpr std::size_t WitnessColumns = 9;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 1;
-    constexpr std::size_t SelectorColumns = 10;
+    constexpr std::size_t SelectorColumns = 12;
     using hash_type = nil::crypto3::hashes::keccak_1600<256>;
     constexpr std::size_t Lambda = 1;
 
@@ -238,8 +240,8 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_sha512_process) {
                 typename BlueprintFieldType::value_type(2).pow(64).to_integral())};
     auto result_check = [result_state](AssignmentType &assignment, component_type::result_type &real_res) {
         for (std::size_t i = 0; i < 8; i++) {
-            assert(result_state[i] == typename ArithmetizationType::field_type::integral_type(
-                                          var_value(assignment, real_res.output_state[i]).to_integral()));
+            BOOST_REQUIRE(result_state[i] == typename ArithmetizationType::field_type::integral_type(
+                                                 var_value(assignment, real_res.output_state[i]).to_integral()));
         }
     };
     typename component_type::input_type instance_input = {input_state_var, input_words_var};
@@ -247,6 +249,91 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_sha512_process) {
     component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8}, {0}, {});
     crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
         component_instance, desc, public_input, result_check, instance_input);
+}
+
+BOOST_AUTO_TEST_CASE(blueprint_plonk_sha512_process_wiring) {
+    using field_type = crypto3::algebra::curves::pallas::base_field_type;
+    using arithmetization_type = crypto3::zk::snark::plonk_constraint_system<field_type>;
+    using component_type = blueprint::components::sha512_process<arithmetization_type>;
+    using var = component_type::var;
+    using copy_constraint = crypto3::zk::snark::plonk_copy_constraint<field_type>;
+
+    component_type component({0, 1, 2, 3, 4, 5, 6, 7, 8}, {0}, {});
+    component_type::input_type input;
+    for (std::size_t i = 0; i < input.input_state.size(); ++i) {
+        input.input_state[i] = var(0, i, false, var::column_type::public_input);
+    }
+    for (std::size_t i = 0; i < input.input_words.size(); ++i) {
+        input.input_words[i] = var(0, input.input_state.size() + i, false, var::column_type::public_input);
+    }
+    blueprint::circuit<arithmetization_type> circuit;
+    blueprint::assignment<arithmetization_type> assignment(9, 1, 1, 12);
+    constexpr std::size_t start_row = 11;
+    generate_circuit(component, circuit, assignment, input, start_row);
+
+    const auto &wires = circuit.copy_constraints();
+    const auto check_wire = [&wires](var source, var destination) {
+        const copy_constraint wire(source, destination);
+        BOOST_CHECK_MESSAGE(std::find(wires.begin(), wires.end(), wire) != wires.end(),
+                            "Missing SHA-512 copy from " << source << " to " << destination);
+    };
+    const auto schedule_row = [](std::size_t word) { return start_row + 2 + 6 * (word - 16); };
+    const auto round_row = [](std::size_t round) { return start_row + 2 + 64 * 6 + 9 * round; };
+    const auto schedule_word = [&](std::size_t word) { return var(5, schedule_row(word) + 3, false); };
+
+    // W[48] takes W[32], W[33], W[41] and W[46] from four earlier schedule steps.
+    const auto step = schedule_row(48);
+    check_wire(schedule_word(32), var(8, step + 2, false));
+    check_wire(schedule_word(33), var(0, step, false));
+    check_wire(schedule_word(41), var(7, step + 2, false));
+    check_wire(schedule_word(46), var(0, step + 5, false));
+
+    // Round 48 consumes W[48]. Its a/e come from round 47 and its d/h from round 44.
+    const auto round = round_row(48);
+    check_wire(schedule_word(48), var(0, round + 4, false));
+    check_wire(var(7, round_row(47) + 5, false), var(0, round + 8, false));
+    check_wire(var(2, round_row(47) + 4, false), var(0, round, false));
+    check_wire(var(7, round_row(44) + 5, false), var(7, round + 3, false));
+    check_wire(var(2, round_row(44) + 4, false), var(8, round + 3, false));
+
+    // Feed-forward consumes the a/e outputs of the last four rounds in reverse order.
+    const auto feed_forward = start_row + component.rows_amount - 4;
+    for (std::size_t i = 0; i < 4; ++i) {
+        check_wire(var(7, round_row(79 - i) + 5, false), var(4 + i, feed_forward, false));
+        check_wire(var(2, round_row(79 - i) + 4, false), var(4 + i, feed_forward + 2, false));
+    }
+
+    // The four sparse words consumed in round zero must encode the corresponding binary input.
+    const std::array<std::size_t, 4> lanes = {1, 2, 5, 6};
+    for (std::size_t i = 0; i < lanes.size(); ++i) {
+        const auto end = round_row(80) + 17 * (i + 1) - 1;
+        check_wire(input.input_state[lanes[i]], var(4, end, false));
+        check_wire(var(lanes[i], start_row + 1, false), var(i < 2 ? 5 : 6, end, false));
+    }
+
+    const auto max_word = (field_type::integral_type(1) << 64) - 1;
+    for (std::size_t i = 0; i < 24; ++i) {
+        assignment.public_input(0, i) = (i < 8 ? max_word - i : field_type::integral_type(i));
+    }
+    const auto result = generate_assignments(component, assignment, input, start_row);
+    using checker = blueprint::satisfiability_checker<field_type>;
+    BOOST_REQUIRE(checker::is_satisfied(circuit, assignment));
+
+    // This interior bit has no copy constraint. Its nibble gate must bind it to the prefixes.
+    auto &bit = assignment.witness(0, round_row(80) + 8);
+    const auto original_bit = bit;
+    bit = field_type::value_type(1) - original_bit;
+    BOOST_CHECK(!checker::is_satisfied(circuit, assignment));
+    bit = original_bit;
+
+    // Keep the addition identity and use a Boolean carry, but let the result exceed 64 bits.
+    const auto out = result.output_state[0];
+    auto &sum = assignment.witness(out.index, out.rotation);
+    auto &carry = assignment.witness(4, out.rotation);
+    BOOST_REQUIRE_EQUAL(carry, field_type::value_type(1));
+    sum += field_type::value_type(max_word + 1);
+    carry = 0;
+    BOOST_CHECK(!checker::is_satisfied(circuit, assignment));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

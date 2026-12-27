@@ -40,7 +40,7 @@ template<typename BlueprintFieldType, std::size_t num_chunks, std::size_t bit_si
 void test_mod_p_check(const std::vector<typename BlueprintFieldType::value_type> &public_input) {
     using FieldType = BlueprintFieldType;
     using TYPE = typename FieldType::value_type;
-    typename bbf::components::check_mod_p<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+    typename bbf::components::check_mod_p<FieldType, bbf::GenerationStage::assignment>::input_type input;
     input.x = std::vector<TYPE>(public_input.begin(), public_input.begin() + num_chunks);
     input.pp = std::vector<TYPE>(public_input.begin() + num_chunks, public_input.begin() + 2 * num_chunks);
     input.zero = TYPE(0);
@@ -50,14 +50,14 @@ void test_mod_p_check(const std::vector<typename BlueprintFieldType::value_type>
     bool pass = B.is_satisfied(at);
     std::cout << "Is_satisfied = " << pass << std::endl;
 
-    assert(pass == to_pass);
+    BOOST_REQUIRE(pass == to_pass);
 
     if (to_pass && expect_output) {
 #ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
         std::cout << "Expected output: " << std::dec << overflow << std::endl;
         std::cout << "Real output:     " << std::dec << A.output << std::endl;
 #endif
-        assert(overflow == A.output.to_integral());
+        BOOST_REQUIRE(overflow == A.output.to_integral());
     }
 }
 

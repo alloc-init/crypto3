@@ -24,129 +24,36 @@
 
 #define BOOST_TEST_MODULE ct_random_engine_test
 
-#include <string>
-#include <tuple>
-#include <unordered_map>
-#include <sstream>
-#include <cstdlib>
-#include <ctime>
+#include <cstdint>
+#include <stdexcept>
 
 #include <boost/test/unit_test.hpp>
 
-#include <nil/crypto3/algebra/curves/bls12.hpp>
-#include <nil/crypto3/algebra/curves/mnt4.hpp>
-
 #include <nil/crypto3/random/ct_random_device.hpp>
 
-using namespace nil::crypto3;
+using namespace nil::crypto3::random;
 
-template<typename FieldParams>
-void print_field_element(std::ostream &os, const typename algebra::fields::detail::element_fp<FieldParams> &e) {
-    os << std::hex << e.data;
+BOOST_AUTO_TEST_CASE(compile_time_lcg_sequence) {
+    using lcg = ct_lcg<std::uint64_t, 1664525, 1013904223, 1ull << 32>;
+    static_assert(lcg::min() == 0 && lcg::max() == 0xffffffffu);
+    static_assert(lcg::value(12345, 0) == 12345);
+    static_assert(lcg::value(12345) == 87628868);
+    static_assert(lcg::value(12345, 3) == 2332836374u);
+
+    // Keep the period small so regressions in the step count fail quickly.
+    ct_lcg<unsigned, 5, 1, 16> engine(3);
+    BOOST_CHECK_EQUAL(engine(), 0u);
+    BOOST_CHECK_EQUAL(engine(), 1u);
+    BOOST_CHECK_EQUAL(engine(), 6u);
 }
 
-template<typename FieldParams>
-void print_field_element(std::ostream &os, const typename algebra::fields::detail::element_fp2<FieldParams> &e) {
-    os << "[" << e.data[0].data << ", " << e.data[1].data << "]";
+BOOST_AUTO_TEST_CASE(compile_time_distribution_bounds) {
+    constexpr ct_uniform_int_distribution<unsigned> distribution(4, 6);
+    static_assert(distribution.min() == 4 && distribution.max() == 6);
+    for (unsigned sample = 0; sample <= 3; ++sample) {
+        auto source = [sample] { return sample; };
+        BOOST_CHECK_EQUAL(distribution(source), 4 + sample % 3);
+        BOOST_CHECK_EQUAL(ct_uniform_int_distribution<unsigned>(8, 8)(source), 8u);
+    }
+    BOOST_CHECK_THROW((ct_uniform_int_distribution<unsigned>(7, 6)), std::invalid_argument);
 }
-
-template<typename FpCurveGroupElement>
-void print_fp_curve_group_element(std::ostream &os, const FpCurveGroupElement &e) {
-    os << "( " << e.X.data << " : " << e.Y.data << " : " << e.Z.data << " )";
-}
-
-template<typename Fp2CurveGroupElement>
-void print_fp2_curve_group_element(std::ostream &os, const Fp2CurveGroupElement &e) {
-    os << "(" << e.X.data[0].data << " , " << e.X.data[1].data << ") : (" << e.Y.data[0].data << " , "
-       << e.Y.data[1].data << ") : (" << e.Z.data[0].data << " , " << e.Z.data[1].data << ")";
-}
-
-template<typename Fp3CurveGroupElement>
-void print_fp3_curve_group_element(std::ostream &os, const Fp3CurveGroupElement &e) {
-    os << "(" << e.X.data[0].data << " , " << e.X.data[1].data << " , " << e.X.data[2].data << ") : ("
-       << e.Y.data[0].data << " , " << e.Y.data[1].data << " , " << e.Y.data[2].data << ") : (" << e.Z.data[0].data
-       << " , " << e.Z.data[1].data << " , " << e.Z.data[2].data << ")";
-}
-
-namespace boost {
-    namespace test_tools {
-        namespace tt_detail {
-            template<typename FieldParams>
-            struct print_log_value<typename algebra::fields::detail::element_fp<FieldParams>> {
-                void operator()(std::ostream &os, typename algebra::fields::detail::element_fp<FieldParams> const &e) {
-                    print_field_element(os, e);
-                }
-            };
-
-            template<typename FieldParams>
-            struct print_log_value<typename algebra::fields::detail::element_fp2<FieldParams>> {
-                void operator()(std::ostream &os, typename algebra::fields::detail::element_fp2<FieldParams> const &e) {
-                    print_field_element(os, e);
-                }
-            };
-
-            template<typename FieldParams>
-            struct print_log_value<typename algebra::fields::detail::element_fp6_3over2<FieldParams>> {
-                void operator()(std::ostream &os,
-                                typename algebra::fields::detail::element_fp6_3over2<FieldParams> const &e) {
-                    print_field_element(os, e);
-                }
-            };
-
-            template<typename FieldParams>
-            struct print_log_value<typename algebra::fields::detail::element_fp12_2over3over2<FieldParams>> {
-                void operator()(std::ostream &os,
-                                typename algebra::fields::detail::element_fp12_2over3over2<FieldParams> const &e) {
-                    print_field_element(os, e);
-                }
-            };
-
-            template<>
-            struct print_log_value<typename algebra::curves::mnt4<298>::g1_type<>::value_type> {
-                void operator()(std::ostream &os, typename algebra::curves::mnt4<298>::g1_type<>::value_type const &e) {
-                    print_fp_curve_group_element(os, e);
-                }
-            };
-
-            template<>
-            struct print_log_value<typename algebra::curves::mnt4<298>::g2_type<>::value_type> {
-                void operator()(std::ostream &os, typename algebra::curves::mnt4<298>::g2_type<>::value_type const &e) {
-                    print_fp2_curve_group_element(os, e);
-                }
-            };
-
-            template<>
-            struct print_log_value<typename algebra::curves::bls12<381>::g1_type<>::value_type> {
-                void operator()(std::ostream &os,
-                                typename algebra::curves::bls12<381>::g1_type<>::value_type const &e) {
-                    print_fp_curve_group_element(os, e);
-                }
-            };
-
-            template<>
-            struct print_log_value<typename algebra::curves::bls12<381>::g2_type<>::value_type> {
-                void operator()(std::ostream &os,
-                                typename algebra::curves::bls12<381>::g2_type<>::value_type const &e) {
-                    print_fp2_curve_group_element(os, e);
-                }
-            };
-
-            template<template<typename, typename> class P, typename K, typename V>
-            struct print_log_value<P<K, V>> {
-                void operator()(std::ostream &, P<K, V> const &) {
-                }
-            };
-        }    // namespace tt_detail
-    }    // namespace test_tools
-}    // namespace boost
-
-BOOST_AUTO_TEST_SUITE(ct_random_device)
-
-BOOST_AUTO_TEST_CASE(ct_random_device_test) {
-    constexpr uint32_t random_value =
-        nil::crypto3::random::ct_lcg<std::size_t, 1664525, 1013904223, 4294967296>::value(12345);
-
-    BOOST_CHECK(random_value < 4294967296);
-}
-
-BOOST_AUTO_TEST_SUITE_END()

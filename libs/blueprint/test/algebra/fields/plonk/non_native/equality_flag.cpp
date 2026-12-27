@@ -72,9 +72,9 @@ void test_equality_flag(const std::vector<typename BlueprintFieldType::value_typ
     auto result_check = [&expected_res, inequality](AssignmentType &assignment,
                                                     typename component_type::result_type &real_res) {
         if (inequality) {
-            assert(expected_res != var_value(assignment, real_res.output));
+            BOOST_REQUIRE(expected_res != var_value(assignment, real_res.output));
         } else {
-            assert(expected_res == var_value(assignment, real_res.output));
+            BOOST_REQUIRE(expected_res == var_value(assignment, real_res.output));
         }
     };
 

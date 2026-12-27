@@ -46,8 +46,7 @@
 
 #include "../../../../test_plonk_component.hpp"
 
-template<typename BlueprintFieldType, std::size_t WitnessesAmount, std::uint32_t R, bool CheckInputs,
-         bool CustomAssignments = false>
+template<typename BlueprintFieldType, std::size_t WitnessesAmount, std::uint32_t R, bool CheckInputs>
 auto test_division_remainder(
     typename BlueprintFieldType::value_type x,
     typename BlueprintFieldType::value_type y,
@@ -80,15 +79,15 @@ auto test_division_remainder(
                    y != 0 ? value_type(integral_type(x.to_integral()) % integral_type(y.to_integral())) : 0;
 
     value_type max_val = value_type(2).pow(R);
-    bool expected_to_pass = x < max_val && y < max_val && expected_result_remainder < max_val &&
+    bool expected_to_pass = patches.empty() && x < max_val && y < max_val && expected_result_remainder < max_val &&
                             expected_result_quotient < max_val && y != value_type(0);
 
     auto result_check = [expected_result_quotient, expected_result_remainder,
                          expected_to_pass](AssignmentType &assignment, typename component_type::result_type &real_res) {
         if (!expected_to_pass)
             return;
-        assert(expected_result_quotient == var_value(assignment, real_res.quotient));
-        assert(expected_result_remainder == var_value(assignment, real_res.remainder));
+        BOOST_REQUIRE(expected_result_quotient == var_value(assignment, real_res.quotient));
+        BOOST_REQUIRE(expected_result_remainder == var_value(assignment, real_res.remainder));
     };
 
     std::array<std::uint32_t, WitnessesAmount> witnesses;
@@ -99,7 +98,7 @@ auto test_division_remainder(
     component_type component_instance =
         component_type(witnesses, std::array<std::uint32_t, 1> {0}, std::array<std::uint32_t, 1> {0}, R, CheckInputs);
 
-    if (!CustomAssignments) {
+    if (patches.empty()) {
         if (expected_to_pass) {
             nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
                 component_instance, desc, public_input, result_check, instance_input,

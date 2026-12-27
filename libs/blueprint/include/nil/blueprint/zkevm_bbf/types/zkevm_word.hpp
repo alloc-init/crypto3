@@ -27,6 +27,7 @@
 #include <nil/crypto3/multiprecision/cpp_int_modular.hpp>
 #include <nil/crypto3/multiprecision/cpp_int_modular/literals.hpp>
 
+#include <nil/crypto3/algebra/fields/field.hpp>
 #include <nil/crypto3/hash/type_traits.hpp>
 #include <nil/crypto3/hash/algorithm/hash.hpp>
 #include <nil/crypto3/hash/keccak.hpp>
@@ -36,16 +37,26 @@ namespace nil {
         using zkevm_word_type =
             boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<256>>;
 
-        constexpr zkevm_word_type negate_word(const zkevm_word_type &x) {
-            if (x.is_zero()) {
-                return x;
+        constexpr zkevm_word_type subtract_words(const zkevm_word_type &lhs, const zkevm_word_type &rhs) {
+            if (lhs >= rhs) {
+                return lhs - rhs;
             }
-            return ~(x - 1);
+            // Since lhs < rhs, lhs + (2^256 - 1 - rhs) + 1 fits in a word.
+            return lhs + ~rhs + 1;
         }
 
-        // EVM words wrap modulo 2^256; the unsigned backend requires ordered operands.
-        constexpr zkevm_word_type subtract_words(const zkevm_word_type &a, const zkevm_word_type &b) {
-            return a >= b ? a - b : negate_word(b - a);
+        constexpr zkevm_word_type sign_extend_word(const zkevm_word_type &byte_index, const zkevm_word_type &value) {
+            if (byte_index >= 31) {
+                return value;
+            }
+            const auto bit = static_cast<unsigned>(byte_index) * 8 + 7;
+            const zkevm_word_type sign_bit = zkevm_word_type(1) << bit;
+            const zkevm_word_type lower_bits = sign_bit - 1;
+            return (value & sign_bit) != 0 ? zkevm_word_type(value | ~lower_bits) : zkevm_word_type(value & lower_bits);
+        }
+
+        constexpr zkevm_word_type negate_word(const zkevm_word_type &x) {
+            return subtract_words(0, x);
         }
 
         inline static constexpr zkevm_word_type neg_one = negate_word(zkevm_word_type(1));
@@ -231,20 +242,17 @@ namespace nil {
         }
 
         // Return a/b, a%b
-        std::pair<zkevm_word_type, zkevm_word_type> eth_signed_div(const zkevm_word_type &a,
-                                                                   const zkevm_word_type &b_input) {
-            zkevm_word_type b = (a == neg_one) && (b_input == min_neg) ? 1u : b_input;
-            zkevm_word_type a_abs = abs_word(a), b_abs = abs_word(b);
+        std::pair<zkevm_word_type, zkevm_word_type> eth_signed_div(const zkevm_word_type &a, const zkevm_word_type &b) {
+            if (b.is_zero()) {
+                return {0u, 0u};
+            }
 
-            // TODO(ioxid): optimize this, use divide_qr
-            zkevm_word_type r_abs = b != 0u ? a_abs / b_abs : 0u;
-            zkevm_word_type q_abs = b != 0u ? a_abs % b_abs : a_abs,
-                            r = (is_negative(a) == is_negative(b)) ? r_abs : negate_word(r_abs),
-                            q = is_negative(a) ? negate_word(q_abs) : q_abs;
-
-            zkevm_word_type q_out = b != 0u ? q : 0u;    // according to EVM spec a % 0 = 0
-
-            return {r, q_out};
+            const auto a_abs = abs_word(a);
+            const auto b_abs = abs_word(b);
+            const zkevm_word_type quotient = a_abs / b_abs;
+            const zkevm_word_type remainder = a_abs % b_abs;
+            return {is_negative(a) == is_negative(b) ? quotient : negate_word(quotient),
+                    is_negative(a) ? negate_word(remainder) : remainder};
         }
     }    // namespace blueprint
 }    // namespace nil

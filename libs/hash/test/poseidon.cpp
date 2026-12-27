@@ -9,6 +9,8 @@
 
 #define BOOST_TEST_MODULE poseidon_test
 
+#include <array>
+#include <cstddef>
 #include <iostream>
 #include <stdexcept>
 #include <vector>
@@ -19,7 +21,7 @@
 
 #include <nil/crypto3/hash/algorithm/hash.hpp>
 #include <nil/crypto3/hash/block_to_field_elements_wrapper.hpp>
-#include <nil/crypto3/hash/detail/poseidon_common/poseidon_sponge.hpp>
+#include <nil/crypto3/hash/detail/poseidon/poseidon_sponge.hpp>
 #include <nil/crypto3/hash/detail/poseidon1/poseidon1_optimized_permutation.hpp>
 #include <nil/crypto3/hash/detail/poseidon1/poseidon1_permutation.hpp>
 #include <nil/crypto3/hash/detail/poseidon1/poseidon1_policy.hpp>
@@ -130,9 +132,9 @@ template<typename FieldType, size_t Rate>
 void test_poseidon1_permutation(typename poseidon1_policy<FieldType, 128, Rate>::state_type input,
                                 typename poseidon1_policy<FieldType, 128, Rate>::state_type expected_result) {
     using poseidon1_policy_t = poseidon1_policy<FieldType, 128, Rate>;
-    BOOST_STATIC_ASSERT_MSG(poseidon1_policy_type<poseidon1_policy_t>,
+    BOOST_STATIC_ASSERT_MSG(Poseidon1Policy<poseidon1_policy_t>,
                             "poseidon1_policy must satisfy the Poseidon1 policy concept");
-    BOOST_STATIC_ASSERT_MSG(!poseidon2_policy_type<poseidon1_policy_t>,
+    BOOST_STATIC_ASSERT_MSG(!Poseidon2Policy<poseidon1_policy_t>,
                             "poseidon1_policy must not satisfy the Poseidon2 policy concept");
 
     typename poseidon1_policy_t::state_type poseidon1_input = input;
@@ -647,9 +649,9 @@ BOOST_AUTO_TEST_CASE(poseidon2_external_linear_layer_supports_multiple_widths) {
     using width4_policy =
         base_poseidon2_policy<field_type, 128, /*Rate=*/3, /*Capacity=*/1, 5, 8, 56, field_type::value_bits>;
 
-    BOOST_STATIC_ASSERT_MSG(poseidon2_policy_type<width2_policy>, "Poseidon2 round helpers should support width 2");
-    BOOST_STATIC_ASSERT_MSG(poseidon2_policy_type<width3_policy>, "Poseidon2 round helpers should support width 3");
-    BOOST_STATIC_ASSERT_MSG(poseidon2_policy_type<width4_policy>, "Poseidon2 round helpers should support width 4");
+    BOOST_STATIC_ASSERT_MSG(Poseidon2Policy<width2_policy>, "Poseidon2 round helpers should support width 2");
+    BOOST_STATIC_ASSERT_MSG(Poseidon2Policy<width3_policy>, "Poseidon2 round helpers should support width 3");
+    BOOST_STATIC_ASSERT_MSG(Poseidon2Policy<width4_policy>, "Poseidon2 round helpers should support width 4");
 
     typename width2_policy::state_type width2_state = {word_type(0u), word_type(1u)};
     poseidon2_round_functions<width2_policy>::external_linear_layer(width2_state);
@@ -671,8 +673,8 @@ BOOST_AUTO_TEST_CASE(poseidon2_bn254_width3_permutation_matches_reference_vector
     using policy = poseidon2_policy<field_type, 128, /*Rate=*/2>;
     using permutation = poseidon2_permutation<policy>;
 
-    BOOST_STATIC_ASSERT_MSG(poseidon2_policy_type<policy>, "poseidon2_policy must satisfy the Poseidon2 concept");
-    BOOST_STATIC_ASSERT_MSG(!poseidon1_policy_type<policy>,
+    BOOST_STATIC_ASSERT_MSG(Poseidon2Policy<policy>, "poseidon2_policy must satisfy the Poseidon2 concept");
+    BOOST_STATIC_ASSERT_MSG(!Poseidon1Policy<policy>,
                             "poseidon2_policy must not satisfy the Poseidon1 policy concept");
     BOOST_STATIC_ASSERT_MSG(policy::state_words == 3, "The checked-in BN254 Poseidon2 policy uses width 3");
     BOOST_STATIC_ASSERT_MSG(policy::sbox_power == 5, "BN254 Poseidon2 uses x^5");
@@ -753,6 +755,40 @@ BOOST_AUTO_TEST_CASE(poseidon1_bn254_base_field_width3_matches_reference_vector)
     poseidon1_optimized_permutation<policy>::permute(state);
 
     BOOST_CHECK_EQUAL(state, expected_state);
+}
+
+// All output lanes after the final mix in go-iden3-crypto v0.0.16, HashWithState([1..16], 0).
+BOOST_AUTO_TEST_CASE(poseidon1_bn254_scalar_field_width17_matches_iden3) {
+    test_poseidon1_permutation<fields::alt_bn128_scalar_field<254>, 16>(
+        {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16},
+        {0x16159a551cbb66108281a48099fff949ae08afd7f1f2ec06de2ffb96b919b765_cppui_modular254,
+         0x1264d5c8601e941fea856bfc791659f69d3bf4be2290220c1d94b93375706e96_cppui_modular254,
+         0x2fd5c59e96f5228df98caf93b6aed5c5632ab87ce7ef9abba90489fc7410c644_cppui_modular254,
+         0x0cf3a887a79c3a0aecd791d105ca313fe682e1b5bb432b0eebe2c6af59eea88c_cppui_modular254,
+         0x14bc9522f69d5be57330506903d25597c7489a7283c863fec8bcf747ff1a41f5_cppui_modular254,
+         0x010c0810e15f7aa26276f22d32ea447ae217870605ec6a83aa33c73c51a462b6_cppui_modular254,
+         0x0e8c097c15b9f29e4f2caf8e5c600a0c87795a574a56e7a197fb7a64e4d0cc9c_cppui_modular254,
+         0x2bbc6e6eaf511b517ed021f3896a0cfdc22c518e5f9d0fc7ddb776d57bf53fe4_cppui_modular254,
+         0x23805d61e919fc55785bcf0e574c38834ad23bf534ba364cd316ff9c5e40aa44_cppui_modular254,
+         0x29f8c3fee33964e0afc33e42544bc00ab95807396c4868b13afd41fa8731cc2d_cppui_modular254,
+         0x0f79873cf4e71a442f868e5d5a12fb489a64eb88abaeae9c4e34efde77f98f02_cppui_modular254,
+         0x2b2c47729f01d6b7b67fd9a107e767e2a02917f993c80606b9c80510c7709a54_cppui_modular254,
+         0x2b446917eb82d83dda0506fe6d478b03a2b35f451b1f998883b728dccff52821_cppui_modular254,
+         0x10bc47f38996264d82b39a87b6f668118bceba60af0212b43279cf238fa10ff3_cppui_modular254,
+         0x035cf82860cbc78419697a1bbc2d71863ea6c5ac62a13274ed6ffc0e64344843_cppui_modular254,
+         0x221d5ce9715487d6c57d479ca4a00e4927112039d0363ee9a5a425d1730bcc8c_cppui_modular254,
+         0x0ffa1bd9b53dbedee9ab5742283c8968d0435c3b3a566fcb66ca61ce04a5b5bf_cppui_modular254});
+}
+
+BOOST_AUTO_TEST_CASE(poseidon1_bn254_scalar_field_width17_public_hash_uses_pad10) {
+    using policy = poseidon1_policy<fields::alt_bn128_scalar_field<254>, 128, 16>;
+    // Pad10 puts the capacity marker after the 16 inputs. Reference lane zero from
+    // go-iden3-crypto v0.0.16, HashWithState([2..16, 1], 1), i.e. state [1..16, 1].
+    const policy::word_type expected =
+        0x2cc1865b4477128f310714757db55e126a9e8553bf40cea6bc993b2f8b967674_cppui_modular254;
+    const auto digest =
+        test_hash_field_elements<hashes::poseidon<policy>>({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16});
+    BOOST_CHECK_EQUAL(digest, expected);
 }
 
 // Remaining Poseidon1 permutation test vectors are taken from:

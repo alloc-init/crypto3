@@ -41,7 +41,6 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-
             template<typename FieldType, GenerationStage stage>
             class useless : public generic_component<FieldType, stage> {
                 using typename generic_component<FieldType, stage>::context_type;
@@ -58,11 +57,10 @@ namespace nil {
             public:
                 useless(context_type &context_object, bool make_links = true) :
                     generic_component<FieldType, stage>(context_object) {
-
                     TYPE X[3];
                     TYPE Y[3];
 
-                    if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                    if constexpr (stage == GenerationStage::assignment) {
                         X[0] = 3;
                         X[1] = 14;
                         X[2] = 15;
@@ -89,7 +87,6 @@ namespace nil {
                     lookup(Y[0], "multi_dummy_dynamic");
                 };
             };
-
         }    // namespace bbf
     }    // namespace blueprint
 }    // namespace nil

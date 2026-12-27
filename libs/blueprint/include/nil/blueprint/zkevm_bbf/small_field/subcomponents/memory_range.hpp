@@ -31,7 +31,6 @@
 #include "nil/blueprint/zkevm_bbf/types/zkevm_word.hpp"
 
 namespace nil::blueprint::bbf::zkevm_small_field {
-
     template<typename FieldType, GenerationStage stage>
     class memory_range : public generic_component<FieldType, stage> {
         using generic_component<FieldType, stage>::allocate;
@@ -51,7 +50,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         using typename generic_component<FieldType, stage>::TYPE;
         using typename generic_component<FieldType, stage>::context_type;
 
-        using input_type = std::conditional_t<stage == GenerationStage::ASSIGNMENT, zkevm_word_type, std::monostate>;
+        using input_type = std::conditional_t<stage == GenerationStage::assignment, zkevm_word_type, std::monostate>;
 
         static const std::size_t range_checked_witness_amount = 19;
         static const std::size_t non_range_checked_witness_amount = 3;
@@ -77,7 +76,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
             const std::size_t hi_chunk_bound = (1 << (MAX_ZKEVM_MEMORY_SIZE_LOG2 - 16)) - 1;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto input_chunks = w_to_16(memory_input);
                 TYPE sum;
                 for (std::size_t i = 0; i < 14; i++) {
@@ -86,6 +85,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 }
                 hi_chunks[14] = (input_chunks[14] >> (MAX_ZKEVM_MEMORY_SIZE_LOG2 - 16));
                 sum += hi_chunks[14];
+                diff_chunk_14 = 65535 / (hi_chunk_bound + 1) - hi_chunks[14];
                 hi_chunks_sum_inv = sum == 0 ? 0 : sum.inversed();
                 is_overflow = sum == 0 ? 0 : 1;
 
@@ -113,6 +113,13 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 chunks_sum += chunks[i];
             }
 
+            // The first sixteen cells of this layout are globally U16-checked. The
+            // three remaining address limbs live outside that area.
+            this->lookup(chunk_hi, "chunk_16_bits/full");
+            this->lookup(diff_chunk_hi, "chunk_16_bits/full");
+            this->lookup(chunk_lo, "chunk_16_bits/full");
+            constrain(hi_chunks[14] + diff_chunk_14 - 65535 / (hi_chunk_bound + 1));
+            constrain(chunk_hi + diff_chunk_hi - hi_chunk_bound);
             constrain(is_overflow * (is_overflow - 1));
             constrain(hi_chunks_sum * hi_chunks_sum_inv - is_overflow);
             constrain(hi_chunks_sum * (1 - is_overflow));

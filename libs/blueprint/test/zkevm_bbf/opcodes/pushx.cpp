@@ -24,6 +24,11 @@
 
 #define BOOST_TEST_MODULE blueprint_plonk_opcodes_test_pushx
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
 #include <boost/assert.hpp>
 #include <boost/test/unit_test.hpp>
 
@@ -36,6 +41,8 @@
 #include <nil/crypto3/hash/sha2.hpp>
 #include <nil/crypto3/hash/keccak.hpp>
 
+#include <nil/blueprint/zkevm_bbf/types/evm_execution_protocol.hpp>
+
 #include "./opcode_test_fixture.hpp"
 
 using namespace nil::crypto3;
@@ -45,6 +52,90 @@ BOOST_GLOBAL_FIXTURE(zkEVMGlobalFixture);
 BOOST_FIXTURE_TEST_SUITE(zkevm_opcode_bbf_test_suite, zkEVMOpcodeTestFixture)
 using big_field_type = typename nil::crypto3::algebra::curves::alt_bn128_254::scalar_field_type;
 using small_field_type = typename algebra::fields::babybear;
+
+BOOST_AUTO_TEST_CASE(stack_family_dispatch_across_fields) {
+    const auto big = zkevm_big_field::get_opcode_implementations<big_field_type>();
+    const auto small = zkevm_small_field::get_opcode_implementations<small_field_type>();
+    const auto &selectors = zkevm_big_field::get_opcode_selector_list<big_field_type>();
+    for (std::size_t byte = 0x5f; byte <= 0x9f; ++byte) {
+        const auto opcode = opcode_from_number(byte);
+        BOOST_REQUIRE(big.count(opcode));
+        BOOST_REQUIRE(small.count(opcode));
+        BOOST_CHECK(selectors.at(zkevm_big_field::opcode_selector_index<big_field_type>(byte)) == opcode);
+        BOOST_CHECK(execution_opcode_available(evm_execution_protocol::nil_evmpp, byte));
+        BOOST_CHECK_EQUAL(execution_opcode_available(evm_execution_protocol::ethereum_paris, byte), byte != 0x5f);
+    }
+
+    zkevm_opcode_tester program;
+    std::vector<zkevm_word_type> stack;
+    struct stack_access {
+        std::size_t address;
+        bool write;
+        zkevm_word_type value;
+    };
+    std::vector<stack_access> expected;
+    for (std::size_t width = 0; width <= 32; ++width) {
+        std::vector<std::uint8_t> bytes;
+        zkevm_word_type word = 0;
+        for (std::size_t i = 0; i < width; ++i) {
+            const auto byte = static_cast<std::uint8_t>(0x80 + ((width + 3 * i) % 128));
+            bytes.push_back(byte);
+            word = (word << 8) | byte;
+        }
+        program.push_opcode(opcode_from_number(0x5f + width), bytes);
+        expected.push_back({stack.size(), true, word});
+        stack.push_back(word);
+    }
+    for (std::size_t depth = 1; depth <= 16; ++depth) {
+        program.push_opcode(opcode_from_number(0x8f + depth));
+        const auto top = stack.size() - 1;
+        const auto other = top - depth;
+        expected.push_back({top, false, stack[top]});
+        expected.push_back({other, false, stack[other]});
+        std::swap(stack[top], stack[other]);
+        expected.push_back({other, true, stack[other]});
+        expected.push_back({top, true, stack[top]});
+
+        program.push_opcode(opcode_from_number(0x7f + depth));
+        const auto source = stack.size() - depth;
+        expected.push_back({source, false, stack[source]});
+        expected.push_back({stack.size(), true, stack[source]});
+        // Discard the duplicate so every SWAP exchanges distinct words.
+        program.push_opcode(zkevm_opcode::POP);
+    }
+    program.push_opcode(zkevm_opcode::STOP);
+
+    opcode_tester_block_loader loader(program);
+    zkevm_basic_input_generator trace((abstract_block_loader *)&loader);
+    BOOST_REQUIRE(trace.get_execution_status());
+    std::vector<short_rw_operation> accesses;
+    for (const auto &row : trace.short_rw_operations()) {
+        if (row.op == rw_operation_type::stack)
+            accesses.push_back(row);
+    }
+    std::sort(
+        accesses.begin(), accesses.end(), [](const auto &a, const auto &b) { return a.rw_counter < b.rw_counter; });
+    BOOST_REQUIRE_EQUAL(accesses.size(), expected.size());
+    for (std::size_t i = 0; i < accesses.size(); ++i) {
+        BOOST_TEST_CONTEXT("stack access " << i) {
+            BOOST_CHECK_EQUAL(accesses[i].rw_counter, accesses.front().rw_counter + i);
+            BOOST_CHECK_EQUAL(accesses[i].address, expected[i].address);
+            BOOST_CHECK_EQUAL(accesses[i].is_write, expected[i].write);
+            BOOST_CHECK_EQUAL(accesses[i].value, expected[i].value);
+        }
+    }
+
+    l1_size_restrictions sizes {};
+    sizes.max_zkevm_rows = 256;
+    sizes.max_bytecode = 640;
+    sizes.max_rw = 256;
+    sizes.max_copy = 64;
+    sizes.max_exponentiations = 4;
+    sizes.max_state = 64;
+    if (circuits_to_run.empty())
+        circuits_to_run = {"zkevm", "zkevm-wide", "zkevm-s"};
+    complex_opcode_test<big_field_type, small_field_type>(program, sizes);
+}
 
 BOOST_AUTO_TEST_CASE(pushx_strings) {
     zkevm_opcode_tester opcode_tester;

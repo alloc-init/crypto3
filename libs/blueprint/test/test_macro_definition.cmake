@@ -30,9 +30,9 @@ macro(define_custom_blueprint_test test prefix)
     target_compile_definitions(${full_test_name} PRIVATE TEST_DATA_DIR="${BLUEPRINT_TEST_ROOT}/zkevm_bbf/data/")
 
     if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-        target_compile_options(${full_test_name} PRIVATE "${ARGV2}" "-fconstexpr-steps=2147483647" "-ftemplate-backtrace-limit=0")
+        target_compile_options(${full_test_name} PRIVATE "-fconstexpr-steps=2147483647" "-ftemplate-backtrace-limit=0")
     elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        target_compile_options(${full_test_name} PRIVATE "${ARGV2}" "-fconstexpr-ops-limit=4294967295" "-ftemplate-backtrace-limit=0")
+        target_compile_options(${full_test_name} PRIVATE "-fconstexpr-ops-limit=4294967295" "-ftemplate-backtrace-limit=0")
     endif()
 
     get_target_property(target_type Boost::unit_test_framework TYPE)
@@ -44,5 +44,5 @@ macro(define_custom_blueprint_test test prefix)
 endmacro()
 
 macro(define_blueprint_test test)
-    define_custom_blueprint_test(${test} "blueprint" "")
+    define_custom_blueprint_test(${test} "blueprint")
 endmacro()

@@ -65,8 +65,11 @@ macro(define_container_test test)
 endmacro()
 
 set(TESTS_NAMES "merkle/merkle"
-               "merkle/append_only_tree")
+               "merkle/append_only_tree"
+               "mpt/mpt_policies")
 
 foreach(TEST_NAME ${TESTS_NAMES})
     define_container_test(${TEST_NAME})
 endforeach()
+
+set_property(TEST crypto3_containers_mpt_policies_test APPEND PROPERTY LABELS crypto3-containers-mpt)

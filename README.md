@@ -50,6 +50,7 @@ root
 - Boost with the `container`, `random`, `filesystem`, `log`, `log_setup`,
   `program_options`, `thread`, `unit_test_framework`, and `timer` components
 - Git
+- Python 3.9 or newer for Blueprint's cross-process [Ethereum L1 tests](libs/blueprint/docs/zkevm.md#run-the-ethereum-l1-proof-suite-offline)
 - Doxygen and Graphviz when building the API documentation
 
 The build does not enforce a specific Boost version. CI currently builds on
@@ -74,7 +75,7 @@ ctest --test-dir build --output-on-failure
 Useful CMake options include:
 
 - `BUILD_TESTS`: configure tests; defaults to `ON`
-- `BLUEPRINT_BUILD_OPTIONAL_TESTS`: include all optional Blueprint suites, including BBF, non-native, PLONK component and zkEVM tests; defaults to `OFF`
+- `BLUEPRINT_BUILD_OPTIONAL_TESTS` defaults to the initial value of `BUILD_TESTS` (normally `ON`). It includes BBF, non-native, PLONK component and zkEVM tests. Reconfigure old builds with `-DBLUEPRINT_BUILD_OPTIONAL_TESTS=ON` to replace a cached `OFF`.
 - `BUILD_BENCH_TESTS`: configure performance benchmarks; defaults to `OFF`
 - `BUILD_DOCS`: configure Doxygen documentation support; defaults to `OFF`
 - `BUILD_EXAMPLES`: build component examples; defaults to `OFF`

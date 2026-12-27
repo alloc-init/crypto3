@@ -24,7 +24,7 @@ typename NonNativeFieldType::value_type glue_non_native(std::array<typename Fiel
     std::array<typename FieldType::integral_type, 4> input_integral;
 
     for (std::size_t i = 0; i < input.size(); i++) {
-        assert(input[i] < chunk_size);
+        BOOST_REQUIRE(input[i] < chunk_size);
         input_integral[i] = typename FieldType::integral_type(input[i].to_integral());
     }
 

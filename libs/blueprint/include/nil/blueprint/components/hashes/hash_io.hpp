@@ -37,7 +37,6 @@ namespace nil {
     namespace crypto3 {
         namespace blueprint {
             namespace components {
-
                 template<typename FieldType>
                 class digest_variable : public component<FieldType> {
                 public:
@@ -46,7 +45,6 @@ namespace nil {
 
                     digest_variable(blueprint<FieldType> &bp, std::size_t digest_size) :
                         component<FieldType>(bp), digest_size(digest_size) {
-
                         bits.allocate(bp, digest_size);
                     }
 
@@ -55,7 +53,6 @@ namespace nil {
                                     const detail::blueprint_variable_vector<FieldType> &partial_bits,
                                     const detail::blueprint_variable<FieldType> &padding) :
                         component<FieldType>(bp), digest_size(digest_size) {
-
                         assert(bits.size() <= digest_size);
                         bits = partial_bits;
                         while (bits.size() != digest_size) {
@@ -92,7 +89,6 @@ namespace nil {
                     block_variable(blueprint<FieldType> &bp,
                                    const std::vector<detail::blueprint_variable_vector<FieldType>> &parts) :
                         component<FieldType>(bp) {
-
                         for (auto &part : parts) {
                             bits.insert(bits.end(), part.begin(), part.end());
                         }
@@ -102,7 +98,6 @@ namespace nil {
                     block_variable(blueprint<FieldType> &bp,
                                    const digest_variable<FieldType> &left,
                                    const digest_variable<FieldType> &right) : component<FieldType>(bp) {
-
                         assert(left.bits.size() == right.bits.size());
                         block_size = 2 * left.bits.size();
                         bits.insert(bits.end(), left.bits.begin(), left.bits.end());

@@ -30,7 +30,6 @@
 #include <nil/blueprint/zkevm_bbf/big_field/subcomponents/word_size.hpp>
 
 namespace nil::blueprint::bbf::zkevm_big_field {
-
     template<typename FieldType, GenerationStage stage>
     class memory_cost : public generic_component<FieldType, stage> {
         using generic_component<FieldType, stage>::allocate;
@@ -47,6 +46,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
 
         memory_cost(context_type &context_object, TYPE memory_input) :
             generic_component<FieldType, stage>(context_object, false) {
+            static_assert(FieldType::modulus_bits > 54);
             using integral_type = typename FieldType::integral_type;
             using Word_Size = typename zkevm_big_field::word_size<FieldType, stage>;
 
@@ -58,7 +58,7 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             Word_Size word = Word_Size(word_size_ct, memory_input);
             mem_words = word.size;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 integral_type memory2 = integral_type(mem_words.to_integral()) * integral_type(mem_words.to_integral());
                 mem_cost = memory2 / 512 + 3 * integral_type(mem_words.to_integral());
                 R = memory2 % 512;
@@ -68,6 +68,14 @@ namespace nil::blueprint::bbf::zkevm_big_field {
             allocate(mem_cost, 4, 0);
             allocate(R, 5, 0);
             constrain((mem_cost - 3 * mem_words) * 512 - mem_words * mem_words + R);
+
+            // High words contribute multiples of 2048, so the low quotient alone
+            // determines the remainder modulo 512. Its square is at most 2048^2.
+            using value_type = typename FieldType::value_type;
+            this->lookup(R, "chunk_16_bits/full");
+            this->lookup(128 * R, "chunk_16_bits/full");
+            static const auto inv512 = value_type(512).inversed();
+            this->lookup((word.low_words * word.low_words - R) * inv512, "chunk_16_bits/full");
 
             cost = mem_cost;
             word_size = word.size;

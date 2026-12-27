@@ -44,7 +44,6 @@ using nil::blueprint::components::detail::bit_builder_component;
 namespace nil {
     namespace blueprint {
         namespace components {
-
             /*
                 Makes a single field element from bits_amount bits.
                 If CheckInput is true, performs a check that input values are actually in {0, 1}.
@@ -60,7 +59,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class bit_composition<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public bit_builder_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> {
-
                 void check_params(std::size_t bits_amount, bit_composition_mode mode) const {
                     BLUEPRINT_RELEASE_ASSERT(bits_amount > 0 && bits_amount < BlueprintFieldType::modulus_bits);
                     BLUEPRINT_RELEASE_ASSERT(mode == bit_composition_mode::LSB || mode == bit_composition_mode::MSB);
@@ -120,10 +118,12 @@ namespace nil {
 
                 struct result_type {
                     var output;
+
                     result_type(const bit_composition &component, std::uint32_t start_row_index) {
                         auto pos = component.sum_bit_position(start_row_index, component.sum_bits_amount() - 1);
                         output = var(component.W(pos.second), pos.first, false);
                     }
+
                     result_type(const bit_composition &component, std::uint32_t start_row_index, bool skip) {
                         output = var(component.W(0), start_row_index, false);
                     }
@@ -139,7 +139,6 @@ namespace nil {
                     component_type(witness, {}, {}, get_manifest(bits_amount, check_input, mode_), bits_amount,
                                    check_input),
                     mode(mode_) {
-
                     check_params(bits_amount, mode);
                 };
 
@@ -151,7 +150,6 @@ namespace nil {
                     component_type(witness, constant, public_input, get_manifest(bits_amount, check_input, mode_),
                                    bits_amount, check_input),
                     mode(mode_) {
-
                     check_params(bits_amount, mode);
                 };
 
@@ -164,7 +162,6 @@ namespace nil {
                     component_type(witnesses, constants, public_inputs, get_manifest(bits_amount, check_input, mode_),
                                    bits_amount, check_input),
                     mode(mode_) {
-
                     check_params(bits_amount, mode);
                 };
 
@@ -199,7 +196,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_bit_composition<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::vector<bool> input_bits(component.bits_amount);
 
                 auto bit_index = [&component](std::size_t i) {
@@ -243,7 +239,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_bit_composition<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_bit_composition<BlueprintFieldType>::var;
 
                 std::size_t row = start_row_index;
@@ -280,7 +275,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_bit_composition<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 // calling bit_builder_component's generate_circuit
                 generate_circuit(component, bp, assignment, start_row_index);
                 // copy constraints are specific to this component
@@ -288,7 +282,6 @@ namespace nil {
 
                 return typename plonk_bit_composition<BlueprintFieldType>::result_type(component, start_row_index);
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

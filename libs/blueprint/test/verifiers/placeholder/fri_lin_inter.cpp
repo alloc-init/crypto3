@@ -71,7 +71,7 @@ void test_fri_lin_inter(const std::vector<typename BlueprintFieldType::value_typ
     value_type expected_res = y0 + (y1 - y0) * (s - alpha) * (2 * s).inversed();
 
     auto result_check = [&expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
-        BOOST_ASSERT(var_value(assignment, real_res.output) == expected_res);
+        BOOST_REQUIRE(var_value(assignment, real_res.output) == expected_res);
     };
 
     component_type component_instance({0, 1, 2, 3, 4}, {}, {});

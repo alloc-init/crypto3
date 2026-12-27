@@ -28,7 +28,7 @@ namespace nil {
                  * Every round uses AddRoundConstants -> S-box -> MDS. The optimized sparse partial-round
                  * backend should be added as a separate permutation and proven equivalent to this one.
                  */
-                template<poseidon1_policy_type PolicyType>
+                template<Poseidon1Policy PolicyType>
                 class poseidon1_permutation {
                     using policy_type = PolicyType;
                     using constants_type = poseidon1_constants<policy_type>;

@@ -46,12 +46,13 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
         struct input_type {
             TYPE rlc_challenge;
-            std::conditional_t<stage == GenerationStage::ASSIGNMENT, const std::vector<copy_event> &, std::monostate>
+            std::conditional_t<stage == GenerationStage::assignment, const std::vector<copy_event> &, std::monostate>
                 copy_events;
         };
 
         static constexpr std::size_t copy_table_advice_amount = 5;
         static constexpr std::size_t copy_advice_amount = 9;
+
         static std::size_t get_witness_amount() {
             return copy_advice_amount + copy_operand_types_amount;
         }
@@ -64,6 +65,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         std::size_t get_last_assigned_event() const {
             return last_event;
         }
+
         std::size_t get_last_assigned_byte_index() const {
             return last_byte_index;
         }
@@ -106,7 +108,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             // auto zerohash = w_to_16(zkevm_keccak_hash({}));
             BOOST_LOG_TRIVIAL(trace) << "Copy instance" << std::endl;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 std::size_t current_row = 0;
 
                 current_row = 0;
@@ -204,7 +206,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 }
             }
             for (std::size_t i = 0; i < max_copy_rows; i++) {
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                if constexpr (stage == GenerationStage::assignment) {
                     is_write[i] = i % 2;
                 }
                 std::size_t current_column = 0;
@@ -223,7 +225,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 allocate(counter_2[i], current_column++, i);
                 length_index = current_column;
                 allocate(length[i], current_column++, i);
-                for (std::size_t j = 0; j < copy_operand_types_amount - 1; j++) {    // Without padding
+                for (std::size_t j = 0; j < copy_operand_types_amount - 1; j++) {
+                    // Without padding
                     allocate(type_selector[i][j], current_column++, i);
                 }
                 allocate(value[i], current_column++, i);
@@ -231,7 +234,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 allocate(rlc[i], current_column++, i);
                 allocate(is_last[i], current_column++, i);
             }
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 std::vector<std::pair<TYPE, std::string>> even;
                 std::vector<std::pair<TYPE, std::string>> odd;
                 std::vector<std::pair<TYPE, std::string>> every;
@@ -342,11 +345,12 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                     tmp[i] = context_object.relativize(returndata_selector * tmp[i], -1);
                 context_object.relative_lookup(tmp, "zkevm_rw_8", 0, max_copy_rows);
 
-                tmp = {counter_1[1],    // offset
+                tmp = {TYPE(2),         // byte row
+                       counter_1[1],    // offset
                        value[1], id[1]};
                 for (std::size_t i = 0; i < tmp.size(); i++)
                     tmp[i] = context_object.relativize(bytecode_selector * tmp[i], -1);
-                context_object.relative_lookup(tmp, "zkevm_bytecode_copy", 0, max_copy_rows - 1);
+                context_object.relative_lookup(tmp, "zkevm_bytecode_raw", 0, max_copy_rows - 1);
 
                 // TODO: Move to  main object from instance
                 tmp = {is_first[1] * cp_type[0],   is_first[1] * id[0],        is_first[1] * counter_1[0],
@@ -438,7 +442,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             BytecodeTable::input_type bytecodes;
             KeccakTable::private_input_type keccak_buffers;
             RWTable::input_type rw_operations;
-            std::conditional_t<stage == GenerationStage::ASSIGNMENT, std::vector<copy_event>, std::monostate>
+            std::conditional_t<stage == GenerationStage::assignment, std::vector<copy_event>, std::monostate>
                 copy_events;
         };
 
@@ -453,6 +457,10 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                                                      std::size_t max_keccak_blocks,
                                                      std::size_t max_bytecode) {
             // TODO: place copy table under keccak table
+            if (max_copy_rows < 4 || max_copy_rows % 2 != 0 || max_copy_events < 2 || instances_copy == 0 ||
+                instances_rw_8 == 0) {
+                throw std::invalid_argument("Invalid copy table dimensions");
+            }
             // TODO: update when BytecodeTable will be multicolumn
             std::size_t witnesses = copy_table_advice_amount + InstanceType::get_witness_amount() * instances_copy +
                                     BytecodeTable::get_witness_amount() + RWTable::get_witness_amount(instances_rw_8) +
@@ -462,7 +470,9 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             return {.witnesses = witnesses,
                     .public_inputs = 1,
                     .constants = 0,
-                    .rows = std::max(std::max(max_copy_rows, max_rw), std::max(max_keccak_blocks, max_bytecode))};
+                    .rows =
+                        std::max(std::max(max_copy_rows, max_rw),
+                                 std::max({KeccakTable::get_rows(max_keccak_blocks), max_bytecode, max_copy_events}))};
         }
 
         static void allocate_public_inputs(context_type &context, input_type &input, std::size_t max_copy_events,
@@ -512,12 +522,13 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             for (std::size_t i = 0; i < KeccakTable::get_witness_amount(); i++) {
                 keccak_lookup_area.push_back(current_column++);
             }
-            context_type keccak_ct = context_object.subcontext(keccak_lookup_area, 0, max_copy_events * 2);
+            context_type keccak_ct =
+                context_object.subcontext(keccak_lookup_area, 0, KeccakTable::get_rows(max_keccak_blocks));
             KeccakTable k_t = KeccakTable(keccak_ct, {input.rlc_challenge, input.keccak_buffers}, max_keccak_blocks);
 
             // Allocate RLC challenge -- common column for all copy instances
             std::vector<TYPE> rlc_challenge(max_copy_rows);
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 for (std::size_t i = 0; i < max_copy_rows; i++) {
                     rlc_challenge[i] = input.rlc_challenge;
                 }
@@ -527,7 +538,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 allocate(rlc_challenge[i], rlc_challenge_column, i);
             }
             copy_constrain(input.rlc_challenge, rlc_challenge[0]);
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 context_object.relative_constrain(
                     context_object.relativize(rlc_challenge[1] - rlc_challenge[0], -1), 1, max_copy_rows - 1,
                     "All rlc challenge column cells are equal to public input rlc_challenge");
@@ -541,7 +552,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             std::vector<TYPE> is_keccak(max_copy_events);    // Dynamic selector for lookup to keccak_table
             std::vector<TYPE> is_filled(max_copy_events);
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 std::size_t current_row = 0;
                 for (std::size_t i = 0; i < input.copy_events.size(); i++) {
                     const auto &cp = input.copy_events[i];
@@ -562,7 +573,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                                              RWTable::get_witness_amount(instances_rw_8) +
                                              CopyTable::get_witness_amount() + 1;
 
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                if constexpr (stage == GenerationStage::assignment) {
                     cp_type_keccak_inv[i] =
                         c_t.dst_type[i] - copy_op_to_num(copy_operand_type::keccak) == 0 ?
                             0 :
@@ -578,7 +589,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 allocate(cp_type_inv[i], current_column++, i);
             }
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 std::vector<std::pair<TYPE, std::string>> for_table;
                 for_table.push_back(
                     {(1 - is_keccak[1]) -
@@ -664,7 +675,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             }
             multi_lookup_table("zkevm_large_copy", large_copy_table_columns, 0, max_copy_rows);
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 std::vector<TYPE> tmp = {
                     is_filled[1],         TYPE(0),      c_t.src_type[1], c_t.src_id[1], c_t.src_counter_1[1],
                     c_t.src_counter_2[1], c_t.length[1]};

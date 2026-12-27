@@ -39,7 +39,6 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-
             template<typename FieldType, GenerationStage stage>
             class exp_circuit : public generic_component<FieldType, stage> {
                 using typename generic_component<FieldType, stage>::context_type;
@@ -113,7 +112,6 @@ namespace nil {
                             std::size_t max_rows_amount, std::size_t max_exponentiations_, bool make_links = true) :
                     max_rows(max_rows_amount), max_exponentiations(max_exponentiations_),
                     generic_component<FieldType, stage>(context_object) {
-
                     std::size_t num_proving_blocks = (max_rows) / 3;
                     std::vector<std::array<TYPE, num_chunks>> base =
                         std::vector<std::array<TYPE, num_chunks>>(max_rows);
@@ -143,12 +141,11 @@ namespace nil {
                     std::vector<TYPE> is_last = std::vector<TYPE>(max_rows);
                     std::vector<TYPE> header_selector = std::vector<TYPE>(max_rows);
 
-                    if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                    if constexpr (stage == GenerationStage::assignment) {
                         auto triplets = input.get_triplets();    // TODO: work with exp_table interface directly
                         std::size_t cur = 0;
                         BOOST_ASSERT(triplets.size() <= max_exponentiations);
                         for (std::size_t i = 0; i < triplets.size(); i++) {
-
                             word_type exp_a = triplets[i][0];
                             word_type exp_d = triplets[i][1];
                             word_type exp_A = triplets[i][2];
@@ -338,17 +335,17 @@ namespace nil {
                         constrain(exp_is_even[i] * (1 - exp_is_even[i]));
                         constrain(hi_last[i] * (1 - hi_last[i]));
 
-                        constrain(chunk_sum_128<TYPE>(r_chunks[i], 0) -
-                                  exponentiation[3 * i][1]);    // exponent_lo = r_chunk[0:7]
-                        constrain(chunk_sum_128<TYPE>(r_chunks[i], 1) -
-                                  exponentiation[3 * i][0]);    // exponent_hi = r_chunk[8:15]
+                        constrain(chunk_sum_128<TYPE>(r_chunks[i], 0) - exponentiation[3 * i][1]);
+                        // exponent_lo = r_chunk[0:7]
+                        constrain(chunk_sum_128<TYPE>(r_chunks[i], 1) - exponentiation[3 * i][0]);
+                        // exponent_hi = r_chunk[8:15]
                         for (std::size_t j = 0; j < 16; j++) {
                             constrain(exp_is_even[i] * (a_chunks[i][j] - b_chunks[i][j]));    // if exp is even a = b
                         }
-                        constrain((1 - exp_is_even[i]) * (chunk_sum_128<TYPE>(b_chunks[i], 0) -
-                                                          base[3 * i][1]));    // if exp is odd b[0:7] = base_lo
-                        constrain((1 - exp_is_even[i]) * (chunk_sum_128<TYPE>(b_chunks[i], 1) -
-                                                          base[3 * i][0]));    // if exp is odd b[8:15] = base_hi
+                        constrain((1 - exp_is_even[i]) * (chunk_sum_128<TYPE>(b_chunks[i], 0) - base[3 * i][1]));
+                        // if exp is odd b[0:7] = base_lo
+                        constrain((1 - exp_is_even[i]) * (chunk_sum_128<TYPE>(b_chunks[i], 1) - base[3 * i][0]));
+                        // if exp is odd b[8:15] = base_hi
 
                         // if is_last ==> exp_is_even and exp_lo = 2, exp_lo = 0, and a = b = base
                         // One constraint is enough. The other can be decuded from exp_is_even => a=b constraint
@@ -360,20 +357,17 @@ namespace nil {
 
                         if (i > 1) {
                             //     if prev_exp is odd prev_exp = curr_exp + 1
-                            constrain(
-                                (1 - exp_is_even[i - 1]) *
-                                (exponent[3 * i - 1][0] - exponent[3 * i][0]));    // that is prev_exp_hi = cur_exp_hi
-                            constrain((1 - exp_is_even[i - 1]) * (exponent[3 * i - 1][1] - exponent[3 * i][1] -
-                                                                  1));    // prev_exp_lo = cur_exp_lo + 1
+                            constrain((1 - exp_is_even[i - 1]) * (exponent[3 * i - 1][0] - exponent[3 * i][0]));
+                            // that is prev_exp_hi = cur_exp_hi
+                            constrain((1 - exp_is_even[i - 1]) * (exponent[3 * i - 1][1] - exponent[3 * i][1] - 1));
+                            // prev_exp_lo = cur_exp_lo + 1
                             //     if prev_exp is even prev_exp = cur_exp * 2 except is_last = 1
                             constrain((1 - is_last[3 * i - 1]) * exp_is_even[i - 1] *
-                                      (exponent[3 * i - 1][0] - 2 * exponent[3 * i][0] -
-                                       hi_last[i - 1]));    //  that is prev_exp_hi = 2* cur_exp_hi + prev_exp_hi & 2
-                            constrain(
-                                (1 - is_last[3 * i - 1]) * exp_is_even[i - 1] *
-                                (exponent[3 * i - 1][1] - 2 * exponent[3 * i][1] +
-                                 two128 *
-                                     hi_last[i - 1]));    //  prev_exp_lo = cur_exp_lo * 2 - (prev_exp_hi & 2) << 128
+                                      (exponent[3 * i - 1][0] - 2 * exponent[3 * i][0] - hi_last[i - 1]));
+                            //  that is prev_exp_hi = 2* cur_exp_hi + prev_exp_hi & 2
+                            constrain((1 - is_last[3 * i - 1]) * exp_is_even[i - 1] *
+                                      (exponent[3 * i - 1][1] - 2 * exponent[3 * i][1] + two128 * hi_last[i - 1]));
+                            //  prev_exp_lo = cur_exp_lo * 2 - (prev_exp_hi & 2) << 128
                         }
 
                         std::vector<TYPE> a_64_chunks = {

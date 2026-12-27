@@ -24,6 +24,7 @@
 #pragma once
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
@@ -35,7 +36,6 @@
 #include <nil/blueprint/zkevm_bbf/types/mpt_trie.hpp>
 
 namespace nil::blueprint::bbf {
-
     template<typename FieldType, GenerationStage stage>
     class mpt_node_common : public generic_component<FieldType, stage> {
         using typename generic_component<FieldType, stage>::context_type;
@@ -50,7 +50,7 @@ namespace nil::blueprint::bbf {
         using typename generic_component<FieldType, stage>::TYPE;
 
         using input_type =
-            typename std::conditional<stage == GenerationStage::ASSIGNMENT, mpt_node_id, std::nullptr_t>::type;
+            typename std::conditional<stage == GenerationStage::assignment, mpt_node_id, std::nullptr_t>::type;
 
         using value_type = typename FieldType::value_type;
         using integral_type =
@@ -96,8 +96,7 @@ namespace nil::blueprint::bbf {
 
         mpt_node_common(context_type &context_object, const input_type &input) :
             generic_component<FieldType, stage>(context_object) {
-
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 trie_id = input.trie_id;
 
                 // TODO : is this necessary? They are probably 0-initialized anyway.
@@ -138,7 +137,7 @@ namespace nil::blueprint::bbf {
 
             // the accumulated key length and its constraints
             allocate(accumulated_key_length);
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 accumulated_key_length_inversed =
                     accumulated_key_length.is_zero() ? 0 : accumulated_key_length.inversed();
             }
@@ -153,7 +152,7 @@ namespace nil::blueprint::bbf {
             constrain(2 * accumulated_key_length_half + nibble_present - accumulated_key_length);
 
             allocate(parent_key_length);
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 parent_key_length_inverse = parent_key_length.is_zero() ? 0 : parent_key_length.inversed();
             }
             allocate(parent_key_length_inverse);

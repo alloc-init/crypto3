@@ -47,6 +47,7 @@
 // Sometimes we convert cpp_int_modular_backend to cpp_int_backend of boost for testing and for division.
 // Also we reuse definitions of limb_type and similar.
 #include <boost/multiprecision/cpp_int.hpp>
+#include <limits>
 
 #ifndef TVM
 #include <iostream>
@@ -343,7 +344,7 @@ namespace boost {
                 // Even though we have just 1 limb here, we still name this variable upper_limb_mask to be similar to
                 // non-trivial.
                 static BOOST_MP_CXX14_CONSTEXPR local_limb_type upper_limb_mask =
-                    limb_bits != Bits ? (~local_limb_type(0) >> (limb_bits - Bits)) : ~local_limb_type(0);
+                    (std::numeric_limits<local_limb_type>::max)() >> (limb_bits - Bits);
 
             private:
                 local_limb_type m_data;

@@ -53,7 +53,6 @@ namespace nil {
                         for (std::size_t i = 0; i < agent_amount; i++) {
                             std::size_t curr_bundle_size = 0;
                             for (auto it = tasks_remaning.begin(); it != tasks_remaning.end();) {
-
                                 if (curr_bundle_size + it->second <= threshold) {
                                     assignment[it->first] = i;
                                     curr_bundle_size += it->second;

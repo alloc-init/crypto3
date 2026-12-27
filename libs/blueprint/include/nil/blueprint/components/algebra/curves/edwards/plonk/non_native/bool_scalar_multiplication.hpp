@@ -40,7 +40,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType, typename Ed25519Type, typename NonNativePolicyType>
             class bool_scalar_multiplication;
 
@@ -49,7 +48,6 @@ namespace nil {
                                              typename crypto3::algebra::curves::ed25519,
                                              basic_non_native_policy<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
                 using operating_field_type = typename crypto3::algebra::fields::curve25519_base_field;
                 using non_native_policy_type = basic_non_native_policy<BlueprintFieldType>;
 
@@ -104,6 +102,7 @@ namespace nil {
                         typename non_native_policy_type::template field<operating_field_type>::non_native_var_type x;
                         typename non_native_policy_type::template field<operating_field_type>::non_native_var_type y;
                     };
+
                     var_ec_point output;
 
                     result_type(const bool_scalar_multiplication &component, std::uint32_t start_row_index) {
@@ -243,7 +242,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_bool_scalar_multiplication<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
                 std::size_t row = start_row_index;
                 assignment.enable_selector(selector_index, row);
@@ -253,7 +251,6 @@ namespace nil {
                 return typename plonk_bool_scalar_multiplication<BlueprintFieldType>::result_type(component,
                                                                                                   start_row_index);
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

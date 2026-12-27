@@ -82,7 +82,7 @@ void test_field_add(const std::vector<typename BlueprintFieldType::value_type> &
     auto result_check = [&expected_res, public_input](AssignmentType &assignment,
                                                       typename component_type::result_type &real_res) {
         for (std::size_t i = 0; i < 4; i++) {
-            assert(expected_res[i] == var_value(assignment, real_res.output[i]));
+            BOOST_REQUIRE(expected_res[i] == var_value(assignment, real_res.output[i]));
         }
     };
 

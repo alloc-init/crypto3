@@ -23,6 +23,10 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <memory>
+#include <utility>
+
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
 #include <nil/blueprint/zkevm_bbf/types/hashed_buffers.hpp>
 
@@ -38,7 +42,6 @@
 #include <nil/blueprint/zkevm_bbf/mpt_leaf/node_header.hpp>
 
 namespace nil::blueprint::bbf {
-
     template<typename FieldType, GenerationStage stage>
     class leaf_node : public node_inner_array<FieldType, stage> {
         using typename generic_component<FieldType, stage>::context_type;
@@ -52,15 +55,16 @@ namespace nil::blueprint::bbf {
     public:
         using typename generic_component<FieldType, stage>::table_params;
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_inner = bbf::node_inner<FieldType, stage>;
-        using node_header = bbf::node_header<FieldType, stage>;
+        using node_inner = node_inner<FieldType, stage>;
+        using node_header = node_header<FieldType, stage>;
 
-        using node_inner_array = bbf::node_inner_array<FieldType, stage>;
-        using node_header_array = bbf::node_header_array<FieldType, stage>;
-        using node_inner_key = bbf::node_inner_key<FieldType, stage>;
+        using node_inner_array = node_inner_array<FieldType, stage>;
+        using node_header_array = node_header_array<FieldType, stage>;
+        using node_inner_key = node_inner_key<FieldType, stage>;
 
-        using node_inner_container = bbf::node_inner_container<FieldType, stage>;
+        using node_inner_container = node_inner_container<FieldType, stage>;
 
+        // Typed views of the two children owned by node_inner_array::inners.
         node_inner_key *key;
         node_inner_container *value;
         std::array<TYPE, 32> node_hash;
@@ -80,20 +84,18 @@ namespace nil::blueprint::bbf {
                   std::size_t _row_index,
                   query_type _q_type = query_type::full_value_query) :
             node_inner_array(context_object, _q_type), row_index(_row_index) {
-            key = new node_inner_key(context_object, _trie_t);
-            this->inners.push_back(key);
-            value = new node_inner_container(context_object, _trie_t, _q_type);
-            this->inners.push_back(value);
+            auto key_node = std::make_unique<node_inner_key>(context_object, _trie_t);
+            key = key_node.get();
+            this->inners.push_back(std::move(key_node));
+            auto value_node = std::make_unique<node_inner_container>(context_object, _trie_t, _q_type);
+            value = value_node.get();
+            this->inners.push_back(std::move(value_node));
             query_value.resize(value->get_max_length());
             // key_prefix.resize(key->trie_key_size);
         }
 
-        void set_data(std::vector<zkevm_word_type> key_raw,
-                      std::vector<zkevm_word_type>
-                          value_raw,
-                      std::vector<zkevm_word_type>
-                          original_key,
-                      std::size_t _query_offset,
+        void set_data(std::vector<zkevm_word_type> key_raw, std::vector<zkevm_word_type> value_raw,
+                      std::vector<zkevm_word_type> original_key, std::size_t _query_offset,
                       std::size_t _query_selector = 0) {
             query_offset = _query_offset;
             query_selector = _query_selector;
@@ -104,15 +106,12 @@ namespace nil::blueprint::bbf {
             query_value_len = value->get_query_value_len();
         }
 
-        void peek_and_encode_data(std::vector<zkevm_word_type> key_raw,
-                                  std::vector<zkevm_word_type>
-                                      value_raw,
-                                  std::vector<zkevm_word_type>
-                                      original_key_raw) {
+        void peek_and_encode_data(std::vector<zkevm_word_type> key_raw, std::vector<zkevm_word_type> value_raw,
+                                  std::vector<zkevm_word_type> original_key_raw) {
             std::vector<zkevm_word_type> key_copy(key_raw.begin(), key_raw.end());
             std::vector<zkevm_word_type> value_copy(value_raw.begin(), value_raw.end());
-            this->h->peek_and_encode_data(
-                get_rlp_length(key_raw) + get_rlp_length(value_raw), rlp_encoding_index, rlc_accumulator, true);
+            this->h->peek_and_encode_data(get_rlp_length(key_raw) + get_rlp_length(value_raw), rlp_encoding_index,
+                                          rlc_accumulator, true);
             key->peek_and_encode_data(key_raw, rlp_encoding_index, rlc_accumulator);
             BOOST_ASSERT_MSG(key_raw.size() == 0, "Error in RLP encoding of key!");
             value->peek_and_encode_data(value_raw, rlp_encoding_index, rlc_accumulator);

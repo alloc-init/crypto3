@@ -32,7 +32,7 @@
 #include <boost/algorithm/string/case_conv.hpp>
 #include <boost/random/mersenne_twister.hpp>
 #include <boost/random/uniform_int.hpp>
-#include <array>
+#include <cstdint>
 #include <iostream>
 #include <iomanip>
 #include <iterator>
@@ -67,7 +67,6 @@ void test_field_element(T val) {
 
     using namespace nil::crypto3::marshalling;
 
-    std::size_t units_bits = 8;
     using unit_type = unsigned char;
     using field_element_type = types::field_element<nil::marshalling::field_type<Endianness>, T>;
 
@@ -200,16 +199,31 @@ using checked_field_types =
 
 BOOST_AUTO_TEST_SUITE(field_element_test_suite)
 
-BOOST_AUTO_TEST_CASE(field_element_babybear_fp4) {
-    using field_type = nil::crypto3::algebra::fields::babybear_fp4;
-    using value_type = field_type::value_type;
-    const value_type value(value_type::data_type {1, 2, 3, 4});
+using babybear_extensions =
+    boost::mpl::list<nil::crypto3::algebra::fields::babybear_fp4, nil::crypto3::algebra::fields::babybear_fp8>;
 
-    const auto coefficients = nil::crypto3::marshalling::types::detail::fill_field_data(value);
-    const std::array<field_type::integral_type, field_type::arity> expected {1, 2, 3, 4};
-    BOOST_CHECK_EQUAL_COLLECTIONS(coefficients.begin(), coefficients.end(), expected.begin(), expected.end());
-    test_field_element<value_type, nil::marshalling::option::big_endian>(value);
-    test_field_element<value_type, nil::marshalling::option::little_endian>(value);
+BOOST_AUTO_TEST_CASE_TEMPLATE(field_element_babybear_extension, Field, babybear_extensions) {
+    using value_type = typename Field::value_type;
+    typename value_type::data_type coordinates;
+    std::vector<std::uint8_t> expected_be, expected_le;
+    for (std::size_t i = 0; i < coordinates.size(); ++i) {
+        const auto last_byte = static_cast<std::uint8_t>(i + 1);
+        coordinates[i] = 0x12345600u + last_byte;
+        expected_be.insert(expected_be.end(), {0x12, 0x34, 0x56, last_byte});
+        expected_le.insert(expected_le.end(), {last_byte, 0x56, 0x34, 0x12});
+    }
+    const value_type value(coordinates);
+    const auto check_encoding = [&]<typename Endianness>(Endianness, const std::vector<std::uint8_t> &expected) {
+        nil::marshalling::status_type status;
+        const std::vector<std::uint8_t> encoded = nil::marshalling::pack<Endianness>(value, status);
+        BOOST_REQUIRE(status == nil::marshalling::status_type::success);
+        BOOST_CHECK_EQUAL_COLLECTIONS(encoded.begin(), encoded.end(), expected.begin(), expected.end());
+        const value_type decoded = nil::marshalling::pack<Endianness>(expected, status);
+        BOOST_REQUIRE(status == nil::marshalling::status_type::success);
+        BOOST_CHECK_EQUAL(decoded, value);
+    };
+    check_encoding(nil::marshalling::option::big_endian(), expected_be);
+    check_encoding(nil::marshalling::option::little_endian(), expected_le);
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(checked_field_element_bn254_be, FieldType, checked_field_types) {

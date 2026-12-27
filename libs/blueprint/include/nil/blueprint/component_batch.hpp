@@ -63,7 +63,6 @@ namespace nil {
                                             ConstantContainerType constants,
                                             PublicInputContainerType public_inputs,
                                             const std::tuple<ComponentParams...> &params) {
-
                 auto construct = [&witnesses, &constants, &public_inputs](auto... args) {
                     return ComponentType(
                         std::forward<WitnessContainerType>(witnesses), std::forward<ConstantContainerType>(constants),
@@ -280,7 +279,6 @@ namespace nil {
             std::size_t finalize_batch(circuit<ArithmetizationType> &bp,
                                        std::unordered_map<var, var> &variable_map,
                                        const std::uint32_t start_row_index) {
-
                 if (inputs_results.empty()) {
                     return start_row_index;
                 }
@@ -315,7 +313,6 @@ namespace nil {
                 // we fill the unused places with copies of components for the first input to satisfy the gate
                 if (col_offset != 0 &&
                     (col_offset + component_witness_amount - 1 < parent_assignment.witnesses_amount())) {
-
                     while (col_offset + component_witness_amount - 1 < parent_assignment.witnesses_amount()) {
                         std::vector<std::size_t> witness_columns(component_witness_amount);
                         std::iota(witness_columns.begin(), witness_columns.end(), col_offset);
@@ -332,7 +329,6 @@ namespace nil {
 
             std::vector<constraint_type> move_constraints(const std::vector<constraint_type> &constraints,
                                                           const std::size_t offset) {
-
                 gate_mover<BlueprintFieldType> mover(
                     [&offset](var v) -> var { return var(v.index + offset, v.rotation, v.relative, v.type); });
                 std::vector<constraint_type> result;
@@ -345,7 +341,6 @@ namespace nil {
             std::size_t generate_batch_gate(circuit<ArithmetizationType> &bp,
                                             const input_type &example_input,
                                             const std::size_t component_witness_amount) {
-
                 circuit<ArithmetizationType> tmp_bp;
                 ComponentType component_instance = build_component_instance(component_witness_amount);
                 generate_gates(component_instance, tmp_bp, parent_assignment, example_input);
@@ -391,7 +386,6 @@ namespace boost {
         template<typename BatchType, typename InputType, typename ResultType, typename Base>
         struct concept_interface<nil::blueprint::has_add_input<BatchType, InputType, ResultType>, Base, BatchType>
             : Base {
-
             ResultType add_input(typename as_param<Base, const InputType &>::type input,
                                  bool called_from_generate_circuit) {
                 return call(nil::blueprint::has_add_input<BatchType, InputType, ResultType>(), *this, input,
@@ -406,7 +400,6 @@ namespace boost {
                 typename as_param<Base, nil::blueprint::circuit<ArithmetizationType> &>::type bp,
                 typename as_param<Base, std::unordered_map<VariableType, VariableType> &>::type variable_map,
                 typename as_param<Base, const std::uint32_t>::type start_row_index) {
-
                 return call(nil::blueprint::has_finalize_batch<BatchType, ArithmetizationType, VariableType>(), *this,
                             bp, variable_map, start_row_index);
             }

@@ -48,7 +48,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class fri_lin_inter<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>
                 : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
@@ -129,7 +128,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_fri_lin_inter<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using value_type = typename BlueprintFieldType::value_type;
                 value_type s = var_value(assignment, instance_input.s), y0 = var_value(assignment, instance_input.y0),
                            y1 = var_value(assignment, instance_input.y1),
@@ -151,7 +149,6 @@ namespace nil {
                                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                                const typename plonk_fri_lin_inter<BlueprintFieldType>::input_type &instance_input) {
-
                 using var = typename plonk_fri_lin_inter<BlueprintFieldType>::var;
 
                 auto interpolation_constraint =
@@ -169,7 +166,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_fri_lin_inter<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_fri_lin_inter<BlueprintFieldType>::var;
 
                 bp.add_copy_constraint({var(component.W(0), start_row_index, false), instance_input.y0});
@@ -185,14 +181,12 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_fri_lin_inter<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
                 assignment.enable_selector(selector_index, start_row_index);
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
 
                 return typename plonk_fri_lin_inter<BlueprintFieldType>::result_type(component, start_row_index);
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

@@ -78,10 +78,10 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
 
     std::function<const value_type &(const var &)> get_var_value = [&var_map,
                                                                     &public_input](const var &v) -> const value_type & {
-        BOOST_ASSERT(var_map.count(v) > 0);
+        BOOST_REQUIRE(var_map.count(v) > 0);
         const var input_var = var_map[v];
-        BOOST_ASSERT(input_var.type == var::column_type::public_input);
-        BOOST_ASSERT(input_var.index == 0);
+        BOOST_REQUIRE(input_var.type == var::column_type::public_input);
+        BOOST_REQUIRE(input_var.index == 0);
         return public_input[input_var.rotation];
     };
     nil::crypto3::zk::snark::expression_evaluator<var> evaluator(constraint, get_var_value);
@@ -90,7 +90,7 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
     typename component_type::input_type instance_input = {var_map};
 
     auto result_check = [&expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
-        BOOST_ASSERT(var_value(assignment, real_res.output) == expected_res);
+        BOOST_REQUIRE(var_value(assignment, real_res.output) == expected_res);
     };
 
     crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
@@ -99,6 +99,28 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
 }
 
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
+
+BOOST_AUTO_TEST_CASE(expression_reads_witness_during_assignment) {
+    using field = crypto3::algebra::curves::pallas::base_field_type;
+    using system_type = crypto3::zk::snark::plonk_constraint_system<field>;
+    using component = blueprint::components::plonk_expression_evaluation_component<field>;
+    using var = component::var;
+    blueprint::assignment<system_type> table(3, 0, 1, 3);
+    blueprint::circuit<system_type> bp;
+    const var x(0, 0);
+    const component evaluator({0, 1, 2}, {0}, {}, x * x + x);
+    const component::input_type input {{{x, var(0, 0, false)}}};
+
+    // The source witness is assigned by an earlier component after circuit generation.
+    table.witness(0, 0) = 0;
+    const auto planned = blueprint::components::generate_circuit(evaluator, bp, table, input, 1);
+    table.witness(0, 0) = 5;
+    const auto assigned = blueprint::components::generate_assignments(evaluator, table, input, 1);
+    BOOST_REQUIRE(planned.output == assigned.output);
+    BOOST_CHECK(var_value(table, assigned.output) == 30);
+    table.finalize_component_batches(bp, 1);
+    BOOST_CHECK(var_value(table, table.get_batch_variable_map().at(planned.output)) == 30);
+}
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_expression_evaluation_component_basic_test) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;

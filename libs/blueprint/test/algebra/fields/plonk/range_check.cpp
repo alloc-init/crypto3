@@ -160,7 +160,7 @@ void test_range_check_random_inputs() {
         input_integral = input_integral & integral_type((max_value - 1).to_integral());
         value_type input_scalar = input_integral;
         // Sanity check
-        assert(input_scalar < max_value);
+        BOOST_REQUIRE(input_scalar < max_value);
         test_range_check<BlueprintFieldType, WitnessesAmount, R>(input_scalar);
     }
 }
@@ -181,7 +181,7 @@ void test_range_check_fail_random_inputs() {
         value_type input = generate_random();
         input = max_value + (value_type(integral_type(input.to_integral()) % restriction_modulus));
         // Sanity check
-        assert(input >= max_value);
+        BOOST_REQUIRE(input >= max_value);
         test_range_check<BlueprintFieldType, WitnessesAmount, R>(input);
     }
 }
@@ -317,7 +317,7 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_fields_range_check_oops_first_chunk_overflo
     for (std::size_t i = 1; i < 17; i++) {
         patches[std::make_pair(i, 0)] = sum = value_type(2).pow(16) * sum + (i != 16 ? 0 : 11);
     }
-    assert(sum == test_val);
+    BOOST_REQUIRE(sum == test_val);
     // For 17th row we have to also get 11 assigned.
     patches[std::make_pair(16, 8)] = 3;
     patches[std::make_pair(16, 7)] = 2;

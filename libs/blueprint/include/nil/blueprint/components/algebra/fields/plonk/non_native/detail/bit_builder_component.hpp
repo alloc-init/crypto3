@@ -41,6 +41,7 @@ namespace nil {
                 LSB,
                 MSB,
             };
+
             namespace detail {
                 /*
                     This is a component base, which is used for both bit_decomposition and
@@ -94,7 +95,6 @@ namespace nil {
                 template<typename BlueprintFieldType>
                 class bit_builder_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                     : public plonk_component<BlueprintFieldType> {
-
                     static std::size_t rows_amount_internal(std::size_t witness_amount, std::size_t bits_amount,
                                                             bool check_bits) {
                         std::size_t total_bits = bits_amount +
@@ -109,7 +109,6 @@ namespace nil {
                     */
                     std::pair<std::size_t, std::size_t> straight_bit_position(std::size_t start_row_index,
                                                                               std::size_t bit_num) const {
-
                         std::size_t row = start_row_index + bit_num / this->witness_amount();
                         std::size_t col = bit_num % this->witness_amount();
 
@@ -297,7 +296,6 @@ namespace nil {
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                     const std::vector<bool> &input_bits,
                     const std::uint32_t start_row_index) {
-
                     assert(input_bits.size() == component.bits_amount);
 
                     using field_value_type = typename BlueprintFieldType::value_type;
@@ -317,7 +315,6 @@ namespace nil {
                     field_value_type sum = 0;
                     std::size_t bit_num = 0;
                     for (std::size_t i = 0; i < component.sum_bits_amount(); i += 2) {
-
                         auto sum_bit_pos = component.sum_bit_position(start_row_index, i);
                         std::size_t max_bit_num =
                             component.last_bit_gate_pos - padding + (i / 2) * component.bits_per_gate;
@@ -344,7 +341,6 @@ namespace nil {
                     const plonk_bit_builder<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment) {
-
                     using var = typename plonk_bit_builder<BlueprintFieldType>::var;
                     using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
 
@@ -355,7 +351,6 @@ namespace nil {
 
                     sum_constraint = var(component.W(0), -1);
                     for (std::size_t bit_num = 1; bit_num < component.last_bit_gate_pos; bit_num++) {
-
                         sum_constraint = 2 * sum_constraint + var(component.W(col_idx), row_idx);
                         col_idx++;
                         if (col_idx % component.witness_amount() == 0) {
@@ -372,7 +367,6 @@ namespace nil {
                         col_idx = 1;
 
                         for (std::size_t bit_num = 1; bit_num < component.last_bit_gate_pos; bit_num++) {
-
                             constraints.push_back(var(component.W(col_idx), row_idx) *
                                                   (1 - var(component.W(col_idx), row_idx)));
                             col_idx++;
@@ -390,7 +384,6 @@ namespace nil {
                     const plonk_bit_builder<BlueprintFieldType> &component,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                     const std::size_t start_row_index) {
-
                     assignment.constant(component.C(0), start_row_index) = 0;
                 }
 
@@ -400,7 +393,6 @@ namespace nil {
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                     const std::size_t start_row_index) {
-
                     std::size_t selector_index = generate_gates<BlueprintFieldType>(component, bp, assignment);
 
                     std::size_t end_row_index = start_row_index + component.rows_amount - 2;

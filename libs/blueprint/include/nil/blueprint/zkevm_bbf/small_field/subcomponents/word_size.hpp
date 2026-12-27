@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <stdexcept>
 #include <nil/blueprint/bbf/generic.hpp>
 
 namespace nil::blueprint::bbf::zkevm_small_field {
@@ -43,23 +44,32 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         // Computes the number of 32-byte words required to store a given number of bytes.
         word_size(context_type &context_object, TYPE byte_size_input) :
             generic_component<FieldType, stage>(context_object, false) {
-            using integral_type = typename FieldType::integral_type;
-            TYPE words, R, R_diff;
-
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                words = (byte_size_input.to_integral() + 31) / 32;
-                R = (byte_size_input.to_integral() + 31) % 32;
-                R_diff = 31 - R;
+            static_assert(FieldType::modulus > (1u << 30));
+            using value_type = typename FieldType::value_type;
+            TYPE low, high, remainder;
+            if constexpr (stage == GenerationStage::assignment) {
+                const auto bytes = byte_size_input.to_integral();
+                if (bytes >= (1u << 30))
+                    throw std::length_error("small-field memory exceeds 30-bit capacity");
+                low = bytes & 0xffff;
+                high = bytes >> 16;
+                remainder = (bytes + 31) % 32;
             }
-
-            allocate(words, 0, 0);
-            allocate(R, 1, 0);
-            allocate(R_diff, 2, 0);
-
-            constrain(R_diff + R - 31);
-            constrain(words * 32 - byte_size_input - 31 + R);
-
-            size = words;
+            // All three scratch cells may be globally U16-checked. Keep the wide
+            // quotient as an expression so the 65,536th word can be represented.
+            allocate(low, 0, 0);
+            allocate(high, 1, 0);
+            allocate(remainder, 2, 0);
+            constrain(byte_size_input - low - 65536 * high);
+            this->lookup(low, "chunk_16_bits/full");
+            this->lookup(high, "chunk_16_bits/full");
+            this->lookup(4 * high, "chunk_16_bits/full");
+            this->lookup(remainder, "chunk_16_bits/full");
+            this->lookup(2048 * remainder, "chunk_16_bits/full");
+            static const auto inv32 = value_type(32).inversed();
+            const TYPE low_words = (low + 31 - remainder) * inv32;
+            this->lookup(low_words, "chunk_16_bits/full");
+            size = 2048 * high + low_words;
         };
     };
 }    // namespace nil::blueprint::bbf::zkevm_small_field

@@ -37,6 +37,9 @@
 #include <nil/crypto3/hash/keccak.hpp>
 
 #include "./opcode_test_fixture.hpp"
+#include "packed_memory_bounds.hpp"
+#include "small_memory_bounds.hpp"
+#include "packed_copy_trace.hpp"
 
 using namespace nil::crypto3;
 using namespace nil::blueprint::bbf;

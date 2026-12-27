@@ -44,7 +44,7 @@
 #include <nil/blueprint/components/algebra/fields/plonk/addition.hpp>
 #include <nil/blueprint/components/algebra/fields/plonk/division_or_zero.hpp>
 #include <nil/blueprint/components/algebra/fields/plonk/multiplication_by_constant.hpp>
-#include <nil/blueprint/components/systems/snark/plonk/flexible/swap.hpp>
+#include <nil/blueprint/components/systems/snark/plonk/verifier/swap.hpp>
 
 using namespace nil::blueprint;
 using namespace nil;
@@ -145,7 +145,7 @@ BOOST_AUTO_TEST_CASE(component_batch_basic_test) {
         {var(1, 0, false, var::column_type::witness), var(0, 1, false, var::column_type::public_input)},
         {var(0, 2, false, var::column_type::public_input), var(3, 0, false, var::column_type::witness)},
         {var(4, 0, false, var::column_type::witness), var(0, 3, false, var::column_type::public_input)}};
-    BOOST_ASSERT(compare_copy_constraint_vectors<field_type>(circuit.copy_constraints(), expected_copy_constraints));
+    BOOST_REQUIRE(compare_copy_constraint_vectors<field_type>(circuit.copy_constraints(), expected_copy_constraints));
 
     // assignment_table.export_table(std::cout);
     // circuit.export_circuit(std::cout);
@@ -218,7 +218,7 @@ BOOST_AUTO_TEST_CASE(component_batch_continuation_test) {
         {var(2, 2, false, var::column_type::witness), var(0, 3, false, var::column_type::witness)},
         {var(1, 3, false, var::column_type::witness), var(5, 2, false, var::column_type::witness)}};
 
-    BOOST_ASSERT(compare_copy_constraint_vectors<field_type>(circuit.copy_constraints(), expected_copy_constraints));
+    BOOST_REQUIRE(compare_copy_constraint_vectors<field_type>(circuit.copy_constraints(), expected_copy_constraints));
 
     // assignment_table.export_table(std::cout);
     // circuit.export_circuit(std::cout);
@@ -303,7 +303,7 @@ BOOST_AUTO_TEST_CASE(component_batch_multibatch_test) {
             BOOST_CHECK_EQUAL(gate_2.constraints[i], expected_constraints_add[i]);
         }
     }
-    BOOST_ASSERT(
+    BOOST_REQUIRE(
         (gate_1.constraints[0] == expected_constraints_mul[0] &&
          gate_2.constraints[0] == expected_constraints_add[0]) ||
         (gate_1.constraints[0] == expected_constraints_add[0] && gate_2.constraints[0] == expected_constraints_mul[0]));
@@ -336,10 +336,43 @@ BOOST_AUTO_TEST_CASE(component_batch_multibatch_test) {
         {var(2, 3, false, var::column_type::witness), var(3, 3, false, var::column_type::witness)},
         {var(4, 3, false, var::column_type::witness), var(2, 1, false, var::column_type::witness)}};
 
-    BOOST_ASSERT(compare_copy_constraint_vectors<field_type>(circuit.copy_constraints(), expected_copy_constraints));
+    BOOST_REQUIRE(compare_copy_constraint_vectors<field_type>(circuit.copy_constraints(), expected_copy_constraints));
 
     // assignment_table.export_table(std::cout);
     // circuit.export_circuit(std::cout);
+}
+
+BOOST_AUTO_TEST_CASE(component_batch_preserves_rotated_constants) {
+    using field = crypto3::algebra::curves::vesta::scalar_field_type;
+    using system_type = crypto3::zk::snark::plonk_constraint_system<field>;
+    using var = crypto3::zk::snark::plonk_variable<field::value_type>;
+    assignment<system_type> table(1, 0, 1, 2);
+    circuit<system_type> bp;
+
+    // At row 6 this gate reads constants in rows 5 and 6.
+    const auto gate =
+        bp.add_gate(var(0, -1, true, var::column_type::constant) + var(0, 0, true, var::column_type::constant));
+    table.enable_selector(gate, 6);
+    crypto3::zk::snark::plonk_lookup_constraint<field> lookup;
+    lookup.table_id = 0;
+    lookup.lookup_input.emplace_back(var(0, 3, true, var::column_type::constant));
+    const auto tag = bp.add_lookup_gate(lookup);
+    // The first selector precedes the batching range, but its target row is inside it.
+    table.enable_selector(tag, 1);
+    table.enable_selector(tag, 5);
+    bp.add_copy_constraint({var(0, 9, false, var::column_type::constant), var(0, 0, false)});
+    for (auto row : {4, 5, 6, 8, 9}) {
+        table.constant(0, row) = row;
+    }
+
+    table.add_batch_constant_variable(111);
+    table.add_batch_constant_variable(222);
+    BOOST_REQUIRE_EQUAL(table.finalize_constant_batches(bp, 0, 4), 11);
+    for (auto row : {4, 5, 6, 8, 9}) {
+        BOOST_CHECK(table.constant(0, row) == row);
+    }
+    BOOST_CHECK(table.constant(0, 7) == 111);
+    BOOST_CHECK(table.constant(0, 10) == 222);
 }
 
 BOOST_AUTO_TEST_CASE(component_batch_const_batch_test) {
@@ -391,12 +424,12 @@ BOOST_AUTO_TEST_CASE(component_batch_const_batch_test) {
         assignment_table.add_batch_constant_variable(2);
     }
 
-    BOOST_ASSERT(assignment_table.constant(0, 0) == 1444);
-    BOOST_ASSERT(assignment_table.constant(0, 1) == 1);
-    BOOST_ASSERT(assignment_table.constant(0, 2) == 1445);
-    BOOST_ASSERT(assignment_table.constant(0, 3) == 1446);
-    BOOST_ASSERT(assignment_table.constant(0, 4) == 2);
-    BOOST_ASSERT(assignment_table.rows_amount() == 5);
+    BOOST_REQUIRE(assignment_table.constant(0, 0) == 1444);
+    BOOST_REQUIRE(assignment_table.constant(0, 1) == 1);
+    BOOST_REQUIRE(assignment_table.constant(0, 2) == 1445);
+    BOOST_REQUIRE(assignment_table.constant(0, 3) == 1446);
+    BOOST_REQUIRE(assignment_table.constant(0, 4) == 2);
+    BOOST_REQUIRE(assignment_table.rows_amount() == 5);
 
     const std::vector<copy_constraint_type> expected_copy_constraints = {
         {var(0, 0, false, var::column_type::public_input), var(0, 0, false, var::column_type::witness)},
@@ -407,7 +440,7 @@ BOOST_AUTO_TEST_CASE(component_batch_const_batch_test) {
         {var(0, 1, false, var::column_type::constant), var(6, 3, false, var::column_type::witness)},
         {var(7, 3, false, var::column_type::witness), var(0, 4, false, var::column_type::constant)}};
 
-    BOOST_ASSERT(compare_copy_constraint_vectors<field_type>(circuit.copy_constraints(), expected_copy_constraints));
+    BOOST_REQUIRE(compare_copy_constraint_vectors<field_type>(circuit.copy_constraints(), expected_copy_constraints));
 
     // assignment_table.export_table(std::cout);
     // circuit.export_circuit(std::cout);
@@ -424,7 +457,7 @@ BOOST_AUTO_TEST_CASE(component_batch_params_test) {
     using constraint_type = crypto3::zk::snark::plonk_constraint<field_type>;
     using copy_constraint_type = crypto3::zk::snark::plonk_copy_constraint<field_type>;
 
-    using swap_component_type = components::flexible_swap<ArithmetizationType, field_type>;
+    using swap_component_type = components::swap<ArithmetizationType, field_type>;
     using input_type = typename swap_component_type::input_type;
 
     assignment_type assignment_table(15, 1, 1, 3);
@@ -475,7 +508,7 @@ BOOST_AUTO_TEST_CASE(component_batch_params_test) {
         {var(3, 0, false, var::column_type::witness), var(11, 0, false, var::column_type::witness)},
         {var(9, 0, false, var::column_type::witness), var(12, 0, false, var::column_type::witness)}};
 
-    BOOST_ASSERT(compare_copy_constraint_vectors<field_type>(circuit.copy_constraints(), expected_copy_constraints));
+    BOOST_REQUIRE(compare_copy_constraint_vectors<field_type>(circuit.copy_constraints(), expected_copy_constraints));
 
     // assignment_table.export_table(std::cout);
     // circuit.export_circuit(std::cout);
@@ -500,17 +533,17 @@ BOOST_AUTO_TEST_CASE(component_batch_generate_circuit_variant_basic_test) {
     typename multiplication_type::input_type input_2 = {public_input_var_maker(), public_input_var_maker()};
     auto res_1 = assignment_table.add_input_to_batch_circuit<multiplication_type>(input_1);
     auto res_2 = assignment_table.add_input_to_batch_circuit<multiplication_type>(input_2);
-    BOOST_ASSERT(var_value(assignment_table, res_1.output) == 0);
-    BOOST_ASSERT(var_value(assignment_table, res_2.output) == 0);
+    BOOST_REQUIRE(var_value(assignment_table, res_1.output) == 0);
+    BOOST_REQUIRE(var_value(assignment_table, res_2.output) == 0);
     res_1 = assignment_table.add_input_to_batch_assignment<multiplication_type>(input_1);
-    BOOST_ASSERT(var_value(assignment_table, res_1.output) ==
-                 var_value(assignment_table, input_1.x) * var_value(assignment_table, input_1.y));
-    BOOST_ASSERT(var_value(assignment_table, res_1.output) != 0);
-    BOOST_ASSERT(var_value(assignment_table, res_2.output) == 0);
+    BOOST_REQUIRE(var_value(assignment_table, res_1.output) ==
+                  var_value(assignment_table, input_1.x) * var_value(assignment_table, input_1.y));
+    BOOST_REQUIRE(var_value(assignment_table, res_1.output) != 0);
+    BOOST_REQUIRE(var_value(assignment_table, res_2.output) == 0);
     res_2 = assignment_table.add_input_to_batch_assignment<multiplication_type>(input_2);
-    BOOST_ASSERT(var_value(assignment_table, res_2.output) ==
-                 var_value(assignment_table, input_2.x) * var_value(assignment_table, input_2.y));
-    BOOST_ASSERT(var_value(assignment_table, res_2.output) != 0);
+    BOOST_REQUIRE(var_value(assignment_table, res_2.output) ==
+                  var_value(assignment_table, input_2.x) * var_value(assignment_table, input_2.y));
+    BOOST_REQUIRE(var_value(assignment_table, res_2.output) != 0);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

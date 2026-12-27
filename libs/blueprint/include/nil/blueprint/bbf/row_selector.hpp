@@ -33,7 +33,6 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-
             // This class stores a selector for rows. It uses boost::dynamic_bitset to store which row is selected and
             // which is not, but provides an const_iterator that pretends to be similar to set<std::size_t>, so it's
             // possible to iterate over the indices.
@@ -64,7 +63,7 @@ namespace nil {
                     return used_rows_.at(row);
                 }
 
-                bool operator==(const row_selector& other) const {
+                bool operator==(const row_selector &other) const {
                     return used_rows_ == other.used_rows_;
                 }
 
@@ -77,11 +76,11 @@ namespace nil {
                 public:
                     using value_type = size_t;    // Type of value returned by const_iterator
                     using difference_type = std::ptrdiff_t;
-                    using pointer = value_type*;
-                    using reference = value_type&;
+                    using pointer = value_type *;
+                    using reference = value_type &;
                     using iterator_category = std::forward_iterator_tag;
 
-                    const_iterator(const BitSet& v, size_t pos) : bitset(v) {
+                    const_iterator(const BitSet &v, size_t pos) : bitset(v) {
                         if (pos < bitset.size() && bitset[pos])
                             index = pos;
                         else
@@ -94,22 +93,22 @@ namespace nil {
                     }
 
                     // Increment operator
-                    const_iterator& operator++() {
+                    const_iterator &operator++() {
                         index = bitset.find_next(index);
                         return *this;
                     }
 
                     // Comparison operators
-                    bool operator==(const const_iterator& other) const {
+                    bool operator==(const const_iterator &other) const {
                         return index == other.index;
                     }
 
-                    bool operator!=(const const_iterator& other) const {
+                    bool operator!=(const const_iterator &other) const {
                         return index != other.index;
                     }
 
                 private:
-                    const BitSet& bitset;    // Reference to the underlying bitset.
+                    const BitSet &bitset;    // Reference to the underlying bitset.
                     size_t index;            // Current index
                 };
 
@@ -136,7 +135,7 @@ namespace nil {
                     return used_rows_.none();
                 }
 
-                bool intersects(const row_selector& other) const {
+                bool intersects(const row_selector &other) const {
                     return used_rows_.intersects(other.used_rows_);
                 }
 
@@ -159,21 +158,21 @@ namespace nil {
                     return *this;
                 }*/
 
-                row_selector& operator<<=(size_t bitcount) {
+                row_selector &operator<<=(size_t bitcount) {
                     used_rows_ <<= bitcount;
                     return *this;
                 }
 
-                row_selector& operator>>=(size_t bitcount) {
+                row_selector &operator>>=(size_t bitcount) {
                     used_rows_ >>= bitcount;
                     return *this;
                 }
 
                 template<typename BLOCK2>
-                friend std::size_t hash_value(const row_selector<BLOCK2>& a);
+                friend std::size_t hash_value(const row_selector<BLOCK2> &a);
 
                 template<typename BLOCK2>
-                friend std::ostream& operator<<(std::ostream& os, const row_selector<BLOCK2>& rows);
+                friend std::ostream &operator<<(std::ostream &os, const row_selector<BLOCK2> &rows);
 
             private:
                 // Contains true if selector is enabled for the given row.
@@ -181,12 +180,12 @@ namespace nil {
             };
 
             template<typename BLOCK>
-            inline std::size_t hash_value(const row_selector<BLOCK>& bitset) {
+            inline std::size_t hash_value(const row_selector<BLOCK> &bitset) {
                 return hash_value(bitset.used_rows_);
             }
 
             template<typename BLOCK = unsigned int>
-            std::ostream& operator<<(std::ostream& os, const row_selector<BLOCK>& rows) {
+            std::ostream &operator<<(std::ostream &os, const row_selector<BLOCK> &rows) {
                 // NOTE: os << rows.used_rows_ prints in the reversed order, which is harder to read.
                 for (size_t i = 0; i < std::min(size_t(16), rows.used_rows_.size()); i++) {
                     os << rows.used_rows_[i];
@@ -196,7 +195,6 @@ namespace nil {
                 }
                 return os;
             }
-
         }    // namespace bbf
     }    // namespace blueprint
 }    // namespace nil
@@ -205,7 +203,7 @@ namespace nil {
 namespace std {
     template<typename BLOCK>
     struct hash<nil::blueprint::bbf::row_selector<BLOCK>> {
-        std::size_t operator()(const nil::blueprint::bbf::row_selector<BLOCK>& bitset) const {
+        std::size_t operator()(const nil::blueprint::bbf::row_selector<BLOCK> &bitset) const {
             boost::hash<nil::blueprint::bbf::row_selector<BLOCK>> hasher;
             return hasher(bitset);
         }

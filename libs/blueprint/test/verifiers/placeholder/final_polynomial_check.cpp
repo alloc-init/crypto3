@@ -107,7 +107,7 @@ void test_random_polynomials(boost::random::mt19937 &gen) {
     nil::crypto3::random::algebraic_engine<BlueprintFieldType> random_engine(gen);
     boost::random::uniform_int_distribution<> dist(0, 2 * Lambda - 1);
     // test case generation doesn't work otherwise
-    BOOST_ASSERT(2 * Lambda == Power + 1);
+    BOOST_REQUIRE(2 * Lambda == Power + 1);
     for (std::size_t i = 0; i < 15; i++) {
         std::vector<value_type> public_input;
         std::vector<value_type> points_with_m;
@@ -130,18 +130,18 @@ void test_random_polynomials(boost::random::mt19937 &gen) {
         }
         // now we use lagrange interpolation to create a polynomial which would be y at all the (s; -s)
         auto polynomial = nil::crypto3::math::lagrange_interpolation(points_values);
-        BOOST_ASSERT(polynomial.size() == 2 * Lambda);
+        BOOST_REQUIRE(polynomial.size() == 2 * Lambda);
         std::vector<value_type> coefficients;
         for (auto val : polynomial) {
             coefficients.push_back(val);
         }
-        BOOST_ASSERT(coefficients.size() == Power + 1);
+        BOOST_REQUIRE(coefficients.size() == Power + 1);
         std::reverse(coefficients.begin(), coefficients.end());
         public_input.insert(public_input.end(), coefficients.begin(), coefficients.end());
         test<BlueprintFieldType, WitnessAmount, Power, Lambda>(public_input, true);
-        // randomly try to break a constraint
+        // Change exactly one claimed evaluation.
         std::size_t rand_index = dist(gen);
-        public_input[Lambda + rand_index] = random_engine();
+        public_input[Lambda + rand_index] += value_type::one();
         test<BlueprintFieldType, WitnessAmount, Power, Lambda>(public_input, false);
     }
 }
@@ -152,6 +152,34 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_final_polynomial_check_component_random_tes
     boost::random::mt19937 gen(1444);
     test_random_polynomials<field_type, 15, 3, 2>(gen);
     test_random_polynomials<field_type, 150, 59, 30>(gen);
+}
+
+template<std::size_t Power>
+void test_known_polynomial() {
+    using field_type = crypto3::algebra::curves::pallas::base_field_type;
+    using value_type = field_type::value_type;
+    constexpr std::size_t lambda = 4;
+    std::vector<value_type> coefficients(Power + 1);
+    std::iota(coefficients.begin(), coefficients.end(), 2u);
+    const crypto3::math::polynomial<value_type> polynomial(coefficients);
+    const std::array<value_type, lambda> points = {1, 2, 3, 4};
+    std::vector<value_type> input(points.begin(), points.end());
+    for (const auto &point : points) {
+        input.push_back(polynomial.evaluate(point));
+        input.push_back(polynomial.evaluate(-point));
+    }
+    input.insert(input.end(), coefficients.rbegin(), coefficients.rend());
+    test<field_type, 15, Power, lambda>(input, true);
+    input[lambda + 1] += value_type::one();
+    test<field_type, 15, Power, lambda>(input, false);
+}
+
+BOOST_AUTO_TEST_CASE(blueprint_plonk_final_polynomial_check_partial_point_row) {
+    test_known_polynomial<3>();
+}
+
+BOOST_AUTO_TEST_CASE(blueprint_plonk_final_polynomial_check_exact_chunk) {
+    test_known_polynomial<8>();
 }
 
 BOOST_AUTO_TEST_SUITE_END()

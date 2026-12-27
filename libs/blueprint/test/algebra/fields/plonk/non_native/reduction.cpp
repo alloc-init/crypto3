@@ -83,7 +83,7 @@ void test_reduction(std::vector<typename BlueprintFieldType::value_type> public_
         std::cout << "\nexpected: " << expected_res << "\n";
         std::cout << "real    : " << var_value(assignment, real_res.output) << std::endl;
 #endif
-        assert(expected_res == var_value(assignment, real_res.output));
+        BOOST_REQUIRE(expected_res == var_value(assignment, real_res.output));
     };
 
     component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8}, {}, {});
@@ -113,7 +113,7 @@ std::vector<typename FieldType::value_type> vector_from_extended_integral(extend
 
 template<typename FieldType>
 void test_reduction_input_expended_integral_calculate_expected(extended_integral_type input) {
-    assert(input <= max512);
+    BOOST_REQUIRE(input <= max512);
     test_reduction<FieldType>(vector_from_extended_integral<FieldType>(input),
                               typename FieldType::value_type(input % ed25519_scalar_modulus));
 }

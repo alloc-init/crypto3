@@ -20,47 +20,47 @@ include(CheckSSE)
 include(CheckAVX)
 
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_AES
-       "Build with AES block encryption support" TRUE)
+        "Build with AES block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_ARIA
-       "Build with ARIA block encryption support" TRUE)
+        "Build with ARIA block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_BLOWFISH
-       "Build with Blowfish block encryption support" TRUE)
+        "Build with Blowfish block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_CAMELLIA
-       "Build with Camellia block encryption support" TRUE)
+        "Build with Camellia block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_CAST
-       "Build with Cast block encryption support" TRUE)
+        "Build with Cast block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_DES
-       "Build with DES block encryption support" TRUE)
+        "Build with DES block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_GOST_28147_89
-       "Build with GOST.28147.89 block encryption support" TRUE)
+        "Build with GOST.28147.89 block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_IDEA
-       "Build with IDEA block encryption support" TRUE)
+        "Build with IDEA block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_KASUMI
-       "Build with Kasumi block encryption support" TRUE)
+        "Build with Kasumi block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_MD4
-       "Build with MD4 block encryption support" TRUE)
+        "Build with MD4 block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_MD5
-       "Build with MD5 block encryption support" TRUE)
+        "Build with MD5 block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_MISTY1
-       "Build with Misty1 block encryption support" TRUE)
+        "Build with Misty1 block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_NOEKEON
-       "Build with Noekeon block encryption support" TRUE)
+        "Build with Noekeon block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_NOEKEON_SIMD
-       "Build with Noekeon block encryption through SMID instruction set support" TRUE)
+        "Build with Noekeon block encryption through SMID instruction set support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_SEED
-       "Build with Seed block encryption support" TRUE)
+        "Build with Seed block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_SERPENT
-       "Build with Serpent block encryption support" TRUE)
+        "Build with Serpent block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_SHACAL2
-       "Build with Shacal2 block encryption support" TRUE)
+        "Build with Shacal2 block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_SM4
-       "Build with SM4 block encryption support" TRUE)
+        "Build with SM4 block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_TWOFISH
-       "Build with Twofish block encryption support" TRUE)
+        "Build with Twofish block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_THREEFISH
-       "Build with Threefish block encryption support" TRUE)
+        "Build with Threefish block encryption support" TRUE)
 option(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_XTEA
-       "Build with XTEA block encryption support" TRUE)
+        "Build with XTEA block encryption support" TRUE)
 
 set(BUILD_WITH_TARGET_ARCHITECTURE "" CACHE STRING "Target build architecture")
 
@@ -78,7 +78,6 @@ check_sse()
 check_avx()
 
 set(BUILD_WITH_CONFIGURATION_FILE_DIR "${CMAKE_CURRENT_LIST_DIR}/cmake" CACHE STRING "Directory for build.hpp lookup")
-
 
 
 if(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_AES)
@@ -105,7 +104,7 @@ endif()
 
 if(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_CAST128)
     add_definitions(-D${CMAKE_UPPER_WORKSPACE_NAME}_HAS_CAST -D${CMAKE_UPPER_WORKSPACE_NAME}_HAS_CAST_128
-                    -D${CMAKE_UPPER_WORKSPACE_NAME}_HAS_CAST_256)
+            -D${CMAKE_UPPER_WORKSPACE_NAME}_HAS_CAST_256)
 endif()
 
 if(${CMAKE_UPPER_WORKSPACE_NAME}_${CURRENT_UPPER_PROJECT_NAME}_DES)
@@ -173,38 +172,38 @@ cm_setup_version(VERSION 0.1.0 PREFIX ${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_
 add_library(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE)
 
 set_target_properties(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} PROPERTIES
-                      EXPORT_NAME ${CURRENT_PROJECT_NAME})
+        EXPORT_NAME ${CURRENT_PROJECT_NAME})
 
 if(${CMAKE_TARGET_ARCHITECTURE} STREQUAL "x86_64" OR ${CMAKE_TARGET_ARCHITECTURE} STREQUAL "x86")
     if(AES_FOUND)
         target_compile_definitions(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE
-                                   "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_RIJNDAEL_NI")
+                "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_RIJNDAEL_NI")
         target_compile_options(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE ${CXX_AES_FLAGS})
     elseif(SSSE3_FOUND)
         target_compile_definitions(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE
-                                   "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_RIJNDAEL_SSSE3")
+                "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_RIJNDAEL_SSSE3")
         target_compile_options(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE ${CXX_SSSE3_FLAGS})
     endif()
 elseif(${CMAKE_TARGET_ARCHITECTURE} STREQUAL "armv8" OR ${CMAKE_TARGET_ARCHITECTURE} STREQUAL "arm64")
     target_compile_definitions(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE
-                               "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_RIJNDAEL_ARMV8")
+            "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_RIJNDAEL_ARMV8")
 elseif(${CMAKE_TARGET_ARCHITECTURE} STREQUAL "ppc64")
     target_compile_definitions(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE
-                               "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_RIJNDAEL_POWER8")
+            "${CMAKE_UPPER_WORKSPACE_NAME}_HAS_RIJNDAEL_POWER8")
 endif()
 
 target_link_libraries(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE
-                      Boost::container)
+        Boost::container)
 
 target_include_directories(${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME} INTERFACE
-                           $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-                           $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/include>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/include>
 
-                           ${Boost_INCLUDE_DIRS})
+        ${Boost_INCLUDE_DIRS})
 
 cm_deploy(TARGETS ${CMAKE_WORKSPACE_NAME}_${CURRENT_PROJECT_NAME}
-          INCLUDE include
-          NAMESPACE ${CMAKE_WORKSPACE_NAME}::)
+        INCLUDE include
+        NAMESPACE ${CMAKE_WORKSPACE_NAME}::)
 
 include(CMTest)
 cm_add_test_subdirectory(test)

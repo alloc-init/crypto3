@@ -99,12 +99,27 @@ struct placeholder_test_runner {
             lpc_preprocessed_public_data, std::move(lpc_preprocessed_private_data), desc, constraint_system,
             lpc_scheme);
 
-        // We must not use the same instance of lpc_scheme.
-        lpc_scheme_type verifier_lpc_scheme(fri_params);
-
-        bool verifier_res = placeholder_verifier<field_type, lpc_placeholder_params_type>::process(
-            *lpc_preprocessed_public_data.common_data, lpc_proof, desc, constraint_system, verifier_lpc_scheme);
-        return verifier_res;
+        using verifier = placeholder_verifier<field_type, lpc_placeholder_params_type>;
+        auto verify_inputs = [&](const auto &inputs) {
+            lpc_scheme_type verifier_scheme(fri_params);
+            return verifier::process(*lpc_preprocessed_public_data.common_data, lpc_proof, desc, constraint_system,
+                                     verifier_scheme, inputs);
+        };
+        lpc_scheme_type verifier_scheme(fri_params);
+        BOOST_REQUIRE(verifier::process(*lpc_preprocessed_public_data.common_data, lpc_proof, desc,
+                                        constraint_system, verifier_scheme));
+        const auto &public_inputs = assignments.public_inputs();
+        if (!public_inputs.empty()) {
+            auto invalid_inputs = public_inputs;
+            invalid_inputs.pop_back();
+            BOOST_CHECK(!verify_inputs(invalid_inputs));
+            if (!public_inputs.front().empty()) {
+                invalid_inputs = public_inputs;
+                invalid_inputs.front().front() += field_type::value_type::one();
+                BOOST_CHECK(!verify_inputs(invalid_inputs));
+            }
+        }
+        return verify_inputs(public_inputs);
     }
 
     circuit_type circuit;

@@ -63,7 +63,7 @@ void test_add_sub_mod_p(const std::vector<typename BlueprintFieldType::value_typ
         bool pass = B.is_satisfied(at);
         std::cout << "Is_satisfied = " << pass << std::endl;
 
-        assert(pass == true);
+        BOOST_REQUIRE(pass == true);
         if (!is_add) {
             y = y != 0 ? p - y : y;
         }
@@ -82,18 +82,18 @@ void test_add_sub_mod_p(const std::vector<typename BlueprintFieldType::value_typ
         std::cout << "Expected res: " << std::dec << r << std::endl;
         std::cout << "Real res:     " << std::dec << R << std::endl;
 #endif
-        assert(r == R);
+        BOOST_REQUIRE(r == R);
     };
 
     if constexpr (std::is_same_v<NonNativeFieldType, crypto3::algebra::curves::pallas::base_field_type>) {
-        typename bbf::components::pallas_addition_mod_p<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+        typename bbf::components::pallas_addition_mod_p<FieldType, bbf::GenerationStage::assignment>::input_type input;
 
         auto B = bbf::circuit_builder<FieldType, bbf::components::pallas_addition_mod_p, std::size_t, std::size_t>(
             num_chunks, bit_size_chunk);
 
         assign_and_check(B, input, true);
 
-        typename bbf::components::pallas_substraction_mod_p<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type
+        typename bbf::components::pallas_substraction_mod_p<FieldType, bbf::GenerationStage::assignment>::input_type
             input2;
 
         auto B2 = bbf::circuit_builder<FieldType, bbf::components::pallas_substraction_mod_p, std::size_t, std::size_t>(
@@ -101,13 +101,13 @@ void test_add_sub_mod_p(const std::vector<typename BlueprintFieldType::value_typ
 
         assign_and_check(B2, input2, false);
     } else if constexpr (std::is_same_v<NonNativeFieldType, crypto3::algebra::curves::vesta::base_field_type>) {
-        typename bbf::components::vesta_addition_mod_p<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+        typename bbf::components::vesta_addition_mod_p<FieldType, bbf::GenerationStage::assignment>::input_type input;
         auto B = bbf::circuit_builder<FieldType, bbf::components::vesta_addition_mod_p, std::size_t, std::size_t>(
             num_chunks, bit_size_chunk);
 
         assign_and_check(B, input, true);
 
-        typename bbf::components::vesta_substraction_mod_p<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type
+        typename bbf::components::vesta_substraction_mod_p<FieldType, bbf::GenerationStage::assignment>::input_type
             input2;
 
         auto B2 = bbf::circuit_builder<FieldType, bbf::components::vesta_substraction_mod_p, std::size_t, std::size_t>(

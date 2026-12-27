@@ -24,6 +24,11 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/storage.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/subcomponents/storage_provenance.hpp>
+
 #include <numeric>
 #include <algorithm>
 
@@ -46,21 +51,21 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         using value_type = typename FieldType::value_type;
         constexpr static const value_type two_128 = 0x100000000000000000000000000000000_cppui_modular254;
 
-        zkevm_sload_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state) :
-            generic_component<FieldType, stage>(context_object, false) {
+        zkevm_sload_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state,
+                        bool publish_access = false) : generic_component<FieldType, stage>(context_object, false) {
             std::array<TYPE, 10> call_context_address;
             std::array<TYPE, 16> key;
             std::array<TYPE, 16> V;
             std::array<TYPE, 16> initial_V;
             TYPE is_warm;    // boolean
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                auto call_context_address_chunks = w_to_16(current_state.call_context_address());
-                auto storage_key_chunks = w_to_16(current_state.stack_top());
-                is_warm =
-                    current_state.was_accessed(current_state.call_context_address(), 0, current_state.stack_top());
-                auto v = w_to_16(current_state.storage(current_state.stack_top()));
-                auto initial_v = w_to_16(current_state.initial_storage(current_state.stack_top()));
+            if constexpr (stage == GenerationStage::assignment) {
+                const zkevm_common::storage_slot slot(current_state);
+                auto call_context_address_chunks = w_to_16(slot.address);
+                auto storage_key_chunks = w_to_16(slot.key);
+                is_warm = slot.warm;
+                auto v = w_to_16(slot.current);
+                auto initial_v = w_to_16(current_state.initial_storage(slot.key));
 
                 BOOST_LOG_TRIVIAL(trace) << "\tcall_context_address = " << std::hex
                                          << current_state.call_context_address();
@@ -88,14 +93,11 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             }
             allocate(is_warm, 10, 1);
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(0) - 1);    // PC transition
-                constrain(current_state.gas(0) - current_state.gas_next() - 100 -
-                          2000 * (1 - is_warm));    // GAS transition: TODO: update gas cost
-                constrain(current_state.stack_size(0) - current_state.stack_size_next());      // stack_size transition
-                constrain(current_state.memory_size(0) - current_state.memory_size_next());    // memory_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(0) -
-                          4);    // rw_counter transition
+            if (publish_access)
+                publish_storage_access(context_object, 1, call_context_address, key);
+            if constexpr (stage == GenerationStage::constraints) {
+                constrain(is_warm * (1 - is_warm));
+                zkevm_common::storage_transition(context_object, current_state, 0, 0, sload_cost(is_warm));
 
                 lookup(rw_256_table<FieldType, stage>::call_context_read_only_16_bit_lookup(
                            current_state.call_id(0),
@@ -139,21 +141,13 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         }
     };
 
-    template<typename FieldType>
-    class zkevm_sload_operation : public opcode_abstract<FieldType> {
+    template<typename Field>
+    class zkevm_sload_operation
+        : public zkevm_common::mode_component_opcode<opcode_abstract<Field>, zkevm_sload_bbf, 2, bool> {
+        using base = zkevm_common::mode_component_opcode<opcode_abstract<Field>, zkevm_sload_bbf, 2, bool>;
+
     public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_sload_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_sload_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-        virtual std::size_t rows_amount() override {
-            return 2;
+        explicit zkevm_sload_operation(bool publish_access = false) : base(publish_access) {
         }
     };
 }    // namespace nil::blueprint::bbf::zkevm_small_field

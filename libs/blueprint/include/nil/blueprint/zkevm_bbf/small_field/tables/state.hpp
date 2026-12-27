@@ -41,8 +41,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
     //   value
     //   previous_value
     //   initial_value
-    // Full contains both columns for timeline and opcode
-    enum class state_table_mode { timeline, opcode, full };
+    // Full contains both views' columns and can publish them from the same cells.
+    enum class state_table_mode { timeline, opcode, execution, full };
 
     template<typename FieldType, GenerationStage stage>
     class state_table : public generic_component<FieldType, stage> {
@@ -55,8 +55,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
     public:
         using typename generic_component<FieldType, stage>::TYPE;
-        using input_type = typename std::
-            conditional<stage == GenerationStage::ASSIGNMENT, state_operations_vector, std::nullptr_t>::type;
+        using input_type = typename std::conditional<stage == GenerationStage::assignment, state_operations_vector,
+                                                     std::nullptr_t>::type;
         using integral_type =
             boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<257>>;
 
@@ -85,6 +85,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                     return 3;
                 case state_table_mode::opcode:
                     return 80;    // 1 + 2 + 10 + 1 + 16 + 2 + 16 + 16 + 16;
+                case state_table_mode::execution:
+                    return get_witness_amount(state_table_mode::opcode) + 1;
                 case state_table_mode::full:
                     return 84;    // 1 + 2 + 10 + 1 + 16 + 2 + 16 + 16 + 16 + 1;
             }
@@ -92,16 +94,19 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             return 0;
         }
 
-        state_table(context_type &context_object,
-                    const input_type &input,
-                    std::size_t max_state,
-                    state_table_mode mode) : generic_component<FieldType, stage>(context_object), rw_id(max_state) {
+        state_table(context_type &context_object, const input_type &input, std::size_t max_state, state_table_mode mode,
+                    bool expose_execution = false) :
+            generic_component<FieldType, stage>(context_object), rw_id(max_state) {
             BOOST_LOG_TRIVIAL(info) << "State table";
 
+            const bool has_opcode = mode != state_table_mode::timeline;
+            const bool has_counter = mode != state_table_mode::opcode;
+            const bool execution_view =
+                mode == state_table_mode::execution || (mode == state_table_mode::full && expose_execution);
             // Resize all necessary vectors
             is_original.resize(max_state);
             rw_id.resize(max_state);
-            if (mode == state_table_mode::opcode || mode == state_table_mode::full) {
+            if (has_opcode) {
                 op.resize(max_state);
                 id.resize(max_state);
                 address.resize(max_state);
@@ -112,7 +117,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 previous_value.resize(max_state);
                 initial_value.resize(max_state);
             }
-            if (mode == state_table_mode::timeline || mode == state_table_mode::full) {
+            if (has_counter) {
                 internal_counter.resize(max_state);
             }
             if (mode == state_table_mode::full) {
@@ -122,16 +127,16 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             }
 
             auto &state_trace = input;
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 BOOST_ASSERT(state_trace[0].op == rw_operation_type::start);
                 for (std::size_t i = 0; i < state_trace.size(); i++) {
                     rw_id[i] = state_trace[i].rw_counter;
                     if (i != 0)
                         is_original[i] = state_trace[i].is_original ? 1 : 0;
-                    if (mode == state_table_mode::full || mode == state_table_mode::timeline) {
+                    if (has_counter) {
                         internal_counter[i] = state_trace[i].internal_counter;
                     }
-                    if (mode == state_table_mode::opcode || mode == state_table_mode::full) {
+                    if (has_opcode) {
                         op[i] = std::size_t(state_trace[i].op);
                         id[i] = state_trace[i].id;
 
@@ -181,7 +186,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                             update_parent_selector[i] = 1;
                     }
                 }
-                if (mode == state_table_mode::opcode || mode == state_table_mode::full) {
+                if (has_opcode) {
                     for (std::size_t i = state_trace.size(); i < max_state; i++) {
                         op[i] = std::size_t(rw_operation_type::padding);
                     }
@@ -194,7 +199,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                     allocate(rw_id[i], current_column++, i);               // 1
                     allocate(internal_counter[i], current_column++, i);    // 2
                 }
-                if (mode == state_table_mode::opcode || mode == state_table_mode::full) {
+                if (has_opcode) {
                     allocate(is_original[i], current_column++, i);    // 0
                     allocate(op[i], current_column++, i);             // 1
                     allocate(id[i], current_column++, i);             // 2
@@ -217,8 +222,10 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                         allocate(initial_value[i][j], current_column++, i);    // 112-143
                     }
                 }
+                if (has_opcode && has_counter) {
+                    allocate(internal_counter[i], current_column++, i);
+                }
                 if (mode == state_table_mode::full) {
-                    allocate(internal_counter[i], current_column++, i);          // 144
                     allocate(call_id[i], current_column++, i);                   // 145
                     allocate(parent_id[i], current_column++, i);                 // 146
                     allocate(update_parent_selector[i], current_column++, i);    // 147
@@ -276,9 +283,14 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             if (mode == state_table_mode::timeline) {
                 lookup_table("zkevm_state_timeline", std::vector<std::size_t>({0, 1, 2}), 0, max_state);
             }
-            if (mode == state_table_mode::opcode) {
+            if (execution_view) {
+                constexpr std::size_t rw_column = 1 + 1 + 1 + 10 + 1 + 16;
+                lookup_table("zkevm_state_timeline", {0, rw_column, get_witness_amount(state_table_mode::opcode)}, 0,
+                             max_state);
+            }
+            if (mode == state_table_mode::opcode || execution_view) {
                 std::vector<std::size_t> opcode_table_area;
-                for (std::size_t i = 0; i < state_table::get_witness_amount(mode); i++) {
+                for (std::size_t i = 0; i < get_witness_amount(state_table_mode::opcode); i++) {
                     opcode_table_area.push_back(i);
                 }
                 lookup_table("zkevm_state_opcode", opcode_table_area, 0, max_state);
@@ -296,7 +308,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                                                     TYPE rw_counter,
                                                     TYPE value,
                                                     TYPE previous_value,
-                                                    TYPE initial_value) {
+                                                    TYPE initial_value,
+                                                    bool is_write = true) {
             std::vector<TYPE> result;
             result.push_back(TYPE(1));    // It's original change, not call_commit
             result.push_back(TYPE(std::size_t(rw_operation_type::access_list)));
@@ -305,7 +318,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             result.push_back(field);                            // field
             result.insert(result.end(), K.begin(), K.end());    // storage_key_hi, storage_key
             result.push_back(rw_counter);                       // rw_id
-            result.push_back(TYPE(1));                          // always write for access list
+            result.push_back(TYPE(is_write));
             for (std::size_t i = 0; i < 15; i++)
                 result.push_back(TYPE(0));
             result.push_back(value);
@@ -334,8 +347,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             result.push_back(rw_counter);                               // rw_id
             result.push_back(TYPE(0));                                  // is_write
             result.insert(result.end(), value.begin(), value.end());    // value_
-            result.insert(
-                result.end(), value.begin(), value.end());    // it's read operation, so, previous_value equals value
+            result.insert(result.end(), value.begin(), value.end());
+            // it's read operation, so, previous_value equals value
             result.insert(result.end(), initial_value.begin(), initial_value.end());    // initial_value
             return result;
         }
@@ -357,9 +370,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             result.push_back(rw_counter);                               // rw_id
             result.push_back(TYPE(1));                                  // is_write
             result.insert(result.end(), value.begin(), value.end());    // value_
-            result.insert(result.end(),
-                          previous_value.begin(),
-                          previous_value.end());    // it's read operation, so, previous_value equals value
+            result.insert(result.end(), previous_value.begin(), previous_value.end());
+            // it's read operation, so, previous_value equals value
             result.insert(result.end(), initial_value.begin(), initial_value.end());    // initial_value
             return result;
         }

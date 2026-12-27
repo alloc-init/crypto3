@@ -26,6 +26,7 @@
 #pragma once
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
@@ -37,7 +38,6 @@
 #include <nil/blueprint/zkevm_bbf/types/mpt_trie.hpp>
 
 namespace nil::blueprint::bbf {
-
     template<typename FieldType, GenerationStage stage>
     class mpt_extension : public generic_component<FieldType, stage> {
         using typename generic_component<FieldType, stage>::context_type;
@@ -52,7 +52,7 @@ namespace nil::blueprint::bbf {
         using typename generic_component<FieldType, stage>::TYPE;
 
         /*
-            using private_input = typename std::conditional<stage==GenerationStage::ASSIGNMENT, mpt_node,
+            using private_input = typename std::conditional<stage==GenerationStage::assignment, mpt_node,
            std::nullptr_t>::type;
 
             struct mpt_node_input_type {
@@ -96,17 +96,11 @@ namespace nil::blueprint::bbf {
 
         mpt_extension(context_type &context_object, const input_type &input) :
             generic_component<FieldType, stage>(context_object) {
-
             TYPE key_length_bytes;
             TYPE node_length;
             std::array<TYPE, 32> key_part;    // key_part[32]
 
             TYPE value_length_bytes = 32;    // instead of allocating we use it as a constant for now
-            TYPE node_num_of_bytes = 1;    // node_num_of_bytes: number of bytes that compose the size of node = 1 or 2.
-                                           // Always 1 for extensions?
-
-            TYPE key_length_inverse;     // the inverse of key_length, if exists
-            TYPE node_length_inverse;    // the inverse of node_length, if exists
 
             TYPE rlc_value_node_prefix;
             std::array<TYPE, 32> rlc_key;
@@ -122,17 +116,17 @@ namespace nil::blueprint::bbf {
             // auxiliary cells for defining I(x) = 1 iff x == key_part_length_half
             // I(x) = I1(x / 8) * I2(x % 8)
             std::array<TYPE, 4> kplh_indic_1 = {0, 0, 0, 0};    // I1 indicator function for key_part_length_half
-            std::array<TYPE, 8> kplh_indic_2 = {0, 0, 0, 0,
-                                                0, 0, 0, 0};    // I2 indicator function for key_part_length_half
+            std::array<TYPE, 8> kplh_indic_2 = {0, 0, 0, 0, 0, 0, 0, 0};
+            // I2 indicator function for key_part_length_half
 
             std::array<TYPE, 5> rlc_indic_1 = {0, 0, 0, 0, 0};    // I1 indicator function for key_part_length_half
-            std::array<TYPE, 8> rlc_indic_2 = {0, 0, 0, 0,
-                                               0, 0, 0, 0};    // I2 indicator function for key_part_length_half
+            std::array<TYPE, 8> rlc_indic_2 = {0, 0, 0, 0, 0, 0, 0, 0};
+            // I2 indicator function for key_part_length_half
             // ====
 
             std::size_t node_key_bytes;
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 mpt_node n = input.node_data;
 
                 std::vector<uint8_t> hash_input;
@@ -155,10 +149,12 @@ namespace nil::blueprint::bbf {
                     byte_vector.push_back(key_value[i]);
                 }
 
-                if (node_key_bytes != 1) {    // if size of key is not 1-byte, RLP is (128 + size of key)
+                if (node_key_bytes != 1) {
+                    // if size of key is not 1-byte, RLP is (128 + size of key)
                     rlp_prefix = 128 + node_key_bytes;
                     byte_vector.emplace(byte_vector.begin(), rlp_prefix);
-                } else {    // if size of key is 1-byte, there is no RLP prefix
+                } else {
+                    // if size of key is 1-byte, there is no RLP prefix
                     rlp_prefix = 0;
                 }
 
@@ -185,13 +181,9 @@ namespace nil::blueprint::bbf {
                 rlp_prefix = 128 + 32;    // value in ext node is a hash, so always 32-bytes, hence RLP = 0xa0
                 value_byte_vector.emplace(value_byte_vector.begin(), rlp_prefix);
                 hash_input.insert(hash_input.end(), value_byte_vector.begin(), value_byte_vector.end());
-                std::size_t total_value_length =
-                    hash_input.size();    // size of value to be hashed: rlp_key||key||rlp_value||value
+                std::size_t total_value_length = hash_input.size();
+                // size of value to be hashed: rlp_key||key||rlp_value||value
 
-                // here...
-                // TODO this must be fixed
-                // BOOST_ASSERT_MSG(total_value_length <= 55, "Current implementation is underconstrained for extension
-                // nodes with length more than 55 bytes!");
                 if (total_value_length <= 55) {
                     rlp_node_prefix0 = 192 + total_value_length;
                     node_length = total_value_length;
@@ -259,12 +251,12 @@ namespace nil::blueprint::bbf {
             child_last_nibble = key_part_lower[31] * child_nibble_present;
             allocate(child_last_nibble);
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 BOOST_LOG_TRIVIAL(trace) << "nibbles_present " << input.node_nibble_present << " "
                                          << key_part_length_is_odd << std::endl;
             }
             std::stringstream ss;
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 ss << "\nkey_part:\n";
                 for (std::size_t i = 0; i < 32; i++) {
                     ss << std::hex << key_part[i] << std::dec << " ";
@@ -323,12 +315,13 @@ namespace nil::blueprint::bbf {
             }
             constrain(1 - rlc_indic2_sum);
             constrain(rlc_indic1_value * 8 + rlc_indic2_value - key_length_bytes);
-            constrain(rlc_indic_2[4] * (1 - rlc_indic_1[0]));    // length can be at most 32
+            // Both odd and even compact paths use one byte in addition to the complete nibble pairs.
+            constrain(key_length_bytes - key_part_length_half - 1);
 
             // different possible values for key_part_length_half
             for (std::size_t l = 0; l < 32; l++) {
-                TYPE selector =
-                    kplh_indic_1[l / 8] * kplh_indic_2[l % 8];    // selector == 1  <=>  key_part_length_half == l
+                TYPE selector = kplh_indic_1[l / 8] * kplh_indic_2[l % 8];
+                // selector == 1  <=>  key_part_length_half == l
                 // k0 and k1 related constraints:
                 constrain(selector * key_part_length_is_odd * (shifted_key_part[31 - l] - 1),
                           "if nibble exist k0 must be 1");
@@ -389,12 +382,12 @@ namespace nil::blueprint::bbf {
                     }
                 }
                 // std::cout << std::endl;
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                if constexpr (stage == GenerationStage::assignment) {
                     if (selector == 1)
                         BOOST_LOG_TRIVIAL(trace) << "length: " << l << std::endl;
                 }
             }
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 BOOST_LOG_TRIVIAL(trace) << "\nchild_accumulated_key:\n";
                 std::stringstream ss;
                 for (size_t i = 0; i < child_accumulated_key.size(); i++)
@@ -413,34 +406,22 @@ namespace nil::blueprint::bbf {
             TYPE rlp_value_prefix = 128 + value_length_bytes;
             std::array<TYPE, 2> rlp_node;    // rlp_node prefix for an extension node fits into 2 values
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
-                key_length_inverse = (key_length_bytes == 1) ? 0 : key_length_bytes.inversed();
-                node_length_inverse = (node_length < 55) ? 0 : node_length.inversed();
-            }
-            allocate(key_length_inverse);
-            TYPE key_length_is_one_byte = 1 - key_length_bytes * key_length_inverse;
-            constrain(key_length_bytes * key_length_is_one_byte * (1 - key_length_bytes * key_length_is_one_byte));
+            TYPE key_length_is_one_byte = rlc_indic_1[0] * rlc_indic_2[1];
+            allocate(key_length_is_one_byte);
             rlp_key_prefix = (1 - key_length_is_one_byte) * (128 + key_length_bytes);
 
-            allocate(node_length_inverse);
-            TYPE node_length_less_than_55 = 1 - node_length * node_length_inverse;
-            constrain(node_length * node_length_less_than_55 * (node_length - node_length * node_length_less_than_55));
-
-            rlp_node[0] = 192 + node_length_less_than_55 * node_length + (1 - node_length_less_than_55) * 56;
-            rlp_node[1] = (1 - node_length_less_than_55) * node_length;
-
-            constrain(rlp_key_prefix - ((1 - key_length_is_one_byte) * (128 + key_length_bytes)));
-            constrain(rlp_node[1] - ((1 - node_length_less_than_55) * node_length));
-            constrain(rlp_node[0] -
-                      (192 + node_length_less_than_55 * node_length + (1 - node_length_less_than_55) * 56));
-            constrain((192 + node_length - rlp_node[0]) * (247 + node_num_of_bytes - rlp_node[0]));
             constrain(node_length - (1 - key_length_is_one_byte) - key_length_bytes - (value_length_bytes + 1));
+            // The 32-byte child reference occupies 33 bytes. With its own string prefix,
+            // a key of 22 or more bytes makes the list payload exceed the RLP short-form limit of 55.
+            TYPE long_list = rlc_indic_1[3] + rlc_indic_1[4] + rlc_indic_1[2] * (rlc_indic_2[6] + rlc_indic_2[7]);
+            allocate(long_list);
+            rlp_node[0] = (1 - long_list) * (192 + node_length) + long_list * 248;
+            rlp_node[1] = long_list * node_length;
 
             // RLC value computation
             TYPE RLC = input.rlc_challenge;
 
-            // total length of hashed sequence = node_length + (1 or 2, depending on node_length_less_than_55)
-            rlc_value_node_prefix = node_length + 2 - node_length_less_than_55;
+            rlc_value_node_prefix = node_length + 1 + long_list;
 
             // RLP node prefix
             // the first byte of RLP node prefix is always present
@@ -449,8 +430,8 @@ namespace nil::blueprint::bbf {
             // std::cout << "rlc_value_node_prefix = " << rlc_value_node_prefix << std::endl;
 
             // the second byte is optional
-            rlc_value_node_prefix *= node_length_less_than_55 + (1 - node_length_less_than_55) * RLC;
-            rlc_value_node_prefix += (1 - node_length_less_than_55) * rlp_node[1];
+            rlc_value_node_prefix *= 1 + long_list * (RLC - 1);
+            rlc_value_node_prefix += rlp_node[1];
             allocate(rlc_value_node_prefix);
 
             TYPE rlc_key_prefix, rlc_value_prefix;    // non-allocated expressions for RLC of the RLP child prefix
@@ -461,8 +442,8 @@ namespace nil::blueprint::bbf {
             allocate(rlc_key_prefix);
 
             for (std::size_t l = 1; l <= 32; l++) {
-                TYPE selector =
-                    rlc_indic_1[l / 8] * rlc_indic_2[l % 8];    // selector == 1  <=>  node_key_length == l (bytes)
+                TYPE selector = rlc_indic_1[l / 8] * rlc_indic_2[l % 8];
+                // selector == 1  <=>  node_key_length == l (bytes)
                 TYPE rlc_prev = rlc_key_prefix;
                 for (std::size_t b = 0; b < 32; b++) {
                     rlc_key[b] += (rlc_prev * selector);

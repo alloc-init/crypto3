@@ -25,6 +25,10 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_transition.hpp>
+
 #include <numeric>
 #include <algorithm>
 
@@ -33,7 +37,6 @@
 #include "nil/blueprint/zkevm_bbf/types/opcode_enum.hpp"
 
 namespace nil::blueprint::bbf::zkevm_small_field {
-
     template<typename Field>
     class opcode_abstract;
 
@@ -73,13 +76,13 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             std::array<TYPE, 16> carries;
             TYPE carry;    // = carries[15]
 
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto x = current_state.stack_top(0);
                 auto y = current_state.stack_top(1);
 
                 auto a = is_less ? y : x;
                 auto s = is_less ? x : y;
-                auto b = subtract_words(s, a);
+                const auto b = subtract_words(s, a);
 
                 A = w_to_16_le<TYPE>(a);
                 B = w_to_16_le<TYPE>(b);
@@ -91,7 +94,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                     carries[i] = carry;
                 }
 
-                BOOST_ASSERT(carry == s < a);
+                BOOST_ASSERT(carry == (s < a));
 
                 if (!is_unsigned) {
                     a_neg = bit_test(a, 255);
@@ -117,7 +120,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                     b_sum += b;
 
                 TYPE b_sum_inv;
-                if constexpr (stage == GenerationStage::ASSIGNMENT)
+                if constexpr (stage == GenerationStage::assignment)
                     b_sum_inv = (b_sum == 0) ? 0 : b_sum.inversed();
 
                 allocate(b_sum_inv, 16, 1);
@@ -147,7 +150,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
                 // Check the sign bit by adding 2^15 to the biggest chunk.
                 // The carry-on bit is 1 iff the sign bit is 1
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                if constexpr (stage == GenerationStage::assignment) {
                     a_diff = a_neg != 0 ? A[15] - (1 << 15) : A[15] + (1 << 15);
                     s_diff = s_neg != 0 ? S[15] - (1 << 15) : S[15] + (1 << 15);
                 }
@@ -162,14 +165,11 @@ namespace nil::blueprint::bbf::zkevm_small_field {
                 constrain(S[15] + (1 << 15) - (1ull << 16) * s_neg - s_diff);
             }
 
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
-                constrain(current_state.pc_next() - current_state.pc(1) - 1);      // PC transition
-                constrain(current_state.gas(1) - current_state.gas_next() - 3);    // GAS transition
-                constrain(current_state.stack_size(1) - current_state.stack_size_next() -
-                          1);                                                                  // stack_size transition
-                constrain(current_state.memory_size(1) - current_state.memory_size_next());    // memory_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(1) -
-                          3);    // rw_counter transition
+            if constexpr (stage == GenerationStage::constraints) {
+                static constexpr std::array opcodes_by_comparison {
+                    zkevm_opcode::LT, zkevm_opcode::GT, zkevm_opcode::SLT, zkevm_opcode::SGT, zkevm_opcode::EQ};
+                zkevm_common::arithmetic_transition(context, current_state, 1,
+                                                    opcodes_by_comparison.at(static_cast<std::size_t>(operation)));
 
                 lookup(rw_256_table<Field, stage>::stack_16_bit_lookup_reversed(current_state.call_id(0),
                                                                                 current_state.stack_size(0) - 1,
@@ -203,28 +203,5 @@ namespace nil::blueprint::bbf::zkevm_small_field {
     };
 
     template<typename Field>
-    class zkevm_cmp_operation : public opcode_abstract<Field> {
-    public:
-        zkevm_cmp_operation(cmp_type cmp_operation) : cmp_operation_(cmp_operation) {
-        }
-
-        virtual std::size_t rows_amount() override {
-            return 2;
-        }
-
-        virtual void fill_context(typename generic_component<Field, GenerationStage::ASSIGNMENT>::context_type &context,
-                                  const opcode_input_type<Field, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_cmp_bbf<Field, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state, cmp_operation_);
-        }
-
-        virtual void
-            fill_context(typename generic_component<Field, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<Field, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_cmp_bbf<Field, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state, cmp_operation_);
-        }
-
-    private:
-        cmp_type cmp_operation_;
-    };
-
+    using zkevm_cmp_operation = zkevm_common::mode_component_opcode<opcode_abstract<Field>, zkevm_cmp_bbf, 2, cmp_type>;
 }    // namespace nil::blueprint::bbf::zkevm_small_field

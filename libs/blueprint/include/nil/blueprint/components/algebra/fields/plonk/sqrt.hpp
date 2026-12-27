@@ -41,7 +41,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             // square root
             // Input: y
             // Output: x such that x * x = y
@@ -51,7 +50,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class sqrt<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>
                 : public plonk_component<BlueprintFieldType> {
-
                 typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                 constexpr static std::size_t rows() {
@@ -176,7 +174,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sqrt<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_sqrt<BlueprintFieldType>;
                 using var = typename component_type::var;
                 using exp_component = typename component_type::exp_component;
@@ -259,7 +256,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sqrt<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_sqrt<BlueprintFieldType>;
                 using var = typename component_type::var;
                 using exp_component = typename component_type::exp_component;
@@ -350,7 +346,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sqrt<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using var = typename plonk_sqrt<BlueprintFieldType>::var;
 
                 var zero(0, start_row_index + 1, false, var::column_type::constant);
@@ -365,7 +360,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sqrt<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
                 assignment.constant(component.C(0), row) = (BlueprintFieldType::value_type::modulus - 1) / 2;
                 row++;

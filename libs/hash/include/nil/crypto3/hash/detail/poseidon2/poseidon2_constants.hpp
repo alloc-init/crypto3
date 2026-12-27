@@ -19,7 +19,6 @@ namespace nil {
     namespace crypto3 {
         namespace hashes {
             namespace detail {
-
                 template<typename PolicyType>
                 struct poseidon2_constants_data;
 
@@ -45,28 +44,48 @@ namespace nil {
                     constexpr static const std::size_t part_rounds = 56;
 
                     using external_round_constants_type =
-                        std::array<std::array<element_type, state_words>, half_full_rounds>;
+                    std::array<std::array<element_type, state_words>, half_full_rounds>;
                     using internal_round_constants_type = std::array<element_type, part_rounds>;
                     using internal_diagonal_type = std::array<element_type, state_words>;
 
                     constexpr static const internal_diagonal_type internal_diagonal_minus_one = {
                         0x0000000000000000000000000000000000000000000000000000000000000001_cppui_modular254,
                         0x0000000000000000000000000000000000000000000000000000000000000001_cppui_modular254,
-                        0x0000000000000000000000000000000000000000000000000000000000000002_cppui_modular254};
+                        0x0000000000000000000000000000000000000000000000000000000000000002_cppui_modular254
+                    };
 
                     constexpr static const external_round_constants_type initial_external_round_constants = {
-                        {{{0x1d066a255517b7fd8bddd3a93f7804ef7f8fcde48bb4c37a59a09a1a97052816_cppui_modular254,
-                           0x29daefb55f6f2dc6ac3f089cebcc6120b7c6fef31367b68eb7238547d32c1610_cppui_modular254,
-                           0x1f2cb1624a78ee001ecbd88ad959d7012572d76f08ec5c4f9e8b7ad7b0b4e1d1_cppui_modular254}},
-                         {{0x0aad2e79f15735f2bd77c0ed3d14aa27b11f092a53bbc6e1db0672ded84f31e5_cppui_modular254,
-                           0x2252624f8617738cd6f661dd4094375f37028a98f1dece66091ccf1595b43f28_cppui_modular254,
-                           0x1a24913a928b38485a65a84a291da1ff91c20626524b2b87d49f4f2c9018d735_cppui_modular254}},
-                         {{0x22fc468f1759b74d7bfc427b5f11ebb10a41515ddff497b14fd6dae1508fc47a_cppui_modular254,
-                           0x1059ca787f1f89ed9cd026e9c9ca107ae61956ff0b4121d5efd65515617f6e4d_cppui_modular254,
-                           0x02be9473358461d8f61f3536d877de982123011f0bf6f155a45cbbfae8b981ce_cppui_modular254}},
-                         {{0x0ec96c8e32962d462778a749c82ed623aba9b669ac5b8736a1ff3a441a5084a4_cppui_modular254,
-                           0x292f906e073677405442d9553c45fa3f5a47a7cdb8c99f9648fb2e4d814df57e_cppui_modular254,
-                           0x274982444157b86726c11b9a0f5e39a5cc611160a394ea460c63f0b2ffe5657e_cppui_modular254}}}};
+                        {
+                            {
+                                {
+                                    0x1d066a255517b7fd8bddd3a93f7804ef7f8fcde48bb4c37a59a09a1a97052816_cppui_modular254,
+                                    0x29daefb55f6f2dc6ac3f089cebcc6120b7c6fef31367b68eb7238547d32c1610_cppui_modular254,
+                                    0x1f2cb1624a78ee001ecbd88ad959d7012572d76f08ec5c4f9e8b7ad7b0b4e1d1_cppui_modular254
+                                }
+                            },
+                            {
+                                {
+                                    0x0aad2e79f15735f2bd77c0ed3d14aa27b11f092a53bbc6e1db0672ded84f31e5_cppui_modular254,
+                                    0x2252624f8617738cd6f661dd4094375f37028a98f1dece66091ccf1595b43f28_cppui_modular254,
+                                    0x1a24913a928b38485a65a84a291da1ff91c20626524b2b87d49f4f2c9018d735_cppui_modular254
+                                }
+                            },
+                            {
+                                {
+                                    0x22fc468f1759b74d7bfc427b5f11ebb10a41515ddff497b14fd6dae1508fc47a_cppui_modular254,
+                                    0x1059ca787f1f89ed9cd026e9c9ca107ae61956ff0b4121d5efd65515617f6e4d_cppui_modular254,
+                                    0x02be9473358461d8f61f3536d877de982123011f0bf6f155a45cbbfae8b981ce_cppui_modular254
+                                }
+                            },
+                            {
+                                {
+                                    0x0ec96c8e32962d462778a749c82ed623aba9b669ac5b8736a1ff3a441a5084a4_cppui_modular254,
+                                    0x292f906e073677405442d9553c45fa3f5a47a7cdb8c99f9648fb2e4d814df57e_cppui_modular254,
+                                    0x274982444157b86726c11b9a0f5e39a5cc611160a394ea460c63f0b2ffe5657e_cppui_modular254
+                                }
+                            }
+                        }
+                    };
 
                     constexpr static const internal_round_constants_type internal_round_constants = {
                         0x1a1d063e54b1e764b63e1855bff015b8cedd192f47308731499573f23597d4b5_cppui_modular254,
@@ -124,32 +143,53 @@ namespace nil {
                         0x1c38ec0b99b62fd4f0ef255543f50d2e27fc24db42bc910a3460613b6ef59e2f_cppui_modular254,
                         0x1c89c6d9666272e8425c3ff1f4ac737b2f5d314606a297d4b1d0b254d880c53e_cppui_modular254,
                         0x03326e643580356bf6d44008ae4c042a21ad4880097a5eb38b71e2311bb88f8f_cppui_modular254,
-                        0x268076b0054fb73f67cee9ea0e51e3ad50f27a6434b5dceb5bdde2299910a4c9_cppui_modular254};
+                        0x268076b0054fb73f67cee9ea0e51e3ad50f27a6434b5dceb5bdde2299910a4c9_cppui_modular254
+                    };
 
                     constexpr static const external_round_constants_type terminal_external_round_constants = {
-                        {{{0x1acd63c67fbc9ab1626ed93491bda32e5da18ea9d8e4f10178d04aa6f8747ad0_cppui_modular254,
-                           0x19f8a5d670e8ab66c4e3144be58ef6901bf93375e2323ec3ca8c86cd2a28b5a5_cppui_modular254,
-                           0x1c0dc443519ad7a86efa40d2df10a011068193ea51f6c92ae1cfbb5f7b9b6893_cppui_modular254}},
-                         {{0x14b39e7aa4068dbe50fe7190e421dc19fbeab33cb4f6a2c4180e4c3224987d3d_cppui_modular254,
-                           0x1d449b71bd826ec58f28c63ea6c561b7b820fc519f01f021afb1e35e28b0795e_cppui_modular254,
-                           0x1ea2c9a89baaddbb60fa97fe60fe9d8e89de141689d1252276524dc0a9e987fc_cppui_modular254}},
-                         {{0x0478d66d43535a8cb57e9c1c3d6a2bd7591f9a46a0e9c058134d5cefdb3c7ff1_cppui_modular254,
-                           0x19272db71eece6a6f608f3b2717f9cd2662e26ad86c400b21cde5e4a7b00bebe_cppui_modular254,
-                           0x14226537335cab33c749c746f09208abb2dd1bd66a87ef75039be846af134166_cppui_modular254}},
-                         {{0x01fd6af15956294f9dfe38c0d976a088b21c21e4a1c2e823f912f44961f9a9ce_cppui_modular254,
-                           0x18e5abedd626ec307bca190b8b2cab1aaee2e62ed229ba5a5ad8518d4e5f2a57_cppui_modular254,
-                           0x0fc1bbceba0590f5abbdffa6d3b35e3297c021a3a409926d0e2d54dc1c84fda6_cppui_modular254}}}};
+                        {
+                            {
+                                {
+                                    0x1acd63c67fbc9ab1626ed93491bda32e5da18ea9d8e4f10178d04aa6f8747ad0_cppui_modular254,
+                                    0x19f8a5d670e8ab66c4e3144be58ef6901bf93375e2323ec3ca8c86cd2a28b5a5_cppui_modular254,
+                                    0x1c0dc443519ad7a86efa40d2df10a011068193ea51f6c92ae1cfbb5f7b9b6893_cppui_modular254
+                                }
+                            },
+                            {
+                                {
+                                    0x14b39e7aa4068dbe50fe7190e421dc19fbeab33cb4f6a2c4180e4c3224987d3d_cppui_modular254,
+                                    0x1d449b71bd826ec58f28c63ea6c561b7b820fc519f01f021afb1e35e28b0795e_cppui_modular254,
+                                    0x1ea2c9a89baaddbb60fa97fe60fe9d8e89de141689d1252276524dc0a9e987fc_cppui_modular254
+                                }
+                            },
+                            {
+                                {
+                                    0x0478d66d43535a8cb57e9c1c3d6a2bd7591f9a46a0e9c058134d5cefdb3c7ff1_cppui_modular254,
+                                    0x19272db71eece6a6f608f3b2717f9cd2662e26ad86c400b21cde5e4a7b00bebe_cppui_modular254,
+                                    0x14226537335cab33c749c746f09208abb2dd1bd66a87ef75039be846af134166_cppui_modular254
+                                }
+                            },
+                            {
+                                {
+                                    0x01fd6af15956294f9dfe38c0d976a088b21c21e4a1c2e823f912f44961f9a9ce_cppui_modular254,
+                                    0x18e5abedd626ec307bca190b8b2cab1aaee2e62ed229ba5a5ad8518d4e5f2a57_cppui_modular254,
+                                    0x0fc1bbceba0590f5abbdffa6d3b35e3297c021a3a409926d0e2d54dc1c84fda6_cppui_modular254
+                                }
+                            }
+                        }
+                    };
                 };
 
                 template<typename PolicyType>
                 struct poseidon2_constants_data : poseidon2_constants_data_base<typename PolicyType::field_type,
-                                                                                PolicyType::security,
-                                                                                PolicyType::state_words,
-                                                                                PolicyType::sbox_power,
-                                                                                PolicyType::full_rounds,
-                                                                                PolicyType::part_rounds> { };
+                            PolicyType::security,
+                            PolicyType::state_words,
+                            PolicyType::sbox_power,
+                            PolicyType::full_rounds,
+                            PolicyType::part_rounds> {
+                };
 
-                template<poseidon2_policy_type PolicyType>
+                template<Poseidon2Policy PolicyType>
                 class poseidon2_constants {
                 public:
                     using policy_type = PolicyType;
@@ -161,12 +201,12 @@ namespace nil {
                     constexpr static const std::size_t part_rounds = policy_type::part_rounds;
 
                     inline const element_type &get_initial_external_round_constant(std::size_t round,
-                                                                                   std::size_t index) const {
+                        std::size_t index) const {
                         return constants_data_type::initial_external_round_constants[round][index];
                     }
 
                     inline const element_type &get_terminal_external_round_constant(std::size_t round,
-                                                                                    std::size_t index) const {
+                        std::size_t index) const {
                         return constants_data_type::terminal_external_round_constants[round][index];
                     }
 
@@ -178,10 +218,9 @@ namespace nil {
                         return constants_data_type::internal_diagonal_minus_one[index];
                     }
                 };
+            } // namespace detail
+        } // namespace hashes
+    } // namespace crypto3
+} // namespace nil
 
-            }    // namespace detail
-        }    // namespace hashes
-    }    // namespace crypto3
-}    // namespace nil
-
-#endif    // CRYPTO3_HASH_POSEIDON2_CONSTANTS_HPP
+#endif // CRYPTO3_HASH_POSEIDON2_CONSTANTS_HPP

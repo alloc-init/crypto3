@@ -24,93 +24,38 @@
 
 #pragma once
 
-#include <numeric>
-#include <algorithm>
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
 
-#include <nil/blueprint/zkevm_bbf/small_field/opcodes/abstract_opcode.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/opcodes/base_cost_stack_push.hpp>
+#include <nil/blueprint/zkevm_bbf/small_field/subcomponents/last_return_data.hpp>
 
 namespace nil::blueprint::bbf::zkevm_small_field {
     template<typename FieldType, GenerationStage stage>
-    class zkevm_returndatasize_bbf : generic_component<FieldType, stage> {
-        using typename generic_component<FieldType, stage>::context_type;
-        using generic_component<FieldType, stage>::allocate;
-        using generic_component<FieldType, stage>::copy_constrain;
-        using generic_component<FieldType, stage>::constrain;
-        using generic_component<FieldType, stage>::lookup;
-        using generic_component<FieldType, stage>::lookup_table;
+    class zkevm_returndatasize_bbf : public generic_component<FieldType, stage> {
+        using base = generic_component<FieldType, stage>;
+        using typename base::context_type;
 
     public:
-        using typename generic_component<FieldType, stage>::TYPE;
+        using typename base::TYPE;
 
-        zkevm_returndatasize_bbf(context_type &context_object,
-                                 const opcode_input_type<FieldType, stage> &current_state) :
-            generic_component<FieldType, stage>(context_object, false) {
-            // !Not implemented yet
-            // TYPE lastcall_id;
-            // TYPE returndata_size;
-            // if constexpr( stage == GenerationStage::ASSIGNMENT ){
-            //     lastcall_id = current_state.lastsubcall_id();
-            //     returndata_size = current_state.returndatasize();
-            //     BOOST_LOG_TRIVIAL(trace) << "\tlastcall_id = " <<  lastcall_id << " returndata_size = " <<
-            //     returndata_size;
-            // }
-            // allocate(lastcall_id, 32, 0);
-            // allocate(returndata_size, 33, 0);
-
-            // if constexpr( stage == GenerationStage::CONSTRAINTS ){
-            //     constrain(current_state.pc_next() - current_state.pc(0) - 1);                   // PC transition
-            //     constrain(current_state.gas(0) - current_state.gas_next() - 2);                 // GAS transition
-            //     constrain(current_state.stack_size_next() - current_state.stack_size(0) - 1);   // stack_size
-            //     transition constrain(current_state.memory_size(0) - current_state.memory_size_next());     //
-            //     memory_size transition constrain(current_state.rw_counter_next() - current_state.rw_counter(0) - 2);
-            //     // rw_counter transition
-
-            //     // lastcall_id is correct for current call_id
-            //     lookup(rw_table<FieldType, stage>::call_context_editable_lookup(
-            //         current_state.call_id(0),
-            //         std::size_t(call_context_field::lastcall_id),
-            //         current_state.rw_counter(0),
-            //         TYPE(0),
-            //         TYPE(0),
-            //         lastcall_id
-            //     ), "zkevm_rw");
-
-            //     // // CALLDATASIZE is correct for current call_id
-            //     // lookup(rw_table<FieldType, stage>::call_context_lookup(
-            //     //     lastcall_id,
-            //     //     std::size_t(call_context_field::returndata_size),
-            //     //     TYPE(0),
-            //     //     returndata_size
-            //     // ), "zkevm_rw");
-
-            //     // // calldatasize was successfully written to stack
-            //     // lookup(rw_table<FieldType, stage>::stack_lookup(
-            //     //     current_state.call_id(0),
-            //     //     current_state.stack_size(0),
-            //     //     current_state.rw_counter(0)+1,
-            //     //     TYPE(1),                                               // is_write
-            //     //     TYPE(0),
-            //     //     returndata_size
-            //     // ), "zkevm_rw");
-            // }
+        zkevm_returndatasize_bbf(context_type &context, const opcode_input_type<FieldType, stage> &state) :
+            base(context, false) {
+            TYPE call_id {}, rw_counter {};
+            if constexpr (stage == GenerationStage::assignment) {
+                call_id = state.call_id();
+                rw_counter = state.rw_counter();
+            } else {
+                call_id = state.call_id(0);
+                rw_counter = state.rw_counter(0);
+            }
+            auto child_context = context.subcontext({5, 6, 7, 8, 9, 16}, 0, 1);
+            const last_return_data<FieldType, stage> child(child_context, state, call_id, rw_counter);
+            auto push_context = context.subcontext({0, 1, 2, 3, 4}, 0, 1);
+            zkevm_base_cost_stack_push<FieldType, stage> push(push_context, state, child.size_word, 1);
         }
     };
 
     template<typename FieldType>
-    class zkevm_returndatasize_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual std::size_t rows_amount() override {
-            return 1;
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_returndatasize_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_returndatasize_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-    };
+    class zkevm_returndatasize_operation
+        : public zkevm_common::component_opcode<opcode_abstract<FieldType>, zkevm_returndatasize_bbf, 1> { };
 }    // namespace nil::blueprint::bbf::zkevm_small_field

@@ -26,6 +26,10 @@
 
 #pragma once
 
+#include <nil/blueprint/zkevm_bbf/opcodes/one_row.hpp>
+
+#include <nil/blueprint/zkevm_bbf/opcodes/arithmetic_transition.hpp>
+
 #include <alloca.h>
 #include <unistd.h>
 #include <cstddef>
@@ -115,7 +119,6 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
         zkevm_mul_bbf(context_type &context_object, const opcode_input_type<FieldType, stage> &current_state) :
             generic_component<FieldType, stage>(context_object, false), res(chunk_amount) {
-
             // 16-bit chunks
             std::vector<TYPE> a_chunks(chunk_amount);    // First input
             std::vector<TYPE> b_chunks(chunk_amount);    // Second input
@@ -125,10 +128,10 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             std::vector<TYPE> a8_chunks(chunk_8_amount);
             std::vector<TYPE> b8_chunks(chunk_8_amount);
             std::vector<TYPE> r8_chunks(chunk_8_amount);    // Result of a*b in 8-bit chunks
-            std::vector<TYPE> r8_carryless_chunks(
-                chunk_8_amount);    // r8_carryless_chunks[i] = carryless_mul(a8_chunks, b8_chunks, i)
+            std::vector<TYPE> r8_carryless_chunks(chunk_8_amount);
+            // r8_carryless_chunks[i] = carryless_mul(a8_chunks, b8_chunks, i)
             std::vector<TYPE> r8_carries(chunk_8_amount);    // Carries containing whatever overflows 8 bits:
-                                                             // r8_carryless_chunks[i] = r8_chunks[i] + r8_carries[i]
+            // r8_carryless_chunks[i] = r8_chunks[i] + r8_carries[i]
             std::vector<TYPE> r8_carries_copy1(chunk_8_amount);
             std::vector<TYPE> r8_carries_copy2(chunk_8_amount);
 
@@ -139,7 +142,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             std::vector<TYPE> r8_carries_check(chunk_8_amount);
 
             // PART 1: computing the opcode and splitting values in chunks
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 // Extract input values from stack
                 zkevm_word_type a = current_state.stack_top();
                 zkevm_word_type b = current_state.stack_top(1);
@@ -176,7 +179,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             for (std::size_t i = 0; i < chunk_8_amount; i++) {
                 r8_carryless_chunks[i] = carryless_mul(a8_chunks, b8_chunks, i);
                 TYPE prev_carry = (i > 0) ? r8_carries[i - 1] : 0;
-                if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                if constexpr (stage == GenerationStage::assignment) {
                     auto mask8 = (1 << 8) - 1;
                     r8_chunks[i] = (r8_carryless_chunks[i] + prev_carry).to_integral() & mask8;
                     r8_carries[i] = (r8_carryless_chunks[i] + prev_carry).to_integral() >> 8;
@@ -192,9 +195,8 @@ namespace nil::blueprint::bbf::zkevm_small_field {
 
                 // Copy the carries to range-checked columns
                 r8_carries_copy1[i] = r8_carries[i];
-                allocate(r8_carries_copy1[i],
-                         2 * chunk_amount + column_offset,
-                         2 + row_offset);    // This copy also uses two rows
+                allocate(r8_carries_copy1[i], 2 * chunk_amount + column_offset, 2 + row_offset);
+                // This copy also uses two rows
                 r8_carries_copy2[i] = r8_carries_copy1[i];
                 allocate(r8_carries_copy2[i], i, 1);    // This copy fits in a single row
 
@@ -218,16 +220,10 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             }
 
             // PART 3: consistency with the stack
-            if constexpr (stage == GenerationStage::CONSTRAINTS) {
+            if constexpr (stage == GenerationStage::constraints) {
                 // State transition constraints
                 // The arguments for pc, gas, stack_size, memory-size and rw_counter correspond to number_of_rows - 1
-                constrain(current_state.pc_next() - current_state.pc(8) - 1);      // PC transition
-                constrain(current_state.gas(8) - current_state.gas_next() - 5);    // GAS transition
-                constrain(current_state.stack_size(8) - current_state.stack_size_next() -
-                          1);                                                                  // stack_size transition
-                constrain(current_state.memory_size(8) - current_state.memory_size_next());    // memory_size transition
-                constrain(current_state.rw_counter_next() - current_state.rw_counter(8) -
-                          3);    // rw_counter transition
+                zkevm_common::arithmetic_transition(context_object, current_state, 8, zkevm_opcode::MUL);
 
                 // Stack lookup constraints
                 // The arguments for call_id, stack_size and rw_counter corresponds to the indices of the rows that
@@ -256,20 +252,5 @@ namespace nil::blueprint::bbf::zkevm_small_field {
     };
 
     template<typename FieldType>
-    class zkevm_mul_operation : public opcode_abstract<FieldType> {
-    public:
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::ASSIGNMENT>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::ASSIGNMENT> &current_state) override {
-            zkevm_mul_bbf<FieldType, GenerationStage::ASSIGNMENT> bbf_obj(context, current_state);
-        }
-        virtual void
-            fill_context(typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::context_type &context,
-                         const opcode_input_type<FieldType, GenerationStage::CONSTRAINTS> &current_state) override {
-            zkevm_mul_bbf<FieldType, GenerationStage::CONSTRAINTS> bbf_obj(context, current_state);
-        }
-        virtual std::size_t rows_amount() override {
-            return 9;
-        }
-    };
+    using zkevm_mul_operation = zkevm_common::component_opcode<opcode_abstract<FieldType>, zkevm_mul_bbf, 9>;
 }    // namespace nil::blueprint::bbf::zkevm_small_field

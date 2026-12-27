@@ -45,7 +45,6 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-
             template<typename FieldType, GenerationStage stage>
             class bbf_tester : public generic_component<FieldType, stage> {
                 using typename generic_component<FieldType, stage>::context_type;
@@ -69,9 +68,8 @@ namespace nil {
                 TYPE res;
 
                 static table_params get_minimal_requirements() {
-                    return {
-                        14, 0, 1,
-                        8191};    // W, PI, C, rows (so many rows, because carry_on_addition has a built-in range check
+                    return {14, 0, 1, 8191};
+                    // W, PI, C, rows (so many rows, because carry_on_addition has a built-in range check
                 }
 
                 static void allocate_public_inputs(context_type &ctx, input_type &input) {
@@ -86,7 +84,6 @@ namespace nil {
 
                 bbf_tester(context_type &context_object, const input_type &input, bool make_links = true) :
                     generic_component<FieldType, stage>(context_object) {
-
                     using Is_Zero = is_zero<FieldType, stage>;
                     // using Choice_Function = choice_function<FieldType, stage, 3>;
                     // using Carry_On_Addition = carry_on_addition<FieldType, stage, 3, 16>;

@@ -35,7 +35,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType, typename CurveType, typename Ed25519Type, std::size_t... WireIndexes>
             class fixed_base_multiplication;
 
@@ -44,7 +43,6 @@ namespace nil {
                      std::size_t W7, std::size_t W8>
             class fixed_base_multiplication<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, CurveType,
                                             Ed25519Type, W0, W1, W2, W3, W4, W5, W6, W7, W8> {
-
                 typedef snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
                 using non_native_range_component =
@@ -75,6 +73,7 @@ namespace nil {
                         std::array<var, 4> y;
                     };
                     var_ec_point output;
+
                     result_type(std::size_t row) {
                         auto res = (typename complete_addition_component::result_type(row)).output;
                         output.x = res.x;
@@ -192,7 +191,6 @@ namespace nil {
                                      assignment.var_value(P_y[3]).to_integral()) *
                                      (base << 198)));
                         } else {
-
                             typename Ed25519Type::template g1_type<algebra::curves::coordinates::affine>::value_type Q =
                                 typename Ed25519Type::scalar_field_type::value_type((k_chunks[i + 1]) * (base << 11)) *
                                 P;
@@ -230,7 +228,6 @@ namespace nil {
                                                     blueprint_public_assignment_table<ArithmetizationType> &assignment,
                                                     const params_type &params,
                                                     const std::size_t start_row_index) {
-
                     std::size_t row = start_row_index;
                     auto k_chunks =
                         scalar_non_native_range_component::generate_circuit(
@@ -274,7 +271,6 @@ namespace nil {
                     std::size_t row = start_row_index;
                 }
             };
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

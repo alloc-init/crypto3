@@ -29,7 +29,7 @@ namespace nil {
                  *   RP internal rounds,
                  *   RF/2 terminal external rounds.
                  */
-                template<poseidon2_policy_type PolicyType>
+                template<Poseidon2Policy PolicyType>
                 class poseidon2_permutation {
                     using policy_type = PolicyType;
                     using constants_type = poseidon2_constants<policy_type>;

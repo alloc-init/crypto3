@@ -12,7 +12,7 @@ jobs:
 
     steps:
     - name: install dependencies
-      run: brew install boost llvm coreutils
+      run: brew install boost llvm coreutils python
     - uses: actions/checkout@v4
       with:
         submodules: recursive

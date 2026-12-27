@@ -19,7 +19,6 @@ namespace nil {
     namespace crypto3 {
         namespace hashes {
             namespace detail {
-
                 /*!
                  * @brief Shared Poseidon1 round operations.
                  *
@@ -27,7 +26,7 @@ namespace nil {
                  * they use the same state representation, S-box, round-constant addition, and dense MDS
                  * multiplication for full rounds.
                  */
-                template<poseidon1_policy_type PolicyType>
+                template<Poseidon1Policy PolicyType>
                 struct poseidon1_round_functions {
                     using policy_type = PolicyType;
                     using element_type = typename policy_type::word_type;
@@ -77,7 +76,7 @@ namespace nil {
                     static void full_round(state_type &state, const ConstantsType &constants,
                                            std::size_t round_number) {
                         BOOST_ASSERT_MSG(round_number < half_full_rounds ||
-                                             round_number >= half_full_rounds + part_rounds,
+                                         round_number >= half_full_rounds + part_rounds,
                                          "Wrong usage of the full round function of Poseidon1.");
 
                         add_round_constants(state, constants, round_number);
@@ -89,7 +88,7 @@ namespace nil {
                     static void partial_round(state_type &state, const ConstantsType &constants,
                                               std::size_t round_number) {
                         BOOST_ASSERT_MSG(round_number >= half_full_rounds &&
-                                             round_number < half_full_rounds + part_rounds,
+                                         round_number < half_full_rounds + part_rounds,
                                          "Wrong usage of the partial round function of Poseidon1.");
 
                         add_round_constants(state, constants, round_number);
@@ -102,10 +101,9 @@ namespace nil {
                         return element_type(0u);
                     }
                 };
+            } // namespace detail
+        } // namespace hashes
+    } // namespace crypto3
+} // namespace nil
 
-            }    // namespace detail
-        }    // namespace hashes
-    }    // namespace crypto3
-}    // namespace nil
-
-#endif    // CRYPTO3_HASH_POSEIDON1_ROUND_FUNCTIONS_HPP
+#endif // CRYPTO3_HASH_POSEIDON1_ROUND_FUNCTIONS_HPP

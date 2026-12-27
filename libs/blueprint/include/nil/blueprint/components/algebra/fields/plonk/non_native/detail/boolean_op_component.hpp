@@ -51,7 +51,6 @@ namespace nil {
                 template<typename BlueprintFieldType, std::uint32_t ArgNum>
                 class boolean_op_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, ArgNum>
                     : public plonk_component<BlueprintFieldType> {
-
                     using value_type = typename BlueprintFieldType::value_type;
 
                 public:
@@ -84,6 +83,7 @@ namespace nil {
                         std::array<var, ArgNum> input;
 
                         input_type() = default;
+
                         input_type(std::initializer_list<var> input) : input(input) { };
 
                         std::vector<std::reference_wrapper<var>> all_vars() {
@@ -142,7 +142,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_boolean_op_component<BlueprintFieldType, ArgNum>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_boolean_op_component<BlueprintFieldType, ArgNum>;
                 using value_type = typename BlueprintFieldType::value_type;
 
@@ -163,7 +162,6 @@ namespace nil {
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_boolean_op_component<BlueprintFieldType, ArgNum>::input_type &instance_input) {
-
                 using var = typename plonk_boolean_op_component<BlueprintFieldType, ArgNum>::var;
 
                 std::array<var, ArgNum + 1> witnesses;
@@ -181,7 +179,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_boolean_op_component<BlueprintFieldType, ArgNum>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_boolean_op_component<BlueprintFieldType, ArgNum>::var;
 
                 std::size_t row = start_row_index;
@@ -199,7 +196,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_boolean_op_component<BlueprintFieldType, ArgNum>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using component_type = plonk_boolean_op_component<BlueprintFieldType, ArgNum>;
 
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);

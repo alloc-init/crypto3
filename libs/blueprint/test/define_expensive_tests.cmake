@@ -38,13 +38,13 @@ set(NON_NATIVE_TESTS_FILES
     "algebra/fields/plonk/non_native/division_remainder"
     "non_native/plonk/bool_scalar_multiplication"
     "non_native/plonk/add_mul_zkllvm_compatible"
-    #"non_native/plonk/scalar_non_native_range"
+    "non_native/plonk/scalar_non_native_range"
     )
 
 set(PLONK_TESTS_FILES
     "algebra/curves/plonk/variable_base_scalar_mul"
     "algebra/curves/plonk/unified_addition"
-    #"algebra/curves/plonk/variable_base_endo_scalar_mul"
+    "algebra/curves/plonk/variable_base_endo_scalar_mul"
     "algebra/curves/plonk/endo_scalar"
     "hashes/plonk/poseidon"
     "hashes/plonk/sha256"
@@ -54,13 +54,13 @@ set(PLONK_TESTS_FILES
     "hashes/plonk/decomposition"
     "hashes/plonk/keccak_component"
     "hashes/plonk/keccak_dynamic"
-    #"hashes/plonk/keccak_static" fails with memory access violation
-    #"hashes/plonk/keccak_padding" fails with signal: SIGABRT
+    "hashes/plonk/keccak_static"
+    "hashes/plonk/keccak_padding"
     "hashes/plonk/keccak_round"
-    #"hashes/plonk/detail/sha_table_generators_base4"
-    #"hashes/plonk/detail/sha_table_generators_base7"
+    "hashes/plonk/detail/sha_table_generators_base4"
+    "hashes/plonk/detail/sha_table_generators_base7"
     "algebra/fields/plonk/field_operations"
-    #"algebra/fields/plonk/combined_inner_product"
+    "algebra/fields/plonk/combined_inner_product"
     "algebra/fields/plonk/exponentiation"
     "algebra/fields/plonk/sqrt"
     "algebra/fields/plonk/range_check"
@@ -86,9 +86,7 @@ set(PLONK_TESTS_FILES
     "verifiers/flexible/pow_factor"
     "verifiers/flexible/linear_check"
     "verifiers/flexible/negate"
-    # Martun: disabling this tests, since it cannot work with out the evaluation proof challenge in the proof.
-    # We will enable it once the recursive verifier is fixed.
-    # "verifiers/placeholder/verifier"
+    "verifiers/placeholder/verifier"
     "verifiers/placeholder/dfri_verifier"
     "verifiers/placeholder/dfri_input_generator"
     )
@@ -96,3 +94,14 @@ set(PLONK_TESTS_FILES
 foreach(TEST_FILE IN LISTS BBF_TEST_FILES NON_NATIVE_TESTS_FILES PLONK_TESTS_FILES)
     define_blueprint_test(${TEST_FILE})
 endforeach()
+
+target_link_libraries(blueprint_verifiers_placeholder_verifier_test
+        marshalling::crypto3_containers marshalling::crypto3_math)
+target_compile_definitions(blueprint_verifiers_placeholder_verifier_test PRIVATE
+        BLUEPRINT_PLACEHOLDER_DATA_DIR="${BLUEPRINT_TEST_ROOT}/verifiers/placeholder/data/merkle_tree_poseidon")
+
+add_executable(blueprint_generate_merkle_tree_poseidon EXCLUDE_FROM_ALL
+        verifiers/placeholder/generate_merkle_tree_poseidon.cpp)
+target_compile_features(blueprint_generate_merkle_tree_poseidon PRIVATE cxx_std_23)
+target_link_libraries(blueprint_generate_merkle_tree_poseidon PRIVATE crypto3::blueprint crypto3::zk
+        marshalling::crypto3_zk marshalling::crypto3_containers marshalling::crypto3_math Boost::log)

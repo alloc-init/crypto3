@@ -23,6 +23,9 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <memory>
+
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
@@ -38,8 +41,8 @@
 #include <nil/blueprint/zkevm_bbf/mpt_leaf/utils.hpp>
 
 namespace nil::blueprint::bbf {
-
     enum class query_type { single_byte_query, full_value_query, no_query };
+
     enum class padding_type { right_padding, left_padding };
 
     template<typename FieldType, GenerationStage stage>
@@ -51,9 +54,9 @@ namespace nil::blueprint::bbf {
         using generic_component<FieldType, stage>::lookup;
 
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_header = bbf::node_header<FieldType, stage>;
+        using node_header = node_header<FieldType, stage>;
 
-        node_header *header;
+        node_header *header;    // Non-owning view of the concrete node's header.
         query_type q_type;
 
         TYPE rlc_challenge;
@@ -61,6 +64,8 @@ namespace nil::blueprint::bbf {
         node_inner(context_type &context_object, query_type _q_type) :
             generic_component<FieldType, stage>(context_object, false), q_type(_q_type), ct(context_object) {
         }
+
+        virtual ~node_inner() = default;
 
         void initialize() {
             _initialize_header();
@@ -145,6 +150,7 @@ namespace nil::blueprint::bbf {
 
     protected:
         context_type &ct;
+
         void _initialize_header() {
             header->initialize();
         }
@@ -158,7 +164,7 @@ namespace nil::blueprint::bbf {
         }
 
         // void _constrain_all_rows(TYPE c, std::string constrain_name="") {
-        //     if constexpr (stage == GenerationStage::CONSTRAINTS)
+        //     if constexpr (stage == GenerationStage::constraints)
         //         this->ct.relative_constrain(this->ct.relativize(c, 1), 0, 1, constrain_name);
         // }
     };
@@ -172,9 +178,9 @@ namespace nil::blueprint::bbf {
         using generic_component<FieldType, stage>::lookup;
 
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_header_string = bbf::node_header_string<FieldType, stage>;
-        using node_inner = bbf::node_inner<FieldType, stage>;
-        using optimized_selector = bbf::optimized_selector<FieldType, stage>;
+        using node_header_string = node_header_string<FieldType, stage>;
+        using node_inner = node_inner<FieldType, stage>;
+        using optimized_selector = optimized_selector<FieldType, stage>;
 
         node_inner_string(context_type &context_object,
                           std::size_t _max_data_length,
@@ -184,8 +190,8 @@ namespace nil::blueprint::bbf {
             node_inner(context_object, _q_type), max_data_len(_max_data_length), is_fixed_length(_is_fixed_length),
             padding(_padding), len_selector(context_object, _max_data_length + 1),
             offset_selector(context_object, _max_data_length) {
-            h = new node_header_string(context_object);
-            this->header = h;
+            h = std::make_unique<node_header_string>(context_object);
+            this->header = h.get();
 
             data.resize(max_data_len);
             index.resize(max_data_len);
@@ -207,7 +213,7 @@ namespace nil::blueprint::bbf {
 
         std::string print() {
             std::stringstream ss;
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 ss << h->print();
                 auto raw_data_length = static_cast<std::uint64_t>(h->len.to_integral());
                 ss << "\trlc_challenge: " << this->rlc_challenge << std::endl;
@@ -333,7 +339,7 @@ namespace nil::blueprint::bbf {
         }
 
     protected:
-        node_header_string *h;
+        std::unique_ptr<node_header_string> h;
         std::vector<TYPE> data;
         std::vector<TYPE> index;
         std::vector<TYPE> rlc;
@@ -361,7 +367,7 @@ namespace nil::blueprint::bbf {
         }
 
         void _peek_data(std::vector<zkevm_word_type> &raw, std::size_t &rlp_encoding_index, TYPE &rlc_accumulator) {
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto raw_data_length = static_cast<std::uint64_t>(this->header->len.to_integral());
                 BOOST_ASSERT_MSG(raw.size() >= raw_data_length, "Error in RLP decoding3!");
 
@@ -381,14 +387,14 @@ namespace nil::blueprint::bbf {
         }
 
         void _set_selector_data() {
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto index = static_cast<std::uint64_t>(h->len.to_integral());
                 len_selector.set_data(index);
             }
         }
 
         void _set_index_and_rlc(std::size_t &rlp_encoding_index, TYPE &rlc_accumulator) {
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto raw_data_length = static_cast<std::uint64_t>(h->len.to_integral());
                 if (this->is_fixed_length)
                     raw_data_length = this->max_data_len;
@@ -449,8 +455,8 @@ namespace nil::blueprint::bbf {
         using generic_component<FieldType, stage>::lookup;
 
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_inner_string = bbf::node_inner_string<FieldType, stage>;
-        using optimized_selector = bbf::optimized_selector<FieldType, stage>;
+        using node_inner_string = node_inner_string<FieldType, stage>;
+        using optimized_selector = optimized_selector<FieldType, stage>;
 
         std::size_t original_key_size;
         std::size_t trie_key_size = 32;    // later change this for transaction/receipt trie
@@ -472,7 +478,7 @@ namespace nil::blueprint::bbf {
                 throw "Unknown trie type!";
             original_key.resize(original_key_size);
             original_key_rlc.resize(original_key_size);
-            prefix_length_selector = new optimized_selector(context_object, trie_key_size + 1);
+            prefix_length_selector = std::make_unique<optimized_selector>(context_object, trie_key_size + 1);
         }
 
         std::string print() {
@@ -497,7 +503,7 @@ namespace nil::blueprint::bbf {
             }
 
             for (size_t i = 0; i < trie_key_size - 1; i++) {
-                if constexpr (stage == GenerationStage::ASSIGNMENT)
+                if constexpr (stage == GenerationStage::assignment)
                     if (child[i] < 0x10)
                         ss << "0";
                 ss << std::hex << child[i] << std::dec;
@@ -510,7 +516,7 @@ namespace nil::blueprint::bbf {
             ss << "\tprefix has last nibble: " << prefix_has_last_nibble << std::endl;
             ss << "\tprefix length: " << prefix_length_selector->get_value() << std::endl;
             ss << "\tkey prefix:\n";
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 std::size_t len = static_cast<std::uint32_t>(this->h->len.to_integral());
                 for (size_t i = len; i < trie_key_size + 1; i++)
                     ss << std::hex << this->data[i] << std::dec << " ";
@@ -629,7 +635,7 @@ namespace nil::blueprint::bbf {
         mpt_type trie_type;
         std::vector<TYPE> original_key_rlc;
         // std::vector<TYPE> key_prefix;
-        optimized_selector *prefix_length_selector;
+        std::unique_ptr<optimized_selector> prefix_length_selector;
         TYPE prefix_last_nibble;
         TYPE key_first_nibble;
 
@@ -692,16 +698,16 @@ namespace nil::blueprint::bbf {
         using generic_component<FieldType, stage>::lookup;
 
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_header_array = bbf::node_header_array<FieldType, stage>;
-        using node_inner = bbf::node_inner<FieldType, stage>;
-        using node_inner_string = bbf::node_inner_string<FieldType, stage>;
+        using node_header_array = node_header_array<FieldType, stage>;
+        using node_inner = node_inner<FieldType, stage>;
+        using node_inner_string = node_inner_string<FieldType, stage>;
 
-        std::vector<node_inner *> inners;
+        std::vector<std::unique_ptr<node_inner>> inners;
         std::vector<TYPE> selectors;
 
-        static node_inner_array *new_node_inner_array(context_type &context_object, mpt_type trie_type,
-                                                      query_type _q_type) {
-            node_inner_array *n = new node_inner_array(context_object, _q_type);
+        static std::unique_ptr<node_inner_array> new_node_inner_array(context_type &context_object, mpt_type trie_type,
+                                                                      query_type _q_type) {
+            auto n = std::make_unique<node_inner_array>(context_object, _q_type);
             std::vector<std::size_t> lengths;
             std::vector<bool> is_fixed;
             std::vector<padding_type> paddings;
@@ -725,8 +731,8 @@ namespace nil::blueprint::bbf {
 
         node_inner_array(context_type &context_object, query_type _q_type) :
             node_inner(context_object, _q_type), ct(context_object) {
-            h = new node_header_array(context_object);
-            this->header = h;
+            h = std::make_unique<node_header_array>(context_object);
+            this->header = h.get();
         }
 
         std::size_t get_max_length() {
@@ -860,13 +866,13 @@ namespace nil::blueprint::bbf {
         }
 
         void add_inner(std::size_t length, bool is_fixed_length, padding_type padding) {
-            inners.push_back(new node_inner_string(ct, length, this->q_type, is_fixed_length, padding));
+            inners.push_back(std::make_unique<node_inner_string>(ct, length, this->q_type, is_fixed_length, padding));
             selectors.resize(selectors.size() + 1);
             selectors[selectors.size() - 1] = 0;
         }
 
     protected:
-        node_header_array *h;
+        std::unique_ptr<node_header_array> h;
         context_type &ct;    // :(
 
         void _initialize_body() {
@@ -911,25 +917,25 @@ namespace nil::blueprint::bbf {
 
     public:
         using typename generic_component<FieldType, stage>::TYPE;
-        using node_inner = bbf::node_inner<FieldType, stage>;
-        using node_inner_string = bbf::node_inner_string<FieldType, stage>;
-        using node_header_string = bbf::node_header_string<FieldType, stage>;
-        using node_inner_array = bbf::node_inner_array<FieldType, stage>;
+        using node_inner = node_inner<FieldType, stage>;
+        using node_inner_string = node_inner_string<FieldType, stage>;
+        using node_header_string = node_header_string<FieldType, stage>;
+        using node_inner_array = node_inner_array<FieldType, stage>;
 
-        node_inner *inner;
+        std::unique_ptr<node_inner> inner;
         mpt_type trie_type;
 
         TYPE first_element_flag;
         TYPE first_element_image;
-        node_header_string *h;
+        std::unique_ptr<node_header_string> h;
 
         node_inner_container(context_type &context_object, mpt_type _trie_type, query_type _q_type) :
             node_inner(context_object, _q_type), trie_type(_trie_type) {
-            h = new node_header_string(context_object);
-            this->header = h;
+            h = std::make_unique<node_header_string>(context_object);
+            this->header = h.get();
             if (_trie_type == mpt_type::storage_trie)
-                inner = new node_inner_string(context_object, get_max_rlp_length(32), _q_type, false,
-                                              padding_type::left_padding);
+                inner = std::make_unique<node_inner_string>(context_object, get_max_rlp_length(32), _q_type, false,
+                                                            padding_type::left_padding);
             else
                 inner = node_inner_array::new_node_inner_array(context_object, _trie_type, _q_type);
         }
@@ -1032,5 +1038,4 @@ namespace nil::blueprint::bbf {
             this->inner->main_constraints(this->header->prefix_rlc[2], first_data_index, rlc_challenge);
         }
     };
-
 }    // namespace nil::blueprint::bbf

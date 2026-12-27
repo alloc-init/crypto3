@@ -71,7 +71,7 @@ void test_logic_component(std::map<std::array<bool, ArgsNum>, bool> expected_map
 
     auto result_check = [](value_type expected_result) {
         return [expected_result](AssignmentType &assignment, typename ComponentType::result_type &real_res) {
-            assert(var_value(assignment, real_res.output) == expected_result);
+            BOOST_REQUIRE(var_value(assignment, real_res.output) == expected_result);
         };
     };
 
@@ -198,7 +198,7 @@ void test_select(typename BlueprintFieldType::value_type &cond,
     component_type component_instance(std::array<std::uint32_t, 4>({0, 1, 2, 3}));
 
     auto result_check = [&expected_result](AssignmentType &assignment, typename component_type::result_type &real_res) {
-        assert(var_value(assignment, real_res.output) == expected_result);
+        BOOST_REQUIRE(var_value(assignment, real_res.output) == expected_result);
     };
 
     std::vector<value_type> public_input = {cond, true_branch, false_branch};

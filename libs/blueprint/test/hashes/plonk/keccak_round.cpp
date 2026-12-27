@@ -202,12 +202,12 @@ auto test_keccak_round_inner(std::array<typename BlueprintFieldType::value_type,
     auto result_check = [expected_result](AssignmentType &assignment, typename component_type::result_type &real_res) {
         for (int i = 0; i < 25; ++i) {
             // std::cout << expected_result[i] << ' ' << var_value(assignment, real_res.inner_state[i]) << std::endl;
-            assert(expected_result[i] == var_value(assignment, real_res.inner_state[i]));
+            BOOST_REQUIRE(expected_result[i] == var_value(assignment, real_res.inner_state[i]));
         }
     };
 
     if (!(WitnessesAmount == 15 || WitnessesAmount == 9)) {
-        BOOST_ASSERT_MSG(false, "Please add support for WitnessesAmount that you passed here!");
+        BOOST_REQUIRE_MESSAGE(false, "Please add support for WitnessesAmount that you passed here!");
     }
     std::array<std::uint32_t, WitnessesAmount> witnesses;
     for (std::uint32_t i = 0; i < WitnessesAmount; i++) {

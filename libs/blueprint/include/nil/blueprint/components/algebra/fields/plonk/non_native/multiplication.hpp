@@ -42,7 +42,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             // Input:
             // Output:
             /*
@@ -63,7 +62,6 @@ namespace nil {
                                  typename crypto3::algebra::fields::curve25519_base_field,
                                  basic_non_native_policy<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
                 using operating_field_type = crypto3::algebra::fields::curve25519_base_field;
                 using non_native_policy_type = basic_non_native_policy<BlueprintFieldType>;
 
@@ -103,6 +101,7 @@ namespace nil {
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
                     return rows_amount_internal(witness_amount);
                 }
+
                 constexpr static std::size_t get_empty_rows_amount() {
                     return 1;
                 }
@@ -132,6 +131,7 @@ namespace nil {
                                   var(component.W(5), start_row_index + component.rows_amount - 2, false),
                                   var(component.W(6), start_row_index + component.rows_amount - 2, false)};
                     }
+
                     result_type(const multiplication &component, std::uint32_t start_row_index, bool skip) {
                         output = {
                             var(component.W(0), start_row_index, false), var(component.W(1), start_row_index, false),
@@ -252,7 +252,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_multiplication<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using ed25519_field_type = crypto3::algebra::fields::curve25519_base_field;
 
                 using var = typename plonk_ed25519_multiplication<BlueprintFieldType>::var;
@@ -393,7 +392,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_multiplication<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_ed25519_multiplication<BlueprintFieldType>;
 
                 using native_value_type = typename BlueprintFieldType::value_type;
@@ -425,7 +423,6 @@ namespace nil {
                 circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_multiplication<BlueprintFieldType>::input_type &instance_input) {
-
                 using ed25519_field_type = crypto3::algebra::fields::curve25519_base_field;
                 using var = typename plonk_ed25519_multiplication<BlueprintFieldType>::var;
 
@@ -495,7 +492,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_multiplication<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_ed25519_multiplication<BlueprintFieldType>::var;
 
                 std::size_t row = start_row_index;
@@ -517,7 +513,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_multiplication<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using component_type = plonk_ed25519_multiplication<BlueprintFieldType>;
                 using range_type = typename component_type::range_type;
 
@@ -557,7 +552,6 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             class input_type_converter<plonk_ed25519_multiplication<BlueprintFieldType>> {
-
                 using component_type = plonk_ed25519_multiplication<BlueprintFieldType>;
                 using input_type = typename component_type::input_type;
                 using var = typename nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -569,7 +563,6 @@ namespace nil {
                                 &assignment,
                             nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                                 &tmp_assignment) {
-
                     input_type new_input;
                     for (std::size_t i = 0; i < input.A.size(); i++) {
                         tmp_assignment.public_input(0, i) = var_value(assignment, input.A[i]);
@@ -596,7 +589,6 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             class result_type_converter<plonk_ed25519_multiplication<BlueprintFieldType>> {
-
                 using component_type = plonk_ed25519_multiplication<BlueprintFieldType>;
                 using input_type = typename component_type::input_type;
                 using result_type = typename component_type::result_type;

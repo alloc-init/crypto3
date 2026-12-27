@@ -203,7 +203,8 @@ BOOST_AUTO_TEST_CASE(koalabear_field_type_traits) {
 
 BOOST_AUTO_TEST_CASE(babybear_field_type_traits) {
     test_field_types<fields::babybear>();
-    test_field_types<fields::babybear_fp4>();
+    test_extended_field_types<fields::babybear_fp4>();
+    test_extended_field_types<fields::babybear_fp8>();
 }
 
 BOOST_AUTO_TEST_CASE(secp_type_traits) {
@@ -233,116 +234,116 @@ concept HasSqrt = requires(const T &value) {
 
 BOOST_AUTO_TEST_CASE(test_extended_fields_sqrt_trait) {
 
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::alt_bn128_254::base_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::alt_bn128_254::scalar_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::alt_bn128_254::template g1_type<>::field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::alt_bn128_254::template g2_type<>::field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::alt_bn128_254::gt_type));
+    static_assert(FIELD_HAS_SQRT(curves::alt_bn128_254::base_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::alt_bn128_254::scalar_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::alt_bn128_254::template g1_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::alt_bn128_254::template g2_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::alt_bn128_254::gt_type));
 
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::bls12_381::base_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::bls12_381::scalar_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::bls12_381::template g1_type<>::field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::bls12_381::template g2_type<>::field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::bls12_381::gt_type));
+    static_assert(FIELD_HAS_SQRT(curves::bls12_381::base_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::bls12_381::scalar_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::bls12_381::template g1_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::bls12_381::template g2_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::bls12_381::gt_type));
 
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::bls12_377::base_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::bls12_377::scalar_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::bls12_377::template g1_type<>::field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::bls12_377::template g2_type<>::field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::bls12_377::gt_type));
+    static_assert(FIELD_HAS_SQRT(curves::bls12_377::base_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::bls12_377::scalar_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::bls12_377::template g1_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::bls12_377::template g2_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::bls12_377::gt_type));
 
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::mnt4_298::base_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::mnt4_298::scalar_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::mnt4_298::template g1_type<>::field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::mnt4_298::template g2_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::mnt4_298::base_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::mnt4_298::scalar_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::mnt4_298::template g1_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::mnt4_298::template g2_type<>::field_type));
 
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::mnt6_298::base_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::mnt6_298::scalar_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::mnt6_298::template g1_type<>::field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::mnt6_298::template g2_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::mnt6_298::base_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::mnt6_298::scalar_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::mnt6_298::template g1_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::mnt6_298::template g2_type<>::field_type));
 
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::pallas::base_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::pallas::scalar_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::pallas::template g1_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::pallas::base_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::pallas::scalar_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::pallas::template g1_type<>::field_type));
 
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::vesta::base_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::vesta::scalar_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::vesta::template g1_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::vesta::base_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::vesta::scalar_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::vesta::template g1_type<>::field_type));
 
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::jubjub::base_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::jubjub::scalar_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::jubjub::template g1_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::jubjub::base_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::jubjub::scalar_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::jubjub::template g1_type<>::field_type));
 
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::babyjubjub::base_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::babyjubjub::scalar_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::babyjubjub::template g1_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::babyjubjub::base_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::babyjubjub::scalar_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::babyjubjub::template g1_type<>::field_type));
 
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::ed25519::base_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::ed25519::scalar_field_type));
-    BOOST_ASSERT(FIELD_HAS_SQRT(curves::ed25519::template g1_type<>::field_type));
+    static_assert(FIELD_HAS_SQRT(curves::ed25519::base_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::ed25519::scalar_field_type));
+    static_assert(FIELD_HAS_SQRT(curves::ed25519::template g1_type<>::field_type));
 
-    BOOST_ASSERT(FIELD_HAS_SQRT(fields::goldilocks));
-    BOOST_ASSERT(FIELD_HAS_SQRT(fields::mersenne31));
-    BOOST_ASSERT(FIELD_HAS_SQRT(fields::koalabear));
-    BOOST_ASSERT(FIELD_HAS_SQRT(fields::babybear));
+    static_assert(FIELD_HAS_SQRT(fields::goldilocks));
+    static_assert(FIELD_HAS_SQRT(fields::mersenne31));
+    static_assert(FIELD_HAS_SQRT(fields::koalabear));
+    static_assert(FIELD_HAS_SQRT(fields::babybear));
 }
 
 BOOST_AUTO_TEST_CASE(test_extended_fields_trait) {
 
-    BOOST_ASSERT(!ExtendedFieldValue<curves::alt_bn128_254::base_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::alt_bn128_254::scalar_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::alt_bn128_254::template g1_type<>::field_type::value_type>);
-    BOOST_ASSERT(ExtendedFieldValue<curves::alt_bn128_254::template g2_type<>::field_type::value_type>);
-    BOOST_ASSERT(ExtendedFieldValue<curves::alt_bn128_254::gt_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::alt_bn128_254::base_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::alt_bn128_254::scalar_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::alt_bn128_254::template g1_type<>::field_type::value_type>);
+    static_assert(ExtendedFieldValue<curves::alt_bn128_254::template g2_type<>::field_type::value_type>);
+    static_assert(ExtendedFieldValue<curves::alt_bn128_254::gt_type::value_type>);
 
-    BOOST_ASSERT(!ExtendedFieldValue<curves::bls12_381::base_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::bls12_381::scalar_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::bls12_381::template g1_type<>::field_type::value_type>);
-    BOOST_ASSERT(ExtendedFieldValue<curves::bls12_381::template g2_type<>::field_type::value_type>);
-    BOOST_ASSERT(ExtendedFieldValue<curves::bls12_381::gt_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::bls12_381::base_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::bls12_381::scalar_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::bls12_381::template g1_type<>::field_type::value_type>);
+    static_assert(ExtendedFieldValue<curves::bls12_381::template g2_type<>::field_type::value_type>);
+    static_assert(ExtendedFieldValue<curves::bls12_381::gt_type::value_type>);
 
-    BOOST_ASSERT(!ExtendedFieldValue<curves::bls12_377::base_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::bls12_377::scalar_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::bls12_377::template g1_type<>::field_type::value_type>);
-    BOOST_ASSERT(ExtendedFieldValue<curves::bls12_377::template g2_type<>::field_type::value_type>);
-    BOOST_ASSERT(ExtendedFieldValue<curves::bls12_377::gt_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::bls12_377::base_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::bls12_377::scalar_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::bls12_377::template g1_type<>::field_type::value_type>);
+    static_assert(ExtendedFieldValue<curves::bls12_377::template g2_type<>::field_type::value_type>);
+    static_assert(ExtendedFieldValue<curves::bls12_377::gt_type::value_type>);
 
-    BOOST_ASSERT(!ExtendedFieldValue<curves::mnt4_298::base_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::mnt4_298::scalar_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::mnt4_298::template g1_type<>::field_type::value_type>);
-    BOOST_ASSERT(ExtendedFieldValue<curves::mnt4_298::template g2_type<>::field_type::value_type>);
-    BOOST_ASSERT(ExtendedFieldValue<curves::mnt4_298::gt_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::mnt4_298::base_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::mnt4_298::scalar_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::mnt4_298::template g1_type<>::field_type::value_type>);
+    static_assert(ExtendedFieldValue<curves::mnt4_298::template g2_type<>::field_type::value_type>);
+    static_assert(ExtendedFieldValue<curves::mnt4_298::gt_type::value_type>);
 
-    BOOST_ASSERT(!ExtendedFieldValue<curves::mnt6_298::base_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::mnt6_298::scalar_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::mnt6_298::template g1_type<>::field_type::value_type>);
-    BOOST_ASSERT(ExtendedFieldValue<curves::mnt6_298::template g2_type<>::field_type::value_type>);
-    BOOST_ASSERT(ExtendedFieldValue<curves::mnt6_298::gt_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::mnt6_298::base_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::mnt6_298::scalar_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::mnt6_298::template g1_type<>::field_type::value_type>);
+    static_assert(ExtendedFieldValue<curves::mnt6_298::template g2_type<>::field_type::value_type>);
+    static_assert(ExtendedFieldValue<curves::mnt6_298::gt_type::value_type>);
 
-    BOOST_ASSERT(!ExtendedFieldValue<curves::pallas::base_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::pallas::scalar_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::pallas::template g1_type<>::field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::pallas::base_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::pallas::scalar_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::pallas::template g1_type<>::field_type::value_type>);
 
-    BOOST_ASSERT(!ExtendedFieldValue<curves::vesta::base_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::vesta::scalar_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::vesta::template g1_type<>::field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::vesta::base_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::vesta::scalar_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::vesta::template g1_type<>::field_type::value_type>);
 
-    BOOST_ASSERT(!ExtendedFieldValue<curves::jubjub::base_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::jubjub::scalar_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::jubjub::template g1_type<>::field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::jubjub::base_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::jubjub::scalar_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::jubjub::template g1_type<>::field_type::value_type>);
 
-    BOOST_ASSERT(!ExtendedFieldValue<curves::babyjubjub::base_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::babyjubjub::scalar_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::babyjubjub::template g1_type<>::field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::babyjubjub::base_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::babyjubjub::scalar_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::babyjubjub::template g1_type<>::field_type::value_type>);
 
-    BOOST_ASSERT(!ExtendedFieldValue<curves::ed25519::base_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::ed25519::scalar_field_type::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<curves::ed25519::template g1_type<>::field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::ed25519::base_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::ed25519::scalar_field_type::value_type>);
+    static_assert(!ExtendedFieldValue<curves::ed25519::template g1_type<>::field_type::value_type>);
 
-    BOOST_ASSERT(!ExtendedFieldValue<fields::goldilocks::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<fields::mersenne31::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<fields::koalabear::value_type>);
-    BOOST_ASSERT(!ExtendedFieldValue<fields::babybear::value_type>);
+    static_assert(!ExtendedFieldValue<fields::goldilocks::value_type>);
+    static_assert(!ExtendedFieldValue<fields::mersenne31::value_type>);
+    static_assert(!ExtendedFieldValue<fields::koalabear::value_type>);
+    static_assert(!ExtendedFieldValue<fields::babybear::value_type>);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

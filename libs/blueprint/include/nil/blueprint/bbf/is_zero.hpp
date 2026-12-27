@@ -69,10 +69,9 @@ namespace nil {
 
                 is_zero(context_type &context_object, TYPE input_x, bool make_links = true) :
                     generic_component<FieldType, stage>(context_object) {
-
                     TYPE X, I, R;
 
-                    if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                    if constexpr (stage == GenerationStage::assignment) {
                         X = input_x;
                         I = (X == 0) ? 0 : X.inversed();
                     }

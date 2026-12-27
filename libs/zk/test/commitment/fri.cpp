@@ -120,16 +120,33 @@ void fri_basic_test() {
     // verify
     zk::transcript::fiat_shamir_heuristic_sequential<transcript_hash_type> transcript_verifier(init_blob);
 
-    BOOST_CHECK(zk::algorithms::verify_eval<fri_type>(proof, root, params, transcript_verifier));
+    BOOST_REQUIRE(zk::algorithms::verify_eval<fri_type>(proof, root, params, transcript_verifier));
 
     typename FieldType::value_type verifier_next_challenge = transcript_verifier.template challenge<FieldType>();
     typename FieldType::value_type prover_next_challenge = transcript.template challenge<FieldType>();
     BOOST_CHECK(verifier_next_challenge == prover_next_challenge);
 
+    auto rejects = [&](const proof_type &invalid) {
+        typename fri_type::transcript_type invalid_transcript(init_blob);
+        return !zk::algorithms::verify_eval<fri_type>(invalid, root, params, invalid_transcript);
+    };
+    BOOST_REQUIRE_EQUAL(proof.query_proofs.size(), params.lambda);
+    BOOST_REQUIRE_EQUAL(proof.query_proofs.front().round_proofs.size(), params.step_list.size());
     auto invalid = proof;
     invalid.query_proofs.front().round_proofs.back().y.clear();
-    typename fri_type::transcript_type invalid_transcript(init_blob);
-    BOOST_CHECK(!zk::algorithms::verify_eval<fri_type>(invalid, root, params, invalid_transcript));
+    BOOST_CHECK(rejects(invalid));
+
+    invalid = proof;
+    invalid.query_proofs.pop_back();
+    BOOST_CHECK(rejects(invalid));
+
+    invalid = proof;
+    invalid.query_proofs.front().round_proofs.pop_back();
+    BOOST_CHECK(rejects(invalid));
+
+    invalid = proof;
+    invalid.fri_roots.pop_back();
+    BOOST_CHECK(rejects(invalid));
 }
 
 BOOST_AUTO_TEST_CASE(fri_basic_test_polynomial_dfs) {

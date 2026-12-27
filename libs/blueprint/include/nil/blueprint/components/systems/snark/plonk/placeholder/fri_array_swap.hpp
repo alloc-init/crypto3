@@ -51,7 +51,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class fri_array_swap<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType>
                 : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
@@ -174,7 +173,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_fri_array_swap<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_fri_array_swap<BlueprintFieldType>;
                 using value_type = typename BlueprintFieldType::value_type;
 
@@ -217,7 +215,6 @@ namespace nil {
                                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                                const typename plonk_fri_array_swap<BlueprintFieldType>::input_type &instance_input) {
-
                 using component_type = plonk_fri_array_swap<BlueprintFieldType>;
                 using var = typename component_type::var;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
@@ -248,7 +245,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_fri_array_swap<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using component_type = plonk_fri_array_swap<BlueprintFieldType>;
                 using var = typename component_type::var;
 
@@ -276,7 +272,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_fri_array_swap<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using component_type = plonk_fri_array_swap<BlueprintFieldType>;
 
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);

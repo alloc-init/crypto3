@@ -39,14 +39,12 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType>
             class sha512;
 
             template<typename BlueprintFieldType>
             class sha512<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
                 using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
 
             public:
@@ -160,7 +158,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha512<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_sha512<BlueprintFieldType>;
                 using sha512_process_component = typename component_type::sha512_process_component;
                 using var = typename component_type::var;
@@ -227,7 +224,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha512<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
                 using var = typename sha512<ArithmetizationType>::var;
 
@@ -610,7 +606,6 @@ namespace nil {
                 assignment.witness(component.W(7), row_witness - 1) = range_chunks[74];
                 assignment.witness(component.W(7), row_witness - 0) = range_chunks[75];
                 assignment.witness(component.W(7), row_witness + 1) = range_chunks[76];
-                assignment.witness(component.W(8), row_witness + 1) = 1;
 
                 std::array<var, 16> input_words_vars_1;
                 std::array<var, 16> input_words_vars_2;
@@ -702,7 +697,6 @@ namespace nil {
                                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                                const typename plonk_sha512<BlueprintFieldType>::input_type &instance_input) {
-
                 using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
                 using var = typename sha512<ArithmetizationType>::var;
 
@@ -917,10 +911,9 @@ namespace nil {
                     var(component.W(6), -1) - (var(component.W(7), -1) + var(component.W(7), 0) * (one << 22) +
                                                var(component.W(7), 1) * (one << 44));
                 auto constraint_word_19 =
-                    var(component.W(6), 0) -
-                    (var(component.W(4), 1) + var(component.W(7), -1) * (one << 2) +
-                     var(component.W(7), 0) * (one << (2 + 22)) + var(component.W(7), 1) * (one << (2 + 44)) +
-                     var(component.W(8), 1) * (one << 60));
+                    var(component.W(6), 0) - (var(component.W(4), 1) + var(component.W(7), -1) * (one << 2) +
+                                              var(component.W(7), 0) * (one << (2 + 22)) +
+                                              var(component.W(7), 1) * (one << (2 + 44)) + (one << 60));
 
                 std::size_t selector_5 =
                     bp.add_gate({constraint_ram_16, constraint_ram_17, constraint_ram_18, constraint_ram_19,
@@ -936,7 +929,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha512<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
                 using var = typename sha512<ArithmetizationType>::var;
 
@@ -966,7 +958,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha512<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::array<typename BlueprintFieldType::value_type, 8> constants = {
                     0x6a09e667f3bcc908, 0xbb67ae8584caa73b, 0x3c6ef372fe94f82b, 0xa54ff53a5f1d36f1,
                     0x510e527fade682d1, 0x9b05688c2b3e6c1f, 0x1f83d9abfb41bd6b, 0x5be0cd19137e2179};
@@ -986,7 +977,6 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             class input_type_converter<plonk_sha512<BlueprintFieldType>> {
-
                 using component_type = plonk_sha512<BlueprintFieldType>;
                 using input_type = typename component_type::input_type;
                 using var = typename nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -998,7 +988,6 @@ namespace nil {
                                 &assignment,
                             nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                                 &tmp_assignment) {
-
                     input_type new_input;
                     for (std::size_t i = 0; i < input.R.x.size(); i++) {
                         tmp_assignment.public_input(0, i) = var_value(assignment, input.R.x[i]);
@@ -1050,7 +1039,6 @@ namespace nil {
 
             template<typename BlueprintFieldType>
             class result_type_converter<plonk_sha512<BlueprintFieldType>> {
-
                 using component_type = plonk_sha512<BlueprintFieldType>;
                 using result_type = typename component_type::result_type;
                 using input_type = typename component_type::input_type;

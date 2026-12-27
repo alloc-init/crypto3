@@ -46,7 +46,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType>
             class comparison_flag;
 
@@ -101,7 +100,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class comparison_flag<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
                 static std::size_t comparisons_per_gate_instance_internal(std::size_t witness_amount) {
                     return 1 + (witness_amount - 3) / 2;
                 }
@@ -197,6 +195,7 @@ namespace nil {
                                                              comparison_mode mode) {
                     return rows_amount_internal(witness_amount, bits_amount);
                 }
+
                 constexpr static std::size_t get_empty_rows_amount() {
                     return 1;
                 }
@@ -236,10 +235,12 @@ namespace nil {
 
                 struct result_type {
                     var flag;
+
                     result_type(const comparison_flag &component, std::size_t start_row_index) {
                         std::size_t outuput_w = component.needs_bonus_row ? 0 : 3;
                         flag = var(component.W(outuput_w), start_row_index + component.rows_amount - 1, false);
                     }
+
                     result_type(const comparison_flag &component, std::size_t start_row_index, bool skip) {
                         flag = var(component.W(0), start_row_index, false);
                     }
@@ -261,7 +262,6 @@ namespace nil {
                                 comparison_mode mode_) :
                     component_type(witness, constant, public_input, get_manifest(bits_amount_, mode_)),
                     bits_amount(bits_amount_), mode(mode_) {
-
                     check_params(bits_amount, mode);
                 };
 
@@ -273,7 +273,6 @@ namespace nil {
                     std::size_t bits_amount_, comparison_mode mode_) :
                     component_type(witnesses, constants, public_inputs, get_manifest(bits_amount_, mode_)),
                     bits_amount(bits_amount_), mode(mode_) {
-
                     check_params(bits_amount, mode);
                 };
 
@@ -282,7 +281,6 @@ namespace nil {
                                                                          typename BlueprintFieldType::value_type y,
                                                                          std::size_t arg_bits_amount,
                                                                          comparison_mode arg_mode) {
-
                     using value_type = typename BlueprintFieldType::value_type;
                     using integral_type = typename BlueprintFieldType::integral_type;
                     using chunk_type = std::uint8_t;
@@ -398,7 +396,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_comparison_flag<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::vector<std::size_t> selector_indices = generate_gates(component, bp, assignment, instance_input);
 
                 assignment.enable_selector(selector_indices[0], start_row_index + 1,
@@ -427,7 +424,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_comparison_flag<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
 
                 using component_type = plonk_comparison_flag<BlueprintFieldType>;
@@ -560,7 +556,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_comparison_flag<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_comparison_flag<BlueprintFieldType>;
                 using value_type = typename BlueprintFieldType::value_type;
 
@@ -578,7 +573,6 @@ namespace nil {
                                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                                const typename plonk_comparison_flag<BlueprintFieldType>::input_type &instance_input) {
-
                 using var = typename plonk_comparison_flag<BlueprintFieldType>::var;
                 using value_type = typename BlueprintFieldType::value_type;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
@@ -750,7 +744,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_comparison_flag<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 using var = typename plonk_comparison_flag<BlueprintFieldType>::var;
 
                 std::size_t row = start_row_index;
@@ -774,10 +767,8 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_comparison_flag<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 assignment.constant(component.C(0), start_row_index) = 0;
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

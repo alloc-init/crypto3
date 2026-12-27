@@ -26,104 +26,97 @@
 
 #define BOOST_TEST_MODULE blueprint_plonk_variable_base_endo_scalar_mul_test
 
+#include <initializer_list>
+#include <vector>
+
 #include <boost/test/unit_test.hpp>
 
 #include <nil/crypto3/algebra/curves/pallas.hpp>
-#include <nil/crypto3/algebra/fields/arithmetic_params/pallas.hpp>
-#include <nil/crypto3/algebra/random_element.hpp>
-
-#include <nil/crypto3/hash/algorithm/hash.hpp>
-#include <nil/crypto3/hash/sha2.hpp>
+#include <nil/crypto3/algebra/curves/vesta.hpp>
 #include <nil/crypto3/hash/keccak.hpp>
-
-#include <nil/crypto3/zk/snark/arithmetization/plonk/params.hpp>
-
-#include <nil/blueprint/blueprint/plonk/circuit.hpp>
-#include <nil/blueprint/blueprint/plonk/assignment.hpp>
+#include <nil/crypto3/random/algebraic_engine.hpp>
 #include <nil/blueprint/components/algebra/curves/pasta/plonk/variable_base_endo_scalar_mul_15_wires.hpp>
-#include "test_plonk_component.hpp"
 
-#include "../../../profiling.hpp"
+#include "../../../test_plonk_component.hpp"
 
-using namespace nil::crypto3;
+namespace {
+
+    // Start at 2(1 + r), where r is the curve's scalar-field endomorphism eigenvalue.
+    // For each pair of challenge bits, most significant first, double and add one of {-1, 1, -r, r}.
+    template<typename CurveType>
+    struct test_vector {
+        typename CurveType::base_field_type::value_type challenge;
+        typename CurveType::scalar_field_type::value_type scalar;
+    };
+
+    template<typename CurveType>
+    void check_endomorphism(std::initializer_list<test_vector<CurveType>> vectors) {
+        using namespace nil;
+        using field_type = typename CurveType::base_field_type;
+        using arithmetization_type = crypto3::zk::snark::plonk_constraint_system<field_type>;
+        using component_type =
+            blueprint::components::curve_element_variable_base_endo_scalar_mul<arithmetization_type, CurveType>;
+        using var = typename component_type::var;
+        using hash_type = crypto3::hashes::keccak_1600<256>;
+        constexpr std::size_t lambda = 40;
+
+        component_type component({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14}, {0}, {});
+        crypto3::zk::snark::plonk_table_description<field_type> table(15, 1, 1, 3);
+        typename component_type::input_type input = {
+            {var(0, 0, false, var::column_type::public_input), var(0, 1, false, var::column_type::public_input)},
+            var(0, 2, false, var::column_type::public_input)};
+
+        crypto3::random::algebraic_engine<typename CurveType::template g1_type<>> generate_point;
+        for (const auto &v : vectors) {
+            BOOST_TEST_CONTEXT("challenge = " << v.challenge) {
+                const auto point = generate_point();
+                const auto affine = point.to_affine();
+                const auto expected = (point * v.scalar).to_affine();
+                const std::vector<typename field_type::value_type> public_input = {affine.X, affine.Y, v.challenge};
+
+                auto check_result = [&expected](const auto &assignment,
+                                                const typename component_type::result_type &result) {
+                    BOOST_CHECK_EQUAL(var_value(assignment, result.X), expected.X);
+                    BOOST_CHECK_EQUAL(var_value(assignment, result.Y), expected.Y);
+                };
+                auto [desc, circuit, assignment] =
+                    crypto3::prepare_component<component_type, field_type, hash_type, lambda, decltype(public_input),
+                                               decltype(check_result), false>(
+                        component, table, public_input, check_result,
+                        crypto3::plonk_test_default_assigner<component_type, field_type>(), input, true,
+                        blueprint::connectedness_check_type::type::STRONG);
+
+                BOOST_REQUIRE(blueprint::satisfiability_checker<field_type>::is_satisfied(circuit, assignment));
+#ifdef BLUEPRINT_PLACEHOLDER_PROOF_GEN_ENABLED
+                BOOST_CHECK(
+                    (crypto3::check_placeholder_proof<field_type, hash_type, lambda>(circuit, desc, assignment)));
+#endif
+            }
+        }
+    }
+
+}    // namespace
 
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_base_endo_scalar_mul) {
-    auto start = std::chrono::high_resolution_clock::now();
+    check_endomorphism<nil::crypto3::algebra::curves::pallas>(
+        {{0, 0x1dc4964fc611e14be71d819f97cebb3a93fe9d982804c69ede09869441f29474_cppui_modular255},
+         {2, 0x244630a7ee5033da383b3677b4c5ca94a3ebe4156fc4fa4e08b35974929ca2c5_cppui_modular255},
+         {0xfc93536cae0c612c18fbe5f6d8e8eef2_cppui_modular255,
+          0x9b9b1fd1f7a3baaaa0bc2827918c54dcc41cf0f32d497294f4aaf6223217576_cppui_modular255},
+         {0xffffffffffffffffffffffffffffffff_cppui_modular255,
+          0x13287bcfd15924802bc9f74780ad2831dcc7e6637efd092f3194a72e3395ecfc_cppui_modular255}});
+}
 
-    using curve_type = algebra::curves::pallas;
-    using BlueprintFieldType = typename curve_type::base_field_type;
-    using BlueprintScalarType = typename curve_type::scalar_field_type;
-    constexpr std::size_t WitnessColumns = 15;
-    constexpr std::size_t PublicInputColumns = 1;
-    constexpr std::size_t ConstantColumns = 1;
-    constexpr std::size_t SelectorColumns = 3;
-    using ArithmetizationParams =
-        zk::snark::plonk_arithmetization_params<WitnessColumns, PublicInputColumns, ConstantColumns, SelectorColumns>;
-    using ArithmetizationType = zk::snark::plonk_constraint_system<BlueprintFieldType, ArithmetizationParams>;
-    using AssignmentType = blueprint::assignment<ArithmetizationType>;
-    using hash_type = nil::crypto3::hashes::keccak_1600<256>;
-    using var = zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
-    constexpr std::size_t Lambda = 40;
-    using component_type =
-        zk::components::curve_element_variable_base_endo_scalar_mul<ArithmetizationType, curve_type, 0, 1, 2, 3, 4, 5,
-                                                                    6, 7, 8, 9, 10, 11, 12, 13, 14>;
-
-    // curve_type::scalar_field_type::value_type b = algebra::random_element<BlueprintScalarType>();
-    curve_type::scalar_field_type::value_type b = 2;
-    typename curve_type::scalar_field_type::integral_type integral_b =
-        typename curve_type::scalar_field_type::integral_type(b.to_integral());
-    BlueprintFieldType::value_type b_scalar = integral_b;
-    curve_type::template g1_type<algebra::curves::coordinates::affine>::value_type T =
-        algebra::random_element<curve_type::template g1_type<algebra::curves::coordinates::affine>>();
-    var T_X_var = {0, 1, false, var::column_type::public_input};
-    var T_Y_var = {0, 2, false, var::column_type::public_input};
-    var scalar_var = {0, 3, false, var::column_type::public_input};
-
-    typename component_type::params_type assignment_params = {{T_X_var, T_Y_var}, scalar_var};
-    std::cout << "random point: " << T.X << " " << T.Y << std::endl;
-    std::vector<typename BlueprintFieldType::value_type> public_input = {T.X, T.Y, b_scalar};
-
-    constexpr static const typename BlueprintFieldType::value_type endo = component_type::endo;
-    typename BlueprintFieldType::value_type endo_scalar =
-        0x244630A7EE5033DA383B3677B4C5CA94A3EBE4156FC4FA4E08B35974929CA2C5_cppui_modular255;
-
-    typename curve_type::template g1_type<algebra::curves::coordinates::affine>::value_type testResult =
-        endo_scalar * T;
-    std::cout << "Expected result for endo_scalar * T: " << testResult.X << " " << testResult.Y << std::endl;
-    std::array<bool, curve_type::scalar_field_type::modulus_bits + 1> bits = {false};
-    for (std::size_t i = 0; i < 128; i++) {
-        bits[128 - i - 1] = multiprecision::bit_test(integral_b, i);
-    }
-    typename curve_type::template g1_type<algebra::curves::coordinates::affine>::value_type testQ;
-    testQ.X = endo * T.X;
-    testQ.Y = T.Y;
-    typename curve_type::template g1_type<algebra::curves::coordinates::affine>::value_type acc =
-        T + (T + testQ) + testQ;
-    for (std::size_t i = 0; i < 128; i = i + 2) {
-        typename BlueprintFieldType::value_type b1 = bits[i];
-        typename BlueprintFieldType::value_type b2 = bits[i + 1];
-        if (b1 == 0) {
-            testQ.X = T.X;
-        } else {
-            testQ.X = endo * T.X;
-        }
-        if (b2 == 0) {
-            testQ.Y = -T.Y;
-        } else {
-            testQ.Y = T.Y;
-        }
-        acc = acc + testQ + acc;
-    }
-    std::cout << "Expected result: " << acc.X << " " << acc.Y << std::endl;
-
-    auto result_check = [](AssignmentType &assignment, component_type::result_type &real_res) { };
-    test_component<component_type, BlueprintFieldType, hash_type, Lambda>(assignment_params, public_input,
-                                                                          result_check);
-    auto duration =
-        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now() - start);
-    std::cout << "base_endo_scalar_mul: " << duration.count() << "ms" << std::endl;
+BOOST_AUTO_TEST_CASE(blueprint_plonk_base_endo_scalar_mul_vesta) {
+    check_endomorphism<nil::crypto3::algebra::curves::vesta>(
+        {{0, 0x1955abb8af556360261c069d1c8aeb8444bd73be7b3163adbe2e2610a9922c78_cppui_modular255},
+         {2, 0x0688e1356487a8eef97130c0c4e039d4279de7ec43843264a080c752ab93e1c0_cppui_modular255},
+         {0xfc93536cae0c612c18fbe5f6d8e8eef2_cppui_modular255,
+          0x004638173549a4c55a118327904b54e5f6f6314225c8c862f5afa2506c77ac65_cppui_modular255},
+         {0xffffffffffffffffffffffffffffffff_cppui_modular255,
+          0x3333b711bc325a9f0c7f340f5325af965b1fee4985c360c9cc2e72d1805cf7fa_cppui_modular255}});
 }
 
 BOOST_AUTO_TEST_SUITE_END()

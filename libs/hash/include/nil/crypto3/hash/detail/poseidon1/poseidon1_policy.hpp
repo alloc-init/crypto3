@@ -13,7 +13,9 @@
 #include <type_traits>
 
 #include <nil/crypto3/algebra/fields/alt_bn128/base_field.hpp>
-#include <nil/crypto3/hash/detail/poseidon_common/poseidon_policy.hpp>
+#include <nil/crypto3/algebra/fields/alt_bn128/scalar_field.hpp>
+
+#include <nil/crypto3/hash/detail/poseidon/poseidon_policy.hpp>
 
 namespace nil {
     namespace crypto3 {
@@ -36,13 +38,13 @@ namespace nil {
                 };
 
                 template<typename PolicyType>
-                concept poseidon1_policy_type = poseidon_algorithm_policy_type<PolicyType, poseidon1_policy_tag>;
+                concept Poseidon1Policy = PoseidonAlgorithmPolicy<PolicyType, poseidon1_policy_tag>;
 
                 /*!
                  * @brief Standard Poseidon1 policy with the round counts used by the original Poseidon paper
                  * parameter sets already present in crypto3.
                  *
-                 * Only capacity=1 is modeled here because the existing checked-in constants are capacity-1
+                 * Only capacity=1 is modeled here because the supported constants are capacity-1
                  * parameter sets. Add a new specialization when adding constants for another capacity.
                  */
                 template<typename FieldType, std::size_t Security, std::size_t Rate, std::size_t Capacity = 1,
@@ -52,6 +54,11 @@ namespace nil {
                 template<std::size_t DigestBits>
                 struct poseidon1_policy<algebra::fields::alt_bn128_base_field<254>, 128, 2, 1, DigestBits, void>
                     : base_poseidon1_policy<algebra::fields::alt_bn128_base_field<254>, 128, 2, 1, 5, 8, 56,
+                                            DigestBits> { };
+
+                template<std::size_t DigestBits>
+                struct poseidon1_policy<algebra::fields::alt_bn128_scalar_field<254>, 128, 16, 1, DigestBits, void>
+                    : base_poseidon1_policy<algebra::fields::alt_bn128_scalar_field<254>, 128, 16, 1, 5, 8, 68,
                                             DigestBits> { };
 
                 template<typename FieldType, std::size_t Rate, std::size_t DigestBits>

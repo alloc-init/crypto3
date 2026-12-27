@@ -1,0 +1,63 @@
+{
+  "reference": "Nil VM d67cbbe8e86d8703f29f2bdb26e106912ae78c01",
+  "address": "4e371304a33213473dc41f1825b7f3ceb33841a6",
+  "gas_limit": 1000000,
+  "cases": [
+    {
+      "name": "CALL-self-mcopy",
+      "opcode": 241,
+      "bytecode": "36602c5760a760005360016001600160006000734e371304a33213473dc41f1825b7f3ceb33841a660c8f1005b6000356000526001600060015e60016001f3",
+      "keccak": "a5b1d74763a3fb8d1d4ba064aea09a93ee5a7f59eeaffbcc351312b1f7025b8d",
+      "pc": 42,
+      "gas_before": 978952,
+      "forwarded": 200,
+      "resumed_gas": 978800,
+      "success": true,
+      "return_size": 1,
+      "arguments": "a7",
+      "copied": "a7"
+    },
+    {
+      "name": "CALL-self-mcopy-oog",
+      "opcode": 241,
+      "bytecode": "36602c5760a760005360016001600160006000734e371304a33213473dc41f1825b7f3ceb33841a6602df1005b6000356000526001600060015e60016001f3",
+      "keccak": "7377ef7fe3e30cb19d3abb6d9b6a8d07d8b4f08b2dc91d1c0663aac28618e36b",
+      "pc": 42,
+      "gas_before": 978952,
+      "forwarded": 45,
+      "resumed_gas": 978807,
+      "success": false,
+      "return_size": 0,
+      "arguments": "a7",
+      "copied": ""
+    },
+    {
+      "name": "STATICCALL-self-mcopy",
+      "opcode": 250,
+      "bytecode": "36602a5760a76000536001600160016000734e371304a33213473dc41f1825b7f3ceb33841a660c8fa005b6000356000526001600060015e60016001f3",
+      "keccak": "00d177ec66db719af6c2dbaf356302b12a342573018f48cf8a5df0d1cf7a662e",
+      "pc": 40,
+      "gas_before": 978955,
+      "forwarded": 200,
+      "resumed_gas": 978803,
+      "success": true,
+      "return_size": 1,
+      "arguments": "a7",
+      "copied": "a7"
+    },
+    {
+      "name": "STATICCALL-self-mcopy-oog",
+      "opcode": 250,
+      "bytecode": "36602a5760a76000536001600160016000734e371304a33213473dc41f1825b7f3ceb33841a6602dfa005b6000356000526001600060015e60016001f3",
+      "keccak": "b1396ea248b538d1746508416e01dbb7b9568d8f0f09b84429048cb2ee13c399",
+      "pc": 40,
+      "gas_before": 978955,
+      "forwarded": 45,
+      "resumed_gas": 978810,
+      "success": false,
+      "return_size": 0,
+      "arguments": "a7",
+      "copied": ""
+    }
+  ]
+}

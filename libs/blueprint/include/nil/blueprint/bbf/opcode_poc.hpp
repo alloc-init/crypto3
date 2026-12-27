@@ -47,12 +47,13 @@ namespace nil {
             public:
                 using typename generic_component<FieldType, stage>::TYPE;
                 std::size_t block_size;
+
                 dummy_block(context_type &context_object, std::size_t _block_size) :
                     generic_component<FieldType, stage>(context_object) {
                     block_size = _block_size;
                     std::vector<TYPE> A(block_size);
                     for (std::size_t i = 0; i < block_size; i++) {
-                        if (stage == GenerationStage::ASSIGNMENT) {
+                        if (stage == GenerationStage::assignment) {
                             A[i] = i;
                             //                            std::cout << "\t" << i << std::endl;
                         }
@@ -73,7 +74,7 @@ namespace nil {
                 using typename generic_component<FieldType, stage>::table_params;
 
                 using input_type =
-                    std::conditional_t<stage == GenerationStage::ASSIGNMENT, std::vector<std::uint8_t>, std::monostate>;
+                    std::conditional_t<stage == GenerationStage::assignment, std::vector<std::uint8_t>, std::monostate>;
 
             public:
                 static nil::crypto3::zk::snark::plonk_table_description<FieldType>
@@ -92,14 +93,13 @@ namespace nil {
 
                 opcode_poc(context_type &context_object, const input_type &input, std::size_t max_rows) :
                     generic_component<FieldType, stage>(context_object) {
-
                     std::vector<std::uint8_t> block_list;
                     std::vector<std::array<TYPE, 5>> block_selector(max_rows);
                     std::vector<std::array<TYPE, 5>> block_row_selector(max_rows);
                     std::array<std::unordered_map<row_selector<>, std::vector<std::pair<TYPE, std::string>>>, 5>
                         block_constraints;
 
-                    if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                    if constexpr (stage == GenerationStage::assignment) {
                         std::cout << "Opcode POC assignment" << std::endl;
                         block_list = input;
                         std::size_t current_row = 0;
@@ -122,7 +122,7 @@ namespace nil {
                         context_type fresh_ct =
                             context_object.fresh_subcontext(block_area, curr_row, curr_row + block_list[i]);
                         dummy_block<FieldType, stage> block(fresh_ct, block_list[i]);
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             curr_row += block.block_size;
                             // std::cout << "curr_row = " << curr_row << std::endl;
                         } else {
@@ -146,7 +146,7 @@ namespace nil {
                         }
                         for (std::size_t block_type = 0; block_type < 5; block_type++) {
                             for (std::size_t block_row = 0; block_row < block_type + 1; block_row++) {
-                                if constexpr (stage == GenerationStage::CONSTRAINTS) {
+                                if constexpr (stage == GenerationStage::constraints) {
                                     TYPE pair_selector =
                                         block_selector[i][block_type] * block_row_selector[i][block_row];
                                     // std::cout << "Pair_selector = " << pair_selector << std::endl;

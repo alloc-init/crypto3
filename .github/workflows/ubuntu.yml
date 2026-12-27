@@ -55,6 +55,8 @@ jobs:
           git \
           libboost-all-dev \
           perl \
+          python3 \
+          python3-venv \
           zstd
 
     - name: Checkout
@@ -72,6 +74,11 @@ jobs:
     - name: Configure compiler cache
       run: ccache --max-size="$CCACHE_MAXSIZE"
 
+    - name: Install independent Ethereum trie reference
+      run: |
+        python3 -m venv "$RUNNER_TEMP/ethereum"
+        "$RUNNER_TEMP/ethereum/bin/python" -m pip install 'eth-hash[pycryptodome]==0.7.0' rlp==4.0.0 trie==3.0.0
+
     - name: Configure
       shell: bash
       run: |
@@ -80,6 +87,7 @@ jobs:
           -B "${{ matrix.build_dir }}"
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DPython3_EXECUTABLE="$RUNNER_TEMP/ethereum/bin/python"
           -DCMAKE_CXX_FLAGS="${{ matrix.cxx_flags }}"
           -DCMAKE_BUILD_TYPE="${{ matrix.build_type }}"
         )
@@ -87,7 +95,18 @@ jobs:
         cmake "${cmake_args[@]}" ${{ matrix.cmake_flags }}
 
     - name: List tests
-      run: ctest --test-dir "${{ matrix.build_dir }}" -N | tee "${{ matrix.build_dir }}/ctest-tests.txt"
+      run: |
+        ctest --test-dir "${{ matrix.build_dir }}" -N | tee "${{ matrix.build_dir }}/ctest-tests.txt"
+        grep -q 'blueprint_zkevm_bbf_ethereum_paris_contract_storage$' "${{ matrix.build_dir }}/ctest-tests.txt"
+        grep -q 'blueprint_zkevm_bbf_ethereum_l1_native_state$' "${{ matrix.build_dir }}/ctest-tests.txt"
+        grep -q 'crypto3_containers_mpt_policies_test$' "${{ matrix.build_dir }}/ctest-tests.txt"
+        grep -q 'hash_poseidon_test$' "${{ matrix.build_dir }}/ctest-tests.txt"
+        for test in mpt_test mpt_policies_test nil_ordered_trie_test nil_mpt_trace_test \
+                    nil_mpt_trace_proof nil_state_membership_proof nil_storage_replacement_proof \
+                    nil_body_roots_proof nil_block_roots_proof nil_poseidon_precompile_proof \
+                    ethereum_l1_state_commitment_proof ethereum_l1_body_roots_proof; do
+          grep -q "blueprint_zkevm_bbf_${test}$" "${{ matrix.build_dir }}/ctest-tests.txt"
+        done
 
     - name: Compile tests
       run: |

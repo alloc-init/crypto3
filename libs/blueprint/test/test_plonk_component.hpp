@@ -38,6 +38,7 @@
 #include <boost/random/random_device.hpp>
 #include <boost/random/uniform_int_distribution.hpp>
 #include <boost/random/mersenne_twister.hpp>
+#include <boost/test/test_tools.hpp>
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/params.hpp>
 #include <nil/crypto3/zk/snark/arithmetization/plonk/padding.hpp>
@@ -97,7 +98,6 @@ namespace nil {
                                                      nil::crypto3::zk::snark::plonk_column<BlueprintFieldType>>;
             using Endianness = nil::marshalling::option::big_endian;
             using TTypeBase = nil::marshalling::field_type<Endianness>;
-
             {
                 std::ofstream otable;
                 otable.open(path + "_table.tbl", std::ios_base::binary | std::ios_base::out);
@@ -107,10 +107,11 @@ namespace nil {
                 cv.resize(filled_val.length(), 0x00);
                 auto write_iter = cv.begin();
                 nil::marshalling::status_type status = filled_val.write(write_iter, cv.size());
+                BOOST_REQUIRE(status == nil::marshalling::status_type::success);
                 otable.write(reinterpret_cast<char *>(cv.data()), cv.size());
                 otable.close();
+                BOOST_REQUIRE(otable);
             }
-
             {
                 std::ofstream ocircuit;
                 ocircuit.open(path + "_circuit.crct", std::ios_base::binary | std::ios_base::out);
@@ -120,8 +121,10 @@ namespace nil {
                 cv.resize(filled_val.length(), 0x00);
                 auto write_iter = cv.begin();
                 nil::marshalling::status_type status = filled_val.write(write_iter, cv.size());
+                BOOST_REQUIRE(status == nil::marshalling::status_type::success);
                 ocircuit.write(reinterpret_cast<char *>(cv.data()), cv.size());
                 ocircuit.close();
+                BOOST_REQUIRE(ocircuit);
             }
         }
 
@@ -130,7 +133,7 @@ namespace nil {
                    nil::crypto3::zk::snark::plonk_table_description<BlueprintFieldType>,
                    nil::crypto3::zk::snark::plonk_table<BlueprintFieldType,
                                                         nil::crypto3::zk::snark::plonk_column<BlueprintFieldType>>>
-            load_circuit_and_table_from_file(std::string circuit_path, std::string table_path) {
+            load_circuit_and_table_from_file(const std::string &circuit_path, const std::string &table_path) {
             using ConstraintSystemType = nil::crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
             using ColumnType = nil::crypto3::zk::snark::plonk_column<BlueprintFieldType>;
             using AssignmentTableType = nil::crypto3::zk::snark::plonk_table<BlueprintFieldType, ColumnType>;
@@ -142,26 +145,22 @@ namespace nil {
             {
                 std::ifstream ifile;
                 ifile.open(circuit_path, std::ios_base::binary | std::ios_base::in);
-                if (!ifile.is_open()) {
-                    std::cerr << "Cannot find input file " << circuit_path << std::endl;
-                    BOOST_ASSERT(false);
-                }
+                BOOST_REQUIRE_MESSAGE(ifile.is_open(), "Cannot open " << circuit_path);
                 std::vector<std::uint8_t> v;
                 ifile.seekg(0, std::ios_base::end);
                 const auto fsize = ifile.tellg();
                 v.resize(fsize);
                 ifile.seekg(0, std::ios_base::beg);
                 ifile.read(reinterpret_cast<char *>(v.data()), fsize);
-                if (!ifile) {
-                    std::cerr << "Cannot parse input file " << circuit_path << std::endl;
-                    BOOST_ASSERT(false);
-                }
+                BOOST_REQUIRE_MESSAGE(ifile, "Cannot parse input file " << circuit_path);
                 ifile.close();
 
                 nil::crypto3::marshalling::types::plonk_constraint_system<TTypeBase, ConstraintSystemType>
                     marshalled_data;
                 auto read_iter = v.begin();
                 auto status = marshalled_data.read(read_iter, v.size());
+                BOOST_REQUIRE(status == nil::marshalling::status_type::success);
+                BOOST_REQUIRE(read_iter == v.end());
                 constraint_system =
                     nil::crypto3::marshalling::types::make_plonk_constraint_system<Endianness, ConstraintSystemType>(
                         marshalled_data);
@@ -172,25 +171,21 @@ namespace nil {
             {
                 std::ifstream iassignment;
                 iassignment.open(table_path, std::ios_base::binary | std::ios_base::in);
-                if (!iassignment) {
-                    std::cerr << "Cannot open " << table_path << std::endl;
-                    BOOST_ASSERT(false);
-                }
+                BOOST_REQUIRE_MESSAGE(iassignment, "Cannot open " << table_path);
                 std::vector<std::uint8_t> v;
                 iassignment.seekg(0, std::ios_base::end);
                 const auto fsize = iassignment.tellg();
                 v.resize(fsize);
                 iassignment.seekg(0, std::ios_base::beg);
                 iassignment.read(reinterpret_cast<char *>(v.data()), fsize);
-                if (!iassignment) {
-                    std::cerr << "Cannot parse input file " << table_path << std::endl;
-                    BOOST_ASSERT(false);
-                }
+                BOOST_REQUIRE_MESSAGE(iassignment, "Cannot parse input file " << table_path);
                 iassignment.close();
                 nil::crypto3::marshalling::types::plonk_assignment_table<TTypeBase, AssignmentTableType>
                     marshalled_table_data;
                 auto read_iter = v.begin();
                 auto status = marshalled_table_data.read(read_iter, v.size());
+                BOOST_REQUIRE(status == nil::marshalling::status_type::success);
+                BOOST_REQUIRE(read_iter == v.end());
                 std::tie(desc, assignment_table) =
                     nil::crypto3::marshalling::types::make_assignment_table<Endianness, AssignmentTableType>(
                         marshalled_table_data);
@@ -263,7 +258,6 @@ namespace nil {
                 nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename ComponentType::input_type &instance_input,
                 const std::uint32_t start_row_index) const override {
-
                 return blueprint::components::generate_assignments<BlueprintFieldType>(component, assignment,
                                                                                        instance_input, start_row_index);
             }
@@ -271,7 +265,6 @@ namespace nil {
 
         template<typename ComponentType, typename BlueprintFieldType>
         class plonk_test_custom_assigner : public plonk_test_assigner<ComponentType, BlueprintFieldType> {
-
             using assigner_type = std::function<typename ComponentType::result_type(
                 const ComponentType &,
                 nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &,
@@ -287,7 +280,6 @@ namespace nil {
                 nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename ComponentType::input_type &instance_input,
                 const std::uint32_t start_row_index) const override {
-
                 return this->assigner(component, assignment, instance_input, start_row_index);
             }
         };
@@ -355,25 +347,25 @@ namespace nil {
                                      .get_gates_amount()
                               << std::endl;
                 }
-                BOOST_ASSERT_MSG(bp.num_gates() + bp.num_lookup_gates() ==
-                                     component_type::get_gate_manifest(component_instance.witness_amount(),
-                                                                       component_static_info_args...)
-                                         .get_gates_amount(),
-                                 "Component total gates amount does not match actual gates amount.");
+                BOOST_REQUIRE_MESSAGE(bp.num_gates() + bp.num_lookup_gates() ==
+                                          component_type::get_gate_manifest(component_instance.witness_amount(),
+                                                                            component_static_info_args...)
+                                              .get_gates_amount(),
+                                      "Component total gates amount does not match actual gates amount.");
             }
 
             if (start_row + component_instance.rows_amount >= public_input.size()) {
                 if (assignment.rows_amount() - start_row != component_instance.rows_amount)
                     std::cout << assignment.rows_amount() << " != " << component_instance.rows_amount << std::endl;
-                BOOST_ASSERT_MSG(assignment.rows_amount() - start_row == component_instance.rows_amount,
-                                 "Component rows amount does not match actual rows amount.");
+                BOOST_REQUIRE_MESSAGE(assignment.rows_amount() - start_row == component_instance.rows_amount,
+                                      "Component rows amount does not match actual rows amount.");
                 // Stretched components do not have a manifest, as they are dynamically generated.
                 if constexpr (!blueprint::components::is_component_stretcher<BlueprintFieldType,
                                                                              ComponentType>::value) {
-                    BOOST_ASSERT_MSG(assignment.rows_amount() - start_row ==
-                                         component_type::get_rows_amount(component_instance.witness_amount(),
-                                                                         component_static_info_args...),
-                                     "Static component rows amount does not match actual rows amount.");
+                    BOOST_REQUIRE_MESSAGE(assignment.rows_amount() - start_row ==
+                                              component_type::get_rows_amount(component_instance.witness_amount(),
+                                                                              component_static_info_args...),
+                                          "Static component rows amount does not match actual rows amount.");
                 }
             }
 
@@ -408,9 +400,9 @@ namespace nil {
                 //      zones, assignment, instance_input.all_vars(), start_row, rows_after_batching - start_row,
                 //      std::cout);
 
-                BOOST_ASSERT_MSG(is_connected,
-                                 "Component disconnected! See comment above this assert for a way to output a visual "
-                                 "representation of the connectedness graph.");
+                BOOST_REQUIRE_MESSAGE(is_connected,
+                                      "Component disconnected! See comment above this assert for a way to output a "
+                                      "visual representation of the connectedness graph.");
             }
             desc.usable_rows_amount = assignment.rows_amount();
 
@@ -470,8 +462,8 @@ namespace nil {
             // bp.export_circuit(std::cout);
             result_check(assignment, component_result);
 
-            BOOST_ASSERT(bp.num_gates() == 0);
-            BOOST_ASSERT(bp.num_lookup_gates() == 0);
+            BOOST_REQUIRE(bp.num_gates() == 0);
+            BOOST_REQUIRE(bp.num_lookup_gates() == 0);
 
             return std::make_tuple(desc, bp, assignment);
         }
@@ -527,15 +519,20 @@ namespace nil {
                 print_zk_circuit_and_table_to_file(output_path, bp, desc, assignments);
             }
 
-            // assert(blueprint::is_satisfied(bp, assignments) == expected_to_pass);
+            BOOST_REQUIRE_EQUAL(blueprint::satisfiability_checker<BlueprintFieldType>::is_satisfied(bp, assignments),
+                                expected_to_pass);
 
             if (check_real_placeholder_proof) {
-                bool verifier_res = check_placeholder_proof<BlueprintFieldType, Hash, Lambda>(bp, desc, assignments);
-                if (expected_to_pass) {
-                    BOOST_ASSERT(verifier_res);
-                } else {
-                    BOOST_ASSERT(!verifier_res);
+                bool verified = false;
+                try {
+                    verified = check_placeholder_proof<BlueprintFieldType, Hash, Lambda>(bp, desc, assignments);
+                } catch (const zk::snark::placeholder_quotient_error &) {
+                    // An unsatisfied witness can be rejected before there is a proof to verify.
+                    if (expected_to_pass) {
+                        throw;
+                    }
                 }
+                BOOST_CHECK_EQUAL(verified, expected_to_pass);
             }
         }
 
@@ -627,7 +624,6 @@ namespace nil {
                 blueprint::connectedness_check_type connectedness_check =
                     blueprint::connectedness_check_type::type::STRONG,
                 ComponentStaticInfoArgs... component_static_info_args) {
-
             return test_component_inner<ComponentType, BlueprintFieldType, Hash, Lambda, PublicInputContainerType,
                                         FunctorResultCheck, false, ComponentStaticInfoArgs...>(
                 component_instance, desc, public_input, result_check, custom_assigner, instance_input, true,
@@ -641,14 +637,16 @@ namespace nil {
             typename BlueprintFieldType::value_type,
             typename std::iterator_traits<typename PublicInputContainerType::iterator>::value_type>::value>::type
             test_component_to_fail_custom_assignments(
-                ComponentType component_instance, zk::snark::plonk_table_description<BlueprintFieldType> desc,
-                const PublicInputContainerType &public_input, FunctorResultCheck result_check,
+                ComponentType component_instance,
+                zk::snark::plonk_table_description<BlueprintFieldType>
+                    desc,
+                const PublicInputContainerType &public_input,
+                FunctorResultCheck result_check,
                 const plonk_test_custom_assigner<ComponentType, BlueprintFieldType> &custom_assigner,
                 typename ComponentType::input_type instance_input,
                 blueprint::connectedness_check_type connectedness_check =
                     blueprint::connectedness_check_type::type::STRONG,
                 ComponentStaticInfoArgs... component_static_info_args) {
-
             return test_component_inner<ComponentType, BlueprintFieldType, Hash, Lambda, PublicInputContainerType,
                                         FunctorResultCheck, false, ComponentStaticInfoArgs...>(
                 component_instance, desc, public_input, result_check, custom_assigner, instance_input, false,
@@ -668,7 +666,6 @@ namespace nil {
                                          blueprint::connectedness_check_type connectedness_check =
                                              blueprint::connectedness_check_type::type::STRONG,
                                          ComponentStaticInfoArgs... component_static_info_args) {
-
             return test_component_inner<ComponentType, BlueprintFieldType, Hash, Lambda, PublicInputContainerType,
                                         FunctorResultCheck, true, ComponentStaticInfoArgs...>(
                 component_instance, desc, public_input, result_check,
@@ -691,7 +688,6 @@ namespace nil {
                                                  blueprint::connectedness_check_type connectedness_check =
                                                      blueprint::connectedness_check_type::type::STRONG,
                                                  ComponentStaticInfoArgs... component_static_info_args) {
-
             return test_component_inner<ComponentType, BlueprintFieldType, Hash, Lambda, PublicInputContainerType,
                                         FunctorResultCheck, true, ComponentStaticInfoArgs...>(
                 component_instance, desc, public_input, result_check,
@@ -713,7 +709,6 @@ namespace nil {
             const std::uint32_t)>
             generate_patched_assignments(
                 const std::map<std::pair<std::size_t, std::size_t>, typename BlueprintFieldType::value_type> &patches) {
-
             return
                 [&patches](const ComponentType &component,
                            nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>

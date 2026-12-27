@@ -43,7 +43,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             // Input:
             // Output:
             /* a0 a1 a2 a3 a'0 a'1 a'2 a'3 xi
@@ -56,7 +55,6 @@ namespace nil {
             class range<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
                         typename crypto3::algebra::fields::curve25519_base_field,
                         basic_non_native_policy<BlueprintFieldType>> : public plonk_component<BlueprintFieldType> {
-
                 using operating_field_type = crypto3::algebra::fields::curve25519_base_field;
                 using non_native_policy_type = basic_non_native_policy<BlueprintFieldType>;
 
@@ -87,6 +85,7 @@ namespace nil {
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
                     return 2;
                 }
+
                 const std::size_t rows_amount = get_rows_amount(this->witness_amount());
                 constexpr static const std::size_t gates_amount = 1;
 
@@ -135,7 +134,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_range<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
                 typename BlueprintFieldType::integral_type base = 1;
                 std::array<typename BlueprintFieldType::integral_type, 4> ed25519_value = {
@@ -208,7 +206,6 @@ namespace nil {
                                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                                const typename plonk_ed25519_range<BlueprintFieldType>::input_type &instance_input) {
-
                 using var = typename plonk_ed25519_range<BlueprintFieldType>::var;
 
                 typename BlueprintFieldType::integral_type base = 1;
@@ -251,7 +248,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_range<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_ed25519_range<BlueprintFieldType>::var;
 
                 std::size_t row = start_row_index;
@@ -276,7 +272,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_range<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t selector_index = generate_gates(component, bp, assignment, instance_input);
                 std::size_t j = start_row_index;
                 assignment.enable_selector(selector_index, j);

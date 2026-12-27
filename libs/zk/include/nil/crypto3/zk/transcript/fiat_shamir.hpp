@@ -41,7 +41,7 @@
 #include <nil/crypto3/hash/sha2.hpp>
 #include <nil/crypto3/hash/type_traits.hpp>
 #include <nil/crypto3/hash/type_traits.hpp>
-#include <nil/crypto3/hash/detail/poseidon_common/poseidon_sponge.hpp>
+#include <nil/crypto3/hash/detail/poseidon/poseidon_sponge.hpp>
 
 #include <nil/crypto3/algebra/curves/pallas.hpp>
 #include <nil/crypto3/algebra/fields/arithmetic_params/pallas.hpp>
@@ -283,11 +283,12 @@ namespace nil {
                     typename hash_type::digest_type state;
                 };
 
-                // Specialize for Nil Poseidon.
+                // Only field-element Poseidon policies expose a squeezable sponge.
                 template<typename HashType>
                 struct fiat_shamir_heuristic_sequential<
                     HashType,
-                    typename std::enable_if<nil::crypto3::hashes::is_poseidon<HashType>::value>::type> {
+                    std::enable_if_t<hashes::is_poseidon<HashType>::value &&
+                                     algebra::FieldValue<typename HashType::word_type>>> {
                     typedef HashType hash_type;
                     using field_type = typename HashType::policy_type::field_type;
                     using sponge_type = typename HashType::construction::type;

@@ -84,7 +84,7 @@ auto test_logic_or_flag(std::vector<typename BlueprintFieldType::value_type> pub
         std::cout << "expected: " << expected_result << "\n";
         std::cout << "real    : " << var_value(assignment, real_res.output) << "\n\n";
 #endif
-        assert(var_value(assignment, real_res.output) == expected_result);
+        BOOST_REQUIRE(var_value(assignment, real_res.output) == expected_result);
     };
 
     nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(

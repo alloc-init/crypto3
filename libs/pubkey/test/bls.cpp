@@ -26,6 +26,7 @@
 
 #define BOOST_TEST_MODULE bls_signature_pubkey_test
 
+#include <boost/algorithm/hex.hpp>
 #include <boost/test/unit_test.hpp>
 #include <boost/test/data/test_case.hpp>
 #include <boost/test/data/monomorphic.hpp>
@@ -41,6 +42,9 @@
 #include <nil/crypto3/algebra/curves/bls12.hpp>
 #include <nil/crypto3/algebra/curves/detail/marshalling.hpp>
 
+#include <algorithm>
+#include <array>
+#include <iterator>
 #include <vector>
 #include <string>
 #include <utility>
@@ -122,7 +126,7 @@ BOOST_AUTO_TEST_CASE(g1_serialization_test) {
         integral_type("1327250267123059730920952227120753767562776844810778978087227730380440847250307685"
                       "059082654296549055086001069530253"),
         1u);
-    BOOST_ASSERT(p1.is_well_formed());
+    BOOST_REQUIRE(p1.is_well_formed());
     auto p1_octets = serializer_bls::point_to_octets(p1);
     auto p1_octets_compressed = serializer_bls::point_to_octets_compress(p1);
     group_value_type p1_restored = serializer_bls::octets_to_g1_point(p1_octets);
@@ -132,7 +136,7 @@ BOOST_AUTO_TEST_CASE(g1_serialization_test) {
 
     // Point at infinity
     group_value_type p2;
-    BOOST_ASSERT(p2.is_well_formed());
+    BOOST_REQUIRE(p2.is_well_formed());
     auto p2_octets = serializer_bls::point_to_octets(p2);
     auto p2_octets_compressed = serializer_bls::point_to_octets_compress(p2);
     group_value_type p2_restored = serializer_bls::octets_to_g1_point(p2_octets);
@@ -148,7 +152,7 @@ BOOST_AUTO_TEST_CASE(g1_serialization_test) {
                                        "85082377053414117332539588331993386548779151154859825"),
                          integral_type("29038518576972662592822044837006359977182512190287782275798717"
                                        "38931918971045982981178959474623545838060738545723395"));
-    BOOST_ASSERT(p3.is_well_formed());
+    BOOST_REQUIRE(p3.is_well_formed());
     auto p3_octets = serializer_bls::point_to_octets(p3);
     auto p3_octets_compressed = serializer_bls::point_to_octets_compress(p3);
     group_value_type p3_restored = serializer_bls::octets_to_g1_point(p3_octets);
@@ -213,7 +217,7 @@ BOOST_AUTO_TEST_CASE(g2_serialization_test) {
           integral_type("24808054598506349709552229822047321779605439703657724013272122538247253994600104"
                         "08048001497870419741858246203802842")}},
         {{1u, 0u}});
-    BOOST_ASSERT(p1.is_well_formed());
+    BOOST_REQUIRE(p1.is_well_formed());
     auto p1_octets = serializer_bls::point_to_octets(p1);
     auto p1_octets_compressed = serializer_bls::point_to_octets_compress(p1);
     group_value_type p1_restored = serializer_bls::octets_to_g2_point(p1_octets);
@@ -223,7 +227,7 @@ BOOST_AUTO_TEST_CASE(g2_serialization_test) {
 
     // Point at infinity
     group_value_type p2;
-    BOOST_ASSERT(p2.is_well_formed());
+    BOOST_REQUIRE(p2.is_well_formed());
     auto p2_octets = serializer_bls::point_to_octets(p2);
     auto p2_octets_compressed = serializer_bls::point_to_octets_compress(p2);
     group_value_type p2_restored = serializer_bls::octets_to_g2_point(p2_octets);
@@ -245,7 +249,7 @@ BOOST_AUTO_TEST_CASE(g2_serialization_test) {
                                          "85577859579140548640413235169124507251907021664872300"),
                            integral_type("583765897940425051133327959880548965930101581874240474476036"
                                          "503438461199993852443675110705859721269143034948933658")}});
-    BOOST_ASSERT(p3.is_well_formed());
+    BOOST_REQUIRE(p3.is_well_formed());
     auto p3_octets = serializer_bls::point_to_octets(p3);
     auto p3_octets_compressed = serializer_bls::point_to_octets_compress(p3);
     group_value_type p3_restored = serializer_bls::octets_to_g2_point(p3_octets);
@@ -307,8 +311,8 @@ template<typename SchemeType, typename MsgRange>
 void conformity_test(const std::vector<private_key<SchemeType>> &sks,
                      const std::vector<MsgRange> &msgs,
                      const std::vector<typename public_key<SchemeType>::signature_type> &etalon_sigs) {
-    assert(std::distance(std::cbegin(sks), std::cend(sks)) > 1);
-    assert(std::distance(std::cbegin(sks), std::cend(sks)) == std::distance(std::cbegin(msgs), std::cend(msgs)) &&
+    BOOST_REQUIRE(std::distance(std::cbegin(sks), std::cend(sks)) > 1);
+    BOOST_REQUIRE(std::distance(std::cbegin(sks), std::cend(sks)) == std::distance(std::cbegin(msgs), std::cend(msgs)) &&
            (std::distance(std::cbegin(sks), std::cend(sks)) + 1) ==
                std::distance(std::cbegin(etalon_sigs), std::cend(etalon_sigs)));
 
@@ -476,8 +480,8 @@ void conformity_test(const std::vector<private_key<SchemeType>> &sks,
 // TODO: add checks for wrong signatures
 template<typename SchemeType, typename MsgRange>
 void self_test(const std::vector<private_key<SchemeType>> &sks, const std::vector<MsgRange> &msgs) {
-    assert(std::distance(std::cbegin(sks), std::cend(sks)) > 1);
-    assert(std::distance(std::cbegin(sks), std::cend(sks)) == std::distance(std::cbegin(msgs), std::cend(msgs)));
+    BOOST_REQUIRE(std::distance(std::cbegin(sks), std::cend(sks)) > 1);
+    BOOST_REQUIRE(std::distance(std::cbegin(sks), std::cend(sks)) == std::distance(std::cbegin(msgs), std::cend(msgs)));
 
     using scheme_type = SchemeType;
 
@@ -1060,9 +1064,65 @@ BOOST_AUTO_TEST_CASE(bls_aug_mss) {
     self_test<scheme_type>(sks, msgs);
 }
 
-// BOOST_AUTO_TEST_CASE(bls_aug_mps) {
-//     // TODO: add test
-// }
+namespace {
+    template<std::size_t N>
+    constexpr std::array<std::uint8_t, N - 1> bls_domain(const char (&tag)[N]) {
+        std::array<std::uint8_t, N - 1> bytes{};
+        std::copy_n(tag, bytes.size(), bytes.begin());
+        return bytes;
+    }
+
+    struct aug_mps_params : bls_default_public_params<> {
+        static constexpr auto dst = bls_domain("BLS_SIG_BLS12381G2_XMD:SHA-256_SSWU_RO_AUG_");
+    };
+
+    struct pop_proof_mps_params : bls_default_public_params<> {
+        static constexpr auto dst = bls_domain("BLS_POP_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_");
+    };
+
+    std::string compressed_g2_hex(const curves::bls12_381::g2_type<>::value_type &point) {
+        const auto bytes = nil::marshalling::curve_element_serializer<curves::bls12_381>::point_to_octets_compress(point);
+        std::string encoded;
+        boost::algorithm::hex_lower(bytes, std::back_inserter(encoded));
+        return encoded;
+    }
+}
+
+BOOST_AUTO_TEST_CASE(bls_aug_mps) {
+    using scheme = bls<aug_mps_params, bls_mps_ro_version, bls_aug_scheme>;
+    using signature = public_key<scheme>::signature_type;
+    using mode = aggregate_verification_processing_mode_default<scheme>;
+    using accumulator = aggregate_verification_accumulator_set<mode>;
+    using feature = boost::mpl::front<accumulator::features_type>::type;
+
+    const private_key<scheme> alice(1), bob(2);
+    const std::string message = "abc";
+    const std::string changed = "abd";
+    const signature alice_sig = nil::crypto3::sign(message, alice);
+    const signature bob_sig = nil::crypto3::sign(message, bob);
+
+    // Independent compressed G2 vectors from py_ecc 7.0.0, G2MessageAugmentation.
+    BOOST_CHECK_EQUAL(compressed_g2_hex(alice_sig),
+        "86403ce3b21db35d741e4c0e39ec6846074a856c83289d40a6bbc798d443edff2f1a07091621ab739184bad75ee7588c"
+        "0fd60416896433fc0c734173ee2ff165493ad6b3afaa39d0dc38d21be0d488b4a320fdde2b4bb83f355efd48faa978a8");
+    BOOST_CHECK(static_cast<bool>(nil::crypto3::verify(message, alice_sig, alice)));
+    BOOST_CHECK(static_cast<bool>(nil::crypto3::verify(message, bob_sig, bob)));
+    BOOST_CHECK(!static_cast<bool>(nil::crypto3::verify(changed, alice_sig, alice)));
+    BOOST_CHECK(!static_cast<bool>(nil::crypto3::verify(message, alice_sig, bob)));
+
+    const signature combined = nil::crypto3::aggregate<scheme>(std::array{alice_sig, bob_sig});
+    BOOST_CHECK_EQUAL(compressed_g2_hex(combined),
+        "8705d18c7cf9e719b6889ce381d8afbc45b6112b04508e685d666c2fa737916aca80c8b49270818095a0c0eaaac0d815"
+        "17240f0e9f20046600b79da4aa30c8882f51d158d03176190d92370d262b0589aebcdc2e8549d6eb7726daf2cb8e5eb8");
+    auto verify_pair = [&](const std::string &bob_message) {
+        accumulator acc(combined);
+        nil::crypto3::aggregate_verify<scheme>(message, alice, acc);
+        nil::crypto3::aggregate_verify<scheme>(bob_message, bob, acc);
+        return boost::accumulators::extract_result<feature>(acc);
+    };
+    BOOST_CHECK(verify_pair(message));
+    BOOST_CHECK(!verify_pair(changed));
+}
 
 BOOST_AUTO_TEST_CASE(bls_pop_mss) {
     using curve_type = curves::bls12_381;
@@ -2017,8 +2077,43 @@ BOOST_AUTO_TEST_CASE(bls_pop_mss) {
     conformity_pop_test_case<scheme_type, scheme_pop_prove_type>::process(sks_n, msgs, sigs_n, agg_sigs);
 }
 
-// BOOST_AUTO_TEST_CASE(bls_pop_mps) {
-//     // TODO: add test
-// }
+BOOST_AUTO_TEST_CASE(bls_pop_mps) {
+    using scheme = bls<bls_pop_sign_default_public_params<>, bls_mps_ro_version, bls_pop_scheme>;
+    using proof_scheme = bls<pop_proof_mps_params, bls_mps_ro_version, bls_pop_scheme>;
+    using signature = public_key<scheme>::signature_type;
+
+    const private_key<scheme> alice(1), bob(2);
+    const std::string message = "abc";
+    const std::string changed = "abd";
+    const signature alice_proof = nil::crypto3::sign<proof_scheme>(alice);
+    const signature bob_proof = nil::crypto3::sign<proof_scheme>(bob);
+
+    // Independent compressed G2 vectors from py_ecc 7.0.0, G2ProofOfPossession.
+    BOOST_CHECK_EQUAL(compressed_g2_hex(alice_proof),
+        "abd367bf7fe788f30632c5d7e92a9958da6164eea2f0cc2d4678a1bcc281f1bede7fc92f5624c84718da7c203f8f69cc"
+        "016b555c691666c80d48dbebdbb5985eff6618683e563660d926ab2e336376e011717f4d35754ba8cac2b33e0ab21f9a");
+    BOOST_REQUIRE(static_cast<bool>(nil::crypto3::verify<proof_scheme>(alice_proof, alice)));
+    BOOST_REQUIRE(static_cast<bool>(nil::crypto3::verify<proof_scheme>(bob_proof, bob)));
+    BOOST_CHECK(!static_cast<bool>(nil::crypto3::verify<proof_scheme>(alice_proof, bob)));
+
+    const signature alice_sig = nil::crypto3::sign(message, alice);
+    const signature bob_sig = nil::crypto3::sign(message, bob);
+    BOOST_CHECK_EQUAL(compressed_g2_hex(alice_sig),
+        "94b38e10fd6d2d63dfe704c3f0b1741474dfeaef88d6cdca4334413320701c74e5df8c7859947f6901c0a3c30dba23c9"
+        "1400ddb63494b2f3717d8706a834f928323cef590dd1f2bc8edaf857889e82c9b4cf242324526c9045bc8fec05f98fe9");
+    BOOST_CHECK(static_cast<bool>(nil::crypto3::verify(message, alice_sig, alice)));
+    BOOST_CHECK(static_cast<bool>(nil::crypto3::verify(message, bob_sig, bob)));
+    BOOST_CHECK(!static_cast<bool>(nil::crypto3::verify(changed, alice_sig, alice)));
+    BOOST_CHECK(!static_cast<bool>(nil::crypto3::verify<proof_scheme>(alice_sig, alice)));
+
+    const signature combined = nil::crypto3::aggregate<scheme>(std::array{alice_sig, bob_sig});
+    BOOST_CHECK_EQUAL(compressed_g2_hex(combined),
+        "b4e0ab4d9beaa36dd26bde86b4f7d9a004ac633b2cebe070f8d347ce0fa108520e27ae6c2761e7e39c4926ec53734d0a"
+        "0ddea51c16b4d41daed5f2a270e07c63a258c89571ea76d4bca738803ae56c33e11bf9bd4e4665c0a72d6740a14ae31f");
+    const std::array<public_key<scheme>, 2> keys{alice, bob};
+    BOOST_CHECK(static_cast<bool>(nil::crypto3::aggregate_verify_single_msg<scheme>(message, keys, combined)));
+    BOOST_CHECK(!static_cast<bool>(nil::crypto3::aggregate_verify_single_msg<scheme>(changed, keys, combined)));
+    BOOST_CHECK(!static_cast<bool>(nil::crypto3::aggregate_verify_single_msg<scheme>(message, keys, alice_sig)));
+}
 
 BOOST_AUTO_TEST_SUITE_END()

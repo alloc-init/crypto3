@@ -52,22 +52,23 @@
 #include <nil/crypto3/algebra/curves/params/wnaf/mnt6.hpp>
 
 #include "../../systems/ppzksnark/r1cs_examples.hpp"
+#include "reduction_domain_field.hpp"
 
 using namespace nil::crypto3::zk::snark;
 using namespace nil::crypto3::algebra;
 
 template<typename FieldType>
-void test_qap(const std::size_t qap_degree, const std::size_t num_inputs, const bool binary_input) {
+void test_qap(const std::size_t qap_degree, const std::size_t expected_domain_size,
+              const std::size_t num_inputs, const bool binary_input) {
     /*
       We construct an instance where the QAP degree is qap_degree.
       So we generate an instance of R1CS where the number of constraints qap_degree - num_inputs - 1.
       See the transformation from R1CS to QAP for why this is the case.
       So we need that qap_degree >= num_inputs + 1.
     */
-    BOOST_CHECK(num_inputs + 1 <= qap_degree);
+    BOOST_REQUIRE(num_inputs + 1 < qap_degree);
 
-    // const std::size_t num_constraints = qap_degree - num_inputs - 1;
-    const std::size_t num_constraints = 100;    // bc: reduced number of constraints so we can run this test regularly
+    const std::size_t num_constraints = qap_degree - num_inputs - 1;
 
     std::cout << "Num constraints " << num_constraints << std::endl;
     std::cout << "Binary input " << bool(binary_input) << std::endl;
@@ -90,11 +91,13 @@ void test_qap(const std::size_t qap_degree, const std::size_t num_inputs, const 
 
     std::cout << "Constraint system satisfied" << std::endl;
 
-    const typename FieldType::value_type t = random_element<FieldType>(), d1 = random_element<FieldType>(),
-                                         d2 = random_element<FieldType>(), d3 = random_element<FieldType>();
+    // The generator lies outside each tested domain, so a change to H must affect the identity at t.
+    const typename FieldType::value_type t(fields::arithmetic_params<FieldType>::multiplicative_generator);
+    const auto d1 = random_element<FieldType>(), d2 = random_element<FieldType>(), d3 = random_element<FieldType>();
     begin = std::chrono::high_resolution_clock::now();
 
     qap_instance<FieldType> qap_inst_1 = reductions::r1cs_to_qap<FieldType>::instance_map(example.constraint_system);
+    BOOST_REQUIRE_EQUAL(qap_inst_1.domain->size(), expected_domain_size);
 
     end = std::chrono::high_resolution_clock::now();
     elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(end - begin);
@@ -122,7 +125,9 @@ void test_qap(const std::size_t qap_degree, const std::size_t num_inputs, const 
     std::cout << "Witness evaluated, time: " << elapsed.count() * 1e-9 << std::endl;
 
     BOOST_CHECK(qap_inst_1.is_satisfied(qap_wit));
-    BOOST_CHECK(qap_inst_2.is_satisfied(qap_wit));
+    BOOST_REQUIRE(qap_inst_2.is_satisfied(qap_wit));
+    qap_wit.coefficients_for_H[0] += FieldType::value_type::one();
+    BOOST_CHECK(!qap_inst_2.is_satisfied(qap_wit));
 }
 
 BOOST_AUTO_TEST_SUITE(qap_test_suite)
@@ -130,23 +135,19 @@ BOOST_AUTO_TEST_SUITE(qap_test_suite)
 BOOST_AUTO_TEST_CASE(qap_test_case) {
     const std::size_t num_inputs = 10;
 
-    using basic_curve_type = curves::mnt6<298>;
+    using field_type = fields::reduction_domain_field;
 
-    const std::size_t basic_domain_size = 1ul << fields::arithmetic_params<basic_curve_type::scalar_field_type>::s;
-    const std::size_t step_domain_size = (1ul << 10) + (1ul << 8);
-    const std::size_t extended_domain_size = 1ul
-                                             << (fields::arithmetic_params<basic_curve_type::scalar_field_type>::s + 1);
+    const std::size_t basic_domain_size = 1ul << fields::arithmetic_params<field_type>::s;
+    const std::size_t step_domain_size = 32 + 8;
+    const std::size_t extended_domain_size = 2 * basic_domain_size;
     const std::size_t extended_domain_size_special = extended_domain_size - 1;
 
-    test_qap<typename basic_curve_type::scalar_field_type>(basic_domain_size, num_inputs, true);
-    test_qap<typename basic_curve_type::scalar_field_type>(step_domain_size, num_inputs, true);
-    test_qap<typename basic_curve_type::scalar_field_type>(extended_domain_size, num_inputs, true);
-    test_qap<typename basic_curve_type::scalar_field_type>(extended_domain_size_special, num_inputs, true);
-
-    test_qap<typename basic_curve_type::scalar_field_type>(basic_domain_size, num_inputs, false);
-    test_qap<typename basic_curve_type::scalar_field_type>(step_domain_size, num_inputs, false);
-    test_qap<typename basic_curve_type::scalar_field_type>(extended_domain_size, num_inputs, false);
-    test_qap<typename basic_curve_type::scalar_field_type>(extended_domain_size_special, num_inputs, false);
+    for (const bool binary_input : {true, false}) {
+        test_qap<field_type>(basic_domain_size, basic_domain_size, num_inputs, binary_input);
+        test_qap<field_type>(step_domain_size, step_domain_size, num_inputs, binary_input);
+        test_qap<field_type>(extended_domain_size, extended_domain_size, num_inputs, binary_input);
+        test_qap<field_type>(extended_domain_size_special, extended_domain_size, num_inputs, binary_input);
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

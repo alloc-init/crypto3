@@ -311,8 +311,8 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_non_native_comparison_checked_oops_chunk_ov
         patches[std::make_pair(i, 1)] = sum_diff =
             sum_diff * value_type(2).pow(28) + value_type(corrections[i / 2 - 1]);
     }
-    assert(sum_diff == difference);
-    assert(sum == val_254);
+    BOOST_REQUIRE(sum_diff == difference);
+    BOOST_REQUIRE(sum == val_254);
     test_comparison_checked<field_type, 15, 253, comparison_mode::LESS_THAN, true>(val_254, val_253, patches);
 }
 

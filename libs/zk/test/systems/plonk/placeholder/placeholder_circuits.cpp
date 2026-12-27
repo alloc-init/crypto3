@@ -32,6 +32,8 @@
 
 #define BOOST_TEST_MODULE placeholder_circuits_test
 
+#include <algorithm>
+
 #include <boost/test/unit_test.hpp>
 #include <boost/test/data/test_case.hpp>
 
@@ -56,6 +58,10 @@ BOOST_AUTO_TEST_CASE(circuit1) {
     auto circuit =
         circuit_test_1<field_type>(random_test_initializer.alg_random_engines.template get_alg_engine<field_type>(),
                                    random_test_initializer.generic_random_engine);
+    const auto &multiplication_selector = circuit.table.selector(1);
+    BOOST_CHECK_EQUAL(std::count(multiplication_selector.begin(), multiplication_selector.begin() + circuit.usable_rows,
+                                 field_type::value_type::one()), 5);
+    BOOST_CHECK_EQUAL(circuit.copy_constraints.size(), 5);
     test_runner_type test_runner(circuit);
     BOOST_CHECK(test_runner.run_test());
 }

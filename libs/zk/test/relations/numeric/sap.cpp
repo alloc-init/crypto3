@@ -58,6 +58,7 @@
 #include <nil/crypto3/algebra/curves/params/wnaf/mnt6.hpp>
 
 #include "../../systems/ppzksnark/r1cs_examples.hpp"
+#include "reduction_domain_field.hpp"
 
 using namespace nil::crypto3::zk::snark;
 using namespace nil::crypto3::algebra;
@@ -71,9 +72,8 @@ void test_sap(const std::size_t sap_degree, const std::size_t num_inputs, const 
       So we generate an instance of R1CS where the number of constraints is
         (sap_degree - 1) / 2 - num_inputs.
     */
-    // const std::size_t num_constraints = (sap_degree - 1) / 2 - num_inputs;
-    const std::size_t num_constraints = 100;    // bc: reduced number of constraints so we can run this test regularly
-    BOOST_CHECK(num_constraints >= 1);
+    BOOST_REQUIRE(sap_degree >= 2 * num_inputs + 3);
+    const std::size_t num_constraints = (sap_degree - 1) / 2 - num_inputs;
 
     r1cs_example<FieldType> example;
     if (binary_input) {
@@ -83,10 +83,12 @@ void test_sap(const std::size_t sap_degree, const std::size_t num_inputs, const 
     }
     BOOST_CHECK(example.constraint_system.is_satisfied(example.primary_input, example.auxiliary_input));
 
-    const typename FieldType::value_type t = random_element<FieldType>(), d1 = random_element<FieldType>(),
-                                         d2 = random_element<FieldType>();
+    // The generator lies outside each tested domain, so a change to H must affect the identity at t.
+    const typename FieldType::value_type t(fields::arithmetic_params<FieldType>::multiplicative_generator);
+    const auto d1 = random_element<FieldType>(), d2 = random_element<FieldType>();
 
     sap_instance<FieldType> sap_inst_1 = reductions::r1cs_to_sap<FieldType>::instance_map(example.constraint_system);
+    BOOST_REQUIRE_EQUAL(sap_inst_1.domain->size(), sap_degree + 1);
 
     sap_instance_evaluation<FieldType> sap_inst_2 =
         reductions::r1cs_to_sap<FieldType>::instance_map_with_evaluation(example.constraint_system, t);
@@ -95,7 +97,9 @@ void test_sap(const std::size_t sap_degree, const std::size_t num_inputs, const 
         example.constraint_system, example.primary_input, example.auxiliary_input, d1, d2);
 
     BOOST_CHECK(sap_inst_1.is_satisfied(sap_wit));
-    BOOST_CHECK(sap_inst_2.is_satisfied(sap_wit));
+    BOOST_REQUIRE(sap_inst_2.is_satisfied(sap_wit));
+    sap_wit.coefficients_for_H[0] += FieldType::value_type::one();
+    BOOST_CHECK(!sap_inst_2.is_satisfied(sap_wit));
 }
 
 template<nil::crypto3::math::assignment_layout AssignmentLayout>
@@ -352,21 +356,17 @@ BOOST_AUTO_TEST_CASE(sap_test) {
      * degrees, so we can only test "special" versions of the domains
      */
 
-    using basic_curve_type = curves::mnt6<298>;
+    using field_type = fields::reduction_domain_field;
 
-    const std::size_t basic_domain_size_special =
-        (1ul << fields::arithmetic_params<basic_curve_type::scalar_field_type>::s) - 1ul;
-    const std::size_t step_domain_size_special = (1ul << 10) + (1ul << 8) - 1ul;
-    const std::size_t extended_domain_size_special =
-        (1ul << (fields::arithmetic_params<basic_curve_type::scalar_field_type>::s + 1)) - 1ul;
+    const std::size_t basic_domain_size = 1ul << fields::arithmetic_params<field_type>::s;
+    const std::size_t step_domain_size = 32 + 8;
+    const std::size_t extended_domain_size = 2 * basic_domain_size;
 
-    test_sap<typename basic_curve_type::scalar_field_type>(basic_domain_size_special, num_inputs, true);
-    test_sap<typename basic_curve_type::scalar_field_type>(step_domain_size_special, num_inputs, true);
-    test_sap<typename basic_curve_type::scalar_field_type>(extended_domain_size_special, num_inputs, true);
-
-    test_sap<typename basic_curve_type::scalar_field_type>(basic_domain_size_special, num_inputs, false);
-    test_sap<typename basic_curve_type::scalar_field_type>(step_domain_size_special, num_inputs, false);
-    test_sap<typename basic_curve_type::scalar_field_type>(extended_domain_size_special, num_inputs, false);
+    for (const bool binary_input : {true, false}) {
+        test_sap<field_type>(basic_domain_size - 1, num_inputs, binary_input);
+        test_sap<field_type>(step_domain_size - 1, num_inputs, binary_input);
+        test_sap<field_type>(extended_domain_size - 1, num_inputs, binary_input);
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

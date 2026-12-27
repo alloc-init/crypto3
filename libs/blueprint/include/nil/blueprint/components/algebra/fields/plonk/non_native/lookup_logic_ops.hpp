@@ -39,7 +39,6 @@ using nil::blueprint::components::detail::boolean_lookup_op_component;
 namespace nil {
     namespace blueprint {
         namespace components {
-
             /*
                 The following logical operations perform checks on that input values are boolean.
             */
@@ -50,7 +49,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class lookup_logic_and<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public boolean_lookup_op_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> {
-
                 using value_type = typename BlueprintFieldType::value_type;
 
             public:
@@ -124,7 +122,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class lookup_logic_xor<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public boolean_lookup_op_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> {
-
                 using value_type = typename BlueprintFieldType::value_type;
 
             public:

@@ -82,7 +82,7 @@ void test(std::vector<typename BlueprintFieldType::value_type> &public_input,
 
     auto result_check = [expected_res](AssignmentType &assignment, typename component_type::result_type &real_res) {
         std::cout << "F: 0x" << std::hex << var_value(assignment, real_res.output) << std::endl;
-        assert(var_value(assignment, real_res.output) == expected_res);
+        BOOST_REQUIRE(var_value(assignment, real_res.output) == expected_res);
     };
 
     nil::crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(

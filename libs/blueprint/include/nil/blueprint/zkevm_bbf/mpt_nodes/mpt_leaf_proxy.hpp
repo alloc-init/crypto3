@@ -25,6 +25,7 @@
 #pragma once
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
+#include <nil/blueprint/zkevm_bbf/util/scoped_profiler.hpp>
 
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
@@ -36,7 +37,6 @@
 #include <nil/blueprint/zkevm_bbf/types/mpt_trie.hpp>
 
 namespace nil::blueprint::bbf {
-
     template<typename FieldType, GenerationStage stage>
     class mpt_leaf_proxy : public generic_component<FieldType, stage> {
         using typename generic_component<FieldType, stage>::context_type;
@@ -51,7 +51,7 @@ namespace nil::blueprint::bbf {
         using typename generic_component<FieldType, stage>::TYPE;
 
         /*
-            using private_input = typename std::conditional<stage==GenerationStage::ASSIGNMENT, mpt_node,
+            using private_input = typename std::conditional<stage==GenerationStage::assignment, mpt_node,
            std::nullptr_t>::type;
 
             struct mpt_node_input_type {
@@ -89,8 +89,7 @@ namespace nil::blueprint::bbf {
 
         mpt_leaf_proxy(context_type &context_object, const input_type &input) :
             generic_component<FieldType, stage>(context_object) {
-
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 mpt_node n = input.node_data;
 
                 std::vector<uint8_t> hash_input;
@@ -105,10 +104,12 @@ namespace nil::blueprint::bbf {
                     byte_vector.push_back(key_value[i]);
                 }
 
-                if (node_key_bytes != 1) {    // if size of key is not 1-byte, RLP is (128 + size of key)
+                if (node_key_bytes != 1) {
+                    // if size of key is not 1-byte, RLP is (128 + size of key)
                     rlp_key_prefix = 128 + node_key_bytes;
                     byte_vector.emplace(byte_vector.begin(), rlp_key_prefix);
-                } else {    // if size of key is 1-byte, there is no RLP prefix
+                } else {
+                    // if size of key is 1-byte, there is no RLP prefix
                     rlp_key_prefix = 0;
                 }
 

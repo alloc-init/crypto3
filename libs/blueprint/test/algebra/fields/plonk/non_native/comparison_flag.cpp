@@ -99,7 +99,7 @@ auto test_comparison_flag(
                 expected_result = x >= y ? 1 : 0;
                 break;
         }
-        assert(var_value(assignment, real_res.flag) == expected_result);
+        BOOST_REQUIRE(var_value(assignment, real_res.flag) == expected_result);
     };
 
     std::array<std::uint32_t, WitnessesAmount> witnesses;
@@ -170,7 +170,7 @@ void test_comparison_flag_random_inputs() {
         x = x_integral;
         y = y_integral;
         // Sanity check.
-        assert(x < max_val && y < max_val);
+        BOOST_REQUIRE(x < max_val && y < max_val);
         test_comparison_flag<BlueprintFieldType, WitnessesAmount, R, Mode>(x, y);
         test_comparison_flag<BlueprintFieldType, WitnessesAmount, R, Mode>(y, x);
         test_comparison_flag<BlueprintFieldType, WitnessesAmount, R, Mode>(x, x);

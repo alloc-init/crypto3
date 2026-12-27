@@ -35,7 +35,7 @@ namespace nil {
                  * MDS applications in the partial-round section with one pre-sparse matrix and sparse
                  * matrices.
                  */
-                template<poseidon1_policy_type PolicyType>
+                template<Poseidon1Policy PolicyType>
                 class poseidon1_optimized_constants : public poseidon1_constants<PolicyType> {
                 public:
                     using policy_type = PolicyType;
@@ -143,13 +143,13 @@ namespace nil {
                         return result;
                     }
 
-                    static partial_round_constants_matrix_type load_partial_round_constants() {
-                        // The checked-in round constants are laid out as full rounds, then partial rounds,
+                    partial_round_constants_matrix_type load_partial_round_constants() const {
+                        // The dense round constants are laid out as full rounds, then partial rounds,
                         // then final full rounds. Only the middle slice is rewritten by the optimization.
                         partial_round_constants_matrix_type result;
                         for (std::size_t round = 0; round < part_rounds; ++round) {
                             for (std::size_t i = 0; i < state_words; ++i) {
-                                result[round][i] = constants_data_type::round_constants[half_full_rounds + round][i];
+                                result[round][i] = this->get_round_constant(half_full_rounds + round, i);
                             }
                         }
                         return result;

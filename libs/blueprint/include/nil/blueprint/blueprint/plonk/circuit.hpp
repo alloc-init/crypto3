@@ -43,7 +43,6 @@
 
 namespace nil {
     namespace blueprint {
-
         template<typename ArithmetizationType>
         class circuit;
 
@@ -53,7 +52,6 @@ namespace nil {
         template<typename BlueprintFieldType>
         class circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
             : public crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> {
-
             typedef crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType> ArithmetizationType;
 
         private:

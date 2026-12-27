@@ -36,7 +36,6 @@ namespace nil {
     namespace blueprint {
         namespace components {
             namespace detail {
-
                 /**
                  * Description: Polynomial evaluation component for non-constant polynomials using Horner's methods
                  * Input: theta, C_0, C_1, ..., C_{d-1}, q.
@@ -48,11 +47,9 @@ namespace nil {
                 template<typename BlueprintFieldType>
                 class gate_component<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                     : public plonk_component<BlueprintFieldType> {
-
                     constexpr static const std::uint32_t ConstantsAmount = 0;
 
                     constexpr static std::size_t rows_amount_internal(std::size_t witness_amount, std::size_t degree) {
-
                         assert(degree != 0);
                         std::size_t r = std::ceil(2.0 * degree / (witness_amount - 1));
                         if ((2 * degree - 1) % (witness_amount - 1) + 1 >= witness_amount - 3) {
@@ -172,7 +169,6 @@ namespace nil {
                         }
                     };
                 };
-
             }    // namespace detail
 
             template<typename BlueprintFieldType>
@@ -185,7 +181,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_gate_component<BlueprintFieldType>::input_type instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t row = start_row_index;
                 std::size_t witness_amount = component.witness_amount();
 
@@ -234,7 +229,6 @@ namespace nil {
                                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                                const typename plonk_gate_component<BlueprintFieldType>::input_type instance_input) {
-
                 std::size_t witness_amount = component.witness_amount();
                 using var = typename plonk_gate_component<BlueprintFieldType>::var;
 
@@ -292,7 +286,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_gate_component<BlueprintFieldType>::input_type instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_gate_component<BlueprintFieldType>::var;
 
                 std::size_t row = start_row_index;
@@ -331,7 +324,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_gate_component<BlueprintFieldType>::input_type instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t row = start_row_index;
                 std::size_t witness_amount = component.witness_amount();
 

@@ -44,6 +44,8 @@
 #include <nil/blueprint/component.hpp>
 // #include <nil/blueprint/manifest.hpp>
 #include <nil/blueprint/gate_id.hpp>
+#include <nil/blueprint/bbf/constraint_order.hpp>
+#include <variant>
 #include <nil/blueprint/bbf/allocation_log.hpp>
 #include <nil/blueprint/bbf/enums.hpp>
 #include <nil/blueprint/bbf/row_selector.hpp>
@@ -51,7 +53,6 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-
             template<typename FieldType>
             class basic_context {
                 using assignment_type = nil::crypto3::zk::snark::plonk_assignment_table<FieldType>;
@@ -162,18 +163,18 @@ namespace nil {
                     return desc;
                 }
 
-                std::vector<std::size_t> col_map[column_type::COLUMN_TYPES_COUNT];
+                std::vector<std::size_t> col_map[column_type::column_types_count];
                 std::size_t row_shift = 0;    // united, for all column types
                 std::size_t max_rows;
-                std::size_t current_row[column_type::COLUMN_TYPES_COUNT];
+                std::size_t current_row[column_type::column_types_count];
             };
 
             template<typename FieldType, GenerationStage stage>
             class context;
 
             template<typename FieldType>
-            class context<FieldType, GenerationStage::ASSIGNMENT>
-                : public basic_context<FieldType> {    // assignment-specific definition
+            class context<FieldType, GenerationStage::assignment> : public basic_context<FieldType> {
+                // assignment-specific definition
             public:
                 using TYPE = typename FieldType::value_type;
                 using assignment_type = nil::crypto3::zk::snark::plonk_assignment_table<FieldType>;
@@ -241,6 +242,7 @@ namespace nil {
                     }
 #endif
                 }
+
                 void constrain(TYPE C, std::string constraint_name, bool big_rotation = false) {
 #ifdef BLUEPRINT_BBF_VALIDATE_CONSTRAINTS
                     if (C != 0) {
@@ -251,6 +253,7 @@ namespace nil {
                     }
 #endif
                 }
+
                 void lookup(std::vector<TYPE> &C, std::string table_name) {
                     // TODO: actually check membership of C in table?
                 }
@@ -264,6 +267,7 @@ namespace nil {
                                         std::size_t num_rows) {
                     // most probably do nothing
                 }
+
                 context subcontext(const std::vector<std::size_t> &W, std::size_t new_row_shift,
                                    std::size_t new_max_rows) {
                     context res = *this;
@@ -274,8 +278,8 @@ namespace nil {
                     res.col_map[column_type::witness] = new_W;
                     res.row_shift += new_row_shift;
                     res.max_rows = new_max_rows;
-                    res.current_row[column_type::witness] =
-                        0;    // reset to 0, because in the new column set everything is different
+                    res.current_row[column_type::witness] = 0;
+                    // reset to 0, because in the new column set everything is different
                     return res;
                 }
 
@@ -297,27 +301,29 @@ namespace nil {
 
             // circuit-specific definition
             template<typename FieldType>
-            class context<FieldType, GenerationStage::CONSTRAINTS> : public basic_context<FieldType> {
+            class context<FieldType, GenerationStage::constraints> : public basic_context<FieldType> {
             public:
                 using constraint_id_type = gate_id<FieldType>;
+                using constraint_key_type = std::variant<constraint_id_type, ordered_constraint_id<FieldType>>;
                 using value_type = typename FieldType::value_type;
                 using var = crypto3::zk::snark::plonk_variable<value_type>;
                 using constraint_type = crypto3::zk::snark::plonk_constraint<FieldType>;
                 using plonk_copy_constraint = crypto3::zk::snark::plonk_copy_constraint<FieldType>;
                 using constraints_container_type =
-                    std::map<constraint_id_type, std::tuple<constraint_type, row_selector<>, std::set<std::string>>>;
+                    std::map<constraint_key_type, std::tuple<constraint_type, row_selector<>, std::set<std::string>>>;
                 using global_constraints_container_type =
-                    std::map<constraint_id_type, std::pair<constraint_type, std::string>>;
-                using copy_constraints_container_type =
-                    std::vector<plonk_copy_constraint>;    // TODO: maybe it's a set, not a vec?
+                    std::map<constraint_key_type, std::pair<constraint_type, std::string>>;
+                using copy_constraints_container_type = std::vector<plonk_copy_constraint>;
+                // TODO: maybe it's a set, not a vec?
                 using lookup_input_constraints_type = crypto3::zk::snark::lookup_input_constraints<FieldType>;
                 using lookup_constraints_container_type =
-                    std::map<std::pair<std::string, constraint_id_type>,    // <table_name,expressions_id>
+                    std::map<std::pair<std::string, constraint_key_type>,
+                             // <table_name,expressions_id>
                              std::pair<lookup_input_constraints_type, row_selector<>>>;
                 // ^^^ expressions, rows
-                using global_lookup_constraints_container_type =
-                    std::map<std::pair<std::string, constraint_id_type>,    // <table_name,expressions_id>
-                             lookup_input_constraints_type>;
+                using global_lookup_constraints_container_type = std::map<std::pair<std::string, constraint_key_type>,
+                                                                          // <table_name,expressions_id>
+                                                                          lookup_input_constraints_type>;
                 // NB: NOT exactly as plonk!!!
                 using lookup_constraint_type = std::pair<std::string, lookup_input_constraints_type>;
 
@@ -352,9 +358,10 @@ namespace nil {
                  * \param[in] desc - this assignment table description actually shows the used part of the table,
                  *                   and 'max_rows' rows will be added to it.
                  */
-                context(const assignment_description_type &desc, std::size_t max_rows, std::size_t row_shift) :
-                    desc(add_rows_to_description(desc, max_rows)),
-                    basic_context<FieldType>(add_rows_to_description(desc, max_rows), max_rows, row_shift) {
+                context(const assignment_description_type &desc, std::size_t max_rows, std::size_t row_shift,
+                        bool reproducible = false) :
+                    basic_context<FieldType>(add_rows_to_description(desc, max_rows), max_rows, row_shift),
+                    reproducible_setup(reproducible), desc(add_rows_to_description(desc, max_rows)) {
                     reset_storage();
                 }
 
@@ -377,9 +384,9 @@ namespace nil {
                     var res = var(get_col(col, t), get_row(row),    // get_col/get_row are active-area-aware
                                   false,                            // false = use absolute cell address
                                   static_cast<typename var::column_type>(t));
-                    if ((C != TYPE()) &&
-                        (t == column_type::witness)) {    // TODO: TYPE() - is this ok? NB: we only constrain witnesses!
-                        constrain(res - C, "");           // TODO: maybe add a name for this constraint?
+                    if ((C != TYPE()) && (t == column_type::witness)) {
+                        // TODO: TYPE() - is this ok? NB: we only constrain witnesses!
+                        constrain(res - C, "");    // TODO: maybe add a name for this constraint?
                     }
 
                     C = res;
@@ -449,7 +456,7 @@ namespace nil {
                     add_constraint(*C_rel, row, constraint_name);
                 }
 
-                // accesible only at GenerationStage::CONSTRAINTS !
+                // accesible only at GenerationStage::constraints !
                 void relative_constrain(TYPE C_rel, std::size_t row, std::string constraint_name = "") {
                     if (!C_rel.is_relative()) {
                         std::stringstream ss;
@@ -490,7 +497,7 @@ namespace nil {
                         throw std::logic_error("large constraint");
                     }
 
-                    constraint_id_type C_id = constraint_id_type(C_rel);
+                    auto C_id = constraint_key(C_rel);
                     auto [iter, is_new] = global_constraints->try_emplace(C_id, C_rel, name);
                     if (!is_new)
                         iter->second.second += "," + name;
@@ -505,7 +512,8 @@ namespace nil {
                     for (TYPE c_part : C) {
                         auto [has_vars, min_row, max_row] =
                             nil::crypto3::zk::snark::expression_row_range_visitor<var>::row_range(c_part);
-                        if (has_vars) {    // NB: not having variables seems to be ok for a part of a lookup expression
+                        if (has_vars) {
+                            // NB: not having variables seems to be ok for a part of a lookup expression
                             if (max_row - min_row > 2) {
                                 BOOST_LOG_TRIVIAL(warning)
                                     << "Expression " << c_part << " in lookup constraint spans over 3 rows!\n";
@@ -539,7 +547,7 @@ namespace nil {
                     add_lookup_constraint(table_name, relativize(C, -row), row);
                 }
 
-                // accesible only at GenerationStage::CONSTRAINTS !
+                // accesible only at GenerationStage::constraints !
                 void relative_lookup(const std::vector<TYPE> &C, std::string table_name, std::size_t row) {
                     for (const TYPE &c_part : C) {
                         if (!c_part.is_relative()) {
@@ -695,8 +703,8 @@ namespace nil {
                     res.col_map[column_type::witness] = new_W;
                     res.row_shift += new_row_shift;
                     res.max_rows = new_max_rows;
-                    res.current_row[column_type::witness] =
-                        0;    // reset to 0, because in the new column set everything is different
+                    res.current_row[column_type::witness] = 0;
+                    // reset to 0, because in the new column set everything is different
                     return res;
                 }
 
@@ -725,9 +733,18 @@ namespace nil {
                 }
 
             private:
+                bool reproducible_setup = false;
+
+                template<typename Inputs>
+                constraint_key_type constraint_key(const Inputs &inputs) const {
+                    if (reproducible_setup)
+                        return constraint_key_type(std::in_place_type<ordered_constraint_id<FieldType>>, inputs);
+                    return constraint_key_type(std::in_place_type<gate_id<FieldType>>, inputs);
+                }
+
                 void add_constraint(TYPE &C_rel, std::size_t row, std::string name) {
                     std::size_t stored_row = row - (is_fresh ? row_shift : 0);
-                    constraint_id_type C_id = constraint_id_type(C_rel);
+                    auto C_id = constraint_key(C_rel);
                     if (constraints->find(C_id) == constraints->end()) {
                         constraints->insert({C_id, {C_rel, row_selector<>(desc.rows_amount), {name}}});
                     }
@@ -738,7 +755,7 @@ namespace nil {
                 void add_constraint(TYPE &C_rel, std::size_t start_row, std::size_t end_row, std::string name) {
                     std::size_t stored_start_row = start_row - (is_fresh ? row_shift : 0);
                     std::size_t stored_end_row = end_row - (is_fresh ? row_shift : 0);
-                    constraint_id_type C_id = constraint_id_type(C_rel);
+                    auto C_id = constraint_key(C_rel);
                     if (constraints->find(C_id) == constraints->end()) {
                         constraints->insert({C_id, {C_rel, row_selector<>(desc.rows_amount), {name}}});
                     }
@@ -749,8 +766,8 @@ namespace nil {
                 void add_lookup_constraint(std::string table_name, const lookup_input_constraints_type &C_rel,
                                            std::size_t row) {
                     std::size_t stored_row = row - (is_fresh ? row_shift : 0);
-                    constraint_id_type C_id = constraint_id_type(C_rel);
-                    std::pair<std::string, constraint_id_type> key = {table_name, C_id};
+                    auto C_id = constraint_key(C_rel);
+                    std::pair<std::string, constraint_key_type> key = {table_name, C_id};
                     if (lookup_constraints->find(key) == lookup_constraints->end()) {
                         lookup_constraints->insert({key, {C_rel, row_selector<>(desc.rows_amount)}});
                     }
@@ -758,8 +775,8 @@ namespace nil {
                 }
 
                 void add_global_lookup_constraint(std::string table_name, const std::vector<TYPE> &C_rel) {
-                    constraint_id_type C_id = constraint_id_type(C_rel);
-                    std::pair<std::string, constraint_id_type> key = {table_name, C_id};
+                    auto C_id = constraint_key(C_rel);
+                    std::pair<std::string, constraint_key_type> key = {table_name, C_id};
                     if (global_lookup_constraints->find(key) == global_lookup_constraints->end()) {
                         global_lookup_constraints->insert({key, C_rel});
                     }
@@ -769,7 +786,7 @@ namespace nil {
                                            std::size_t start_row, std::size_t end_row) {
                     std::size_t stored_start_row = start_row - (is_fresh ? row_shift : 0);
                     std::size_t stored_end_row = end_row - (is_fresh ? row_shift : 0);
-                    constraint_id_type C_id = constraint_id_type(C_rel);
+                    auto C_id = constraint_key(C_rel);
                     if (lookup_constraints->find({table_name, C_id}) == lookup_constraints->end()) {
                         lookup_constraints->insert(
                             {{table_name, C_id},
@@ -814,6 +831,7 @@ namespace nil {
                     std::size_t constants;
                     std::size_t rows;
                 };
+
                 using TYPE =
                     typename std::conditional<static_cast<bool>(stage), crypto3::zk::snark::plonk_constraint<FieldType>,
                                               typename FieldType::value_type>::type;
@@ -866,12 +884,12 @@ namespace nil {
                 generic_component(context_type &context_object,    // context object, created outside
                                   bool crlf = true    // do we assure a component starts on a new row? Default is "yes"
                                   ) : ct(context_object) {
-                    if (crlf) {    // TODO: Implement crlf parameter consequences
+                    if (crlf) {
+                        // TODO: Implement crlf parameter consequences
                         ct.new_line(column_type::witness);
                     }
                 }
             };
-
         }    // namespace bbf
     }    // namespace blueprint
 }    // namespace nil

@@ -37,7 +37,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType, typename CurveType, typename Ed25519Type,
                      typename NonNativePolicyType>
             class variable_base_multiplication;
@@ -46,7 +45,6 @@ namespace nil {
             class variable_base_multiplication<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>,
                                                CurveType, Ed25519Type, basic_non_native_policy<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
                 constexpr static const std::size_t rows_amount_internal(std::size_t witness_amount,
                                                                         std::size_t bits_amount) {
                     return decomposition_component_type::get_rows_amount(witness_amount, bits_amount,
@@ -140,6 +138,7 @@ namespace nil {
                         typename non_native_policy_type::template field<
                             typename Ed25519Type::base_field_type>::non_native_var_type y;
                     };
+
                     var_ec_point output;
 
                     result_type(const variable_base_multiplication &component, std::uint32_t start_row_index) {
@@ -150,8 +149,9 @@ namespace nil {
 
                         auto final_mul_per_bit_res =
                             typename plonk_ed25519_mul_per_bit<BlueprintFieldType, CurveType>::result_type(
-                                component_instance, start_row_index + component.rows_amount -
-                                                        component.mul_per_bit_subcomponent.rows_amount);
+                                component_instance,
+                                start_row_index + component.rows_amount -
+                                    component.mul_per_bit_subcomponent.rows_amount);
 
                         output.x = {final_mul_per_bit_res.output.x[0], final_mul_per_bit_res.output.x[1],
                                     final_mul_per_bit_res.output.x[2], final_mul_per_bit_res.output.x[3]};
@@ -183,11 +183,14 @@ namespace nil {
                     bool_scalar_mul_subcomponent(witness, constant, public_input) {};
 
                 variable_base_multiplication(
-                    std::initializer_list<typename component_type::witness_container_type::value_type> witnesses,
-                    std::initializer_list<typename component_type::constant_container_type::value_type> constants,
+                    std::initializer_list<typename component_type::witness_container_type::value_type>
+                        witnesses,
+                    std::initializer_list<typename component_type::constant_container_type::value_type>
+                        constants,
                     std::initializer_list<typename component_type::public_input_container_type::value_type>
                         public_inputs,
-                    std::uint32_t bits_amount = 253, bit_composition_mode mode_ = bit_composition_mode::MSB) :
+                    std::uint32_t bits_amount = 253,
+                    bit_composition_mode mode_ = bit_composition_mode::MSB) :
                     component_type(witnesses, constants, public_inputs, get_manifest(bits_amount, mode_)),
                     decomposition_subcomponent(witnesses, constants, public_inputs, bits_amount, mode_),
                     mul_per_bit_subcomponent(witnesses, constants, public_inputs),
@@ -206,7 +209,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_var_base_mul<BlueprintFieldType, CurveType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_ed25519_var_base_mul<BlueprintFieldType, CurveType>;
                 using var = typename plonk_ed25519_mul_per_bit<BlueprintFieldType, CurveType>::var;
 
@@ -255,7 +257,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_ed25519_var_base_mul<BlueprintFieldType, CurveType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 using component_type = plonk_ed25519_var_base_mul<BlueprintFieldType, CurveType>;
                 using var = typename plonk_ed25519_mul_per_bit<BlueprintFieldType, CurveType>::var;
 
@@ -304,7 +305,6 @@ namespace nil {
 
             template<typename BlueprintFieldType, typename CurveType>
             class input_type_converter<plonk_ed25519_var_base_mul<BlueprintFieldType, CurveType>> {
-
                 using component_type = plonk_ed25519_var_base_mul<BlueprintFieldType, CurveType>;
                 using input_type = typename component_type::input_type;
                 using var = typename nil::crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type>;
@@ -316,7 +316,6 @@ namespace nil {
                                 &assignment,
                             nil::blueprint::assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                                 &tmp_assignment) {
-
                     input_type new_input;
                     for (std::size_t i = 0; i < input.T.x.size(); i++) {
                         tmp_assignment.public_input(0, i) = var_value(assignment, input.T.x[i]);
@@ -348,7 +347,6 @@ namespace nil {
 
             template<typename BlueprintFieldType, typename CurveType>
             class result_type_converter<plonk_ed25519_var_base_mul<BlueprintFieldType, CurveType>> {
-
                 using component_type = plonk_ed25519_var_base_mul<BlueprintFieldType, CurveType>;
                 using input_type = typename component_type::input_type;
                 using result_type = typename component_type::result_type;

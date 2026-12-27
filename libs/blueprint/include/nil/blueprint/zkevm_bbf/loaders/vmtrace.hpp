@@ -25,6 +25,7 @@
 #pragma once
 #include <nil/crypto3/hash/type_traits.hpp>
 #include <nil/crypto3/hash/algorithm/hash.hpp>
+#include <algorithm>
 #include <boost/property_tree/ptree.hpp>
 
 #include <nil/blueprint/components/hashes/keccak/util.hpp>    //Move needed utils to bbf
@@ -69,6 +70,7 @@ namespace nil {
                     BOOST_ASSERT(tx_list.size() > tx_order);
                     return tx_list.at(tx_order);
                 }
+
                 const boost::property_tree::ptree &get_tx_trace_tree(std::size_t tx_order) {
                     if (tx_order != current_tx)
                         load_transaction(tx_order);
@@ -86,8 +88,8 @@ namespace nil {
                     return _are_there_more_blocks;
                 }
 
-                virtual std::tuple<zkevm_transaction, std::map<zkevm_word_type, zkevm_account>,
-                                   std::set<zkevm_word_type>>
+                virtual std::
+                    tuple<zkevm_transaction, std::map<zkevm_word_type, zkevm_account>, std::set<zkevm_word_type>>
                     load_transaction(std::size_t tx_order) override {
                     current_tx = tx_order;
                     zkevm_transaction tx;
@@ -127,8 +129,8 @@ namespace nil {
                     block.hash = zkevm_word_from_string(block_ptree.get_child("block.hash").data());
                     block.timestamp = zkevm_word_from_string(block_ptree.get_child("block.timestamp").data());
                     block.number = std::size_t(zkevm_word_from_string(block_ptree.get_child("block.number").data()));
-                    block.difficulty =
-                        zkevm_word_from_string(block_ptree.get_child("block.mixHash").data());    // TODO: Find out why
+                    block.difficulty = zkevm_word_from_string(block_ptree.get_child("block.mixHash").data());
+                    // TODO: Find out why
                     block.parent_hash = zkevm_word_from_string(block_ptree.get_child("block.parentHash").data());
                     block.basefee = zkevm_word_from_string(block_ptree.get_child("block.baseFeePerGas").data());
                     block.coinbase = zkevm_word_from_string(block_ptree.get_child("block.miner").data());
@@ -168,6 +170,7 @@ namespace nil {
 
                     return pt;
                 }
+
                 void load_accounts(const boost::property_tree::ptree &prestate) {
                     BOOST_LOG_TRIVIAL(trace) << "Load accounts";
                     _existing_accounts.clear();
@@ -311,16 +314,29 @@ namespace nil {
                 std::size_t tx_order = 0;
                 std::size_t call_id = 0;
                 vmtrace_block_loader *loader;
-                boost::property_tree::ptree current_tx_ptree;
-                boost::property_tree::ptree tx_trace_tree;
-                std::vector<boost::property_tree::ptree> opcode_trace;
-                std::vector<std::pair<std::vector<boost::property_tree::ptree>, std::size_t>> trace_stack;
+                using ptree = boost::property_tree::ptree;
+                struct trace_frame {
+                    ptree::const_iterator next;
+                    ptree::const_iterator end;
+                    bool executing = false;
+                    bool exceptional = false;
+                    bool entered_child = false;
+                };
+                std::vector<trace_frame> trace_stack;
 
-                std::vector<zkevm_word_type> last_opcode_push;
-                std::vector<std::uint8_t> last_opcode_memory;
-                std::size_t last_opcode_mem_offset;
-                std::size_t last_opcode_gas_cost;
-                std::size_t last_opcode_gas_used;
+                void begin_frame(const ptree &trace, const char *path) {
+                    static const ptree empty;
+                    const auto &ops = trace.get_child(path, empty);
+                    trace_stack.push_back({ops.begin(), ops.end()});
+                }
+
+                bool finish_frame() {
+                    const auto &frame = trace_stack.back();
+                    if (!check(frame.next == frame.end, "Trace contains opcodes after execution halted"))
+                        return false;
+                    trace_stack.pop_back();
+                    return true;
+                }
 
             public:
                 zkevm_vmtrace_trace_checker(vmtrace_block_loader *_loader) :
@@ -340,133 +356,118 @@ namespace nil {
                     zkevm_basic_evm::start_transaction();
                     if (!execution_status)
                         return;
-                    current_tx_ptree = loader->get_tx_list(tx_order);
-                    tx_trace_tree = loader->get_tx_trace_tree(tx_order);
-
-                    std::vector<boost::property_tree::ptree> opcode_trace;
-                    if (tx_trace_tree.get_child_optional("vmTrace.ops")) {
-                        for (auto &[k, v] : tx_trace_tree.get_child("vmTrace.ops")) {
-                            opcode_trace.push_back(v);
-                        }
-                    }
-                    trace_stack.push_back({opcode_trace, 0});
+                    begin_frame(loader->get_tx_trace_tree(tx_order), "vmTrace.ops");
                 }
 
-                virtual void start_call() override {
+                void start_call() override {
                     BOOST_LOG_TRIVIAL(trace) << "START CALL " << call_id;
-                    boost::property_tree::ptree opcode_description =
-                        trace_stack.back().first[trace_stack.back().second];
-
-                    std::vector<boost::property_tree::ptree> opcode_trace;
-                    if (opcode_description.get_child_optional("sub.ops")) {
-                        for (auto &v : opcode_description.get_child("sub.ops")) {
-                            opcode_trace.push_back(v.second);
-                        }
-                    }
-                    BOOST_LOG_TRIVIAL(trace) << "Trace size " << opcode_trace.size();
-                    trace_stack.push_back({opcode_trace, 0});
-
+                    trace_stack.back().entered_child = true;
+                    begin_frame(trace_stack.back().next->second, "sub.ops");
                     zkevm_basic_evm::start_call();
-                    if (!execution_status)
-                        return;
-                }
-
-                virtual void blockhash() override {
-                    BOOST_LOG_TRIVIAL(trace)
-                        << "Blockhash correct value " << std::hex << last_opcode_push.back() << std::dec;
-                    zkevm_basic_evm::blockhash();
                 }
 
                 void execute_opcode() override {
-                    if (trace_stack.back().second >= trace_stack.back().first.size()) {
-                        is_end_call = true;
-                        return;
-                    }
+                    check_opcode([this] { zkevm_basic_evm::execute_opcode(); });
+                }
 
-                    std::size_t index = 0;
-                    const boost::property_tree::ptree &opcode_description =
-                        trace_stack.back().first[trace_stack.back().second];
-
-                    std::string indent;
-                    for (std::size_t i = 1; i < depth; i++)
-                        indent += "\t";
-                    BOOST_LOG_TRIVIAL(debug)
-                        << indent
-                        << opcode_from_number(opcode_number_from_str(opcode_description.get_child("op").data()))
-                        << " tx_order = " << tx_order << " call_order = " << call_id << " pc = " << pc
-                        << " gas = " << gas << " call_context_address = " << std::hex << call_context_address
-                        << std::dec;
-
-                    if (!check_equal<std::size_t>(pc, atoi(opcode_description.get_child("pc").data().c_str()),
-                                                  "Wrong pc "))
-                        return;
-                    if (!check(pc == bytecode.size() || (pc < bytecode.size()),
-                               "Wrong pc= " + std::to_string(pc) +
-                                   " bytecode.size = " + std::to_string(bytecode.size())))
-                        return;
-                    if (pc == bytecode.size())
-                        if (!check(opcode_description.get_child("op").data() == "STOP",
-                                   "Not enough STOP opcode in the trace"))
-                            return;
-                    if (pc < bytecode.size())
-                        if (!check(bytecode[pc] == opcode_number_from_str(opcode_description.get_child("op").data()),
-                                   "Wrong opcode= " + std::to_string(opcode_from_number(bytecode[pc])) +
-                                       " trace opcode = " + opcode_description.get_child("op").data())) {
-                            BOOST_LOG_TRIVIAL(trace)
-                                << "Bytecode = " << std::hex << byte_vector_to_sparse_hex_string(bytecode) << std::dec;
-                            return;
-                        }
-
-                    bool should_be_error = false;
-                    last_opcode_push.clear();
-                    last_opcode_memory.clear();
-                    last_opcode_gas_cost = 0;
-                    if (opcode_description.get_child("ex").data() == "null") {
-                        should_be_error = true;
+                void exceptional_halt(zkevm_opcode reason) override {
+                    // Stack and gas checks may halt before execute_opcode is entered.
+                    trace_stack.back().exceptional = true;
+                    if (trace_stack.back().executing) {
+                        zkevm_basic_evm::exceptional_halt(reason);
                     } else {
-                        if (opcode_description.get_child_optional("ex.push"))
-                            last_opcode_push = zkevm_word_vector_from_ptree(opcode_description.get_child("ex.push"));
-                        if (opcode_description.get_child_optional("ex.mem.data")) {
-                            last_opcode_memory =
-                                byte_vector_from_hex_string(opcode_description.get_child("ex.mem.data").data(), 2);
-                        }
-                        if (opcode_description.get_child_optional("ex.mem.off"))
-                            last_opcode_mem_offset =
-                                opcode_description.get_child_optional("ex.mem.off") ?
-                                    atoi(opcode_description.get_child("ex.mem.off").data().c_str()) :
-                                    0;
-
-                        last_opcode_gas_cost = atoi(opcode_description.get_child("cost").data().c_str());
-                        last_opcode_gas_used = atoi(opcode_description.get_child("ex.used").data().c_str());
+                        check_opcode([&] { zkevm_basic_evm::exceptional_halt(reason); });
                     }
+                }
 
-                    zkevm_basic_evm::execute_opcode();
-
-                    if (!execution_status)
-                        return;
-                    if (opcode_description.get_child("ex").data() != "null") {
-                        if (!check_equal<std::size_t>(gas, atoi(opcode_description.get_child("ex.used").data().c_str()),
-                                                      "Wrong gas "))
+                template<typename Execute>
+                void check_opcode(Execute execute) {
+                    if (trace_stack.back().next == trace_stack.back().end) {
+                        // Clients may omit the implicit STOP after falling off the bytecode.
+                        if (pc >= bytecode.size()) {
+                            execute();
                             return;
+                        }
+                        // Erigon also omits a terminal INVALID. Execute the actual byte and verify the failure.
+                        if (!check(bytecode[pc] == 0xfe, "Execution reached an opcode missing from the trace"))
+                            return;
+                        auto &frame = trace_stack.back();
+                        frame.executing = true;
+                        execute();
+                        frame.executing = false;
+                        if (!check(frame.exceptional && is_end_call && call_status == 0 && gas == 0,
+                                   "Omitted INVALID did not halt exceptionally"))
+                            return;
+                        if (trace_stack.size() == 1) {
+                            const auto &record = loader->get_tx_list(tx_order);
+                            if (const auto receipt = record.get_optional<std::string>("receipt.status")) {
+                                if (!check(zkevm_word_from_string(*receipt) == 0,
+                                           "INVALID disagrees with receipt status"))
+                                    return;
+                            }
+                            if (const auto call = record.get_child_optional("execution_trace.call_trace")) {
+                                check(call->get<std::string>("error", "").find("invalid opcode") != std::string::npos,
+                                      "INVALID disagrees with call trace");
+                            }
+                        }
+                        return;
                     }
-                    if (!check(last_opcode_push.size() <= stack.size(), "Too small stack size"))
+
+                    const auto &op = trace_stack.back().next->second;
+                    const auto &name = op.get_child("op").data();
+                    BOOST_LOG_TRIVIAL(debug)
+                        << opcode_from_number(current_opcode) << " tx_order = " << tx_order
+                        << " call_order = " << call_id << " pc = " << pc << " gas = " << gas
+                        << " call_context_address = " << std::hex << call_context_address << std::dec;
+                    if (!check_equal(pc, op.get<std::size_t>("pc"), "Wrong pc"))
                         return;
-                    if (!check(last_opcode_memory.size() <= memory.size(), "Too small memory size"))
-                        return;
-                    if (!check_memory())
-                        return;
-                    if (!check_stack())
+                    // EIP-4399 renamed DIFFICULTY to PREVRANDAO without changing byte 0x44.
+                    const bool matches = opcode_to_string(opcode_from_number(current_opcode)) == name ||
+                                         (current_opcode == 0x44 && name == "PREVRANDAO");
+                    if (!check(matches, "Wrong opcode in trace: " + name))
                         return;
 
+                    trace_stack.back().executing = true;
+                    trace_stack.back().entered_child = false;
+                    execute();
                     if (!execution_status)
                         return;
-                    trace_stack.back().second++;
+                    auto &frame = trace_stack.back();
+                    frame.executing = false;
+                    const auto sub = op.get_child_optional("sub.ops");
+                    if (!check(!sub || sub->empty() || frame.entered_child, "Trace contains an unexecuted child frame"))
+                        return;
+                    const auto &ex = op.get_child("ex");
+                    if (!check((ex.data() == "null") == frame.exceptional, "Opcode exception disagrees with trace"))
+                        return;
+                    if (!frame.exceptional) {
+                        if (!check(bool(op.get_optional<std::size_t>("cost")), "Missing opcode gas cost"))
+                            return;
+                        if (!check_equal(gas, ex.get<std::size_t>("used"), "Wrong gas"))
+                            return;
+                        if (const auto pushed = ex.get_child_optional("push")) {
+                            const auto words = zkevm_word_vector_from_ptree(*pushed);
+                            if (!check(words.size() <= stack.size() &&
+                                           std::equal(words.rbegin(), words.rend(), stack.rbegin()),
+                                       "Wrong stack"))
+                                return;
+                        }
+                        if (const auto data = ex.get_optional<std::string>("mem.data")) {
+                            const auto bytes = byte_vector_from_hex_string(*data, 2);
+                            const auto offset = ex.get<std::size_t>("mem.off");
+                            if (!check(offset <= memory.size() && bytes.size() <= memory.size() - offset &&
+                                           std::equal(bytes.begin(), bytes.end(), memory.begin() + offset),
+                                       "Wrong memory"))
+                                return;
+                        }
+                    }
+                    ++frame.next;
                 }
 
                 virtual void end_call() override {
                     BOOST_LOG_TRIVIAL(trace) << "END CALL " << call_id;
-                    trace_stack.back().first.clear();
-                    trace_stack.pop_back();
+                    if (!finish_frame())
+                        return;
                     zkevm_basic_evm::end_call();
                     if (!execution_status)
                         return;
@@ -475,10 +476,11 @@ namespace nil {
 
                 void end_transaction() override {
                     BOOST_LOG_TRIVIAL(trace) << "END transaction" << std::endl << std::endl;
+                    if (!finish_frame())
+                        return;
                     zkevm_basic_evm::end_transaction();
                     if (!execution_status)
                         return;
-                    trace_stack.pop_back();
                     tx_order++;
                     call_id++;
                 }
@@ -489,48 +491,6 @@ namespace nil {
                     if (!execution_status)
                         return;
                     BOOST_LOG_TRIVIAL(trace) << "END BLOCK";
-                }
-
-            protected:
-                bool check_memory() {
-                    bool is_equal = true;
-                    for (std::size_t i = 0; i < last_opcode_memory.size(); i++) {
-                        if (last_opcode_memory[i] != memory[last_opcode_mem_offset + i]) {
-                            is_equal = false;
-                            break;
-                        }
-                    }
-                    if (is_equal)
-                        return true;
-                    execution_status = false;
-                    error_message = "Wrong memory";
-                    BOOST_LOG_TRIVIAL(error) << error_message;
-                    BOOST_LOG_TRIVIAL(trace)
-                        << "Our piece size " << last_opcode_memory.size() << " :"
-                        << byte_vector_to_sparse_hex_string(memory, last_opcode_mem_offset, last_opcode_memory.size());
-                    BOOST_LOG_TRIVIAL(trace) << "Trace size     " << last_opcode_memory.size() << " :"
-                                             << byte_vector_to_sparse_hex_string(last_opcode_memory);
-                    return is_equal;
-                }
-                bool check_stack() {
-                    bool is_equal = true;
-                    for (std::size_t i = 0; i < last_opcode_push.size(); i++) {
-                        if (last_opcode_push[i] != stack[stack.size() - last_opcode_push.size() + i]) {
-                            is_equal = false;
-                            break;
-                        }
-                    }
-                    if (is_equal)
-                        return true;
-                    execution_status = false;
-                    error_message = "Wrong stack";
-                    BOOST_LOG_TRIVIAL(error) << error_message;
-                    for (std::size_t i = 0; i < last_opcode_push.size(); i++) {
-                        BOOST_LOG_TRIVIAL(trace)
-                            << "\t" << std::hex << stack[stack.size() - last_opcode_push.size() + i] << " "
-                            << last_opcode_push[i] << std::dec;
-                    }
-                    return is_equal;
                 }
             };
         }    // namespace bbf

@@ -30,7 +30,7 @@
 
 #include <nil/blueprint/bbf/components/algebra/fields/non_native/add_sub_mod_p.hpp>
 #include <nil/blueprint/bbf/components/algebra/fields/non_native/check_mod_p.hpp>
-#include <nil/blueprint/bbf/components/algebra/fields/non_native/flexible_multiplication.hpp>
+#include <nil/blueprint/bbf/components/algebra/fields/non_native/multiplication.hpp>
 #include <nil/blueprint/bbf/components/detail/allocate_public_input_chunks.hpp>
 #include <nil/blueprint/bbf/components/detail/range_check_multi.hpp>
 #include <nil/blueprint/bbf/generic.hpp>
@@ -88,7 +88,7 @@ namespace nil {
                         return {witness, public_inputs, constants, rows};
                     }
 
-                    static void allocate_public_inputs(context_type& ctx, input_type& input, std::size_t num_chunks,
+                    static void allocate_public_inputs(context_type &ctx, input_type &input, std::size_t num_chunks,
                                                        std::size_t bit_size_chunk) {
                         AllocatePublicInputChunks allocate_chunks(ctx, num_chunks);
                         std::size_t row = 0;
@@ -101,7 +101,7 @@ namespace nil {
                         ctx.allocate(input.zero, 0, row++, column_type::public_input);
                     }
 
-                    ec_incomplete_add(context_type& context_object, const input_type& input, std::size_t num_chunks,
+                    ec_incomplete_add(context_type &context_object, const input_type &input, std::size_t num_chunks,
                                       std::size_t bit_size_chunk, bool make_links = true) :
                         generic_component<FieldType, stage>(context_object) {
                         using integral_type = typename FieldType::integral_type;
@@ -115,13 +115,13 @@ namespace nil {
                         using Substraction_Mod_P =
                             typename bbf::components::add_sub_mod_p<FieldType, stage, NonNativeFieldType, false>;
                         using Multiplication_Mod_P =
-                            typename bbf::components::flexible_multiplication<FieldType, stage, NonNativeFieldType>;
+                            typename bbf::components::multiplication<FieldType, stage, NonNativeFieldType>;
 
                         std::vector<TYPE> LAMBDA(num_chunks);
                         std::vector<TYPE> XR(num_chunks);
                         std::vector<TYPE> YR(num_chunks);
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             non_native_integral_type pow = 1;
                             NON_NATIVE_TYPE xP = 0, yP = 0, xQ = 0, yQ = 0;
 
@@ -246,7 +246,6 @@ namespace nil {
                 public:
                     using Base::Base;
                 };
-
             }    // namespace components
         }    // namespace bbf
     }    // namespace blueprint

@@ -83,7 +83,7 @@ public:
     }
 
     byte_string(const std::string &src) {
-        assert(!(src.size() % 2));
+        BOOST_REQUIRE_EQUAL(src.size() % 2, 0u);
         // const unsigned char* src = static_cast<const unsigned char*>(vsrc);
         s_.resize(src.size() / 2);
         unsigned int j = 0;

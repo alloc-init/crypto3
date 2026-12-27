@@ -73,9 +73,9 @@ namespace nil {
                 const data_type &get_data() const {
                     return input;
                 }
+
                 data_type input;
             };
-
         }    // namespace bbf
     }    // namespace blueprint
 }    // namespace nil

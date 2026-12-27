@@ -67,7 +67,7 @@ def main():
     native_selection = check('native-fresh', native, native_options)
     check('native-reconfigure', native, native_options)
     command('native-run', ['ctest', '--test-dir', str(native), '-R', '^small_prime_feature_consumer$',
-                           '--output-on-failure'])
+                           '--no-tests=error', '--output-on-failure'])
 
     x86 = platform.machine().lower() in ('x86_64', 'amd64')
     architecture = []
@@ -134,7 +134,7 @@ def main():
         tests = json.loads((logs / 'native-tests-list.stdout.log').read_text())['tests']
         if {test['name'] for test in tests} != set(targets):
             raise RuntimeError('the focused tests were not registered')
-        command('native-tests-run', ['ctest', '--test-dir', str(native), '-R', pattern, '--output-on-failure'])
+        command('native-tests-run', ['ctest', '--test-dir', str(native), '-R', pattern, '--no-tests=error', '--output-on-failure'])
     print('All requested checks passed. Simulated and cross targets were compile-only.', flush=True)
 
 

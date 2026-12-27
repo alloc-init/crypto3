@@ -54,12 +54,13 @@ namespace nil::blueprint::bbf::zkevm_small_field {
     template<typename FieldType>
     class zkevm_state_vars {
     public:
-        using TYPE = typename generic_component<FieldType, GenerationStage::CONSTRAINTS>::TYPE;
+        using TYPE = typename generic_component<FieldType, GenerationStage::constraints>::TYPE;
 
-        zkevm_state_vars(const std::vector<state_vars<FieldType, GenerationStage::CONSTRAINTS>> &_states,
+        zkevm_state_vars(const std::vector<state_vars<FieldType, GenerationStage::constraints>> &_states,
                          std::size_t size) {
             state.assign(_states.begin() + 1, _states.begin() + size + 2);
         }
+
         TYPE tx_hash(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].tx_hash;
@@ -72,22 +73,27 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             // BOOST_ASSERT(row < state.size() - 1);
             return state[row].pc;
         }
+
         TYPE gas(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].gas;
         }
+
         TYPE rw_counter(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].rw_counter;
         }
+
         TYPE bytecode_id(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].bytecode_id;
         }
+
         TYPE opcode(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].opcode;
         }
+
         TYPE additional_input(std::size_t row) const {
             BOOST_ASSERT(row < state.size() - 1);
             return state[row].additional_input;
@@ -113,18 +119,23 @@ namespace nil::blueprint::bbf::zkevm_small_field {
         TYPE pc_next() const {
             return state[state.size() - 1].pc;
         }
+
         TYPE gas_next() const {
             return state[state.size() - 1].gas;
         }
+
         TYPE rw_counter_next() const {
             return state[state.size() - 1].rw_counter;
         }
+
         TYPE bytecode_id_next() const {
             return state[state.size() - 1].bytecode_id;
         }
+
         TYPE opcode_next() const {
             return state[state.size() - 1].opcode;
         }
+
         TYPE stack_size_next() const {
             return state[state.size() - 1].stack_size;
         }    // BEFORE opcode
@@ -132,6 +143,6 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             return state[state.size() - 1].memory_size;
         }    // BEFORE opcode
     protected:
-        std::vector<state_vars<FieldType, GenerationStage::CONSTRAINTS>> state;
+        std::vector<state_vars<FieldType, GenerationStage::constraints>> state;
     };
 }    // namespace nil::blueprint::bbf::zkevm_small_field

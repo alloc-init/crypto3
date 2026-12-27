@@ -35,7 +35,6 @@ namespace nil {
     namespace crypto3 {
         namespace blueprint {
             namespace components {
-
                 template<typename FieldType>
                 class digest_selector_component : public component<FieldType> {
                 public:
@@ -65,6 +64,7 @@ namespace nil {
                                 is_right, right.bits[i] - left.bits[i], input.bits[i] - left.bits[i]));
                         }
                     }
+
                     void generate_assignments() {
                         is_right.evaluate(this->bp);
 

@@ -42,7 +42,6 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             enum bit_shift_mode {
                 LEFT,
                 RIGHT,
@@ -60,7 +59,6 @@ namespace nil {
             template<typename BlueprintFieldType>
             class bit_shift_constant<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
                 static std::size_t rows_amount_internal(std::size_t witness_amount, std::size_t bits_amount,
                                                         std::size_t shift, bit_shift_mode mode) {
                     return decomposition_component_type::get_rows_amount(witness_amount, bits_amount,

@@ -43,14 +43,12 @@
 namespace nil {
     namespace blueprint {
         namespace components {
-
             template<typename ArithmetizationType, typename FieldType, typename NonNativePolicyType>
             class reduction;
 
             template<typename BlueprintFieldType>
             class reduction<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>, BlueprintFieldType,
                             basic_non_native_policy<BlueprintFieldType>> : public plonk_component<BlueprintFieldType> {
-
                 using operating_field_type = crypto3::algebra::fields::curve25519_scalar_field;
                 using non_native_policy_type = basic_non_native_policy<BlueprintFieldType>;
 
@@ -132,7 +130,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_reduction<BlueprintFieldType>::input_type instance_input,
                 const std::uint32_t start_row_index) {
-
                 using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
 
                 std::size_t row = start_row_index;
@@ -245,7 +242,6 @@ namespace nil {
                                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                                const typename plonk_reduction<BlueprintFieldType>::input_type &instance_input) {
-
                 using var = typename plonk_reduction<BlueprintFieldType>::var;
 
                 auto L = 0x1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed_cppui_modular512;
@@ -339,7 +335,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_reduction<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_reduction<BlueprintFieldType>::var;
 
                 std::size_t row = start_row_index;
@@ -361,7 +356,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_reduction<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::array<std::size_t, 2> selector_indices = generate_gates(component, bp, assignment, instance_input);
 
                 assignment.enable_selector(selector_indices[0], start_row_index + 1);
@@ -371,7 +365,6 @@ namespace nil {
 
                 return typename plonk_reduction<BlueprintFieldType>::result_type(component, start_row_index);
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

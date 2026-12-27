@@ -65,7 +65,7 @@ namespace nil::blueprint::bbf::zkevm_small_field {
             TYPE range_hi;
             TYPE diff_lo;
             TYPE diff_inv;
-            if constexpr (stage == GenerationStage::ASSIGNMENT) {
+            if constexpr (stage == GenerationStage::assignment) {
                 auto diff = (a > b) ? a - b : b - a;
                 diff_lo = diff.to_integral() % 0x10000;
                 diff_hi = diff.to_integral() / 0x10000;

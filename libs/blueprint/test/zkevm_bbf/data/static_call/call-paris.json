@@ -1,0 +1,85 @@
+{
+  "reference": "py-evm 0.10.0b4 ParisVM",
+  "address": "4e371304a33213473dc41f1825b7f3ceb33841a6",
+  "gas_limit": 1000000,
+  "cases": [
+    {
+      "name": "self-return",
+      "bytecode": "36602d5760a760005360016001600160006000734e371304a33213473dc41f1825b7f3ceb33841a6611388f1005b60003560005260016000f3",
+      "keccak": "f6ad4419a89b90482e3fb3e83a920ce61010960950cd6ef5b3452552de48cd9c",
+      "pc": 43,
+      "gas_before": 978952,
+      "forwarded": 5000,
+      "resumed_gas": 978815,
+      "success": true,
+      "return_size": 1,
+      "arguments": "a7",
+      "copied": "a7"
+    },
+    {
+      "name": "self-revert",
+      "bytecode": "36602d5760a760005360016001600160006000734e371304a33213473dc41f1825b7f3ceb33841a6611388f1005b60003560005260016000fd",
+      "keccak": "bad50a7d08fc48259eb34d6f857bfedb925ad352e684e15a0a5d5eba0e7b84e9",
+      "pc": 43,
+      "gas_before": 978952,
+      "forwarded": 5000,
+      "resumed_gas": 978815,
+      "success": false,
+      "return_size": 1,
+      "arguments": "a7",
+      "copied": "a7"
+    },
+    {
+      "name": "self-return-clipped",
+      "bytecode": "36602d5760a760005360016001600160006000734e371304a33213473dc41f1825b7f3ceb33841a6611388f1005b60003560005260026000f3",
+      "keccak": "19e3f56b15f28b32a60435c5225cf1c1dd4f53c79888aa2e98989610cb9d918d",
+      "pc": 43,
+      "gas_before": 978952,
+      "forwarded": 5000,
+      "resumed_gas": 978815,
+      "success": true,
+      "return_size": 2,
+      "arguments": "a7",
+      "copied": "a7"
+    },
+    {
+      "name": "identity-capped-gas",
+      "bytecode": "3660575760a7600053600160016001600060007fffffffffffffffffffffffff00000000000000000000000000000000000000047ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff1005b00",
+      "keccak": "01f0d444045c09c9d4db8dafde981582da8c9dc861984a0498dea16f5b557118",
+      "pc": 85,
+      "gas_before": 978952,
+      "forwarded": 963558,
+      "resumed_gas": 978834,
+      "success": true,
+      "return_size": 1,
+      "arguments": "a7",
+      "copied": "a7"
+    },
+    {
+      "name": "identity",
+      "bytecode": "36602d5760a760005360016001600160006000730000000000000000000000000000000000000004610012f1005b00",
+      "keccak": "82f87d8345aed13c665830c26d52a2f77a23ec374ab53b570585caa061406ba2",
+      "pc": 43,
+      "gas_before": 978952,
+      "forwarded": 18,
+      "resumed_gas": 978834,
+      "success": true,
+      "return_size": 1,
+      "arguments": "a7",
+      "copied": "a7"
+    },
+    {
+      "name": "identity-oog",
+      "bytecode": "36602d5760a760005360016001600160006000730000000000000000000000000000000000000004610011f1005b00",
+      "keccak": "22e5dfaf372f2a2db15dce2b72fd4ca827a347c92f45611ae5aee0cf18fc5ce4",
+      "pc": 43,
+      "gas_before": 978952,
+      "forwarded": 17,
+      "resumed_gas": 978835,
+      "success": false,
+      "return_size": 0,
+      "arguments": "a7",
+      "copied": ""
+    }
+  ]
+}

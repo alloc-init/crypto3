@@ -63,12 +63,14 @@ BOOST_AUTO_TEST_CASE(minimal_math) {
     max_sizes.max_keccak_blocks = 3;
     max_sizes.max_bytecode = 300;
     max_sizes.max_mpt = 0;
-    max_sizes.max_rw = 1000;    // Doesn't matter for small fields
+    max_sizes.max_rw = 1000;
 
     max_sizes.max_copy_events = 70;
     max_sizes.max_copy = 100;
     max_sizes.max_zkevm_rows = 400;
     max_sizes.max_zkevm_small_field_rows = 250;    // Used also for rw8, rw256
+    max_sizes.max_small_field_read_write_rows = max_sizes.max_rw;
+    max_sizes.max_small_field_call_copy_rows = max_sizes.max_copy;
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 100;
@@ -102,9 +104,11 @@ BOOST_AUTO_TEST_CASE(call_counter) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
+    expect_execution_rejections(max_sizes, zkevm_opcode::CALL, zkevm_opcode::LOG1, 2);
     if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        // circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-s");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -130,9 +134,11 @@ BOOST_AUTO_TEST_CASE(delegatecall_counter) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
+    expect_execution_rejections(max_sizes, zkevm_opcode::CALL, zkevm_opcode::DELEGATECALL, 2);
     if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        // circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-s");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -158,9 +164,11 @@ BOOST_AUTO_TEST_CASE(staticcall) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
+    expect_execution_rejections(max_sizes, zkevm_opcode::STATICCALL, zkevm_opcode::STATICCALL, 1);
     if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        // circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-s");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -244,9 +252,11 @@ BOOST_AUTO_TEST_CASE(call_keccak) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
+    expect_execution_rejections(max_sizes, zkevm_opcode::CALL, zkevm_opcode::CALLDATACOPY, 1);
     if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        // circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-s");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -329,9 +339,11 @@ BOOST_AUTO_TEST_CASE(try_catch) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
+    expect_execution_rejections(max_sizes, zkevm_opcode::CALL, zkevm_opcode::LOG1, 5);
     if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        // circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-s");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -357,9 +369,11 @@ BOOST_AUTO_TEST_CASE(try_catch2) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
+    expect_execution_rejections(max_sizes, zkevm_opcode::CALL, zkevm_opcode::LOG1, 5);
     if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        // circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-s");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -385,9 +399,11 @@ BOOST_AUTO_TEST_CASE(try_catch_cold) {
     max_sizes.max_exp_rows = 500;
     max_sizes.max_state = 500;
 
+    expect_execution_rejections(max_sizes, zkevm_opcode::CALL, zkevm_opcode::LOG1, 5);
     if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        // circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-s");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -511,7 +527,6 @@ BOOST_AUTO_TEST_CASE(modular) {
     complex_test<big_field_type, small_field_extension_type>("modular.json", max_sizes);
 }
 
-// May be tested when block loader will be updated
 BOOST_AUTO_TEST_CASE(precompiles) {
     l1_size_restrictions max_sizes;
 
@@ -519,15 +534,17 @@ BOOST_AUTO_TEST_CASE(precompiles) {
     max_sizes.max_bytecode = 1000;
     max_sizes.max_mpt = 0;
     max_sizes.max_rw = 5000;
-    max_sizes.max_copy = 500;
+    max_sizes.max_copy = 2 * 896;    // Source and destination rows for the trace's 896 copied bytes.
     max_sizes.max_copy_events = 70;
     max_sizes.max_zkevm_rows = 4000;
     max_sizes.max_exponentiations = 10;
     max_sizes.max_exp_rows = 100;
 
+    expect_execution_rejections(max_sizes, zkevm_opcode::STATICCALL, zkevm_opcode::STATICCALL, 4);
     if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        // circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-s");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -629,6 +646,8 @@ BOOST_AUTO_TEST_CASE(codecopy_overflow) {
     max_sizes.max_mpt = 0;
     max_sizes.max_rw = 2000;
     max_sizes.max_copy = 500;
+    max_sizes.max_small_field_read_write_rows = max_sizes.max_rw;
+    max_sizes.max_small_field_call_copy_rows = max_sizes.max_copy;
     max_sizes.max_copy_events = 70;
     max_sizes.max_zkevm_rows = 500;
     max_sizes.max_exponentiations = 50;
@@ -662,9 +681,11 @@ BOOST_AUTO_TEST_CASE(transient_storage) {
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
 
+    expect_execution_rejections(max_sizes, zkevm_opcode::EXTCODESIZE, zkevm_opcode::EXTCODESIZE, 4);
     if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
-        // circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-s");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -689,8 +710,11 @@ BOOST_AUTO_TEST_CASE(transient_storage_revert) {
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
 
+    expect_execution_rejections(max_sizes, zkevm_opcode::EXTCODESIZE, zkevm_opcode::EXTCODESIZE, 6);
     if (circuits_to_run.empty()) {
         circuits_to_run.insert("zkevm");
+        circuits_to_run.insert("zkevm-wide");
+        circuits_to_run.insert("zkevm-s");
         circuits_to_run.insert("rw");
         circuits_to_run.insert("bytecode");
         circuits_to_run.insert("copy");
@@ -735,13 +759,20 @@ BOOST_AUTO_TEST_CASE(call_large_memory_key) {
     max_sizes.max_keccak_blocks = 50;
     max_sizes.max_bytecode = 4500;
     max_sizes.max_mpt = 0;
-    max_sizes.max_rw = 10000;
-    max_sizes.max_copy = 500;
+    max_sizes.max_rw = 14000;
+    max_sizes.max_copy = 800;
     max_sizes.max_copy_events = 70;
     max_sizes.max_zkevm_rows = 4000;
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
     max_sizes.max_zkevm_small_field_rows = 6500;
+
+    max_sizes.max_small_field_read_write_rows = max_sizes.max_rw;
+    max_sizes.max_small_field_exponentiation_steps = 8;
+    max_sizes.max_small_field_call_frames = 8;
+    max_sizes.max_small_field_call_copy_rows = max_sizes.max_copy;
+    max_sizes.prove_small_field_memory_oog = true;
+    expected_memory_fault = zkevm_opcode::error_mload;
 
     if (circuits_to_run.empty()) {
         // circuits_to_run.insert("zkevm");       // Previous version doesn't support large memory keys
@@ -763,13 +794,20 @@ BOOST_AUTO_TEST_CASE(call_large_mstore_key) {
     max_sizes.max_keccak_blocks = 50;
     max_sizes.max_bytecode = 8000;
     max_sizes.max_mpt = 0;
-    max_sizes.max_rw = 10000;
+    max_sizes.max_rw = 12500;
     max_sizes.max_copy = 500;
     max_sizes.max_copy_events = 70;
     max_sizes.max_zkevm_rows = 4000;
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
     max_sizes.max_zkevm_small_field_rows = 6000;
+
+    max_sizes.max_small_field_read_write_rows = max_sizes.max_rw;
+    max_sizes.max_small_field_exponentiation_steps = 8;
+    max_sizes.max_small_field_call_frames = 8;
+    max_sizes.max_small_field_call_copy_rows = max_sizes.max_copy;
+    max_sizes.prove_small_field_memory_oog = true;
+    expected_memory_fault = zkevm_opcode::error_mstore;
 
     if (circuits_to_run.empty()) {
         // circuits_to_run.insert("zkevm");       // Previous version doesn't support large memory keys
@@ -791,13 +829,20 @@ BOOST_AUTO_TEST_CASE(call_large_mstore8_key) {
     max_sizes.max_keccak_blocks = 50;
     max_sizes.max_bytecode = 8000;
     max_sizes.max_mpt = 0;
-    max_sizes.max_rw = 10000;
+    max_sizes.max_rw = 12500;
     max_sizes.max_copy = 500;
     max_sizes.max_copy_events = 70;
     max_sizes.max_zkevm_rows = 4000;
     max_sizes.max_exponentiations = 50;
     max_sizes.max_exp_rows = 500;
     max_sizes.max_zkevm_small_field_rows = 6000;
+
+    max_sizes.max_small_field_read_write_rows = max_sizes.max_rw;
+    max_sizes.max_small_field_exponentiation_steps = 8;
+    max_sizes.max_small_field_call_frames = 8;
+    max_sizes.max_small_field_call_copy_rows = max_sizes.max_copy;
+    max_sizes.prove_small_field_memory_oog = true;
+    expected_memory_fault = zkevm_opcode::error_mstore8;
 
     if (circuits_to_run.empty()) {
         // circuits_to_run.insert("zkevm");       // Previous version doesn't support large memory keys

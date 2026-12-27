@@ -31,6 +31,8 @@
 #include <cstddef>
 #include <functional>
 #include <algorithm>
+#include <stdexcept>
+#include <utility>
 
 #include <nil/crypto3/zk/snark/arithmetization/plonk/constraint_system.hpp>
 
@@ -54,7 +56,6 @@
 namespace nil {
     namespace blueprint {
         namespace bbf {
-
             template<typename FieldType, template<typename, GenerationStage stage> class Component,
                      typename... ComponentStaticInfoArgs>
             class circuit_builder {
@@ -63,7 +64,6 @@ namespace nil {
             public:
                 circuit_builder(std::size_t witnesses, std::size_t public_inputs, std::size_t user_constants,
                                 std::size_t rows, ComponentStaticInfoArgs... component_static_info_args) {
-
                     static_info_args_storage = {component_static_info_args...};
                     prepare_circuit_parameters(witnesses, public_inputs, user_constants, rows);
                 }
@@ -77,24 +77,25 @@ namespace nil {
 
                 // query component for minimal requirements
                 circuit_builder(ComponentStaticInfoArgs... component_static_info_args) {
-                    using generator = Component<FieldType, GenerationStage::CONSTRAINTS>;
                     static_info_args_storage = {component_static_info_args...};
-                    typename generator::table_params min_params =
-                        std::apply(generator::get_minimal_requirements, static_info_args_storage);
-                    prepare_circuit_parameters(
-                        min_params.witnesses,
-                        std::max(min_params.public_inputs, std::size_t(1)),    // assure at least 1 PI column is present
-                        min_params.constants,
-                        min_params.rows);
+                    const auto min_params = component_requirements();
+                    prepare_circuit_parameters(min_params.witnesses,
+                                               std::max(min_params.public_inputs, std::size_t(1)),
+                                               // assure at least 1 PI column is present
+                                               min_params.constants,
+                                               min_params.rows);
                 }
 
             private:
+                auto component_requirements() {
+                    using generator = Component<FieldType, GenerationStage::constraints>;
+                    return std::apply([](auto &...args) { return generator::get_minimal_requirements(args...); },
+                                      static_info_args_storage);
+                }
+
                 void prepare_circuit_parameters(std::size_t witnesses, std::size_t public_inputs,
                                                 std::size_t user_constants, std::size_t rows) {
-                    using generator = Component<FieldType, GenerationStage::CONSTRAINTS>;
-
-                    typename generator::table_params min_params =
-                        std::apply(generator::get_minimal_requirements, static_info_args_storage);
+                    const auto min_params = component_requirements();
                     if (witnesses < min_params.witnesses) {
                         std::stringstream error;
                         error << "Number of witnesses = " << witnesses << " is below the minimal number of witnesses ("
@@ -126,8 +127,8 @@ namespace nil {
                     public_inputs_amount = public_inputs;
                     constants_amount = user_constants;
                     rows_amount = rows;
-                    presets = crypto3::zk::snark::plonk_assignment_table<FieldType>(0, 0, constants_amount,
-                                                                                    0);    // intended extensible
+                    presets = crypto3::zk::snark::plonk_assignment_table<FieldType>(0, 0, constants_amount, 0);
+                    // intended extensible
                     generate_constraints();
                 }
 
@@ -146,10 +147,10 @@ namespace nil {
                 }
 
                 void generate_constraints() {
-                    using generator = Component<FieldType, GenerationStage::CONSTRAINTS>;
+                    using generator = Component<FieldType, GenerationStage::constraints>;
                     using context_type =
                         typename nil::blueprint::bbf::context<FieldType,
-                                                              nil::blueprint::bbf::GenerationStage::CONSTRAINTS>;
+                                                              nil::blueprint::bbf::GenerationStage::constraints>;
                     using constraint_type = crypto3::zk::snark::plonk_constraint<FieldType>;
                     using expression_type = typename constraint_type::base_type;
 
@@ -162,16 +163,23 @@ namespace nil {
 
                     using plonk_lookup_table = nil::crypto3::zk::snark::plonk_lookup_table<FieldType>;
 
+                    constexpr bool reproducible = [] {
+                        if constexpr (requires { generator::reproducible_setup; })
+                            return generator::reproducible_setup;
+                        return false;
+                    }();
                     context_type ctx {
                         crypto3::zk::snark::plonk_table_description<FieldType>(
                             witnesses_amount, public_inputs_amount, constants_amount, 0, rows_amount,
                             std::pow(2, std::ceil(std::log2(rows_amount)))),
-                        rows_amount, 0    // use all rows, start from 0
+                        rows_amount, 0, reproducible    // use all rows, start from 0
                     };
 
                     typename generator::input_type input;
                     std::apply(
-                        generator::allocate_public_inputs,
+                        [](auto &&...args) {
+                            generator::allocate_public_inputs(std::forward<decltype(args)>(args)...);
+                        },
                         std::tuple_cat(std::make_tuple(std::ref(ctx), std::ref(input)), static_info_args_storage));
                     std::make_from_tuple<generator>(
                         std::tuple_cat(std::make_tuple(std::ref(ctx), std::cref(input)), static_info_args_storage));
@@ -179,9 +187,11 @@ namespace nil {
                     // constants
                     auto c_list = ctx.get_constants();
                     // std::cout << "const list size = " << c_list.size() << "\n";
-                    for (std::size_t i = 0; i < c_list.size(); i++) {    // columns
+                    for (std::size_t i = 0; i < c_list.size(); i++) {
+                        // columns
                         // std::cout << "column size = " << c_list[i].size() << "\n";
-                        for (std::size_t j = 0; j < c_list[i].size(); j++) {    // rows
+                        for (std::size_t j = 0; j < c_list[i].size(); j++) {
+                            // rows
                             presets.constant(i, j) = c_list[i][j];
                         }
                     }
@@ -192,7 +202,17 @@ namespace nil {
                     //////////////////////////  Don't use 'ctx' below this line, we just moved it!!!
                     ////////////////////////////////
                     gates_optimizer<FieldType> optimizer(std::move(ctx));
-                    optimized_gates<FieldType> gates = optimizer.optimize_gates();
+                    optimized_gates<FieldType> gates =
+                        reproducible ? optimizer.context_to_gates(true) : optimizer.optimize_gates();
+                    auto selector_order = [&](const auto &groups) {
+                        std::vector<std::size_t> ids;
+                        ids.reserve(groups.size());
+                        for (const auto &[id, data] : groups)
+                            ids.push_back(id);
+                        if constexpr (reproducible)
+                            std::sort(ids.begin(), ids.end());
+                        return ids;
+                    };
 
                     // TODO: replace with PLONK_SPECIAL_SELECTOR_ALL_USABLE_ROWS_SELECTED.
                     row_selector selector_column(usable_rows);
@@ -200,7 +220,8 @@ namespace nil {
                         selector_column.set_row(i);
                     size_t full_selector_id = gates.add_selector(selector_column);
 
-                    for (const auto &[selector_id, data] : gates.constraint_list) {
+                    for (auto selector_id : selector_order(gates.constraint_list)) {
+                        const auto &data = gates.constraint_list.at(selector_id);
                         /*
                         std::cout << "GATE:\n";
                         for(const auto& c : constraints) {
@@ -225,7 +246,6 @@ namespace nil {
                     }
 
                     std::set<std::string> lookup_table_names;
-
                     {
                         auto selector_id = crypto3::zk::snark::PLONK_SPECIAL_SELECTOR_ALL_ROWS_SELECTED;
 
@@ -255,7 +275,8 @@ namespace nil {
                         }
                     }
 
-                    for (const auto &[selector_id, lookup_list] : gates.lookup_constraints) {
+                    for (auto selector_id : selector_order(gates.lookup_constraints)) {
+                        const auto &lookup_list = gates.lookup_constraints.at(selector_id);
                         std::vector<lookup_constraint_type> lookup_gate;
                         for (const auto &single_lookup_constraint : lookup_list) {
                             std::string table_name = single_lookup_constraint.first;
@@ -276,17 +297,21 @@ namespace nil {
                                 merged_lookup_input += lookup_inputs * expression_type(var(selector_id, 0, false,
                                                                                            var::column_type::selector));
                             }
-                            // The table-packing selector skips row zero, but component
-                            // lookups can start there. Keep the original active rows.
-                            row_selector<> active_rows(usable_rows);
-                            for (const auto &[rows, id] : gates.selectors_) {
-                                if (lookups.contains(id)) {
-                                    for (auto row : rows) {
+                            std::cout << "Adding merged lookup input to table #" << table_index << " -> ";
+                            for (const auto &li : merged_lookup_input)
+                                std::cout << li << std::endl;
+
+                            merged_lookup_gate.push_back({table_index, merged_lookup_input});
+                            // Enable a grouped lookup exactly where an original lookup was
+                            // active, including row zero when it belongs to a member.
+                            row_selector<> active_rows(rows_amount);
+                            for (const auto &[rows, selector_id] : gates.selectors_) {
+                                if (lookups.contains(selector_id)) {
+                                    for (const auto row : rows) {
                                         active_rows.set_row(row);
                                     }
                                 }
                             }
-                            merged_lookup_gate.push_back({table_index, merged_lookup_input});
                             bp.add_lookup_gate(gates.add_selector(active_rows), merged_lookup_gate);
                         }
                     }
@@ -325,6 +350,7 @@ namespace nil {
                     std::vector<plonk_lookup_table> bp_lookup_tables(lookup_table_ids.size());
                     std::size_t start_constant_column = presets.constants_amount();
                     std::size_t prev_columns_number = 0;
+                    const std::size_t rows_per_option = usable_rows > 1 ? usable_rows - 1 : 0;
 
                     for (const auto &table_name : ordered_table_names) {
                         const auto &table = lookup_tables.at(table_name);
@@ -347,8 +373,12 @@ namespace nil {
                         std::size_t table_row_shift =
                             table->subtables.size() > 1 ? 0 : table->subtables.begin()->second.begin;
 
-                        if (table_rows_number > usable_rows) {
-                            std::size_t options_number = table_rows_number / usable_rows + 1;
+                        if (table_rows_number > rows_per_option) {
+                            if (rows_per_option == 0) {
+                                throw std::invalid_argument("No usable rows for a static lookup table");
+                            }
+                            // Row zero is excluded by the packed table selector.
+                            const std::size_t options_number = 1 + (table_rows_number - 1) / rows_per_option;
                             start_constant_column += prev_columns_number;
                             std::size_t cur_constant_column = start_constant_column;
                             prev_columns_number = options_number * table_columns_number;
@@ -360,10 +390,6 @@ namespace nil {
                             for (std::size_t i = start_constant_column; i < start_constant_column + prev_columns_number;
                                  i++)
                                 presets.constant(i, usable_rows - 1) = 0;
-
-                            // TODO: shouldn't we do it before we calculate prev_columns_number?
-                            if (table_rows_number % usable_rows == 0)
-                                options_number--;
 
                             std::size_t cur = 0;
                             for (std::size_t i = 0; i < options_number; i++) {
@@ -409,9 +435,9 @@ namespace nil {
                             }
                             start_constant_column = cur_constant_column;
                             continue;
-                        } else if (start_row + table->get_rows_number() < usable_rows) {
-                            prev_columns_number = std::max(prev_columns_number, table->get_columns_number());
-                        } else if (table->get_rows_number() < usable_rows) {
+                        } else if (table_rows_number <= usable_rows - start_row) {
+                            prev_columns_number = std::max(prev_columns_number, table_columns_number);
+                        } else {
                             start_row = 1;
                             start_constant_column += prev_columns_number;
                             prev_columns_number = table_columns_number;
@@ -469,7 +495,7 @@ namespace nil {
                             // std::cout  << "selector for " << subtable_name << " from " << start_row + subtable.begin
                             //            << " to " << start_row + subtable.end << std::endl;
                             for (std::size_t k = subtable.begin; k <= subtable.end; k++) {
-                                selector_column.set_row(start_row + k);
+                                selector_column.set_row(start_row + k - table_row_shift);
                             }
                             std::size_t cur_selector_id = gates.add_selector(selector_column);
 
@@ -517,19 +543,21 @@ namespace nil {
 
             public:
                 std::tuple<crypto3::zk::snark::plonk_assignment_table<FieldType>,
-                           Component<FieldType, GenerationStage::ASSIGNMENT>,
+                           Component<FieldType, GenerationStage::assignment>,
                            crypto3::zk::snark::plonk_table_description<FieldType>>
-                    assign(typename Component<FieldType, GenerationStage::ASSIGNMENT>::input_type input) {
-                    using generator = Component<FieldType, GenerationStage::ASSIGNMENT>;
+                    assign(typename Component<FieldType, GenerationStage::assignment>::input_type input) {
+                    using generator = Component<FieldType, GenerationStage::assignment>;
                     using context_type =
                         typename nil::blueprint::bbf::context<FieldType,
-                                                              nil::blueprint::bbf::GenerationStage::ASSIGNMENT>;
+                                                              nil::blueprint::bbf::GenerationStage::assignment>;
 
                     auto at = get_presets();
                     context_type ctx = context_type(at, rows_amount, 0);    // use all rows, start from 0
 
                     std::apply(
-                        generator::allocate_public_inputs,
+                        [](auto &&...args) {
+                            generator::allocate_public_inputs(std::forward<decltype(args)>(args)...);
+                        },
                         std::tuple_cat(std::make_tuple(std::ref(ctx), std::ref(input)), static_info_args_storage));
 
                     auto component = std::make_from_tuple<generator>(
@@ -547,7 +575,6 @@ namespace nil {
 
                 bool is_satisfied(const crypto3::zk::snark::plonk_assignment_table<FieldType> &assignments,
                                   const satisfiability_check_options &options = {}) {
-
                     if (!constraint_names.empty() && !options.constraint_names) {
                         auto opts_copy = options;
                         opts_copy.constraint_names = &constraint_names;
@@ -585,7 +612,6 @@ namespace nil {
                 crypto3::zk::snark::plonk_assignment_table<FieldType> presets;
                 std::map<uint32_t, std::vector<std::string>> constraint_names;
             };
-
         }    // namespace bbf
     }    // namespace blueprint
 }    // namespace nil

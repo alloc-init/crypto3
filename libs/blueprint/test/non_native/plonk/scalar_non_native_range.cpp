@@ -45,13 +45,16 @@ using namespace nil;
 
 template<typename BlueprintFieldType>
 void test_scalar_non_native_range(std::vector<typename BlueprintFieldType::value_type> public_input,
-                                  const bool expected_to_pass) {
+                                  bool expected_to_pass,
+                                  bool check_proof = TEST_PLONK_COMPONONENT_VERIFY_REAL_PLACEHOLDER_PROOF,
+                                  const std::map<std::pair<std::size_t, std::size_t>,
+                                                 typename BlueprintFieldType::value_type> &patches = {}) {
 
     using ed25519_type = crypto3::algebra::curves::ed25519;
     constexpr std::size_t WitnessColumns = 9;
     constexpr std::size_t PublicInputColumns = 1;
     constexpr std::size_t ConstantColumns = 0;
-    constexpr std::size_t SelectorColumns = 2;
+    constexpr std::size_t SelectorColumns = 4;
     zk::snark::plonk_table_description<BlueprintFieldType> desc = {WitnessColumns, PublicInputColumns, ConstantColumns,
                                                                    SelectorColumns};
     using ArithmetizationType = crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>;
@@ -65,23 +68,30 @@ void test_scalar_non_native_range(std::vector<typename BlueprintFieldType::value
 
     typename component_type::input_type instance_input = {var(0, 0, false, var::column_type::public_input)};
 
-    auto result_check = [public_input](AssignmentType &assignment, typename component_type::result_type &real_res) {
-#ifdef BLUEPRINT_PLONK_PROFILING_ENABLED
-        std::cout << std::hex
-                  << "___________________________________________________________________"
-                     "_____________________\ninput: "
-                  << public_input[0] << std::endl;
-#endif
+    auto result_check = [&](AssignmentType &assignment, typename component_type::result_type &result) {
+        if (expected_to_pass) {
+            using integral_type = typename BlueprintFieldType::integral_type;
+            const integral_type mask = (integral_type(1) << 22) - 1;
+            auto scalar = public_input.at(0).to_integral();
+            for (const auto &limb : result.output) {
+                const integral_type expected = scalar & mask;
+                BOOST_CHECK(var_value(assignment, limb) == typename BlueprintFieldType::value_type(expected));
+                scalar >>= 22;
+            }
+            BOOST_CHECK(scalar == 0);
+        }
     };
 
     component_type component_instance({0, 1, 2, 3, 4, 5, 6, 7, 8}, {}, {});
 
-    if (expected_to_pass) {
-        crypto3::test_component<component_type, BlueprintFieldType, hash_type, Lambda>(
-            component_instance, desc, public_input, result_check, instance_input);
+    if (!patches.empty()) {
+        auto assign = crypto3::generate_patched_assignments<BlueprintFieldType, component_type>(patches);
+        crypto3::test_component_to_fail_custom_assignments<component_type, BlueprintFieldType, hash_type, Lambda>(
+            component_instance, desc, public_input, result_check, assign, instance_input);
     } else {
-        crypto3::test_component_to_fail<component_type, BlueprintFieldType, hash_type, Lambda>(
-            component_instance, desc, public_input, result_check, instance_input);
+        crypto3::test_component_extended<component_type, BlueprintFieldType, hash_type, Lambda>(
+            component_instance, desc, public_input, result_check, instance_input, expected_to_pass,
+            nil::blueprint::connectedness_check_type::type::STRONG, "", check_proof);
     }
 }
 
@@ -96,12 +106,12 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_scalar_range_test0) {
 BOOST_AUTO_TEST_CASE(blueprint_non_native_scalar_range_test1) {
     using field_type = typename crypto3::algebra::curves::pallas::base_field_type;
 
-    typename field_type::integral_type ed25519_scalar_modulus =
-        0x1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed_cppui_modular255;
+    const typename field_type::integral_type ed25519_scalar_modulus =
+        crypto3::algebra::curves::ed25519::scalar_field_type::modulus;
     typename field_type::value_type ones =
         0x0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular255;
 
-    test_scalar_non_native_range<field_type>({typename field_type::value_type(ed25519_scalar_modulus - 1)}, true);
+    test_scalar_non_native_range<field_type>({typename field_type::value_type(ed25519_scalar_modulus - 1)}, true, true);
 
     test_scalar_non_native_range<field_type>({typename field_type::value_type(ones)}, true);
 
@@ -125,6 +135,12 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_scalar_range_test1) {
     }
 }
 
+BOOST_AUTO_TEST_CASE(blueprint_non_native_scalar_range_rejects_changed_limb) {
+    using field_type = crypto3::algebra::curves::pallas::base_field_type;
+    // The low limb is in witness column 1 of the first row.
+    test_scalar_non_native_range<field_type>({1}, false, false, {{{0, 1}, 0}});
+}
+
 BOOST_AUTO_TEST_CASE(blueprint_non_native_scalar_range_test_must_fail) {
     using field_type = crypto3::algebra::curves::pallas::base_field_type;
 
@@ -132,22 +148,16 @@ BOOST_AUTO_TEST_CASE(blueprint_non_native_scalar_range_test_must_fail) {
     boost::random::mt19937 seed_seq;
     rand.seed(seed_seq);
 
-    typename field_type::integral_type ed25519_scalar_modulus =
-        0x1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed_cppui_modular255;
-    typename field_type::extended_integral_type pow_bits = 1u;
-    pow_bits <<= field_type::modulus_bits;
-    typename field_type::integral_type ed25519_scalar_overage =
-        pow_bits - field_type::extended_integral_type(ed25519_scalar_modulus) - 1;
-
-    typename field_type::integral_type overage;
-
-    for (std::size_t i = 0; i < random_tests_amount; i++) {
-        overage = (typename field_type::integral_type(rand().to_integral())) % ed25519_scalar_overage;
-        // Test with numbers larger than modulus must fail.
-        test_scalar_non_native_range<field_type>({typename field_type::value_type(ed25519_scalar_modulus + overage)},
-                                                 false);    // false positive
+    const typename field_type::integral_type modulus = crypto3::algebra::curves::ed25519::scalar_field_type::modulus;
+    const field_type::integral_type invalid_count = field_type::modulus - modulus;
+    test_scalar_non_native_range<field_type>({modulus}, false, true);
+    test_scalar_non_native_range<field_type>({modulus + 1}, false, true);
+    test_scalar_non_native_range<field_type>({(typename field_type::integral_type(1) << 253)}, false);
+    test_scalar_non_native_range<field_type>({field_type::modulus - 1}, false);
+    for (std::size_t i = 0; i < random_tests_amount; ++i) {
+        const field_type::integral_type offset = rand().to_integral() % invalid_count;
+        test_scalar_non_native_range<field_type>({modulus + offset}, false);
     }
-    test_scalar_non_native_range<field_type>({ed25519_scalar_modulus + 1u}, false);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

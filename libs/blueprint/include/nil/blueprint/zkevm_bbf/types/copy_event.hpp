@@ -47,9 +47,11 @@ namespace nil {
                 returndata = 6,
                 zero = 7
             };
+
             std::size_t copy_op_to_num(copy_operand_type copy_op) {
                 return std::size_t(copy_op);
             }
+
             std::string copy_op_to_string(copy_operand_type copy_op) {
                 switch (copy_op) {
                     case copy_operand_type::padding:
@@ -72,6 +74,7 @@ namespace nil {
                         return "unknown";
                 }
             }
+
             static constexpr std::size_t copy_operand_types_amount = 8;
 
             struct copied_data_item {

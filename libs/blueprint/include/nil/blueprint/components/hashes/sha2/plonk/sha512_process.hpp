@@ -30,18 +30,21 @@
 #ifndef CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_SHA512_PROCESS_HPP
 #define CRYPTO3_BLUEPRINT_COMPONENTS_PLONK_SHA512_PROCESS_HPP
 
+#include <algorithm>
+#include <array>
+
 #include <nil/marshalling/algorithms/pack.hpp>
 
 #include <nil/blueprint/blueprint/plonk/circuit.hpp>
 #include <nil/blueprint/blueprint/plonk/assignment.hpp>
 #include <nil/blueprint/component.hpp>
 #include <nil/blueprint/manifest.hpp>
+#include <nil/blueprint/components/algebra/fields/plonk/range_check.hpp>
 #include <nil/blueprint/components/hashes/sha2/plonk/detail/split_functions.hpp>
 
 namespace nil {
     namespace blueprint {
         namespace components {
-
             // Input: [x_0, x_1, x_2] \in Fp
             // Output: [y_0, y_1, y_2] - SHA512 permutation of [x_0, x_1, x_2]
             template<typename ArithmetizationType>
@@ -50,11 +53,11 @@ namespace nil {
             template<typename BlueprintFieldType>
             class sha512_process<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>
                 : public plonk_component<BlueprintFieldType> {
-
             public:
                 using component_type = plonk_component<BlueprintFieldType>;
 
                 using var = typename component_type::var;
+                using range_check_type = plonk_range_check<BlueprintFieldType>;
                 using manifest_type = nil::blueprint::plonk_component_manifest;
 
                 class gate_manifest_type : public component_gate_manifest {
@@ -65,7 +68,9 @@ namespace nil {
                 };
 
                 static gate_manifest get_gate_manifest(std::size_t witness_amount) {
-                    static gate_manifest manifest = gate_manifest(gate_manifest_type());
+                    static gate_manifest manifest =
+                        gate_manifest(gate_manifest_type())
+                            .merge_with(range_check_type::get_gate_manifest(witness_amount, 64));
                     return manifest;
                 }
 
@@ -77,8 +82,15 @@ namespace nil {
                     return manifest;
                 }
 
+                constexpr static std::size_t word_checks_offset = 2 + 6 * 64 + 9 * 80;
+                constexpr static std::size_t sparse_word_rows = 1 + 16;    // Zero prefix, then sixteen nibbles.
+                constexpr static std::array<std::size_t, 4> sparse_lanes = {1, 2, 5, 6};
+                constexpr static std::array<std::size_t, 4> other_lanes = {0, 3, 4, 7};
+                constexpr static std::size_t plain_words_amount = 4 + 8 + 8;
+
                 constexpr static std::size_t get_rows_amount(std::size_t witness_amount) {
-                    return 6 * 64 + 2 + 9 * 80 + 4;
+                    return word_checks_offset + sparse_lanes.size() * sparse_word_rows +
+                           plain_words_amount * range_check_type::get_rows_amount(witness_amount, 64) + 4;
                 }
 
                 constexpr static const std::size_t rounds_amount = 80;
@@ -129,7 +141,8 @@ namespace nil {
                                       0x5fcb6fab3ad6faec_cppui_modular64, 0x6c44198c4a475817_cppui_modular64};
 
                 const std::size_t rows_amount = get_rows_amount(this->witness_amount());
-                constexpr static const std::size_t gates_amount = 10;
+                constexpr static const std::size_t gates_amount = 11;
+                const range_check_type word_range_check;
 
                 struct input_type {
                     std::array<var, 8> input_state;
@@ -143,6 +156,21 @@ namespace nil {
                         return result;
                     }
                 };
+
+                std::array<var, plain_words_amount> words_to_range_check(const input_type &input,
+                                                                         std::size_t start_row) const {
+                    std::array<var, plain_words_amount> words;
+                    for (std::size_t i = 0; i < other_lanes.size(); ++i) {
+                        words[i] = input.input_state[other_lanes[i]];
+                    }
+                    // Bound both the final round's working words and the reduced outputs.
+                    for (std::size_t i = 0; i < 8; ++i) {
+                        const auto row = start_row + rows_amount - 4 + 2 * (i / 4);
+                        words[4 + i] = var(this->W(4 + i % 4), row, false);
+                        words[12 + i] = var(this->W(i % 4), row + 1, false);
+                    }
+                    return words;
+                }
 
                 struct result_type {
                     std::array<var, 8> output_state;
@@ -172,7 +200,8 @@ namespace nil {
                          typename PublicInputContainerType>
                 sha512_process(WitnessContainerType witness, ConstantContainerType constant,
                                PublicInputContainerType public_input) :
-                    component_type(witness, constant, public_input, get_manifest()) {};
+                    component_type(witness, constant, public_input, get_manifest()),
+                    word_range_check(witness, constant, public_input, 64) {};
 
                 sha512_process(std::initializer_list<typename component_type::witness_container_type::value_type>
                                    witnesses,
@@ -180,7 +209,8 @@ namespace nil {
                                    constants,
                                std::initializer_list<typename component_type::public_input_container_type::value_type>
                                    public_inputs) :
-                    component_type(witnesses, constants, public_inputs, get_manifest()) { };
+                    component_type(witnesses, constants, public_inputs, get_manifest()),
+                    word_range_check(witnesses, constants, public_inputs, 64) { };
             };
 
             template<typename BlueprintFieldType>
@@ -188,7 +218,6 @@ namespace nil {
                 sha512_process<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>>;
 
             namespace detail {
-
                 template<typename BlueprintFieldType>
                 void generate_assignments_constant(
                     const plonk_sha512_process<BlueprintFieldType> &component,
@@ -196,7 +225,6 @@ namespace nil {
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                     const typename plonk_sha512_process<BlueprintFieldType>::input_type &instance_input,
                     const std::size_t start_row_index) {
-
                     std::size_t row = start_row_index + 386 + 3;
                     for (std::size_t i = 0; i < 80; i++) {
                         assignment.constant(component.C(0), row + i * 9) =
@@ -209,7 +237,6 @@ namespace nil {
                     const plonk_sha512_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment) {
-
                     using var = typename plonk_sha512_process<BlueprintFieldType>::var;
 
                     typename BlueprintFieldType::integral_type one = 1;
@@ -240,7 +267,6 @@ namespace nil {
                     const plonk_sha512_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment) {
-
                     using var = typename plonk_sha512_process<BlueprintFieldType>::var;
                     typename BlueprintFieldType::integral_type one = 1;
                     auto constraint_1 = var(component.W(0), +1) -
@@ -270,7 +296,6 @@ namespace nil {
                     const plonk_sha512_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment) {
-
                     using var = typename plonk_sha512_process<BlueprintFieldType>::var;
 
                     std::size_t sigma0_selector = generate_sigma0_gates(component, bp, assignment);
@@ -297,7 +322,6 @@ namespace nil {
                     const plonk_sha512_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment) {
-
                     using var = typename plonk_sha512_process<BlueprintFieldType>::var;
 
                     typename BlueprintFieldType::integral_type one = 1;
@@ -335,7 +359,6 @@ namespace nil {
                     const plonk_sha512_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment) {
-
                     using var = typename plonk_sha512_process<BlueprintFieldType>::var;
 
                     typename BlueprintFieldType::integral_type one = 1;
@@ -371,7 +394,6 @@ namespace nil {
                     const plonk_sha512_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment) {
-
                     using var = typename plonk_sha512_process<BlueprintFieldType>::var;
 
                     typename BlueprintFieldType::integral_type one = 1;
@@ -387,7 +409,6 @@ namespace nil {
                     const plonk_sha512_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment) {
-
                     using var = typename plonk_sha512_process<BlueprintFieldType>::var;
 
                     typename BlueprintFieldType::value_type base7_value =
@@ -405,7 +426,6 @@ namespace nil {
                     const plonk_sha512_process<BlueprintFieldType> &component,
                     circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                     assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment) {
-
                     using var = typename plonk_sha512_process<BlueprintFieldType>::var;
 
                     std::vector<std::size_t> sigma_sizes = {14, 14, 14, 14, 8};
@@ -458,8 +478,13 @@ namespace nil {
                     auto constraint_out_4 = var(component.W(3), +1) + m * var(component.W(7), +1) -
                                             (var(component.W(3), 0) + var(component.W(7), 0));
 
-                    auto selector_6 =
-                        bp.add_gate({constraint_out_1, constraint_out_2, constraint_out_3, constraint_out_4});
+                    std::vector<crypto3::zk::snark::plonk_constraint<BlueprintFieldType>> reductions = {
+                        constraint_out_1, constraint_out_2, constraint_out_3, constraint_out_4};
+                    for (std::size_t i = 0; i < 4; ++i) {
+                        const auto carry = var(component.W(4 + i), 1);
+                        reductions.push_back(carry * (carry - 1));
+                    }
+                    auto selector_6 = bp.add_gate(reductions);
 
                     return {sigma1_selector, sigma0_selector, ch_selector, maj_selector,
                             selector_4,      selector_5,      selector_6};
@@ -472,7 +497,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha512_process<BlueprintFieldType>::input_type &instance_input,
                 const std::uint32_t start_row_index) {
-
                 std::size_t row = start_row_index;
 
                 typename BlueprintFieldType::integral_type one = 1;
@@ -890,7 +914,7 @@ namespace nil {
                     a = a_new;
                 }
                 std::array<typename BlueprintFieldType::value_type, 8> output_state = {a, b, c, d, e, f, g, h};
-                row = row + 720;
+                row = start_row_index + component.rows_amount - 4;
                 for (std::size_t i = 0; i < 4; i++) {
                     assignment.witness(component.W(i), row) = input_state[i];
                     auto sum = typename BlueprintFieldType::integral_type(input_state[i].to_integral()) +
@@ -920,6 +944,32 @@ namespace nil {
                         typename BlueprintFieldType::integral_type(
                             typename BlueprintFieldType::value_type(2).pow(64).to_integral());
                 }
+                row = start_row_index + component.word_checks_offset;
+                for (auto lane : component.sparse_lanes) {
+                    for (std::size_t column = 4; column <= 6; ++column) {
+                        assignment.witness(component.W(column), row) = 0;
+                    }
+                    const auto word = input_state[lane].to_integral();
+                    std::array<typename BlueprintFieldType::value_type, 3> prefixes {};
+                    for (int nibble = 15; nibble >= 0; --nibble) {
+                        ++row;
+                        for (int bit = 3; bit >= 0; --bit) {
+                            const unsigned digit = bit_test(word, 4 * nibble + bit);
+                            assignment.witness(component.W(bit), row) = digit;
+                            prefixes[0] = prefixes[0] * 2 + digit;
+                            prefixes[1] = prefixes[1] * 4 + digit;
+                            prefixes[2] = prefixes[2] * 7 + digit;
+                        }
+                        for (std::size_t k = 0; k < prefixes.size(); ++k) {
+                            assignment.witness(component.W(4 + k), row) = prefixes[k];
+                        }
+                    }
+                    ++row;
+                }
+                for (const auto &word : component.words_to_range_check(instance_input, start_row_index)) {
+                    generate_assignments(component.word_range_check, assignment, {word}, row);
+                    row += component.word_range_check.rows_amount;
+                }
                 return typename plonk_sha512_process<BlueprintFieldType>::result_type(component, start_row_index);
             }
 
@@ -929,7 +979,6 @@ namespace nil {
                                circuit<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &bp,
                                assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                                const typename plonk_sha512_process<BlueprintFieldType>::input_type &instance_input) {
-
                 auto message_selectors = detail::generate_message_scheduling_gates(component, bp, assignment);
                 auto compression_selectors = detail::generate_compression_gates(component, bp, assignment);
 
@@ -946,28 +995,22 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha512_process<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 using var = typename plonk_sha512_process<BlueprintFieldType>::var;
 
                 std::size_t row = start_row_index + 2;
+                // Each six-row step computes W[k + 16] from four earlier schedule words.
+                std::array<var, 80> schedule;
+                std::copy(instance_input.input_words.begin(), instance_input.input_words.end(), schedule.begin());
+                for (std::size_t k = 0; k < 64; ++k) {
+                    const auto step = row + 6 * k;
+                    bp.add_copy_constraint({var(component.W(0), step, false), schedule[k + 1]});
+                    bp.add_copy_constraint({var(component.W(7), step + 2, false), schedule[k + 9]});
+                    bp.add_copy_constraint({var(component.W(8), step + 2, false), schedule[k]});
+                    bp.add_copy_constraint({var(component.W(0), step + 5, false), schedule[k + 14]});
+                    schedule[k + 16] = var(component.W(5), step + 3, false);
+                }
 
                 row = row + 384;
-
-                // Connect the schedule to both its expansion and the compression rounds.
-                auto word = [&](std::size_t index) {
-                    return index < 16 ? instance_input.input_words[index] :
-                                        var(component.W(5), start_row_index + 2 + (index - 16) * 6 + 3, false);
-                };
-                for (std::size_t round = 0; round < 80; ++round) {
-                    bp.add_copy_constraint({var(component.W(0), row + round * 9 + 4, false), word(round)});
-                }
-                for (std::size_t round = 0; round < 64; ++round) {
-                    const auto base = start_row_index + 2 + round * 6;
-                    bp.add_copy_constraint({var(component.W(0), base + 5, false), word(round + 14)});
-                    bp.add_copy_constraint({var(component.W(7), base + 2, false), word(round + 9)});
-                    bp.add_copy_constraint({var(component.W(0), base, false), word(round + 1)});
-                    bp.add_copy_constraint({var(component.W(8), base + 2, false), word(round)});
-                }
 
                 bp.add_copy_constraint(
                     {var(component.W(6), row + 2, false), var(component.W(5), start_row_index + 1, false)});
@@ -979,8 +1022,6 @@ namespace nil {
                     {var(component.W(6), row + 5, false), var(component.W(2), start_row_index + 1, false)});
 
                 for (std::size_t i = row; i < row + 720 - 9; i = i + 9) {
-                    bp.add_copy_constraint({var(component.W(0), i + 9, false), var(component.W(2), i + 4, false)});
-                    bp.add_copy_constraint({var(component.W(0), i + 17, false), var(component.W(7), i + 5, false)});
                     bp.add_copy_constraint(
                         {var(component.W(6), (i + 2) + 9, false), var(component.W(5), (i + 2), false)});
                     bp.add_copy_constraint(
@@ -991,29 +1032,27 @@ namespace nil {
                         {var(component.W(6), (i + 6) + 9, false), var(component.W(5), (i + 6), false)});
                 }
 
-                bp.add_copy_constraint({var(component.W(0), row + 8, false), instance_input.input_state[0]});
-                bp.add_copy_constraint({var(component.W(7), row + 3, false), instance_input.input_state[3]});
-                bp.add_copy_constraint({var(component.W(0), row + 0, false), instance_input.input_state[4]});
-                bp.add_copy_constraint({var(component.W(8), row + 3, false), instance_input.input_state[7]});
-
-                row = row + 720;
-
-                for (std::size_t i = 0; i < 4; ++i) {
-                    const auto round = row - (i + 1) * 9;
-                    bp.add_copy_constraint(
-                        {var(component.W(4 + i), row, false), var(component.W(7), round + 5, false)});
-                    bp.add_copy_constraint(
-                        {var(component.W(4 + i), row + 2, false), var(component.W(2), round + 4, false)});
+                // Track the eight working variables as each nine-row round shifts them.
+                auto state = instance_input.input_state;
+                for (std::size_t k = 0; k < 80; ++k) {
+                    const auto round = row + 9 * k;
+                    bp.add_copy_constraint({var(component.W(0), round + 4, false), schedule[k]});
+                    bp.add_copy_constraint({var(component.W(0), round + 8, false), state[0]});
+                    bp.add_copy_constraint({var(component.W(7), round + 3, false), state[3]});
+                    bp.add_copy_constraint({var(component.W(0), round, false), state[4]});
+                    bp.add_copy_constraint({var(component.W(8), round + 3, false), state[7]});
+                    state = {var(component.W(7), round + 5, false), state[0], state[1], state[2],
+                             var(component.W(2), round + 4, false), state[4], state[5], state[6]};
                 }
 
-                bp.add_copy_constraint({var(component.W(0), row, false), instance_input.input_state[0]});
-                bp.add_copy_constraint({var(component.W(1), row, false), instance_input.input_state[1]});
-                bp.add_copy_constraint({var(component.W(2), row, false), instance_input.input_state[2]});
-                bp.add_copy_constraint({var(component.W(3), row, false), instance_input.input_state[3]});
-                bp.add_copy_constraint({var(component.W(0), row + 2, false), instance_input.input_state[4]});
-                bp.add_copy_constraint({var(component.W(1), row + 2, false), instance_input.input_state[5]});
-                bp.add_copy_constraint({var(component.W(2), row + 2, false), instance_input.input_state[6]});
-                bp.add_copy_constraint({var(component.W(3), row + 2, false), instance_input.input_state[7]});
+                row = start_row_index + component.rows_amount - 4;
+
+                for (std::size_t k = 0; k < 4; ++k) {
+                    bp.add_copy_constraint({var(component.W(k), row, false), instance_input.input_state[k]});
+                    bp.add_copy_constraint({var(component.W(k), row + 2, false), instance_input.input_state[k + 4]});
+                    bp.add_copy_constraint({var(component.W(k + 4), row, false), state[k]});
+                    bp.add_copy_constraint({var(component.W(k + 4), row + 2, false), state[k + 4]});
+                }
             }
 
             template<typename BlueprintFieldType>
@@ -1023,7 +1062,6 @@ namespace nil {
                 assignment<crypto3::zk::snark::plonk_constraint_system<BlueprintFieldType>> &assignment,
                 const typename plonk_sha512_process<BlueprintFieldType>::input_type &instance_input,
                 const std::size_t start_row_index) {
-
                 std::size_t j = start_row_index;
                 detail::generate_assignments_constant(component, bp, assignment, instance_input, start_row_index);
 
@@ -1040,12 +1078,46 @@ namespace nil {
                 assignment.enable_selector(selector_indices[6], j + 6, j + 719, 9);
                 assignment.enable_selector(selector_indices[7], j + 3, j + 719, 9);
                 assignment.enable_selector(selector_indices[8], j + 5, j + 719, 9);
-                j = j + 720;
+                j = start_row_index + component.word_checks_offset;
+                using var = typename plonk_sha512_process<BlueprintFieldType>::var;
+                using constraint_type = crypto3::zk::snark::plonk_constraint<BlueprintFieldType>;
+                std::vector<constraint_type> checks;
+                for (std::size_t bit = 0; bit < 4; ++bit) {
+                    const var digit(component.W(bit), 0);
+                    checks.push_back(digit * (digit - 1));
+                }
+                // Encode the same four Boolean bits in binary, base 4 and base 7.
+                const std::array<unsigned, 3> bases = {2, 4, 7};
+                for (std::size_t k = 0; k < bases.size(); ++k) {
+                    constraint_type prefix = var(component.W(4 + k), -1);
+                    for (int bit = 3; bit >= 0; --bit) {
+                        prefix = prefix * bases[k] + var(component.W(bit), 0);
+                    }
+                    checks.push_back(prefix - var(component.W(4 + k), 0));
+                }
+                const auto sparse_selector = bp.add_gate(checks);
+                assignment.constant(component.C(0), j) = 0;
+                const var zero(component.C(0), j, false, var::column_type::constant);
+                for (auto lane : component.sparse_lanes) {
+                    for (std::size_t column = 4; column <= 6; ++column) {
+                        bp.add_copy_constraint({zero, var(component.W(column), j, false)});
+                    }
+                    const auto last = j + component.sparse_word_rows - 1;
+                    assignment.enable_selector(sparse_selector, j + 1, last);
+                    bp.add_copy_constraint({var(component.W(4), last, false), instance_input.input_state[lane]});
+                    const auto sparse_column = lane < 4 ? 5 : 6;
+                    bp.add_copy_constraint({var(component.W(sparse_column), last, false),
+                                            var(component.W(lane), start_row_index + 1, false)});
+                    j = last + 1;
+                }
+                for (const auto &word : component.words_to_range_check(instance_input, start_row_index)) {
+                    generate_circuit(component.word_range_check, bp, assignment, {word}, j);
+                    j += component.word_range_check.rows_amount;
+                }
                 assignment.enable_selector(selector_indices[9], j, j + 2, 2);
                 generate_copy_constraints(component, bp, assignment, instance_input, start_row_index);
                 return typename plonk_sha512_process<BlueprintFieldType>::result_type(component, start_row_index);
             }
-
         }    // namespace components
     }    // namespace blueprint
 }    // namespace nil

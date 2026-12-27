@@ -46,7 +46,6 @@ namespace nil {
             template<>
             struct basic_non_native_policy_field_type<typename crypto3::algebra::curves::pallas::base_field_type,
                                                       typename crypto3::algebra::curves::ed25519::base_field_type> {
-
                 constexpr static const std::uint32_t ratio = 4;    // 66,66,66,66 bits
                 using non_native_field_type = typename crypto3::algebra::curves::ed25519::base_field_type;
                 using native_field_type = typename crypto3::algebra::curves::pallas::base_field_type;
@@ -106,7 +105,6 @@ namespace nil {
             template<>
             struct basic_non_native_policy_field_type<typename crypto3::algebra::curves::pallas::base_field_type,
                                                       typename crypto3::algebra::curves::ed25519::scalar_field_type> {
-
                 constexpr static const std::uint32_t ratio = 1;
 
                 typedef crypto3::zk::snark::plonk_variable<
@@ -120,7 +118,6 @@ namespace nil {
             template<>
             struct basic_non_native_policy_field_type<typename crypto3::algebra::curves::pallas::base_field_type,
                                                       typename crypto3::algebra::curves::pallas::scalar_field_type> {
-
                 constexpr static const std::uint32_t ratio = 2;    // 254, 1 bits
                 using non_native_field_type = typename crypto3::algebra::curves::pallas::scalar_field_type;
                 using native_field_type = typename crypto3::algebra::curves::pallas::base_field_type;
@@ -178,7 +175,6 @@ namespace nil {
             template<>
             struct basic_non_native_policy_field_type<typename crypto3::algebra::curves::pallas::base_field_type,
                                                       typename crypto3::algebra::fields::bls12_scalar_field<381>> {
-
                 constexpr static const std::uint32_t ratio = 1;
 
                 typedef crypto3::zk::snark::plonk_variable<
@@ -192,7 +188,6 @@ namespace nil {
             template<>
             struct basic_non_native_policy_field_type<typename crypto3::algebra::fields::bls12_base_field<381>,
                                                       typename crypto3::algebra::fields::bls12_scalar_field<381>> {
-
                 constexpr static const std::uint32_t ratio = 1;
 
                 typedef crypto3::zk::snark::plonk_variable<
@@ -218,7 +213,6 @@ namespace nil {
             template<>
             struct basic_non_native_policy_field_type<typename crypto3::algebra::fields::bls12_base_field<381>,
                                                       typename crypto3::algebra::curves::pallas::base_field_type> {
-
                 constexpr static const std::uint32_t ratio = 0;    // not implemented yet
                 using var =
                     crypto3::zk::snark::plonk_variable<typename crypto3::algebra::fields::bls12_base_field<381>>;
@@ -231,7 +225,6 @@ namespace nil {
             template<>
             struct basic_non_native_policy_field_type<typename crypto3::algebra::fields::bls12_base_field<381>,
                                                       typename crypto3::algebra::curves::pallas::scalar_field_type> {
-
                 constexpr static const std::uint32_t ratio = 0;    // not implemented yet
                 using var =
                     crypto3::zk::snark::plonk_variable<typename crypto3::algebra::fields::bls12_base_field<381>>;
@@ -267,7 +260,6 @@ namespace nil {
              */
             template<typename BlueprintFieldType>
             struct basic_non_native_policy_field_type<BlueprintFieldType, BlueprintFieldType> {
-
                 constexpr static const std::uint32_t ratio = 1;
 
                 typedef crypto3::zk::snark::plonk_variable<typename BlueprintFieldType::value_type> value_type;
@@ -280,7 +272,6 @@ namespace nil {
             struct basic_non_native_policy_field_type<
                 BlueprintFieldType,
                 boost::multiprecision::number<boost::multiprecision::backends::cpp_int_modular_backend<256>>> {
-
                 constexpr static const std::uint32_t ratio = 2;    // 128, 128 bits
                 // not actually a field, but we preserve the interface
                 using non_native_field_type = typename boost::multiprecision::number<
@@ -339,7 +330,6 @@ namespace nil {
 
         template<>
         class basic_non_native_policy<typename crypto3::algebra::curves::pallas::base_field_type> {
-
             using BlueprintFieldType = typename crypto3::algebra::curves::pallas::base_field_type;
 
         public:
@@ -349,14 +339,12 @@ namespace nil {
 
         template<>
         class basic_non_native_policy<typename crypto3::algebra::fields::bls12_base_field<381>> {
-
             using BlueprintFieldType = typename crypto3::algebra::fields::bls12_base_field<381>;
 
         public:
             template<typename OperatingFieldType>
             using field = typename detail::basic_non_native_policy_field_type<BlueprintFieldType, OperatingFieldType>;
         };
-
     }    // namespace blueprint
 }    // namespace nil
 

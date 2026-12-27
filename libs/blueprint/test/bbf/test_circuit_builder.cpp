@@ -100,28 +100,66 @@ bool check_proof(const circuit<zk::snark::plonk_constraint_system<FieldType>> &b
     return verifier_res;
 }
 
-template<typename FieldType,
-         template<typename, bbf::GenerationStage stage> class Component,
-         typename... ComponentStaticInfoArgs>
-void test_circuit_builder(typename Component<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input,
-                          ComponentStaticInfoArgs... args) {
-
-    auto B = bbf::circuit_builder<FieldType, Component, ComponentStaticInfoArgs...>(args...);
-
-    auto [at, A, desc] = B.assign(input);
-    std::cout << "Input = " << A.input << std::endl;
-    bool pass = B.is_satisfied(at);
-    std::cout << "Is_satisfied = " << pass << std::endl;
-
-    if (pass) {
-        bool proof = check_proof(B.get_circuit(), at, desc);
-        std::cout << "Is_proved = " << proof << std::endl;
-    }
-}
-
 static const std::size_t random_tests_amount = 5;
 
+namespace {
+    template<typename FieldType, bbf::GenerationStage stage>
+    class two_dynamic_tables : public bbf::generic_component<FieldType, stage> {
+        using base = bbf::generic_component<FieldType, stage>;
+        using typename base::context_type;
+
+    public:
+        using typename base::table_params;
+        using typename base::TYPE;
+        using input_type = std::size_t;
+        static constexpr std::size_t rows = 512;
+
+        static table_params get_minimal_requirements() {
+            return {4, 0, 0, rows};
+        }
+        static void allocate_public_inputs(context_type &, input_type &) {
+        }
+
+        two_dynamic_tables(context_type &context, const input_type &offset) : base(context, false) {
+            for (std::size_t row = 0; row < rows; ++row) {
+                TYPE a, b, query_a, query_b;
+                if constexpr (stage == bbf::GenerationStage::assignment) {
+                    a = row + offset;
+                    b = 2 * row + offset;
+                    query_a = a;
+                    query_b = b;
+                }
+                this->allocate(a, 0, row);
+                this->allocate(b, 1, row);
+                this->allocate(query_a, 2, row);
+                this->allocate(query_b, 3, row);
+                this->lookup(query_a, "first_dynamic");
+                this->lookup(query_b, "second_dynamic");
+            }
+            this->lookup_table("first_dynamic", {0}, 0, rows);
+            this->lookup_table("second_dynamic", {1}, 0, rows);
+        }
+    };
+}    // namespace
+
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
+
+BOOST_AUTO_TEST_CASE(parallel_lookup_checks_use_current_assignment_tables) {
+    using field = algebra::curves::pallas::base_field_type;
+    bbf::circuit_builder<field, two_dynamic_tables> builder;
+    for (std::size_t offset : {0u, 1024u}) {
+        auto [assignment, component, description] = builder.assign(offset);
+        BOOST_REQUIRE(builder.is_satisfied(assignment, {.thread_pool_size = 4}));
+        for (auto column : {2u, 3u}) {
+            auto invalid = assignment;
+            // Four worker batches contain a query missing from its respective table.
+            for (auto row : {1u, 101u, 201u, 301u}) {
+                invalid.witness(column, row) = 4096;
+            }
+            BOOST_CHECK(!builder.is_satisfied(invalid, {.thread_pool_size = 4}));
+        }
+    }
+}
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_cicruit_builder_test) {
     using field_type = typename algebra::curves::pallas::base_field_type;
@@ -134,11 +172,28 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_cicruit_builder_test) {
 
     integral_type base16 = integral_type(1) << 16;
     integral_type base17 = integral_type(1) << 17;
+    bbf::circuit_builder<field_type, bbf::micro_range_check> builder;
+    const auto check_input = [&](value_type input) {
+        BOOST_TEST_CONTEXT("16-bit range check for " << input) {
+            auto [assignment, component, description] = builder.assign(input);
+            BOOST_CHECK(component.input == input);
+            BOOST_CHECK(assignment.public_input(0, 0) == input);
+            const bool in_range = input.to_integral() < base16;
+            BOOST_REQUIRE_EQUAL(builder.is_satisfied(assignment), in_range);
+            if (in_range) {
+                BOOST_CHECK(check_proof(builder.get_circuit(), assignment, description));
+                assignment.public_input(0, 0) += 1;
+                BOOST_CHECK(!builder.is_satisfied(assignment));
+            }
+        }
+    };
 
+    check_input(0);
+    check_input(value_type(base16 - 1));
+    check_input(value_type(base16));
     for (std::size_t i = 0; i < random_tests_amount; i++) {
         auto random_input = value_type(integral_type(generate_random().to_integral()) % (i % 2 ? base16 : base17));
-        bbf::micro_range_check<field_type, bbf::GenerationStage::ASSIGNMENT>::input_type input = {random_input};
-        test_circuit_builder<field_type, bbf::micro_range_check>(input);
+        check_input(random_input);
     }
 }
 

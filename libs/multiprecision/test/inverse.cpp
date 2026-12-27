@@ -203,9 +203,9 @@ void test_monty_inverse() {
 BOOST_AUTO_TEST_SUITE(runtime_tests)
 
 BOOST_AUTO_TEST_CASE(inverse_tests) {
-    // test_monty_inverse<boost::multiprecision::cpp_int_modular>();
-    // test_inverse_mod<boost::multiprecision::cpp_int_modular>();
-    // test_inverse_extended_euclidean_algorithm<boost::multiprecision::cpp_int_modular>();
+    test_monty_inverse<boost::multiprecision::cpp_int>();
+    test_inverse_mod<boost::multiprecision::cpp_int>();
+    test_inverse_extended_euclidean_algorithm<boost::multiprecision::cpp_int>();
 }
 
 BOOST_AUTO_TEST_CASE(test_cpp_int_modular_backend_6_bits) {

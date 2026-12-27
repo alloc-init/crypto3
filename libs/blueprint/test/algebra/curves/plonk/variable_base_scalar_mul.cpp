@@ -160,7 +160,6 @@ template<typename CurveType>
 void test_variable_base_scalar_mul_with_stretching(
     const std::vector<typename CurveType::base_field_type::value_type> &public_input,
     typename CurveType::template g1_type<nil::crypto3::algebra::curves::coordinates::affine>::value_type expected) {
-
     test_variable_base_scalar_mul<CurveType, false>(public_input, expected);
     test_variable_base_scalar_mul<CurveType, true>(public_input, expected);
 }
@@ -203,14 +202,14 @@ void test_vbsm(
 BOOST_AUTO_TEST_SUITE(blueprint_plonk_test_suite)
 
 BOOST_AUTO_TEST_CASE(blueprint_plonk_variable_base_scalar_mul_random_scalar_pallas) {
-
     // regular test (base field larger than scalar field)
     using curve_type = nil::crypto3::algebra::curves::vesta;
     using BlueprintScalarType = typename curve_type::scalar_field_type;
 
-    nil::crypto3::random::algebraic_engine<typename curve_type::template g1_type<>> random_point;
+    nil::crypto3::random::algebraic_engine<curve_type::g1_type<>> point_engine;
     boost::random::mt19937 seed_seq;
-    random_point.seed(seed_seq);
+    point_engine.seed(seed_seq);
+    auto random_point = [&point_engine]() { return point_engine().to_affine(); };
 
     nil::crypto3::random::algebraic_engine<BlueprintScalarType> random_scalar;
     boost::random::mt19937 seed_seq2;
@@ -221,14 +220,14 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_variable_base_scalar_mul_random_scalar_pall
         0x3fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff_cppui_modular255;
     typename BlueprintScalarType::value_type unshifted_threefff = 2 * threefff + two.pow(255) + 1;
 
-    test_vbsm<curve_type>(random_point().to_affine(), two + two.pow(255) + 1);
-    test_vbsm<curve_type>(random_point().to_affine(), two - two + two.pow(255) + 1);
-    test_vbsm<curve_type>(random_point().to_affine(), two - two - two + two.pow(255) + 1);
-    test_vbsm<curve_type>(random_point().to_affine(), unshifted_threefff);
-    test_vbsm<curve_type>(random_point().to_affine(), random_scalar());
-    test_vbsm<curve_type>(random_point().to_affine(), 1);
-    test_vbsm<curve_type>(random_point().to_affine(), 0);
-    test_vbsm<curve_type>(random_point().to_affine(), -1);
+    test_vbsm<curve_type>(random_point(), two + two.pow(255) + 1);
+    test_vbsm<curve_type>(random_point(), two - two + two.pow(255) + 1);
+    test_vbsm<curve_type>(random_point(), two - two - two + two.pow(255) + 1);
+    test_vbsm<curve_type>(random_point(), unshifted_threefff);
+    test_vbsm<curve_type>(random_point(), random_scalar());
+    test_vbsm<curve_type>(random_point(), 1);
+    test_vbsm<curve_type>(random_point(), 0);
+    test_vbsm<curve_type>(random_point(), -1);
 
     test_vbsm<curve_type>({0, 0}, two + two.pow(255) + 1);
     test_vbsm<curve_type>({0, 0}, two - two + two.pow(255) + 1);
@@ -242,12 +241,13 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_variable_base_scalar_mul_random_scalar_pall
     // decomposed test (scalar field larger than base field)
     using pallas_curve_type = nil::crypto3::algebra::curves::pallas;
 
-    nil::crypto3::random::algebraic_engine<typename pallas_curve_type::template g1_type<>> pallas_random_point;
+    nil::crypto3::random::algebraic_engine<pallas_curve_type::g1_type<>> pallas_point_engine;
     boost::random::random_device dev;
     boost::random::mt19937 pallas_seed_seq(dev);
-    pallas_random_point.seed(pallas_seed_seq);
+    pallas_point_engine.seed(pallas_seed_seq);
+    auto pallas_random_point = [&pallas_point_engine]() { return pallas_point_engine().to_affine(); };
     nil::crypto3::random::algebraic_engine<pallas_curve_type::scalar_field_type> pallas_random_scalar;
-    random_scalar.seed(pallas_seed_seq);
+    pallas_random_scalar.seed(pallas_seed_seq);
 
     typename pallas_curve_type::scalar_field_type::value_type pallas_two = 2;
     typename pallas_curve_type::scalar_field_type::value_type pallas_threefff =
@@ -257,15 +257,14 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_variable_base_scalar_mul_random_scalar_pall
     typename pallas_curve_type::scalar_field_type::value_type pallas_p =
         0x40000000000000000000000000000000224698fc094cf91b992d30ed00000001_cppui_modular255;
 
-    test_vbsm<pallas_curve_type>(pallas_random_point().to_affine(), pallas_two + pallas_two.pow(255) + 1);
-    test_vbsm<pallas_curve_type>(pallas_random_point().to_affine(), pallas_two - pallas_two + pallas_two.pow(255) + 1);
-    test_vbsm<pallas_curve_type>(pallas_random_point().to_affine(),
-                                 pallas_two - pallas_two - pallas_two + pallas_two.pow(255) + 1);
-    test_vbsm<pallas_curve_type>(pallas_random_point().to_affine(), pallas_unshifted_threefff);
-    test_vbsm<pallas_curve_type>(pallas_random_point().to_affine(), pallas_random_scalar());
-    test_vbsm<pallas_curve_type>(pallas_random_point().to_affine(), 1);
-    test_vbsm<pallas_curve_type>(pallas_random_point().to_affine(), 0);
-    test_vbsm<pallas_curve_type>(pallas_random_point().to_affine(), -1);
+    test_vbsm<pallas_curve_type>(pallas_random_point(), pallas_two + pallas_two.pow(255) + 1);
+    test_vbsm<pallas_curve_type>(pallas_random_point(), pallas_two - pallas_two + pallas_two.pow(255) + 1);
+    test_vbsm<pallas_curve_type>(pallas_random_point(), pallas_two - pallas_two - pallas_two + pallas_two.pow(255) + 1);
+    test_vbsm<pallas_curve_type>(pallas_random_point(), pallas_unshifted_threefff);
+    test_vbsm<pallas_curve_type>(pallas_random_point(), pallas_random_scalar());
+    test_vbsm<pallas_curve_type>(pallas_random_point(), 1);
+    test_vbsm<pallas_curve_type>(pallas_random_point(), 0);
+    test_vbsm<pallas_curve_type>(pallas_random_point(), -1);
 
     test_vbsm<pallas_curve_type>({0, 0}, pallas_two + pallas_two.pow(255) + 1);
     test_vbsm<pallas_curve_type>({0, 0}, pallas_two - pallas_two + pallas_two.pow(255) + 1);
@@ -276,7 +275,7 @@ BOOST_AUTO_TEST_CASE(blueprint_plonk_variable_base_scalar_mul_random_scalar_pall
     test_vbsm<pallas_curve_type>({0, 0}, 0);
     test_vbsm<pallas_curve_type>({0, 0}, -1);
 
-    test_vbsm<pallas_curve_type>(pallas_random_point().to_affine(), pallas_p + 2);
+    test_vbsm<pallas_curve_type>(pallas_random_point(), pallas_p + 2);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -60,7 +60,7 @@ void test_ec_scalar_mult(const std::vector<typename BlueprintFieldType::value_ty
         bool pass = B.is_satisfied(at);
         std::cout << "Is_satisfied = " << pass << std::endl;
 
-        assert(pass == true);
+        BOOST_REQUIRE(pass == true);
         non_native_integral_type xR = 0, yR = 0, pow = 1;
         for (std::size_t i = 0; i < num_chunks; i++) {
             xR += non_native_integral_type(integral_type(A.xR[i].to_integral())) * pow;
@@ -71,25 +71,25 @@ void test_ec_scalar_mult(const std::vector<typename BlueprintFieldType::value_ty
         std::cout << "Expected xR - yR: " << std::dec << expected_xR << " - " << expected_yR << std::endl;
         std::cout << "Real res xR - yR:  " << std::dec << xR << " - " << yR << std::endl;
 #endif
-        assert(xR == expected_xR);
-        assert(yR == expected_yR);
+        BOOST_REQUIRE(xR == expected_xR);
+        BOOST_REQUIRE(yR == expected_yR);
     };
 
     if constexpr (std::is_same_v<NonNativeFieldType, crypto3::algebra::curves::pallas::base_field_type>) {
-        typename bbf::components::pallas_ec_scalar_mult<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+        typename bbf::components::pallas_ec_scalar_mult<FieldType, bbf::GenerationStage::assignment>::input_type input;
 
         auto B = bbf::circuit_builder<FieldType, bbf::components::pallas_ec_scalar_mult, std::size_t, std::size_t>(
             num_chunks, bit_size_chunk);
 
         assign_and_check(B, input);
     } else if constexpr (std::is_same_v<NonNativeFieldType, crypto3::algebra::curves::vesta::base_field_type>) {
-        typename bbf::components::vesta_ec_scalar_mult<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type input;
+        typename bbf::components::vesta_ec_scalar_mult<FieldType, bbf::GenerationStage::assignment>::input_type input;
         auto B = bbf::circuit_builder<FieldType, bbf::components::vesta_ec_scalar_mult, std::size_t, std::size_t>(
             num_chunks, bit_size_chunk);
 
         assign_and_check(B, input);
     } else if constexpr (std::is_same_v<NonNativeFieldType, crypto3::algebra::curves::secp_k1<256>::base_field_type>) {
-        typename bbf::components::secp_k1_256_ec_scalar_mult<FieldType, bbf::GenerationStage::ASSIGNMENT>::input_type
+        typename bbf::components::secp_k1_256_ec_scalar_mult<FieldType, bbf::GenerationStage::assignment>::input_type
             input;
         auto B = bbf::circuit_builder<FieldType, bbf::components::secp_k1_256_ec_scalar_mult, std::size_t, std::size_t>(
             num_chunks, bit_size_chunk);

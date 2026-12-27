@@ -104,7 +104,7 @@ namespace nil {
                         std::vector<TYPE> R(num_chunks);
                         TYPE Q;
 
-                        if constexpr (stage == GenerationStage::ASSIGNMENT) {
+                        if constexpr (stage == GenerationStage::assignment) {
                             extended_integral_type x = 0, r = 0, p = 0, pow = 1;
 
                             // Populate x, p
@@ -178,7 +178,6 @@ namespace nil {
                 public:
                     using Base::Base;
                 };
-
             }    // namespace components
         }    // namespace bbf
     }    // namespace blueprint
