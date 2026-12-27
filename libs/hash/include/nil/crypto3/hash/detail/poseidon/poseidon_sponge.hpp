@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <type_traits>
 
-#include </opt/local/libexec/boost/1.88/include/boost/assert.hpp>
+#include <boost/assert.hpp>
 
 namespace nil {
     namespace crypto3 {
