@@ -9,3 +9,26 @@ project and run its tests. Link the component as `crypto3::algebra` from CMake.
 
 API notes are available under [`docs`](docs/), and buildable examples are under
 [`example`](example/).
+
+## Experimental BN336
+
+`<nil/crypto3/algebra/pairing/bn336.hpp>` provides `curves::bn336` and its
+optimal Ate pairing. This is a project-specific instance, identified by
+`u = 0x60000000000b8926909f1`, not a standardized parameter set. Both primes
+are 336 bits, and the scalar field has two-adicity 29. The base curve is
+`y² = x³ + 5`; the D twist is `y² = x³ + 2 - i` with `i² = -1`. The extension
+tower uses `v³ = 2 + i` and `w² = v`.
+
+Like BN254, `pair_reduced` uses the BN final exponentiation chain. Its output
+is the result of raising the Miller value to `(p^12 - 1)/r` and then to
+`2u(6u² + 3u + 1)`. This convention matters for matching test vectors.
+
+```sh
+cmake --build build --target algebra_bn336_test
+ctest --test-dir build -R '^algebra_bn336_test$' --output-on-failure
+```
+
+The optional [PARI/GP reference](test/data/bn336.gp) checks primality, group
+orders and the generators, and reproduces the pairing vector using affine
+line functions in a flat degree-12 field. These checks establish arithmetic
+correctness, not a security level.

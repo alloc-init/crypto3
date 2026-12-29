@@ -49,9 +49,9 @@ namespace nil::crypto3::algebra::fields::detail {
 
     /************************* ALT_BN128 ***********************************/
 
-    template<size_t Version>
-    class fp12_2over3over2_extension_params<fields::alt_bn128<Version>> : public params<fields::alt_bn128<Version>> {
-        typedef fields::alt_bn128<Version> base_field_type;
+    template<>
+    class fp12_2over3over2_extension_params<fields::alt_bn128<254>> : public params<fields::alt_bn128<254>> {
+        typedef fields::alt_bn128<254> base_field_type;
         typedef params<base_field_type> policy_type;
 
     public:
@@ -99,7 +99,7 @@ namespace nil::crypto3::algebra::fields::detail {
         constexpr static const non_residue_type non_residue = non_residue_type(0x09, 0x01);
 
         struct fast_params {
-            using parent = fp12_2over3over2_extension_params<fields::alt_bn128<Version>>;
+            using parent = fp12_2over3over2_extension_params;
 
         public:
             using base_field_type = parent::base_field_type;
@@ -127,14 +127,6 @@ namespace nil::crypto3::algebra::fields::detail {
         }
     };
 
-    template<size_t Version>
-    constexpr typename fp12_2over3over2_extension_params<alt_bn128_base_field<Version>>::non_residue_type const
-        fp12_2over3over2_extension_params<alt_bn128_base_field<Version>>::non_residue;
-
-    template<size_t Version>
-    constexpr std::array<typename fp12_2over3over2_extension_params<alt_bn128_base_field<Version>>::integral_type,
-                         12 * 2> const
-        fp12_2over3over2_extension_params<alt_bn128_base_field<Version>>::Frobenius_coeffs_c1;
 }    // namespace nil::crypto3::algebra::fields::detail
 
 #endif    // CRYPTO3_ALGEBRA_FIELDS_ALT_BN128_FP12_2OVER3OVER2_EXTENSION_PARAMS_HPP

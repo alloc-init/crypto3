@@ -41,84 +41,21 @@ namespace nil {
                         using base_field_type = typename alt_bn128_types<254>::base_field_type;
                         using scalar_field_type = typename alt_bn128_types<254>::scalar_field_type;
 
-                        constexpr static const typename alt_bn128_types<254>::integral_type a =
-                            typename alt_bn128_types<254>::integral_type(
-                                0x00);    ///< coefficient of short Weierstrass curve $y^2=x^3+a*x+b$
-                        constexpr static const typename alt_bn128_types<254>::integral_type b =
-                            typename alt_bn128_types<254>::integral_type(
-                                0x03);    ///< coefficient of short Weierstrass curve $y^2=x^3+a*x+b$
-                    };
-
-                    template<>
-                    struct alt_bn128_g1_params<254, forms::short_weierstrass>
-                        : public alt_bn128_params<254, forms::short_weierstrass> {
-
-                        using field_type = typename alt_bn128_types<254>::g1_field_type;
-
-                        template<typename Coordinates>
-                        using group_type = alt_bn128_types<254>::g1_type<forms::short_weierstrass, Coordinates>;
-
-#ifdef STANDARD_EC_INF_POINTS_ENABLED
-                        constexpr static const std::array<typename field_type::value_type, 2> zero_fill = {
-                            field_type::value_type::zero(), field_type::value_type::one()};
-#else
-                        constexpr static const std::array<typename field_type::value_type, 2> zero_fill = {
-                            field_type::value_type::zero(), field_type::value_type::zero()};
-#endif
-
-                        constexpr static const std::array<typename field_type::value_type, 2> one_fill = {
-                            field_type::value_type::one(), typename field_type::value_type(0x02u)};
-                    };
-
-                    template<>
-                    struct alt_bn128_g2_params<254, forms::short_weierstrass>
-                        : public alt_bn128_params<254, forms::short_weierstrass> {
-
-                        using field_type = typename alt_bn128_types<254>::g2_field_type;
-
-                        template<typename Coordinates>
-                        using group_type = alt_bn128_types<254>::g2_type<forms::short_weierstrass, Coordinates>;
-
-                        constexpr static const typename field_type::value_type twist =
-                            typename field_type::value_type(0x09u, 0x01u);
-                        constexpr static const typename field_type::value_type::underlying_type g1_b =
-                            typename field_type::value_type::underlying_type(b);
-                        constexpr static const typename field_type::value_type b = g1_b * twist.inversed();
-
-#ifdef STANDARD_EC_INF_POINTS_ENABLED
-                        constexpr static const std::array<typename field_type::value_type, 2> zero_fill = {
-                            field_type::value_type::zero(), field_type::value_type::one()};
-#else
-                        constexpr static const std::array<typename field_type::value_type, 2> zero_fill = {
-                            field_type::value_type::zero(), field_type::value_type::zero()};
-#endif
-
-                        constexpr static const std::array<typename field_type::value_type, 2> one_fill = {
-                            typename field_type::value_type(
+                        using fp = base_field_type::value_type;
+                        using fp2 = alt_bn128_types<254>::g2_field_type::value_type;
+                        static constexpr base_field_type::integral_type a = 0;
+                        static constexpr base_field_type::integral_type b = 3;
+                        static constexpr fp2 twist{9u, 1u};
+                        static constexpr fp2 twist_b = fp(b) * twist.inversed();
+                        static constexpr std::array<fp, 2> g1_generator = {fp::one(), fp(2u)};
+                        static constexpr std::array<fp2, 2> g2_generator = {
+                            fp2(
                                 0x1800DEEF121F1E76426A00665E5C4479674322D4F75EDADD46DEBD5CD992F6ED_cppui_modular254,
                                 0x198E9393920D483A7260BFB731FB5D25F1AA493335A9E71297E485B7AEF312C2_cppui_modular254),
-                            typename field_type::value_type(
+                            fp2(
                                 0x12C85EA5DB8C6DEB4AAB71808DCB408FE3D1E7690C43D37B4CE6CC0166FA7DAA_cppui_modular254,
                                 0x90689D0585FF075EC9E99AD690C3395BC4B313370B38EF355ACDADCD122975B_cppui_modular254)};
                     };
-
-                    constexpr typename alt_bn128_types<254>::integral_type const
-                        alt_bn128_params<254, forms::short_weierstrass>::a;
-                    constexpr typename alt_bn128_types<254>::integral_type const
-                        alt_bn128_params<254, forms::short_weierstrass>::b;
-
-                    constexpr std::array<
-                        typename alt_bn128_g1_params<254, forms::short_weierstrass>::field_type::value_type,
-                        2> const alt_bn128_g1_params<254, forms::short_weierstrass>::zero_fill;
-                    constexpr std::array<
-                        typename alt_bn128_g1_params<254, forms::short_weierstrass>::field_type::value_type,
-                        2> const alt_bn128_g1_params<254, forms::short_weierstrass>::one_fill;
-                    constexpr std::array<
-                        typename alt_bn128_g2_params<254, forms::short_weierstrass>::field_type::value_type,
-                        2> const alt_bn128_g2_params<254, forms::short_weierstrass>::zero_fill;
-                    constexpr std::array<
-                        typename alt_bn128_g2_params<254, forms::short_weierstrass>::field_type::value_type,
-                        2> const alt_bn128_g2_params<254, forms::short_weierstrass>::one_fill;
 
                 }    // namespace detail
             }    // namespace curves

@@ -43,6 +43,7 @@ macro(define_runtime_algebra_test name)
 endmacro()
 
 set(RUNTIME_TESTS_NAMES
+        "bn336"
         "curves"
         "short_weierstrass_coordinates"
         "curves_static"

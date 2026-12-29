@@ -174,14 +174,11 @@ namespace nil {
                             return *this;
                         }
 
-                        /*
-                            For pairing bn128
-                            XITAG
-                            u^2 = -1
-                            xi = 9 + u
-                            (a + bu)(9 + u) = (9a - b) + (a + 9b)u
-                        */
-                        element_fp2 mul_xi() {
+                        element_fp2 mul_xi() const {
+                            if constexpr (requires { policy_type::xi; }) {
+                                return *this * element_fp2(policy_type::xi[0], policy_type::xi[1]);
+                            }
+                            // Original BN254 shortcut: (a + bu)(9 + u) = (9a - b) + (a + 9b)u.
                             return element_fp2(data[0].doubled().doubled().doubled() + data[0] - data[1],
                                                data[1].doubled().doubled().doubled() + data[1] + data[0]);
                         }
