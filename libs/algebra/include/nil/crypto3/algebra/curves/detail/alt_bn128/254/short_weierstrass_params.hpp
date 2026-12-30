@@ -45,15 +45,13 @@ namespace nil {
                         using fp2 = alt_bn128_types<254>::g2_field_type::value_type;
                         static constexpr base_field_type::integral_type a = 0;
                         static constexpr base_field_type::integral_type b = 3;
-                        static constexpr fp2 twist{9u, 1u};
+                        static constexpr fp2 twist {9u, 1u};
                         static constexpr fp2 twist_b = fp(b) * twist.inversed();
                         static constexpr std::array<fp, 2> g1_generator = {fp::one(), fp(2u)};
                         static constexpr std::array<fp2, 2> g2_generator = {
-                            fp2(
-                                0x1800DEEF121F1E76426A00665E5C4479674322D4F75EDADD46DEBD5CD992F6ED_cppui_modular254,
+                            fp2(0x1800DEEF121F1E76426A00665E5C4479674322D4F75EDADD46DEBD5CD992F6ED_cppui_modular254,
                                 0x198E9393920D483A7260BFB731FB5D25F1AA493335A9E71297E485B7AEF312C2_cppui_modular254),
-                            fp2(
-                                0x12C85EA5DB8C6DEB4AAB71808DCB408FE3D1E7690C43D37B4CE6CC0166FA7DAA_cppui_modular254,
+                            fp2(0x12C85EA5DB8C6DEB4AAB71808DCB408FE3D1E7690C43D37B4CE6CC0166FA7DAA_cppui_modular254,
                                 0x90689D0585FF075EC9E99AD690C3395BC4B313370B38EF355ACDADCD122975B_cppui_modular254)};
                     };
 

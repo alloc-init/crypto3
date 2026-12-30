@@ -20,7 +20,7 @@ namespace nil::crypto3::algebra::pairing {
         static constexpr integral_type ate_loop_count = 6 * final_exponent_z + 2;
         static constexpr bool ate_is_loop_count_neg = false;
         static constexpr auto ate_loop_count_sbit = [] {
-            std::array<std::int8_t, boost::multiprecision::msb(ate_loop_count) + 1> bits{};
+            std::array<std::int8_t, boost::multiprecision::msb(ate_loop_count) + 1> bits {};
             for (std::size_t i = 0; i < bits.size(); ++i)
                 bits[i] = boost::multiprecision::bit_test(ate_loop_count, i);
             return bits;
@@ -39,5 +39,5 @@ namespace nil::crypto3::algebra::pairing {
     };
 
     template<>
-    struct pairing_policy<curves::bn336> : bn_sbit_ate_policy<curves::bn336> {};
+    struct pairing_policy<curves::bn336> : bn_sbit_ate_policy<curves::bn336> { };
 }    // namespace nil::crypto3::algebra::pairing

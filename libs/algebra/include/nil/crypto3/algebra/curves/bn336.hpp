@@ -36,11 +36,11 @@ namespace nil::crypto3::algebra::curves {
     // Window sizes are performance hints only. Reuse the BN254 thresholds
     // until there are separate measurements for six-limb points.
     template<>
-    struct wnaf_params<bn336::g1_type<>> : wnaf_params<alt_bn128_254::g1_type<>> {};
+    struct wnaf_params<bn336::g1_type<>> : wnaf_params<alt_bn128_254::g1_type<>> { };
     template<>
-    struct wnaf_params<bn336::g2_type<>> : wnaf_params<alt_bn128_254::g2_type<>> {};
+    struct wnaf_params<bn336::g2_type<>> : wnaf_params<alt_bn128_254::g2_type<>> { };
     template<>
-    struct multiexp_params<bn336::g1_type<>> : multiexp_params<alt_bn128_254::g1_type<>> {};
+    struct multiexp_params<bn336::g1_type<>> : multiexp_params<alt_bn128_254::g1_type<>> { };
     template<>
-    struct multiexp_params<bn336::g2_type<>> : multiexp_params<alt_bn128_254::g2_type<>> {};
+    struct multiexp_params<bn336::g2_type<>> : multiexp_params<alt_bn128_254::g2_type<>> { };
 }    // namespace nil::crypto3::algebra::curves

@@ -35,7 +35,7 @@ namespace nil::crypto3::algebra::curves::detail {
         template<typename Coordinates>
         using group_type = typename alt_bn128_types<Version>::template g2_type<forms::short_weierstrass, Coordinates>;
 
-        static constexpr typename field_type::value_type::underlying_type g1_b{curve_params::b};
+        static constexpr typename field_type::value_type::underlying_type g1_b {curve_params::b};
         static constexpr auto b = curve_params::twist_b;
         static constexpr auto zero_fill = bn_zero_fill<typename field_type::value_type>();
         static constexpr auto one_fill = curve_params::g2_generator;

@@ -34,9 +34,9 @@ namespace nil {
             namespace fields {
 
                 template<std::size_t Version>
-                struct alt_bn128_base_field
-                    : detail::bn_prime_field<alt_bn128_base_field<Version>,
-                                             typename detail::bn_prime_params<Version>::base> {};
+                struct alt_bn128_base_field : detail::bn_prime_field<alt_bn128_base_field<Version>,
+                                                                     typename detail::bn_prime_params<Version>::base> {
+                };
 
                 template<std::size_t Version = 254>
                 using alt_bn128_fq = alt_bn128_base_field<Version>;

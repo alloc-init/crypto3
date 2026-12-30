@@ -46,8 +46,7 @@ namespace nil {
                     /************************* ALT_BN128 ***********************************/
 
                     template<>
-                    class fp6_3over2_extension_params<fields::alt_bn128<254>>
-                        : public params<fields::alt_bn128<254>> {
+                    class fp6_3over2_extension_params<fields::alt_bn128<254>> : public params<fields::alt_bn128<254>> {
 
                         typedef fields::alt_bn128<254> base_field_type;
                         typedef params<base_field_type> policy_type;

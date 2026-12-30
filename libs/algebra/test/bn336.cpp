@@ -67,7 +67,7 @@ BOOST_AUTO_TEST_CASE(reduced_pairing) {
     const auto e = pair_reduced<curve>(p, q).value();
     BOOST_REQUIRE(e != gt::one());
     // Independent affine Miller loop over a flat degree-12 field, see data/bn336.gp.
-    constexpr std::array<fq::integral_type, 12> expected{
+    constexpr std::array<fq::integral_type, 12> expected {
         0x53d1a5832ca2179c881348e2c4527d0dff4a2a9f5fa06418694205b7d783a1ef568981cef1b612e81247_cppui_modular336,
         0x6f6ba25252540d79092a0285fb03752cf47b90fa08037a07d9ab1e938f4b84517e5eb48d3612e0bd4991_cppui_modular336,
         0x86aefe1b4d19f56f898fbe4f978d1881e34914879b712600e3fe210c90cbcdbf7528075cb89b73b0133e_cppui_modular336,

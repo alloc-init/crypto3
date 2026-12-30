@@ -36,7 +36,7 @@ namespace nil {
                 template<std::size_t Version>
                 struct alt_bn128_scalar_field
                     : detail::bn_prime_field<alt_bn128_scalar_field<Version>,
-                                             typename detail::bn_prime_params<Version>::scalar> {};
+                                             typename detail::bn_prime_params<Version>::scalar> { };
 
                 template<std::size_t Version = 254>
                 using alt_bn128_fr = alt_bn128_scalar_field<Version>;

@@ -93,8 +93,7 @@ public:
 
 using multiexp_runners = boost::mpl::list<
     multiexp_runner<curves::alt_bn128_254::template g1_type<>>,
-    multiexp_runner<curves::alt_bn128_254::template g2_type<>>,
-    multiexp_runner<curves::bn336::g1_type<>>,
+    multiexp_runner<curves::alt_bn128_254::template g2_type<>>, multiexp_runner<curves::bn336::g1_type<>>,
     multiexp_runner<curves::bn336::g2_type<>>,
 
     multiexp_runner<curves::bls12_377::template g1_type<>>, multiexp_runner<curves::bls12_377::template g2_type<>>,

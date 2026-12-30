@@ -68,8 +68,8 @@ namespace nil::crypto3::algebra::fields {
         static constexpr extended_integral_type group_order = (extended_integral_type(modulus) * modulus - 1) >> 1;
         static constexpr extended_integral_type t = group_order >> (s - 1);
         static constexpr extended_integral_type t_minus_1_over_2 = (t - 1) >> 1;
-        static constexpr std::array<integral_type, 2> nqr{2, 1};
-        static constexpr std::array<integral_type, 2> nqr_to_t{
+        static constexpr std::array<integral_type, 2> nqr {2, 1};
+        static constexpr std::array<integral_type, 2> nqr_to_t {
             0xa064519bcbcb1fa012ca95c933947a6e40af7ac4aa02c7561c49e728c6ca8c2dd93ae44e4fd4cde77ae1_cppui_modular336,
             0x67e762f3c7b91d8f51fe875d82cea00cb9c6f10efae89075240424bba52bb88eae9b3702d7c69a3350f6_cppui_modular336};
     };
@@ -82,9 +82,9 @@ namespace nil::crypto3::algebra::fields {
             using underlying_type = underlying_field_type::value_type;
             using non_residue_field_type = underlying_field_type;
             using non_residue_type = underlying_type;
-            static constexpr std::array<integral_type, 2> xi{2, 1};
+            static constexpr std::array<integral_type, 2> xi {2, 1};
             static constexpr non_residue_type non_residue = non_residue_type(modulus - 1);
-            static constexpr std::array<integral_type, 2> Frobenius_coeffs_c1{1, modulus - 1};
+            static constexpr std::array<integral_type, 2> Frobenius_coeffs_c1 {1, modulus - 1};
             static constexpr extended_integral_type group_order_minus_one_half = group_order;
         };
 
@@ -93,15 +93,15 @@ namespace nil::crypto3::algebra::fields {
             using non_residue_field_type = fields::fp2<bn336_base_field>;
             using non_residue_type = non_residue_field_type::value_type;
             static constexpr auto xi = fp2_extension_params<bn336_base_field>::xi;
-            static constexpr non_residue_type non_residue{xi[0], xi[1]};
-            static constexpr non_residue_type w_frobenius{
+            static constexpr non_residue_type non_residue {xi[0], xi[1]};
+            static constexpr non_residue_type w_frobenius {
                 0xdc17faadf16fffdafd30f28e726f329fcd6aaffaaa999b4038ab06efd439b5abb7bd3ef44e9670bc25c_cppui_modular336,
                 0x597c797b8f64f3861a0a5cc1b52dbfd08c97907f60b33f90ab22c8753020f66b9903c102ba8af8833371_cppui_modular336};
 
             // c_j = xi^(power * (p^j-1)/6); c_(j+1) = conjugate(c_j) * c_1.
             template<std::size_t N>
             static constexpr auto coefficients(const non_residue_type &step) {
-                std::array<integral_type, 2 * N> result{};
+                std::array<integral_type, 2 * N> result {};
                 auto c = non_residue_type::one();
                 for (std::size_t j = 0; j < N; ++j) {
                     result[2 * j] = c.data[0].to_integral();
