@@ -14,8 +14,9 @@ API notes are available under [`docs`](docs/), and buildable examples are under
 
 `<nil/crypto3/algebra/pairing/bn336.hpp>` provides `curves::bn336` and its
 optimal Ate pairing. This is a project-specific instance, identified by
-`u = 0x60000000000b8926909f1`, not a standardized parameter set. Both primes
-are 336 bits, and the scalar field has two-adicity 29. The base curve is
+`u = 0x5c679fb9cc510c4e909f1`, not a standardized parameter set. Both primes
+are 336 bits. The scalar field has two-adicity 24 and supports the 4608-point
+Praxis evaluation domain (`4608 = 2^9 · 3^2` divides `r - 1`). The base curve is
 `y² = x³ + 5`; the D twist is `y² = x³ + 2 - i` with `i² = -1`. The extension
 tower uses `v³ = 2 + i` and `w² = v`.
 

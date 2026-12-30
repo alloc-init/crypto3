@@ -21,16 +21,16 @@ namespace nil::crypto3::algebra::curves {
             static constexpr fp2 twist_b = fp2(fp(2), -fp::one());    // 5/(2+i)
             static constexpr std::array<fp, 2> g1_generator = {
                 fp(3),
-                fp(0x481794b571cc581d0fea802f21e6f858b72cfbe9958735ef5a3c16084c8d61ccce2cee889e8e3cabb724_cppui_modular336)};
+                fp(0x16c6f380bbc4fca15d4c276367a0d37e8a4fd62fbb3460dda1a1ef925d16bf9cd4d3ce71b3c65b410217_cppui_modular336)};
             static constexpr std::array<fp2, 2> g2_generator = {
-                fp2(0x48e53dd36d0b75d8906f35190b49b16023a18647b653c12a61bff109ff4964dd1b188ebf587ca4db5d5e_cppui_modular336,
-                    0x969dfebe27e7bdeb0de09a3fdc599c52da926fdd15b2fb81d31deb9481c1e37b76a9077ba3176b04b0aa_cppui_modular336),
-                fp2(0x673b931014e7957ea931cb3cebca7d45e1c34c51f597e4c081be67303661b8ed747744f23a950c12457_cppui_modular336,
-                    0x49f15ed406e928af7777560c69904167102c7e7a13939b1b34a04c1c8448b0a5e7badddf564845937e06_cppui_modular336)};
+                fp2(0x26b0b04f94b32edfd316bdfae83f8a4ef6f2ff998a2dbdc8b5ee7ad658be1d40c6b4dad23f7f452eefd8_cppui_modular336,
+                    0xe42b1a8ed7381521a8813b8c00d13ae344c4e3dcde60816a405386866d2625a9c5df59099ff3ffc70a5_cppui_modular336),
+                fp2(0x85861977574bbc10f9b986ff886e5452ba0bb13ba554ac07684a2f5f499c1366da005b11e0aa54b912e8_cppui_modular336,
+                    0x81c9f064542af816114a92e110d5d0466792e6c8fcb3711e0b9318caff1bd45faaafd5021418ff2d58ee_cppui_modular336)};
         };
     }    // namespace detail
 
-    /// Experimental BN instance identified by u = 0x60000000000b8926909f1.
+    /// Experimental BN instance identified by u = 0x5c679fb9cc510c4e909f1.
     using bn336 = alt_bn128<336>;
 
     // Window sizes are performance hints only. Reuse the BN254 thresholds

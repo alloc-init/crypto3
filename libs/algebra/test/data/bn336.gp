@@ -2,17 +2,17 @@
 \\ Reproduce the experimental BN336 instance and pairing vector with PARI/GP:
 \\ gp -q -f -s 256M libs/algebra/test/data/bn336.gp
 \\ BN polynomials and D twist: draft-irtf-cfrg-pairing-friendly-curves, section 2.3.
-\\ Selection: u = 6*2^80 + j*2^27 + 0x26909f1, starting at j=0.
-\\ The low bits give 2^28 | r-1. First j with both primes and 5 a nonsquare mod r.
-u = 6*2^80 + 5906*2^27 + 0x26909f1;
+\\ Praxis requires a 4608-point evaluation domain in the scalar field.
+u = 0x5c679fb9cc510c4e909f1;
 r = 36*u^4 + 36*u^3 + 18*u^2 + 6*u + 1;
 p = r + 6*u^2;
 check(b) = if(!b, error("BN336 verification failed"));
 check(isprime(p) && isprime(r));
-check(logint(p,2)==335 && logint(r,2)==335 && valuation(r-1,2)==29);
-check(znprimroot(p)==Mod(5,p) && znprimroot(r)==Mod(5,r));
+check(logint(p,2)==335 && logint(r,2)==335 && valuation(r-1,2)==24);
+check((r-1)%4608==0);
+check(znprimroot(p)==Mod(5,p) && znprimroot(r)==Mod(19,r));
 printf("u=%x\np=%x\nr=%x\n",u,p,r);
-for(k=1,2,m=[p,r][k];printf("root=%x R2=%x R3=%x\n",lift(Mod(5,m)^((m-1)>>valuation(m-1,2))),2^768%m,2^1152%m));
+for(k=1,2,m=[p,r][k];printf("root=%x R2=%x R3=%x\n",lift(znprimroot(m)^((m-1)>>valuation(m-1,2))),2^768%m,2^1152%m));
 
 E = ellinit([0,5],p);
 check(ellcard(E)==r);

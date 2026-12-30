@@ -9,17 +9,17 @@ namespace nil::crypto3::algebra::fields {
     // Experimental BN instance. See libs/algebra/test/data/bn336.gp for derivation.
     template<>
     struct detail::bn_prime_params<336> {
-        static constexpr auto u = 0x60000000000b8926909f1_cppui_modular336;
+        static constexpr auto u = 0x5c679fb9cc510c4e909f1_cppui_modular336;
 
         struct base : field<336> {
             static constexpr integral_type modulus =
-                0xb64000000057997cda380faa1acdd9f84c6e060216b11d31355263b357b28a1829ed8733a058e87cfd47_cppui_modular336;
+                0x9c71cc7a168cee4b5a76614402364178fc7cd53b778863dba8eb6a44104fb6ccb0f2263542ae857cfd47_cppui_modular336;
             static constexpr integral_type mul_generator = 5;
         };
         struct scalar : field<336> {
             static constexpr integral_type modulus =
-                0xb64000000057997cda380faa1acdd9f84c6e060215d91d3135522fca2a27be4d0b7cc6d60318a0000001_cppui_modular336;
-            static constexpr integral_type mul_generator = 5;
+                0x9c71cc7a168cee4b5a76614402364178fc7cd53b76c043ff2c274c57cc63beb0e406bc8e4dc5bf000001_cppui_modular336;
+            static constexpr integral_type mul_generator = 19;
         };
     };
 
@@ -46,20 +46,20 @@ namespace nil::crypto3::algebra::fields {
         static constexpr integral_type root_of_unity = modulus - 1;
         static constexpr integral_type nqr_to_t = root_of_unity;
         static constexpr integral_type Rsquared =
-            0x2b9757430626e5c5a679705cc137019f689b3733de2549c165e37718d12cea7eef84d154327aa0e8460b_cppui_modular336;
+            0x5437f558c9f3611e2bd522be5111f9d93087b527ae300860a9e1b82c4d3a3354ca439786d174f01feb82_cppui_modular336;
         static constexpr integral_type Rcubed =
-            0x20fa447a358dda762ff407d23f9b364ebe93d3423e204da518286ef55e114fd57f55c744f5c9b3f8f5de_cppui_modular336;
+            0x8947a9260921eb13b7d24faccd05f5d0dea44c6700109d5b7bc0a19fb252ee868e18819cbca67de3e1da_cppui_modular336;
     };
 
     template<>
-    struct arithmetic_params<bn336_scalar_field> : detail::bn336_arithmetic<bn336_scalar_field, 29> {
+    struct arithmetic_params<bn336_scalar_field> : detail::bn336_arithmetic<bn336_scalar_field, 24> {
         static constexpr integral_type root_of_unity =
-            0xb1dff96f0475d65d736e5eafbcc9078fb1b8f92ea94fb95005205c0883a7dec818fdfffa31179cdd2c69_cppui_modular336;
+            0x89c4353dc0138978d029c1008677aa25db338227d68ca263d7613c5cff68012a4f2ce5bb18289a576b06_cppui_modular336;
         static constexpr integral_type nqr_to_t = root_of_unity;
         static constexpr integral_type Rsquared =
-            0x33586c5144c406f2256867b3a9ed83105f9376b0abc2288138b30615a3f009922c03ba7a72fad0b212cc_cppui_modular336;
+            0x7b8801d947aa83ab99cfa6d8716ae725f704c80cbd83dbe94790201462e3dde52df2b12e090dccbc6479_cppui_modular336;
         static constexpr integral_type Rcubed =
-            0x352fd68d11fa7485292f03673bd42d0b33258d84b829c81829eb3d2ff694bafee3ca7ceb40027b41ac95_cppui_modular336;
+            0x803ba8878e362d40b2f10b82ffe20644a296599fa56fe87711604971cc3a3d51fff705cbc457f739e21e_cppui_modular336;
     };
 
     template<>
@@ -70,8 +70,8 @@ namespace nil::crypto3::algebra::fields {
         static constexpr extended_integral_type t_minus_1_over_2 = (t - 1) >> 1;
         static constexpr std::array<integral_type, 2> nqr {2, 1};
         static constexpr std::array<integral_type, 2> nqr_to_t {
-            0xa064519bcbcb1fa012ca95c933947a6e40af7ac4aa02c7561c49e728c6ca8c2dd93ae44e4fd4cde77ae1_cppui_modular336,
-            0x67e762f3c7b91d8f51fe875d82cea00cb9c6f10efae89075240424bba52bb88eae9b3702d7c69a3350f6_cppui_modular336};
+            0x8300db251c5911a54e34ed594976af8b06bfe3d177707c23f16c6c8e962314b236506374a6e8a7ad366e_cppui_modular336,
+            0x5389d5237bf359f17263c86d7a9035b68c5a450d484d3660c51dfbb71c54eee8e8abd078385ed2d5a6e7_cppui_modular336};
     };
 
     namespace detail {
@@ -95,8 +95,8 @@ namespace nil::crypto3::algebra::fields {
             static constexpr auto xi = fp2_extension_params<bn336_base_field>::xi;
             static constexpr non_residue_type non_residue {xi[0], xi[1]};
             static constexpr non_residue_type w_frobenius {
-                0xdc17faadf16fffdafd30f28e726f329fcd6aaffaaa999b4038ab06efd439b5abb7bd3ef44e9670bc25c_cppui_modular336,
-                0x597c797b8f64f3861a0a5cc1b52dbfd08c97907f60b33f90ab22c8753020f66b9903c102ba8af8833371_cppui_modular336};
+                0x575228d0027784bd9c694adbd8467a128d1e06dbb1999f33807057976bba311f71aaea15d1b46c6e8d47_cppui_modular336,
+                0x7016d5916066dac86e4127a11e4c77c04d71db0af67163e394dc31b66f7e30199e8f1ccb3f19cd8a085_cppui_modular336};
 
             // c_j = xi^(power * (p^j-1)/6); c_(j+1) = conjugate(c_j) * c_1.
             template<std::size_t N>
