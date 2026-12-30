@@ -45,11 +45,9 @@ namespace nil {
         namespace algebra {
             namespace pairing {
 
-                template<>
-                struct pairing_policy<curves::alt_bn128<254>> {
-                    using curve_type = curves::alt_bn128<254>;
-
-                    using chained_curve_type = curves::babyjubjub;
+                template<typename Curve>
+                struct bn_sbit_ate_policy {
+                    using curve_type = Curve;
 
                     using precompute_g1 =
                         pairing::short_weierstrass_jacobian_with_a4_0_sbit_ate_precompute_g1<curve_type>;
@@ -63,6 +61,11 @@ namespace nil {
 
                     using g1_precomputed_type = typename precompute_g1::g1_precomputed_type;
                     using g2_precomputed_type = typename precompute_g2::g2_precomputed_type;
+                };
+
+                template<>
+                struct pairing_policy<curves::alt_bn128<254>> : bn_sbit_ate_policy<curves::alt_bn128<254>> {
+                    using chained_curve_type = curves::babyjubjub;
                 };
 
             }    // namespace pairing

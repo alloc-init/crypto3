@@ -45,11 +45,10 @@ namespace nil {
 
                     /************************* ALT_BN128 ***********************************/
 
-                    template<std::size_t Version>
-                    class fp6_3over2_extension_params<fields::alt_bn128<Version>>
-                        : public params<fields::alt_bn128<Version>> {
+                    template<>
+                    class fp6_3over2_extension_params<fields::alt_bn128<254>> : public params<fields::alt_bn128<254>> {
 
-                        typedef fields::alt_bn128<Version> base_field_type;
+                        typedef fields::alt_bn128<254> base_field_type;
                         typedef params<base_field_type> policy_type;
 
                     public:
@@ -118,20 +117,6 @@ namespace nil {
                         constexpr static const non_residue_type non_residue = non_residue_type(0x09, 0x01);
                     };
 
-                    template<std::size_t Version>
-                    constexpr
-                        typename fp6_3over2_extension_params<alt_bn128_base_field<Version>>::non_residue_type const
-                            fp6_3over2_extension_params<alt_bn128_base_field<Version>>::non_residue;
-
-                    template<std::size_t Version>
-                    constexpr std::array<
-                        typename fp6_3over2_extension_params<alt_bn128_base_field<Version>>::integral_type, 6 * 2> const
-                        fp6_3over2_extension_params<alt_bn128_base_field<Version>>::Frobenius_coeffs_c1;
-                    template<std::size_t Version>
-                    constexpr std::array<
-                        typename fp6_3over2_extension_params<alt_bn128_base_field<Version>>::integral_type, 6 * 2> const
-
-                        fp6_3over2_extension_params<alt_bn128_base_field<Version>>::Frobenius_coeffs_c2;
                 }    // namespace detail
             }    // namespace fields
         }    // namespace algebra
